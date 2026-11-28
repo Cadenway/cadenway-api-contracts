@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Returns goals the caller can currently read, in `(createdAt, id)` descending order. The cursor belongs to
  * the caller, organization, quarter and `today` of the request. `summary` describes all readable goals of
  * that quarter before paging, using the same visible results as the returned goals.
@@ -26,9 +56,9 @@ export const ListGoalsQueryParams = zod.object({
 export const listGoalsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListGoalsHeader = zod.object({
+export const ListGoalsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listGoalsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listGoalsResponseItemsItemNameMax = 300;
 
@@ -165,10 +195,10 @@ export const createGoalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateGoalHeader = zod.object({
+export const CreateGoalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createGoalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(createGoalHeaderIdempotencyKeyMax).optional().describe('Client-chosen key whose matching request replays the original response for 24 hours.')
-})
+}))
 
 export const createGoalBodyNameMax = 300;
 
@@ -333,9 +363,9 @@ export const GetGoalQueryParams = zod.object({
 export const getGoalHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetGoalHeader = zod.object({
+export const GetGoalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getGoalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getGoalResponseNameMax = 300;
 
@@ -447,10 +477,10 @@ export const UpdateGoalQueryParams = zod.object({
 export const updateGoalHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateGoalHeader = zod.object({
+export const UpdateGoalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(updateGoalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const updateGoalBodyNameMax = 300;
 
@@ -569,10 +599,10 @@ export const DeleteGoalParams = zod.object({
 export const deleteGoalHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const DeleteGoalHeader = zod.object({
+export const DeleteGoalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(deleteGoalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const DeleteGoalResponse = zod.void()
 
@@ -593,11 +623,11 @@ export const createGoalResultHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateGoalResultHeader = zod.object({
+export const CreateGoalResultHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createGoalResultHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.'),
   "Idempotency-Key": zod.string().min(1).max(createGoalResultHeaderIdempotencyKeyMax).optional().describe('Client-chosen key whose matching request replays the original response for 24 hours.')
-})
+}))
 
 export const createGoalResultBodyOneLabelMax = 300;
 
@@ -722,9 +752,9 @@ export const GetGoalResultParams = zod.object({
 export const getGoalResultHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetGoalResultHeader = zod.object({
+export const GetGoalResultHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getGoalResultHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getGoalResultResponseOneOneLabelMax = 300;
 
@@ -813,10 +843,10 @@ export const UpdateGoalResultParams = zod.object({
 export const updateGoalResultHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateGoalResultHeader = zod.object({
+export const UpdateGoalResultHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(updateGoalResultHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const updateGoalResultBodyLabelMax = 300;
 
@@ -914,9 +944,9 @@ export const DeleteGoalResultParams = zod.object({
 export const deleteGoalResultHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const DeleteGoalResultHeader = zod.object({
+export const DeleteGoalResultHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(deleteGoalResultHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const DeleteGoalResultResponse = zod.void()

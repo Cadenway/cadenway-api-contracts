@@ -2,9 +2,10 @@
 # openapi/public/auth.yaml and their two-step challenge, the introspection of the session cookie and
 # of a personal API token, the sessions of a user, their revocation and the choice of their
 # organization, the password reset and the recent re-authentication, the reading, the profile, the
-# password, the address, the two-step verification and the deletion of a user, the authentication
-# policy of an organization, the personal API tokens of openapi/public/api-tokens.yaml, the
-# account avatar and realtime ticket issuance. cadenway-realtime-gateway redeems tickets.
+# status message, the password, the address, the two-step verification and the deletion of a
+# user, the authentication policy of an organization, the personal API tokens of
+# openapi/public/api-tokens.yaml, the account avatar and realtime ticket issuance.
+# cadenway-realtime-gateway redeems tickets.
 # cadenway-notification-service reads the recipient profile for notification emails.
 openapi: 3.1.0
 info:
@@ -50,6 +51,9 @@ info:
     | `DELETE /v1/me/avatar` | `DELETE /internal/v1/users/{userId}/avatar` |
     | `GET /v1/me/avatar` or authorized `GET /v1/members/{memberId}/avatar` | `GET /internal/v1/users/{userId}/avatar-reference` before the Storage read |
     | `PATCH /v1/me` | `PATCH /internal/v1/users/{userId}` with the user the introspection returned |
+    | `GET /v1/me/status-message` | `GET /internal/v1/users/{userId}/status-message` with the user the introspection returned |
+    | `PUT /v1/me/status-message` | `PUT /internal/v1/users/{userId}/status-message` with the user the introspection returned |
+    | `DELETE /v1/me/status-message` | `DELETE /internal/v1/users/{userId}/status-message` with the user the introspection returned |
     | `PUT /v1/me/password` | `PUT /internal/v1/users/{userId}/password` with the user and the session the introspection returned |
     | `POST /v1/me/email-change` | `POST /internal/v1/users/{userId}/email-change` with the user and the session the introspection returned |
     | `POST /v1/me/email-change/confirmation` | `POST /internal/v1/users/{userId}/email-change/confirmation` with the user and the session the introspection returned |
@@ -216,8 +220,8 @@ info:
     - repository: cadenway-api-gateway
       uses: >-
         Calls its routes through the generated client for authentication, session and API token
-        introspection, account and avatar management, personal API tokens, the current
-        organization and its authentication policy, and realtime ticket issuance.
+        introspection, account, avatar and status message management, personal API tokens, the
+        current organization and its authentication policy, and realtime ticket issuance.
     - repository: cadenway-realtime-gateway
       uses: Redeems a realtime ticket before authenticating a Socket.IO connection.
     - repository: cadenway-notification-service
@@ -1302,6 +1306,137 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/UserNotFound'
+  /internal/v1/users/{userId}/status-message:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: getStatusMessageInternal
+      summary: Read the status message of a user
+      description: |
+        Returns the status message of the account of the actor, as `GET /v1/me/status-message` says:
+        `statusMessage` is `null` when there is none or when its `clearsAt` has passed, an expiry
+        computed at the read, never by a job; `version` is the version of the status message of the
+        account, `0` before its first change, also sent as `ETag`; an expired message reads as
+        `null` with the same version on purpose, since the version moves only on writes. Another id,
+        or an unknown one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor
+        `user` whose id is `userId`; any organization claim is ignored for this account-scoped
+        operation.
+      tags: [users]
+      responses:
+        '200':
+          description: The current status message, or `null`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/status-message.yaml#/components/schemas/CurrentStatusMessage'
+              examples:
+                inAMeeting:
+                  $ref: '#/components/examples/StatusMessageInAMeeting'
+                none:
+                  summary: No status message, or it expired
+                  value:
+                    statusMessage: null
+                    version: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+    put:
+      operationId: setStatusMessageInternal
+      summary: Set the status message of a user
+      description: |
+        Replaces the whole status message of the account of the actor, as
+        `PUT /v1/me/status-message` says: the surrounding white space of `text` is removed before it
+        is stored; `clearsAt` is computed from `clearAfter` with the clock of identity-service and
+        the time zone of the account; a `text` over 80 UTF-16 code units answers
+        `400 request.invalid`. `If-Match` is optional and the gateway forwards the one of the public
+        request as is: a version that is no longer the current one answers
+        `412 request.version-mismatch` before anything else, changes nothing and appends nothing;
+        without it, the last write wins. An expiry does not move the version, so an `If-Match` read
+        before the expiry still matches. A save equal to the current message (same `icon`, trimmed
+        `text`, `clearAfter` and computed `clearsAt`) answers `200` with the same `version` and
+        appends nothing; any other moves `version` to the next one and appends
+        `user.status-message-changed.v1` with it in the same transaction as the change
+        (transactional outbox). Another id, or an unknown one, answers `404 user.not-found`.
+        Internal token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization
+        claim is ignored for this account-scoped operation.
+      tags: [users]
+      parameters:
+        - $ref: '#/components/parameters/StatusMessageIfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/status-message.yaml#/components/schemas/StatusMessageInput'
+            example:
+              icon: users
+              text: En réunion
+              clearAfter: 1-hour
+      responses:
+        '200':
+          description: The status message after the change.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/status-message.yaml#/components/schemas/CurrentStatusMessage'
+              examples:
+                inAMeeting:
+                  $ref: '#/components/examples/StatusMessageInAMeeting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+    delete:
+      operationId: clearStatusMessageInternal
+      summary: Clear the status message of a user
+      description: |
+        Removes the status message of the account of the actor, as `DELETE /v1/me/status-message`
+        says: `204` also when there is none or it has expired. Removing a current message moves the
+        version of the status message and appends `user.status-message-changed.v1` with
+        `statusMessage: null` in the same transaction (transactional outbox); removing nothing
+        appends nothing. `If-Match` is optional and forwarded by the gateway as for `PUT`: a version
+        that is no longer the current one answers `412 request.version-mismatch` and removes
+        nothing; an expiry does not move the version. The `204` carries the version after the clear
+        as `ETag`. Another id, or an unknown one, answers `404 user.not-found`. Internal token:
+        issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is ignored
+        for this account-scoped operation.
+      tags: [users]
+      parameters:
+        - $ref: '#/components/parameters/StatusMessageIfMatch'
+      responses:
+        '204':
+          description: The account has no status message.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
   /internal/v1/users/{userId}:
     get:
       operationId: getUser
@@ -3093,6 +3228,18 @@ components:
         type: string
         format: uuid
         examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
+    StatusMessageIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        `"<version>"` of the status message the change was made from, the `If-Match` of the public
+        request as the gateway received it. A value that is not a quoted version answers
+        `400 request.invalid`.
+      schema:
+        type: string
+        pattern: '^"(?:0|[1-9][0-9]*)"$'
+        examples: ['"4"']
   headers:
     VerifiedEmailNoStore:
       required: true
@@ -3117,7 +3264,24 @@ components:
       schema:
         type: integer
         minimum: 1
+    StatusMessageETag:
+      required: true
+      description: |
+        Version of the status message of the account, `"<version>"`: the `version` of the body,
+        or the version after the clear.
+      schema:
+        type: string
+        examples: ['"4"']
   examples:
+    StatusMessageInAMeeting:
+      summary: Camille Martin is in a meeting for 1 hour
+      value:
+        statusMessage:
+          icon: users
+          text: En réunion
+          clearAfter: 1-hour
+          clearsAt: '2026-11-24T10:00:00Z'
+        version: 4
     CamilleMartin:
       summary: Camille Martin, with the profile of the mockup
       value:

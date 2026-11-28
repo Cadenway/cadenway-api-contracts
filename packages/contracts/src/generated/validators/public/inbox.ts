@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Returns the caller’s notifications in (createdAt, id) descending order. The opaque cursor
  * belongs to the caller, organization and filter. `unreadCount` counts all accessible active
  * unread records independently of this page and its filter. Items whose resource is no longer
@@ -27,9 +57,9 @@ export const ListInboxNotificationsQueryParams = zod.object({
 export const listInboxNotificationsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListInboxNotificationsHeader = zod.object({
+export const ListInboxNotificationsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listInboxNotificationsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listInboxNotificationsResponseItemsItemTaskOneTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -72,9 +102,9 @@ export const ListInboxNotificationsResponse = zod.object({
 export const getInboxUnreadCountHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetInboxUnreadCountHeader = zod.object({
+export const GetInboxUnreadCountHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getInboxUnreadCountHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getInboxUnreadCountResponseUnreadCountMin = 0;
 
@@ -96,9 +126,9 @@ export const GetInboxUnreadCountResponse = zod.object({
 export const markInboxNotificationsReadHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const MarkInboxNotificationsReadHeader = zod.object({
+export const MarkInboxNotificationsReadHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(markInboxNotificationsReadHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const markInboxNotificationsReadResponseMarkedReadMin = 0;
 
@@ -127,10 +157,10 @@ export const MarkInboxNotificationReadParams = zod.object({
 export const markInboxNotificationReadHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const MarkInboxNotificationReadHeader = zod.object({
+export const MarkInboxNotificationReadHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(markInboxNotificationReadHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const markInboxNotificationReadResponseTaskOneTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -171,10 +201,10 @@ export const ArchiveInboxNotificationParams = zod.object({
 export const archiveInboxNotificationHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ArchiveInboxNotificationHeader = zod.object({
+export const ArchiveInboxNotificationHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(archiveInboxNotificationHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const archiveInboxNotificationResponseTaskOneTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -262,9 +292,9 @@ export const GetNotificationPreferencesResponse = zod.object({
  * Session only. No organization is required.
  * @summary Update account notification preferences
  */
-export const UpdateNotificationPreferencesHeader = zod.object({
+export const UpdateNotificationPreferencesHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const UpdateNotificationPreferencesBody = zod.strictObject({
   "channels": zod.strictObject({

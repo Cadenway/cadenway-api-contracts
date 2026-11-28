@@ -44,8 +44,9 @@ migration for the published client. Orval's Zod generator receives a temporary t
 `QUERY` operations so that it generates their request and response validators. The Angular client
 postprocessor enables text decoding for text-only `QUERY` operations. The validator postprocessor
 reads dereferenced operations to parse boolean query strings, applies strict empty-body validators
-only where new operations opt in with `x-cadenway-strict-empty`, and corrects the documented
-Unicode-length, milestone and bulk-action validators. Published empty-body validators retain their
+only where new operations opt in with `x-cadenway-strict-empty`, corrects the documented
+Unicode-length, milestone and bulk-action validators, and makes header validators match header
+names without regard to case. Published empty-body validators retain their
 existing behavior until a major release.
 
 The gate regenerates tracked contract files. Review the generated diff against the intended spec

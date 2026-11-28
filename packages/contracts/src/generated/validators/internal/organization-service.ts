@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Creates an organization owned by the actor, with the plan `free`, its owner member and the
  * invitations of `inviteEmails` as `member`, in one transaction; derives the slug as
  * `POST /v1/organizations` says and refuses, given or derived, the addresses that the `Slug`
@@ -142,9 +172,9 @@ export const GetOrganizationInternalResponse = zod.object({
  * Internal token: actor `user`, organization required.
  * @summary Update the organization of the token
  */
-export const UpdateOrganizationInternalHeader = zod.object({
+export const UpdateOrganizationInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateOrganizationInternalBodyNameMax = 120;
 
@@ -199,9 +229,9 @@ export const reserveOrganizationLogoUploadInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ReserveOrganizationLogoUploadInternalHeader = zod.object({
+export const ReserveOrganizationLogoUploadInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(reserveOrganizationLogoUploadInternalHeaderIdempotencyKeyMax).optional().describe('Key scoped to the verified actor and image owner.')
-})
+}))
 
 export const reserveOrganizationLogoUploadInternalBodySizeBytesMax = 5242880;
 
@@ -259,9 +289,9 @@ export const GetOrganizationLogoUploadStateInternalResponse = zod.object({
 export const setOrganizationLogoInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const SetOrganizationLogoInternalHeader = zod.object({
+export const SetOrganizationLogoInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(setOrganizationLogoInternalHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const setOrganizationLogoInternalBodyUploadIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 
@@ -283,9 +313,9 @@ export const SetOrganizationLogoInternalResponse = zod.void()
 export const deleteOrganizationLogoInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteOrganizationLogoInternalHeader = zod.object({
+export const DeleteOrganizationLogoInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(deleteOrganizationLogoInternalHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const DeleteOrganizationLogoInternalResponse = zod.void()
 
@@ -452,9 +482,9 @@ export const ChangeMemberRoleInternalParams = zod.object({
   "memberId": zod.uuid().describe('Id of the membership.')
 })
 
-export const ChangeMemberRoleInternalHeader = zod.object({
+export const ChangeMemberRoleInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const ChangeMemberRoleInternalBody = zod.object({
   "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given; never `owner`.')
@@ -520,9 +550,9 @@ export const inviteMembersInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const InviteMembersInternalHeader = zod.object({
+export const InviteMembersInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(inviteMembersInternalHeaderIdempotencyKeyMax).optional().describe('Client-chosen key for replaying an equivalent request.')
-})
+}))
 
 export const inviteMembersInternalBodyEmailsItemMax = 254;
 
@@ -666,9 +696,9 @@ export const inviteMembersKeyedInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const InviteMembersKeyedInternalHeader = zod.object({
+export const InviteMembersKeyedInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(inviteMembersKeyedInternalHeaderIdempotencyKeyMax).describe('Client-chosen key for replaying an equivalent request.')
-})
+}))
 
 export const inviteMembersKeyedInternalBodyEmailsItemMax = 254;
 

@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Creates a task in a list the caller sees ("Créer la tâche", "Tâche CAD-495 créée", "Sprint
  * 14 · À faire · 2 sous-tâches."), with the next key of the space of the list, and, in the
  * same transaction, the subtasks of `subtasks`, which take the keys that follow, the list and
@@ -40,10 +70,10 @@ export const createTaskHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskHeader = zod.object({
+export const CreateTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createTaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(createTaskHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const createTaskBodyDescriptionMentionsItemStartMin = 0;
 
@@ -258,9 +288,9 @@ export const ListTasksQueryParams = zod.object({
 export const listTasksHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListTasksHeader = zod.object({
+export const ListTasksHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listTasksHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listTasksResponseItemsItemKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -375,9 +405,9 @@ export const CountTaskGroupsQueryParams = zod.object({
 export const countTaskGroupsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const CountTaskGroupsHeader = zod.object({
+export const CountTaskGroupsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(countTaskGroupsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const countTaskGroupsResponseItemsItemCountMin = 0;
 
@@ -422,10 +452,10 @@ export const executeBulkTaskActionHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ExecuteBulkTaskActionHeader = zod.object({
+export const ExecuteBulkTaskActionHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(executeBulkTaskActionHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(executeBulkTaskActionHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const executeBulkTaskActionBodySelectionItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -506,9 +536,9 @@ export const GetTaskParams = zod.object({
 export const getTaskHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetTaskHeader = zod.object({
+export const GetTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getTaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getTaskResponseDescriptionMentionsItemStartMin = 0;
 
@@ -665,10 +695,10 @@ export const UpdateTaskParams = zod.object({
 export const updateTaskHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateTaskHeader = zod.object({
+export const UpdateTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.'),
   "If-Organization-Match": zod.uuid().regex(updateTaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const updateTaskBodyCustomFieldValuesTwoMax = 500;
 
@@ -816,11 +846,11 @@ export const duplicateTaskHeaderIdempotencyKeyMax = 255;
 
 
 
-export const DuplicateTaskHeader = zod.object({
+export const DuplicateTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(duplicateTaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(duplicateTaskHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const DuplicateTaskBody = zod.strictObject({}).describe('Empty object for duplicating a task.')
 
@@ -936,9 +966,9 @@ export const GetTaskDetailParams = zod.object({
 export const getTaskDetailHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetTaskDetailHeader = zod.object({
+export const GetTaskDetailHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getTaskDetailHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getTaskDetailResponseCommentsItemsItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -1281,9 +1311,9 @@ export const GetTaskApprovalParams = zod.object({
 export const getTaskApprovalHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetTaskApprovalHeader = zod.object({
+export const GetTaskApprovalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getTaskApprovalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getTaskApprovalResponseTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -1329,10 +1359,10 @@ export const requestTaskApprovalHeaderIfOrganizationMatchRegExp = new RegExp('^[
 export const requestTaskApprovalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const RequestTaskApprovalHeader = zod.object({
+export const RequestTaskApprovalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(requestTaskApprovalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(requestTaskApprovalHeaderIfMatchRegExp).describe('The strong task version ETag last returned on the task or approval state.')
-})
+}))
 
 export const requestTaskApprovalBodyReviewerUserIdsMax = 20;
 
@@ -1387,10 +1417,10 @@ export const voteOnTaskApprovalHeaderIfOrganizationMatchRegExp = new RegExp('^[0
 export const voteOnTaskApprovalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const VoteOnTaskApprovalHeader = zod.object({
+export const VoteOnTaskApprovalHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(voteOnTaskApprovalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(voteOnTaskApprovalHeaderIfMatchRegExp).describe('The strong task version ETag last returned on the task or approval state.')
-})
+}))
 
 export const voteOnTaskApprovalBodyTwoReasonMax = 5000;
 
@@ -1448,10 +1478,10 @@ export const withdrawTaskApprovalVoteHeaderIfOrganizationMatchRegExp = new RegEx
 export const withdrawTaskApprovalVoteHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const WithdrawTaskApprovalVoteHeader = zod.object({
+export const WithdrawTaskApprovalVoteHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(withdrawTaskApprovalVoteHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(withdrawTaskApprovalVoteHeaderIfMatchRegExp).describe('The strong task version ETag last returned on the task or approval state.')
-})
+}))
 
 export const WithdrawTaskApprovalVoteResponse = zod.void()
 
@@ -1482,9 +1512,9 @@ export const ListTaskCommentsQueryParams = zod.object({
 export const listTaskCommentsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListTaskCommentsHeader = zod.object({
+export const ListTaskCommentsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listTaskCommentsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listTaskCommentsResponseItemsItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -1548,10 +1578,10 @@ export const createTaskCommentHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskCommentHeader = zod.object({
+export const CreateTaskCommentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createTaskCommentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(createTaskCommentHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const createTaskCommentBodyBodyMax = 5000;
 
@@ -1620,9 +1650,9 @@ export const GetTaskCommentParams = zod.object({
 export const getTaskCommentHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetTaskCommentHeader = zod.object({
+export const GetTaskCommentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getTaskCommentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getTaskCommentResponseTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -1680,10 +1710,10 @@ export const UpdateTaskCommentParams = zod.object({
 export const updateTaskCommentHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateTaskCommentHeader = zod.object({
+export const UpdateTaskCommentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(updateTaskCommentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().describe('The comment version as returned in its ETag.')
-})
+}))
 
 export const updateTaskCommentBodyBodyMax = 5000;
 
@@ -1755,10 +1785,10 @@ export const DeleteTaskCommentParams = zod.object({
 export const deleteTaskCommentHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const DeleteTaskCommentHeader = zod.object({
+export const DeleteTaskCommentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(deleteTaskCommentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('The comment version as returned in its ETag.')
-})
+}))
 
 export const DeleteTaskCommentResponse = zod.void()
 
@@ -1790,9 +1820,9 @@ export const ListTaskParticipantsQueryParams = zod.object({
 export const listTaskParticipantsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListTaskParticipantsHeader = zod.object({
+export const ListTaskParticipantsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listTaskParticipantsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const ListTaskParticipantsResponse = zod.object({
   "items": zod.array(zod.object({
@@ -1832,9 +1862,9 @@ export const ListTaskWatchersQueryParams = zod.object({
 export const listTaskWatchersHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListTaskWatchersHeader = zod.object({
+export const ListTaskWatchersHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listTaskWatchersHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listTaskWatchersResponseTotalMin = 0;
 
@@ -1874,10 +1904,10 @@ export const FollowTaskWatcherParams = zod.object({
 export const followTaskWatcherHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const FollowTaskWatcherHeader = zod.object({
+export const FollowTaskWatcherHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(followTaskWatcherHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const FollowTaskWatcherBody = zod.strictObject({}).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
 
@@ -1909,10 +1939,10 @@ export const UnfollowTaskWatcherParams = zod.object({
 export const unfollowTaskWatcherHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UnfollowTaskWatcherHeader = zod.object({
+export const UnfollowTaskWatcherHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(unfollowTaskWatcherHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const UnfollowTaskWatcherResponse = zod.void()
 
@@ -1947,9 +1977,9 @@ export const ListTaskDependenciesQueryParams = zod.object({
 export const listTaskDependenciesHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListTaskDependenciesHeader = zod.object({
+export const ListTaskDependenciesHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listTaskDependenciesHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listTaskDependenciesResponseItemsItemBlockerKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -2071,11 +2101,11 @@ export const createTaskDependencyHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskDependencyHeader = zod.object({
+export const CreateTaskDependencyHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createTaskDependencyHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.'),
   "Idempotency-Key": zod.string().min(1).max(createTaskDependencyHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const createTaskDependencyBodyOtherTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -2195,9 +2225,9 @@ export const GetTaskDependencyParams = zod.object({
 export const getTaskDependencyHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetTaskDependencyHeader = zod.object({
+export const GetTaskDependencyHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getTaskDependencyHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getTaskDependencyResponseBlockerKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -2310,10 +2340,10 @@ export const DeleteTaskDependencyParams = zod.object({
 export const deleteTaskDependencyHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const DeleteTaskDependencyHeader = zod.object({
+export const DeleteTaskDependencyHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(deleteTaskDependencyHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const DeleteTaskDependencyResponse = zod.void()
 
@@ -2350,9 +2380,9 @@ export const ListDependencyCandidatesQueryParams = zod.object({
 export const listDependencyCandidatesHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListDependencyCandidatesHeader = zod.object({
+export const ListDependencyCandidatesHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listDependencyCandidatesHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listDependencyCandidatesResponseItemsItemKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -2434,9 +2464,9 @@ export const ListSubtasksQueryParams = zod.object({
 export const listSubtasksHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListSubtasksHeader = zod.object({
+export const ListSubtasksHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listSubtasksHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listSubtasksResponseItemsItemKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -2517,10 +2547,10 @@ export const createSubtaskHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateSubtaskHeader = zod.object({
+export const CreateSubtaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createSubtaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(createSubtaskHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const createSubtaskBodyNameMax = 300;
 
@@ -2652,10 +2682,10 @@ export const addChecklistItemHeaderIdempotencyKeyMax = 255;
 
 
 
-export const AddChecklistItemHeader = zod.object({
+export const AddChecklistItemHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(addChecklistItemHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(addChecklistItemHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const addChecklistItemBodyTextMax = 300;
 
@@ -2762,10 +2792,10 @@ export const UpdateChecklistItemParams = zod.object({
 export const updateChecklistItemHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateChecklistItemHeader = zod.object({
+export const UpdateChecklistItemHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(updateChecklistItemHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const UpdateChecklistItemBody = zod.object({
   "done": zod.boolean().describe('`true` ticks the item ("Terminer"), `false` unticks it ("Rouvrir").')
@@ -2872,10 +2902,10 @@ export const AssignTaskParams = zod.object({
 export const assignTaskHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const AssignTaskHeader = zod.object({
+export const AssignTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(assignTaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const AssignTaskBody = zod.object({
 
@@ -2980,10 +3010,10 @@ export const UnassignTaskParams = zod.object({
 export const unassignTaskHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UnassignTaskHeader = zod.object({
+export const UnassignTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(unassignTaskHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const UnassignTaskResponse = zod.void()
 
@@ -3009,10 +3039,10 @@ export const AddTaskLabelParams = zod.object({
 export const addTaskLabelHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const AddTaskLabelHeader = zod.object({
+export const AddTaskLabelHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(addTaskLabelHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const addTaskLabelBodyNameMax = 32;
 
@@ -3120,10 +3150,10 @@ export const RemoveTaskLabelParams = zod.object({
 export const removeTaskLabelHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const RemoveTaskLabelHeader = zod.object({
+export const RemoveTaskLabelHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(removeTaskLabelHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const removeTaskLabelBodyNameMax = 32;
 
@@ -3243,9 +3273,9 @@ export const ListTaskActivityQueryParams = zod.object({
 export const listTaskActivityHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListTaskActivityHeader = zod.object({
+export const ListTaskActivityHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listTaskActivityHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 
 export const listTaskActivityResponseItemsItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
@@ -3319,9 +3349,9 @@ export const ListLabelsQueryParams = zod.object({
 export const listLabelsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListLabelsHeader = zod.object({
+export const ListLabelsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listLabelsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const ListLabelsResponse = zod.object({
   "items": zod.array(zod.object({
@@ -3359,9 +3389,9 @@ export const ListMyTasksQueryParams = zod.object({
 export const listMyTasksHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListMyTasksHeader = zod.object({
+export const ListMyTasksHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listMyTasksHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listMyTasksResponseItemsItemKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -3450,9 +3480,9 @@ export const GetHomeQueryParams = zod.object({
 export const getHomeHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetHomeHeader = zod.object({
+export const GetHomeHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getHomeHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getHomeResponseStatsAssignedMin = 0;
 
@@ -3614,9 +3644,9 @@ export const GetHomeResponse = zod.object({
 export const getOnboardingHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetOnboardingHeader = zod.object({
+export const GetOnboardingHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getOnboardingHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 
 export const getOnboardingResponseWizardNameOneMax = 80;
@@ -3660,10 +3690,10 @@ export const GetOnboardingResponse = zod.object({
 export const updateOnboardingHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateOnboardingHeader = zod.object({
+export const UpdateOnboardingHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Onboarding version returned by the ETag, for example `"3"`.'),
   "If-Organization-Match": zod.uuid().regex(updateOnboardingHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const updateOnboardingBodyNameOneMax = 80;
 
@@ -3723,10 +3753,10 @@ export const UpdateOnboardingResponse = zod.object({
 export const updateOnboardingChecklistHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateOnboardingChecklistHeader = zod.object({
+export const UpdateOnboardingChecklistHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Onboarding version returned by the ETag, for example `"3"`.'),
   "If-Organization-Match": zod.uuid().regex(updateOnboardingChecklistHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const UpdateOnboardingChecklistBody = zod.strictObject({
   "presentation": zod.enum(['expanded', 'collapsed', 'dismissed']).optional().describe('Presentation state of the personal checklist.'),
@@ -3797,11 +3827,11 @@ export const finishOnboardingHeaderIdempotencyKeyMax = 255;
 
 
 
-export const FinishOnboardingHeader = zod.object({
+export const FinishOnboardingHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Onboarding version returned by the ETag, for example `"3"`.'),
   "If-Organization-Match": zod.uuid().regex(finishOnboardingHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(finishOnboardingHeaderIdempotencyKeyMax).optional().describe('Key of this creation, chosen by the client, a UUID for example; the same key with the same\nbody within 24 hours answers what the first request answered.\n')
-})
+}))
 
 export const finishOnboardingBodyNameMax = 80;
 
@@ -3856,9 +3886,9 @@ export const QueryListTasksParams = zod.object({
 export const queryListTasksHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const QueryListTasksHeader = zod.object({
+export const QueryListTasksHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(queryListTasksHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const queryListTasksBodyStatusMax = 10;
 
@@ -3960,9 +3990,9 @@ export const QueryCountTaskGroupsParams = zod.object({
 export const queryCountTaskGroupsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const QueryCountTaskGroupsHeader = zod.object({
+export const QueryCountTaskGroupsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(queryCountTaskGroupsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const queryCountTaskGroupsBodyStatusMax = 10;
 

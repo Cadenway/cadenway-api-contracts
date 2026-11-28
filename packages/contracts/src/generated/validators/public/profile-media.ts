@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Reserves one temporary upload for the account of the session, including without an organization.
  * While the caller remains authorized, the same Idempotency-Key and body replay the original
  * response and Location for 24 hours, with the original upload expiry. Use a fresh key for a
@@ -15,9 +45,9 @@ export const startAvatarUploadHeaderIdempotencyKeyMax = 255;
 
 
 
-export const StartAvatarUploadHeader = zod.object({
+export const StartAvatarUploadHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(startAvatarUploadHeaderIdempotencyKeyMax).optional().describe('Optional key scoped to the verified actor and image owner.')
-})
+}))
 
 export const startAvatarUploadBodySizeBytesMax = 5242880;
 
@@ -57,9 +87,9 @@ export const GetAvatarResponse = zod.unknown()
 export const setAvatarHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const SetAvatarHeader = zod.object({
+export const SetAvatarHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(setAvatarHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const setAvatarBodyUploadIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 
@@ -79,9 +109,9 @@ export const SetAvatarResponse = zod.void()
 export const deleteAvatarHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteAvatarHeader = zod.object({
+export const DeleteAvatarHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(deleteAvatarHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const DeleteAvatarResponse = zod.void()
 
@@ -98,10 +128,10 @@ export const startOrganizationLogoUploadHeaderIdempotencyKeyMax = 255;
 
 
 
-export const StartOrganizationLogoUploadHeader = zod.object({
+export const StartOrganizationLogoUploadHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(startOrganizationLogoUploadHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(startOrganizationLogoUploadHeaderIdempotencyKeyMax).optional().describe('Optional key scoped to the verified actor and image owner.')
-})
+}))
 
 export const startOrganizationLogoUploadBodySizeBytesMax = 5242880;
 
@@ -132,9 +162,9 @@ export const StartOrganizationLogoUploadResponse = zod.object({
 export const getOrganizationLogoHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetOrganizationLogoHeader = zod.object({
+export const GetOrganizationLogoHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getOrganizationLogoHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const GetOrganizationLogoResponse = zod.unknown()
 
@@ -151,10 +181,10 @@ export const setOrganizationLogoHeaderIfOrganizationMatchRegExp = new RegExp('^[
 export const setOrganizationLogoHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const SetOrganizationLogoHeader = zod.object({
+export const SetOrganizationLogoHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(setOrganizationLogoHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(setOrganizationLogoHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const setOrganizationLogoBodyUploadIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 
@@ -175,10 +205,10 @@ export const deleteOrganizationLogoHeaderIfOrganizationMatchRegExp = new RegExp(
 export const deleteOrganizationLogoHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteOrganizationLogoHeader = zod.object({
+export const DeleteOrganizationLogoHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(deleteOrganizationLogoHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(deleteOrganizationLogoHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const DeleteOrganizationLogoResponse = zod.void()
 
@@ -197,8 +227,8 @@ export const GetMemberAvatarParams = zod.object({
 export const getMemberAvatarHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetMemberAvatarHeader = zod.object({
+export const GetMemberAvatarHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getMemberAvatarHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const GetMemberAvatarResponse = zod.unknown()

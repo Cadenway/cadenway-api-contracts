@@ -1,17 +1,17 @@
 # Public routes of authentication: sign-up, email verification, federated sign-in, sign-in by password or by email
 # code and its two-step challenge, sign-out, password reset and recent re-authentication, the
-# current user and its profile, and the security of the account (password, address, two-step
-# verification, open sessions, deletion). Served by cadenway-api-gateway, which calls
-# openapi/internal/identity-service.yaml for each of them.
+# current user, its profile and its status message, and the security of the account (password,
+# address, two-step verification, open sessions, deletion). Served by cadenway-api-gateway, which
+# calls openapi/internal/identity-service.yaml for each of them.
 openapi: 3.1.0
 info:
   title: Cadenway authentication
   version: 1.0.0
   description: |
-    How a person creates an account, proves the address, signs in and out, reads who they are, and
-    keeps the account safe: the password, its reset, the two-step verification, the open sessions,
-    the address and the deletion of the account. The API gateway serves these routes and answers
-    them through identity-service.
+    How a person creates an account, proves the address, signs in and out, reads who they are, sets
+    their status message, and keeps the account safe: the password, its reset, the two-step
+    verification, the open sessions, the address and the deletion of the account. The API gateway
+    serves these routes and answers them through identity-service.
 
     **Sessions.** A session travels only in the cookie `__Host-cw_session`, set by the gateway on the
     responses that sign in (`Set-Cookie`) and cleared by the sign-out and by the scheduling of the
@@ -20,8 +20,9 @@ info:
     application never reads it (`HttpOnly`). A route without a session (`security: []`) ignores the
     cookie and any bearer token: a stale one never makes it fail. The responses that sign in,
     carry a two-step challenge (the `202` of the sign-ins, the inspection of a challenge, the
-    WebAuthn options) or answer one, `GET /v1/me` and the routes of the tags `account`,
-    `two-step-verification` and `sessions` carry `Cache-Control: no-store`. The person lists their
+    WebAuthn options) or answer one, `GET /v1/me`, the routes of `/v1/me/status-message` and the
+    routes of the tags `account`, `two-step-verification` and `sessions` carry
+    `Cache-Control: no-store`. The person lists their
     open sessions and closes them (`GET /v1/sessions`, `DELETE /v1/sessions/{sessionId}`,
     `POST /v1/sessions/revoke-others`). A session ends after the inactivity the authentication
     policy of its current organization sets (1 hour, 12 hours, 7 days or 30 days;
@@ -154,9 +155,10 @@ info:
 
     **Later versions** add OAuth and SAML method discovery and new two-step methods (new values of the
     method lists, which a client ignores when it does not know them); the list of the trusted
-    devices; the reset of the two-step verification of a member by an administrator; and the
-    photo. The organizations, the current organization of the session, its authentication policy
-    and the personal API tokens are in `openapi/public/organizations.yaml`,
+    devices; the reset of the two-step verification of a member by an administrator; the photo;
+    and reading the status messages of colleagues (today only the person reads their own). The
+    organizations, the current organization of the session, its authentication policy and the
+    personal API tokens are in `openapi/public/organizations.yaml`,
     `openapi/public/members.yaml` and `openapi/public/api-tokens.yaml`.
   contact:
     name: Cadenway
@@ -168,7 +170,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité").
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -180,7 +182,7 @@ tags:
   - name: auth
     description: |
       Sign-up, email verification, sign-in and its two-step challenge, sign-out, password reset,
-      recent re-authentication, and the current user and its profile.
+      recent re-authentication, and the current user, its profile and its status message.
   - name: account
     description: The security of the account of the signed-in person, its password, its address and its deletion.
   - name: two-step-verification
@@ -1320,6 +1322,175 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/me/status-message:
+    get:
+      operationId: getStatusMessage
+      summary: Read the status message of the current user
+      description: |
+        Returns the personal status message of the account ("Message de statut"), which the user
+        menu shows in its header with a clear button and Compte › Profil in its "Message de
+        statut" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
+        has passed: the expiry is computed when the message is read, not run by a job, so from
+        `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
+        instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
+        version of the status message of the account (`0` before its first change), also sent as
+        `ETag: "<version>"`. An expired message reads as `null` with the same `version` and `ETag`
+        on purpose: the expiry is computed from the stored `clearsAt`, never written, so a
+        conditional write made from the representation read before the expiry cannot lose any
+        change, and the version moves only on writes, which keeps the order of
+        `user.status-message-changed.v1` simple. The message belongs to the account, not to an
+        organization; today only the person reads it. Session only: a personal API token
+        gets `403 auth.api-token-not-accepted`.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The current status message, or `null`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/status-message.yaml#/components/schemas/CurrentStatusMessage'
+              examples:
+                inAMeeting:
+                  $ref: '#/components/examples/StatusMessageInAMeeting'
+                none:
+                  $ref: '#/components/examples/NoStatusMessage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ApiTokenNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    put:
+      operationId: setStatusMessage
+      summary: Set the status message of the current user
+      description: |
+        Replaces the whole status message of the account with the one of the dialog "Message de
+        statut" ("Enregistrer"): its pictogram, its text and when it is cleared ("Effacer
+        après", `clearAfter`). identity-service removes the surrounding white space of the text,
+        computes `clearsAt` from `clearAfter` with its own clock and the time zone of the account,
+        so that a wrong clock in the browser changes nothing, and returns the stored message.
+
+        - `If-Match: "<version>"` is optional. With it, identity-service applies the save only
+          while the version of the status message is still that one; otherwise it answers
+          `412 request.version-mismatch` with the current version in `details.version`, changes
+          nothing and emits nothing. The precondition is checked first, so a save equal to the
+          current message with a stale `If-Match` also answers `412`. Without `If-Match`, the last
+          write wins. The response carries the `version` of the status message, also as `ETag`,
+          which the save moves when it changes something. An expiry does not move it (see
+          `GET /v1/me/status-message`): an `If-Match` read before the expiry still matches, and
+          the save replaces the expired message.
+        - The web application sends in `If-Match` the version it holds: the `ETag` of its latest
+          read or save. When the outcome of a save is unknown (timeout, lost response), it does
+          not resend the save blindly: it reads the message again. A `412` answered to a save sent
+          again after a lost response means that the first one may have been applied: it reads
+          the message and compares it with the one it saved before it tells the person anything.
+        - A save whose `icon`, trimmed `text`, `clearAfter` and computed `clearsAt` equal the
+          current message answers `200` and emits nothing: saving "Aujourd’hui" again the same
+          day or "Jamais" again changes nothing, while saving "1 h" again restarts the hour. A save
+          that changes the current message, or that replaces an expired one, emits
+          `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
+        - A save with an empty text clears the message: the web application sends
+          `DELETE /v1/me/status-message` for it, since an empty or blank `text` answers
+          `400 request.invalid`, and so does a `text` over 80 UTF-16 code units
+          (`StatusMessageText`).
+
+        Session only: a personal API token gets `403 auth.api-token-not-accepted`.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StatusMessageIfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/status-message.yaml#/components/schemas/StatusMessageInput'
+            examples:
+              inAMeeting:
+                summary: '"En réunion" for 1 hour'
+                value:
+                  icon: users
+                  text: En réunion
+                  clearAfter: 1-hour
+              focusUntilCleared:
+                summary: '"Concentration" until the person clears it ("Jamais")'
+                value:
+                  icon: headphones
+                  text: Concentration
+                  clearAfter: never
+      responses:
+        '200':
+          description: The status message after the change.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/status-message.yaml#/components/schemas/CurrentStatusMessage'
+              examples:
+                inAMeeting:
+                  $ref: '#/components/examples/StatusMessageInAMeeting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ProfileForbidden'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: clearStatusMessage
+      summary: Clear the status message of the current user
+      description: |
+        Removes the status message of the account: the clear button of the header of the user
+        menu, and "Effacer" of Compte › Profil. Answers `204` also when there is none, or when it
+        has expired. Removing a current message moves the `version` of the status message and
+        emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
+        nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer
+        the current one answers `412 request.version-mismatch`, removes nothing and emits nothing;
+        without it, the clear always applies. An expiry does not move the version (see
+        `GET /v1/me/status-message`), so clearing an expired message with the `If-Match` read
+        before the expiry answers `204` and emits nothing. The `204` carries the version after the
+        clear as `ETag`. A value of `If-Match` that is not a quoted version answers
+        `400 request.invalid`. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StatusMessageIfMatch'
+      responses:
+        '204':
+          description: The account has no status message.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ProfileForbidden'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/me/password:
     put:
       operationId: changePassword
@@ -2236,6 +2407,19 @@ components:
         Opaque session token, set by the gateway on sign-in with `Path=/; Secure; HttpOnly;
         SameSite=Lax` and checked with identity-service on every request. The web application sends
         it with `withCredentials` and never reads it.
+  parameters:
+    StatusMessageIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        `"<version>"` of the status message the change was made from, as the `ETag` or the
+        `version` of the latest read or save gave it. A value that is not a quoted version answers
+        `400 request.invalid`.
+      schema:
+        type: string
+        pattern: '^"(?:0|[1-9][0-9]*)"$'
+        examples: ['"4"']
   headers:
     FederatedNoStore:
       description: The response is private and cannot be stored.
@@ -2303,6 +2487,14 @@ components:
       description: Version of the account, `"<version>"`.
       schema:
         type: string
+    StatusMessageETag:
+      required: true
+      description: |
+        Version of the status message of the account, `"<version>"`: the `version` of the body,
+        or the version after the clear.
+      schema:
+        type: string
+        examples: ['"4"']
   responses:
     FederatedSignInContinuation:
       description: Provider response verified. Navigate to the configured web application to finish sign-in.
@@ -3276,6 +3468,20 @@ components:
         timeZone: Europe/Paris
         passwordChangedAt: '2026-08-12T09:30:00Z'
         version: 3
+    StatusMessageInAMeeting:
+      summary: Camille Martin is in a meeting for 1 hour
+      value:
+        statusMessage:
+          icon: users
+          text: En réunion
+          clearAfter: 1-hour
+          clearsAt: '2026-11-24T10:00:00Z'
+        version: 4
+    NoStatusMessage:
+      summary: No status message, or it expired
+      value:
+        statusMessage: null
+        version: 5
     CrossSiteRefused:
       summary: Request from another site
       value:

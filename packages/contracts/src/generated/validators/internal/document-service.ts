@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Returns metadata in descending `(updatedAt, id)` order. The opaque cursor is scoped to
  * the caller, selected organization and normalized query. Visibility is checked again on
  * every page and only readable documents count towards its limit. The title and body
@@ -58,9 +88,9 @@ export const createDocumentInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateDocumentInternalHeader = zod.object({
+export const CreateDocumentInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createDocumentInternalHeaderIdempotencyKeyMax).optional().describe('Client-chosen key for one document creation.')
-})
+}))
 
 export const createDocumentInternalBodyTitleMax = 200;
 
@@ -152,9 +182,9 @@ export const UpdateDocumentInternalParams = zod.object({
 export const updateDocumentInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const UpdateDocumentInternalHeader = zod.object({
+export const UpdateDocumentInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(updateDocumentInternalHeaderIfMatchRegExp).describe('The current strong document ETag. Weak tags, wildcards and tag lists are invalid.')
-})
+}))
 
 export const updateDocumentInternalBodyTitleMax = 200;
 
@@ -209,9 +239,9 @@ export const DeleteDocumentInternalParams = zod.object({
 export const deleteDocumentInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteDocumentInternalHeader = zod.object({
+export const DeleteDocumentInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(deleteDocumentInternalHeaderIfMatchRegExp).describe('The current strong document ETag. Weak tags, wildcards and tag lists are invalid.')
-})
+}))
 
 export const DeleteDocumentInternalResponse = zod.void()
 

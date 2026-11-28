@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Returns metadata in descending `(updatedAt, id)` order. The opaque cursor is scoped to
  * the caller, selected organization and normalized query. Visibility is checked again on
  * every page and only readable documents count towards its limit. The title and body
@@ -27,9 +57,9 @@ export const ListDocumentsQueryParams = zod.object({
 export const listDocumentsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListDocumentsHeader = zod.object({
+export const ListDocumentsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listDocumentsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const listDocumentsResponseItemsItemIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const listDocumentsResponseItemsItemTitleMax = 200;
@@ -66,10 +96,10 @@ export const createDocumentHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateDocumentHeader = zod.object({
+export const CreateDocumentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(createDocumentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(createDocumentHeaderIdempotencyKeyMax).optional().describe('Client-chosen key for one document creation.')
-})
+}))
 
 export const createDocumentBodyTitleMax = 200;
 
@@ -123,9 +153,9 @@ export const GetDocumentParams = zod.object({
 export const getDocumentHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetDocumentHeader = zod.object({
+export const GetDocumentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getDocumentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getDocumentResponseOneIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const getDocumentResponseOneTitleMax = 200;
@@ -169,10 +199,10 @@ export const updateDocumentHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-
 export const updateDocumentHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const UpdateDocumentHeader = zod.object({
+export const UpdateDocumentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(updateDocumentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(updateDocumentHeaderIfMatchRegExp).describe('The current strong document ETag. Weak tags, wildcards and tag lists are invalid.')
-})
+}))
 
 export const updateDocumentBodyTitleMax = 200;
 
@@ -228,9 +258,9 @@ export const deleteDocumentHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-
 export const deleteDocumentHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteDocumentHeader = zod.object({
+export const DeleteDocumentHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(deleteDocumentHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().regex(deleteDocumentHeaderIfMatchRegExp).describe('The current strong document ETag. Weak tags, wildcards and tag lists are invalid.')
-})
+}))
 
 export const DeleteDocumentResponse = zod.void()

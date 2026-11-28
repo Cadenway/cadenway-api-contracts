@@ -957,6 +957,141 @@ export interface SamlSignInCallback {
 }
 
 /**
+ * Pictogram of a status message, in the order of the picker of the dialog ("Icône du
+ * message"): `chat` ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
+ * ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
+ * `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
+ * ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
+ * ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") or `moon` ("Repos"), the
+ * entries of `STATUS_ICONS` of the mockup. The web application sends `chat` when the person
+ * picked none.
+ */
+export type StatusMessageIcon = typeof StatusMessageIcon[keyof typeof StatusMessageIcon];
+
+
+export const StatusMessageIcon = {
+  chat: 'chat',
+  users: 'users',
+  airplane: 'airplane',
+  car: 'car',
+  train: 'train',
+  house: 'house',
+  headphones: 'headphones',
+  code: 'code',
+  pencil: 'pencil',
+  lightbulb: 'lightbulb',
+  calendar: 'calendar',
+  coffee: 'coffee',
+  'fork-knife': 'fork-knife',
+  barbell: 'barbell',
+  book: 'book',
+  thermometer: 'thermometer',
+  'sun-horizon': 'sun-horizon',
+  moon: 'moon',
+} as const;
+
+/**
+ * A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add
+ * pictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.
+ */
+export type StatusMessageIconValue = string;
+
+/**
+ * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * (the counter "n / 80" of the dialog counts them, as the input of the web application
+ * does). That is the authoritative limit: identity-service and the generated request
+ * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
+ * JSON Schema does, so for a generic JSON Schema validator, and for the generated response
+ * and event validators, it is only an upper bound: a text of 80 code points or fewer that
+ * takes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,
+ * such as an emoji, takes two) is valid for this schema and still answers
+ * `400 request.invalid`. The pattern refuses a control character (U+0000 to
+ * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
+ * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
+ * U+2069), and requires one visible character: white space and the invisible characters
+ * U+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches
+ * only those, so it runs in linear time on any input. identity-service removes the
+ * surrounding white space before it stores the text, and the responses and events return
+ * the stored text.
+ * @minLength 1
+ * @maxLength 80
+ * @pattern ^(?:[^\S\u0000-\u001F\u007F-\u009F\u2028\u2029]|[\u200B-\u200D\u2060\u3164\u2800])*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069\u200B-\u200D\u2060\u3164\u2800][^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$
+ */
+export type StatusMessageText = string;
+
+/**
+ * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
+ * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
+ * at the end of the current day in the time zone of the account (`timeZone` of the profile:
+ * the start of the next calendar day there), or `never` ("Jamais"). identity-service
+ * computes `clearsAt` from it with its own clock when it handles the save.
+ */
+export type StatusMessageClearAfter = typeof StatusMessageClearAfter[keyof typeof StatusMessageClearAfter];
+
+
+export const StatusMessageClearAfter = {
+  '30-minutes': '30-minutes',
+  '1-hour': '1-hour',
+  '4-hours': '4-hours',
+  today: 'today',
+  never: 'never',
+} as const;
+
+/**
+ * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
+ * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
+ */
+export type StatusMessageClearAfterValue = string;
+
+/**
+ * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
+ * required: a save replaces the current message.
+ */
+export interface StatusMessageInput {
+  icon: StatusMessageIcon;
+  text: StatusMessageText;
+  clearAfter: StatusMessageClearAfter;
+}
+
+/**
+ * The status message of an account, as identity-service stored it.
+ */
+export interface StatusMessage {
+  icon: StatusMessageIconValue;
+  text: StatusMessageText;
+  clearAfter: StatusMessageClearAfterValue;
+  /**
+     * UTC instant, written with `Z`, from which the message no longer exists, computed by
+     * identity-service from `clearAfter` when the message was saved; `null` for `never`. A
+     * response carries it only while it is later than the moment identity-service answered;
+     * an event delivered late may carry an instant already passed, and its consumer then
+     * treats the message as cleared. A client that keeps a copy hides it at this instant
+     * without waiting for an event.
+     * @nullable
+     */
+  clearsAt: string | null;
+}
+
+/**
+ * The status message of the account, read or just saved.
+ */
+export interface CurrentStatusMessage {
+  /** The current message, or `null` when the person has none or it expired. */
+  statusMessage: StatusMessage | null;
+  /**
+     * Version of the status message of the account: the `version` of its latest
+     * `user.status-message-changed.v1`, `0` before the first change. It never goes back,
+     * through clears and expiries included, so a consumer that reads the message and then
+     * receives an event ignores an event whose `version` is not greater. The routes also send
+     * it as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+}
+
+/**
  * Members specific to the code, for example the fields that failed validation.
  */
 export type ProblemDetails = { [key: string]: unknown };
@@ -1380,6 +1515,13 @@ export type SecurityKeyRegistrationRefusedResponse = Problem;
  * `security-key.not-found`: no security key with this id belongs to the account.
  */
 export type SecurityKeyNotFoundResponse = Problem;
+
+/**
+ * `"<version>"` of the status message the change was made from, as the `ETag` or the
+ * `version` of the latest read or save gave it. A value that is not a quoted version answers
+ * `400 request.invalid`.
+ */
+export type StatusMessageIfMatchParameter = string;
 
 export type CompleteOAuthSignInParams = {
   /** Opaque correlation issued by Identity and returned unchanged by the provider. */

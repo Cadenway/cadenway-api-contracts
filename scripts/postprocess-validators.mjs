@@ -229,6 +229,21 @@ for (const root of ROOTS) {
         );
       }
     }
+    // The status message text is limited to 80 UTF-16 code units, the count of the dialog, while
+    // zod's max and JSON Schema maxLength count code points: the request validators check both.
+    if (root.name === 'contracts' && ['public/auth', 'internal/identity-service'].includes(spec)) {
+      const limit =
+        spec === 'public/auth'
+          ? 'setStatusMessageBodyTextMax'
+          : 'setStatusMessageInternalBodyTextMax';
+      const original = `.max(${limit})`;
+      if (generated.split(original).length !== 2)
+        throw new Error(`${source}: missing status message text length ${limit}`);
+      generated = generated.replace(
+        original,
+        `${original}.refine((value) => value.length <= ${limit}, { message: 'At most 80 UTF-16 code units' })`,
+      );
+    }
     // Notification inputs are closed, including each subject and preference branch.
     if (
       root.name === 'contracts' &&
@@ -668,6 +683,63 @@ for (const root of ROOTS) {
       const types = `${root.contracts}/types/${spec}.ts`;
       writeFileSync(types, `${readFileSync(types, 'utf8').replace(/\n+$/, '')}\n`);
     }
+    generated = matchHeaderNamesCaseInsensitively(generated, source);
     writeFileSync(target, generated);
   }
+}
+
+/**
+ * Function matchHeaderNamesCaseInsensitively
+ *
+ * @description
+ * HTTP field names are case-insensitive (RFC 9110) and Node exposes them in lowercase, while Orval
+ * declares each header under its spelled name and strips the other keys: `if-match` would pass and
+ * be dropped, turning a conditional write into an unconditional one. Each header validator is
+ * wrapped so that an incoming key matches its declared name in any case before validation. The
+ * wrapper keeps the `ZodObject` type and its `shape`, and two keys of one header with different
+ * values are kept both, so that the string schema refuses them.
+ *
+ * @param {string} generated - Validators module produced by Orval.
+ * @param {string} source - Spec the module comes from, for error messages.
+ * @returns {string} The module with every header validator wrapped.
+ */
+function matchHeaderNamesCaseInsensitively(generated, source) {
+  const declaration = /^export const (\w+Header) = (zod\.object\(\{\n[\s\S]*?\n\}\))$/gmu;
+  if (!declaration.test(generated)) return generated;
+  const helper = `import * as zod from 'zod';
+
+/**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that \`if-match\` keeps the precondition of \`If-Match\`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}`;
+  if (!generated.includes("import * as zod from 'zod';"))
+    throw new Error(`${source}: missing the zod import of the header validators`);
+  return generated
+    .replace("import * as zod from 'zod';", helper)
+    .replace(declaration, 'export const $1 = caseInsensitiveHeaders($2)');
 }

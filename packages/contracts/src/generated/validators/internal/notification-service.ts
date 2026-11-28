@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Requires the signed `automation-service` issuer, `notification-service` audience,
  * `automation` actor with the rule UUIDv7 in canonical lowercase form, and organization.
  * Automation signs that form so every retry uses the same actor-scoped receipt. It validates
@@ -37,9 +67,9 @@ export const createAutomationNotificationInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateAutomationNotificationInternalHeader = zod.object({
+export const CreateAutomationNotificationInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createAutomationNotificationInternalHeaderIdempotencyKeyMax).describe('Opaque key derived from the triggering event and command identity. Automation reserves\na distinct key per command and reuses it on retries and event redelivery. Notification\nscopes it to the signed organization and rule and binds it to the operation and request\nbody. It retains receipts for at least 24 hours. Automation keeps durable deduplication\nand stops resending a submitted command before the receipt retention guarantee expires.')
-})
+}))
 
 export const createAutomationNotificationInternalBodyTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 export const createAutomationNotificationInternalBodyRuleAuthorUserIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
@@ -273,9 +303,9 @@ export const MarkInboxNotificationReadInternalParams = zod.object({
   "notificationId": zod.uuid().describe('Notification identifier.')
 })
 
-export const MarkInboxNotificationReadInternalHeader = zod.object({
+export const MarkInboxNotificationReadInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const markInboxNotificationReadInternalBodySubjectOneTwoTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -343,9 +373,9 @@ export const ArchiveInboxNotificationInternalParams = zod.object({
   "notificationId": zod.uuid().describe('Notification identifier.')
 })
 
-export const ArchiveInboxNotificationInternalHeader = zod.object({
+export const ArchiveInboxNotificationInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const archiveInboxNotificationInternalBodySubjectOneTwoTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -459,9 +489,9 @@ export const GetNotificationPreferencesInternalResponse = zod.object({
  * Internal token: issuer `api-gateway`, actor `user`, organization not required.
  * @summary Update account notification preferences
  */
-export const UpdateNotificationPreferencesInternalHeader = zod.object({
+export const UpdateNotificationPreferencesInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const UpdateNotificationPreferencesInternalBody = zod.strictObject({
   "channels": zod.strictObject({
@@ -693,9 +723,9 @@ export const SetTaskReminderInternalParams = zod.object({
   "taskId": zod.uuid().describe('Stable task UUID resolved and authorized by the gateway.')
 })
 
-export const SetTaskReminderInternalHeader = zod.object({
+export const SetTaskReminderInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const setTaskReminderInternalBodyNoteMax = 500;
 
@@ -786,9 +816,9 @@ export const UpdateReminderNoteInternalQueryParams = zod.object({
   "authorizedTaskId": zod.uuid().describe('Task UUID from the owner preflight and current Task authorization.')
 })
 
-export const UpdateReminderNoteInternalHeader = zod.object({
+export const UpdateReminderNoteInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const updateReminderNoteInternalBodyNoteMax = 500;
 
@@ -830,9 +860,9 @@ export const DeleteReminderInternalQueryParams = zod.object({
   "authorizedTaskId": zod.uuid().describe('Task UUID from the owner preflight and current Task authorization.')
 })
 
-export const DeleteReminderInternalHeader = zod.object({
+export const DeleteReminderInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const DeleteReminderInternalResponse = zod.void()
 
@@ -855,9 +885,9 @@ export const SnoozeReminderInternalQueryParams = zod.object({
   "authorizedTaskId": zod.uuid().describe('Task UUID from the owner preflight and current Task authorization.')
 })
 
-export const SnoozeReminderInternalHeader = zod.object({
+export const SnoozeReminderInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const SnoozeReminderInternalBody = zod.strictObject({
   "remindAt": zod.iso.datetime({"offset":true}).describe('Absolute instant for the next delivery of this reminder.')
@@ -897,9 +927,9 @@ export const CompleteReminderInternalQueryParams = zod.object({
   "authorizedTaskId": zod.uuid().describe('Task UUID from the owner preflight and current Task authorization.')
 })
 
-export const CompleteReminderInternalHeader = zod.object({
+export const CompleteReminderInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Optional strong validator of the current version.')
-})
+}))
 
 export const completeReminderInternalResponseNoteMax = 500;
 
@@ -937,9 +967,9 @@ export const CompleteReminderInternalResponse = zod.object({
 export const submitContactFormInternalHeaderIdempotencyKeyRegExp = new RegExp('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
 
 
-export const SubmitContactFormInternalHeader = zod.object({
+export const SubmitContactFormInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().regex(submitContactFormInternalHeaderIdempotencyKeyRegExp).describe('Random UUIDv4. Reuse it when retrying the same contact submission.')
-})
+}))
 
 export const submitContactFormInternalBodyEmailMax = 254;
 
