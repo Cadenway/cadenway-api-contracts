@@ -988,7 +988,7 @@ export interface UserStatusMessageChangedV1 {
   /**
    * Version of the status message of the account after this change, separate from the
    * version of the account: each set or clear that changes the current message moves it
-   * to the next one.
+   * to the next one, and the routes of the message answer it as `version`.
    */
   version: number;
   /** Account whose status message changed. */
@@ -1006,16 +1006,27 @@ export interface UserStatusMessageChangedV1 {
      * web application does; a JSON Schema validator counts code points, so a text that fits the
      * first count always fits the second. The pattern refuses a control character (U+0000 to
      * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
-     * separators (U+2028, U+2029) and a text made only of white space;
-     * its leading run matches white space only, so it runs in linear time on any input.
-     * identity-service removes the surrounding white space before it stores the text, and the
-     * responses and events return the stored text.
+     * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
+     * U+2069), and requires one visible character: white space and the invisible characters
+     * U+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches
+     * only those, so it runs in linear time on any input. identity-service removes the
+     * surrounding white space before it stores the text, and the responses and events return
+     * the stored text.
      */
     text: string;
     /**
-     * UTC instant from which the message no longer exists, always later than the moment it
-     * was read; `null` when it stays until the person clears it ("Jamais"). A client that
-     * keeps a copy hides it at this instant without waiting for an event.
+     * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
+     * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+     * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
+     */
+    clearAfter: string;
+    /**
+     * UTC instant, written with `Z`, from which the message no longer exists, computed by
+     * identity-service from `clearAfter` when the message was saved; `null` for `never`. A
+     * response carries it only while it is later than the moment identity-service answered;
+     * an event delivered late may carry an instant already passed, and its consumer then
+     * treats the message as cleared. A client that keeps a copy hides it at this instant
+     * without waiting for an event.
      */
     clearsAt: string | null;
   } | null;
@@ -1034,7 +1045,8 @@ export const userStatusMessageChangedV1Schema = zod.object({
   userId: zod.uuid(),
   statusMessage: zod.union([zod.object({
     icon: zod.string(),
-    text: zod.string().min(1).max(80).regex(new RegExp('^[^\\S\\u0000-\\u001F\\u007F-\\u009F  ]*[^\\s\\u0000-\\u001F\\u007F-\\u009F  ][^\\u0000-\\u001F\\u007F-\\u009F  ]*$')),
+    text: zod.string().min(1).max(80).regex(new RegExp('^(?:[^\\S\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]|[\\u200B-\\u200D\\u2060\\u3164\\u2800])*[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200D\\u2060\\u3164\\u2800][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$')),
+    clearAfter: zod.string(),
     clearsAt: zod.iso.datetime().nullable(),
   }), zod.null()]),
 }) satisfies zod.ZodType<UserStatusMessageChangedV1>;

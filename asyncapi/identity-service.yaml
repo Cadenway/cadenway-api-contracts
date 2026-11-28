@@ -709,7 +709,9 @@ components:
         Nothing is emitted when a message expires: from its `clearsAt` on, the message no longer
         exists for identity-service, and a consumer that keeps a copy hides it at `clearsAt`
         itself. A consumer applies a `version` greater than the one it holds and ignores the
-        others.
+        others. The routes that read and save the message answer the same `version`
+        (`CurrentStatusMessage`), so a consumer that reads the message and then receives this
+        event applies it only when its `version` is greater than the one it read.
 
         Personal data: `text`, the free text the person wrote, which the product shows to the
         organizations of the account. No address or other profile member.
@@ -739,7 +741,7 @@ components:
             description: |
               Version of the status message of the account after this change, separate from the
               version of the account: each set or clear that changes the current message moves it
-              to the next one.
+              to the next one, and the routes of the message answer it as `version`.
           userId:
             type: string
             format: uuid
@@ -762,6 +764,7 @@ components:
             statusMessage:
               icon: users
               text: En réunion
+              clearAfter: 1-hour
               clearsAt: '2026-11-24T10:00:00Z'
         - name: cleared
           summary: Camille Martin cleared the status message

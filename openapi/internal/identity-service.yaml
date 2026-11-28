@@ -1315,7 +1315,8 @@ paths:
       description: |
         Returns the status message of the account of the actor, as `GET /v1/me/status-message`
         says: `statusMessage` is `null` when there is none or when its `clearsAt` has passed, an
-        expiry computed at the read, never by a job. Another id, or an unknown one, answers
+        expiry computed at the read, never by a job; `version` is the version of the status
+        message of the account, `0` before its first change. Another id, or an unknown one, answers
         `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
         `userId`; any organization claim is ignored for this account-scoped operation.
       tags: [users]
@@ -1333,6 +1334,7 @@ paths:
                   summary: No status message, or it expired
                   value:
                     statusMessage: null
+                    version: 5
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1347,11 +1349,12 @@ paths:
       description: |
         Replaces the whole status message of the account of the actor, as
         `PUT /v1/me/status-message` says: the surrounding white space of `text` is removed before
-        it is stored; a `clearsAt` that is not later than the moment the request is handled
-        answers `422 status-message.clears-at-passed`; no version, `ETag` or `If-Match`, the last
-        write wins. A message equal to the current one (same `icon`, `text` and `clearsAt`)
-        answers `200` and appends nothing; any other appends `user.status-message-changed.v1` in
-        the same transaction as the change (transactional outbox). Another id, or an unknown
+        it is stored; `clearsAt` is computed from `clearAfter` with the clock of identity-service
+        and the time zone of the account; no `ETag` or `If-Match`, the last write wins. A save
+        equal to the current message (same `icon`, trimmed `text`, `clearAfter` and computed
+        `clearsAt`) answers `200` with the same `version` and appends nothing; any other moves
+        `version` to the next one and appends `user.status-message-changed.v1` with it in the same
+        transaction as the change (transactional outbox). Another id, or an unknown
         one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user`
         whose id is `userId`; any organization claim is ignored for this account-scoped
         operation.
@@ -1366,7 +1369,7 @@ paths:
             example:
               icon: users
               text: En réunion
-              clearsAt: '2026-11-24T10:00:00Z'
+              clearAfter: 1-hour
       responses:
         '200':
           description: The status message after the change.
@@ -1385,17 +1388,15 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/UserNotFound'
-        '422':
-          $ref: '#/components/responses/StatusMessageClearsAtPassed'
     delete:
       operationId: clearStatusMessageInternal
       summary: Clear the status message of a user
       description: |
         Removes the status message of the account of the actor, as
         `DELETE /v1/me/status-message` says: `204` also when there is none or it has expired.
-        Removing a current message appends `user.status-message-changed.v1` with
-        `statusMessage: null` in the same transaction (transactional outbox); removing nothing
-        appends nothing. Another id, or an unknown one, answers `404 user.not-found`. Internal
+        Removing a current message moves the version of the status message and appends
+        `user.status-message-changed.v1` with `statusMessage: null` in the same transaction
+        (transactional outbox); removing nothing appends nothing. Another id, or an unknown one, answers `404 user.not-found`. Internal
         token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is
         ignored for this account-scoped operation.
       tags: [users]
@@ -3232,7 +3233,9 @@ components:
         statusMessage:
           icon: users
           text: En réunion
+          clearAfter: 1-hour
           clearsAt: '2026-11-24T10:00:00Z'
+        version: 4
     CamilleMartin:
       summary: Camille Martin, with the profile of the mockup
       value:
@@ -3955,19 +3958,6 @@ components:
             title: Not Found
             status: 404
             code: session.not-found
-    StatusMessageClearsAtPassed:
-      description: |
-        `status-message.clears-at-passed`: `clearsAt` is not later than the moment identity-service
-        handled the request. The gateway answers the French title of `openapi/public/auth.yaml`.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '../../components/http.yaml#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: The clearing time of the status message has already passed.
-            status: 422
-            code: status-message.clears-at-passed
     UserNotFound:
       description: '`user.not-found`: no account with this id is readable by the actor.'
       content:

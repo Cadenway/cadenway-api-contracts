@@ -18,8 +18,9 @@ import {
 } from '../../packages/contracts/src/generated/validators/public/auth';
 
 // Pins what identity-service, the gateway and the web application rely on for the status message:
-// one line of at most 80 characters that is not blank, a closed request body, and a pictogram set
-// that may grow in responses and events.
+// one line of at most 80 characters with a visible character, a closed request body that names a
+// "Effacer après" choice instead of an instant, and pictogram and choice sets that may grow in
+// responses and events.
 
 /**
  * Constant USER_ID
@@ -32,16 +33,29 @@ import {
 const USER_ID: string = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30';
 
 /**
+ * Constant IN_A_MEETING_INPUT
+ *
+ * @description
+ * The "En réunion" suggestion of the mockup, as the dialog saves it with "1 h".
+ *
+ * @type {{ icon: string; text: string; clearAfter: string }}
+ */
+const IN_A_MEETING_INPUT: { icon: string; text: string; clearAfter: string } = {
+  icon: 'users',
+  text: 'En réunion',
+  clearAfter: '1-hour',
+};
+
+/**
  * Constant IN_A_MEETING
  *
  * @description
- * The "En réunion" suggestion of the mockup, cleared one hour later.
+ * The same message as identity-service stores it, cleared one hour after the save.
  *
- * @type {{ icon: string; text: string; clearsAt: string | null }}
+ * @type {{ icon: string; text: string; clearAfter: string; clearsAt: string | null }}
  */
-const IN_A_MEETING: { icon: string; text: string; clearsAt: string | null } = {
-  icon: 'users',
-  text: 'En réunion',
+const IN_A_MEETING: { icon: string; text: string; clearAfter: string; clearsAt: string | null } = {
+  ...IN_A_MEETING_INPUT,
   clearsAt: '2026-11-24T10:00:00Z',
 };
 
@@ -76,21 +90,32 @@ const RESPONSES: readonly (typeof GetStatusMessageResponse)[] = [
 describe('status message routes', () => {
   it('accepts the suggestions of the mockup with each "Effacer après" choice', () => {
     for (const body of BODIES) {
-      expect(body.safeParse(IN_A_MEETING).success).toBe(true);
+      for (const clearAfter of ['30-minutes', '1-hour', '4-hours', 'today', 'never']) {
+        expect(body.safeParse({ ...IN_A_MEETING_INPUT, clearAfter }).success, clearAfter).toBe(
+          true,
+        );
+      }
       expect(
-        body.safeParse({ icon: 'headphones', text: 'Concentration', clearsAt: null }).success,
+        body.safeParse({ icon: 'headphones', text: 'Concentration', clearAfter: 'never' }).success,
       ).toBe(true);
-      expect(body.safeParse({ ...IN_A_MEETING, text: '  En réunion  ' }).success).toBe(true);
-      expect(body.safeParse({ ...IN_A_MEETING, text: 'x'.repeat(80) }).success).toBe(true);
+      expect(body.safeParse({ ...IN_A_MEETING_INPUT, text: '  En réunion  ' }).success).toBe(true);
+      expect(body.safeParse({ ...IN_A_MEETING_INPUT, text: 'x'.repeat(80) }).success).toBe(true);
+      expect(
+        body.safeParse({ ...IN_A_MEETING_INPUT, text: '​Développement \u{1F469}‍\u{1F4BB}' })
+          .success,
+      ).toBe(true);
     }
   });
 
-  it('refuses a blank text, a text over 80 characters and a text of several lines', () => {
+  it('refuses a blank or invisible text, a text over 80 characters and a text of several lines', () => {
     for (const body of BODIES) {
       for (const text of [
         '',
         '   ',
-        ' 　',
+        ' 　',
+        '​‍⁠',
+        'ㅤ',
+        ' ⠀ ',
         'x'.repeat(81),
         'En\nréunion',
         'En\tréunion',
@@ -98,26 +123,70 @@ describe('status message routes', () => {
         'En réunion',
         'En réunion ',
       ]) {
-        expect(body.safeParse({ ...IN_A_MEETING, text }).success, JSON.stringify(text)).toBe(false);
+        expect(body.safeParse({ ...IN_A_MEETING_INPUT, text }).success, JSON.stringify(text)).toBe(
+          false,
+        );
       }
     }
   });
 
-  it('closes the body and its pictograms, and requires every member', () => {
+  it('refuses the bidirectional controls anywhere in the text', () => {
     for (const body of BODIES) {
-      expect(body.safeParse({ ...IN_A_MEETING, icon: 'rocket' }).success).toBe(false);
-      expect(body.safeParse({ ...IN_A_MEETING, version: 2 }).success).toBe(false);
-      expect(body.safeParse({ icon: 'users', text: 'En réunion' }).success).toBe(false);
+      for (const control of ['‪', '‫', '‬', '‭', '‮', '⁦', '⁩']) {
+        for (const text of [
+          `${control}En réunion`,
+          `En ${control}réunion`,
+          `En réunion${control}`,
+        ]) {
+          expect(
+            body.safeParse({ ...IN_A_MEETING_INPUT, text }).success,
+            JSON.stringify(text),
+          ).toBe(false);
+        }
+      }
     }
   });
 
-  it('answers no message as null and reads a pictogram added by a later version', () => {
-    for (const response of RESPONSES) {
-      expect(response.parse({ statusMessage: null })).toEqual({ statusMessage: null });
-      expect(response.safeParse({ statusMessage: IN_A_MEETING }).success).toBe(true);
+  it('closes the body, its pictograms and its choices, and requires every member', () => {
+    for (const body of BODIES) {
+      expect(body.safeParse({ ...IN_A_MEETING_INPUT, icon: 'rocket' }).success).toBe(false);
+      expect(body.safeParse({ ...IN_A_MEETING_INPUT, clearAfter: '2-hours' }).success).toBe(false);
+      expect(body.safeParse({ ...IN_A_MEETING_INPUT, version: 2 }).success).toBe(false);
       expect(
-        response.safeParse({ statusMessage: { ...IN_A_MEETING, icon: 'rocket' } }).success,
+        body.safeParse({ ...IN_A_MEETING_INPUT, clearsAt: IN_A_MEETING.clearsAt }).success,
+      ).toBe(false);
+      expect(body.safeParse({ icon: 'users', text: 'En réunion' }).success).toBe(false);
+      expect(
+        body.safeParse({ icon: 'users', text: 'En réunion', clearsAt: IN_A_MEETING.clearsAt })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it('answers the version, no message as null, and reads values added by a later version', () => {
+    for (const response of RESPONSES) {
+      expect(response.parse({ statusMessage: null, version: 0 })).toEqual({
+        statusMessage: null,
+        version: 0,
+      });
+      expect(response.safeParse({ statusMessage: IN_A_MEETING, version: 4 }).success).toBe(true);
+      expect(
+        response.safeParse({
+          statusMessage: { ...IN_A_MEETING, clearAfter: 'never', clearsAt: null },
+          version: 4,
+        }).success,
       ).toBe(true);
+      expect(
+        response.safeParse({
+          statusMessage: { ...IN_A_MEETING, icon: 'rocket', clearAfter: 'tomorrow' },
+          version: 4,
+        }).success,
+      ).toBe(true);
+      expect(response.safeParse({ statusMessage: IN_A_MEETING_INPUT, version: 4 }).success).toBe(
+        false,
+      );
+      expect(response.safeParse({ statusMessage: null }).success).toBe(false);
+      expect(response.safeParse({ statusMessage: null, version: -1 }).success).toBe(false);
       expect(response.safeParse({}).success).toBe(false);
     }
   });
@@ -144,6 +213,10 @@ describe('user.status-message-changed.v1', () => {
       userStatusMessageChangedV1Schema.safeParse({ ...set, organizationId: USER_ID }).success,
     ).toBe(false);
     expect(
+      userStatusMessageChangedV1Schema.safeParse({ ...set, statusMessage: IN_A_MEETING_INPUT })
+        .success,
+    ).toBe(false);
+    expect(
       userStatusMessageChangedV1Schema.safeParse({
         ...set,
         statusMessage: { ...IN_A_MEETING, text: 'En\nréunion' },
@@ -151,7 +224,7 @@ describe('user.status-message-changed.v1', () => {
     ).toBe(false);
   });
 
-  it('keeps an event readable when a later version adds a member or a pictogram', () => {
+  it('keeps an event readable when a later version adds a member, a pictogram or a choice', () => {
     const later: Record<string, unknown> = {
       id: '019a7a10-3b4c-7d5e-8f6a-1b2c3d4e5f60',
       occurredAt: '2026-11-24T09:00:00Z',
@@ -159,7 +232,7 @@ describe('user.status-message-changed.v1', () => {
       actor: { type: 'user', id: USER_ID },
       version: 4,
       userId: USER_ID,
-      statusMessage: { ...IN_A_MEETING, icon: 'rocket', emoji: true },
+      statusMessage: { ...IN_A_MEETING, icon: 'rocket', clearAfter: 'tomorrow', emoji: true },
       reason: 'later',
     };
     expect(userStatusMessageChangedV1Schema.safeParse(later).success).toBe(true);

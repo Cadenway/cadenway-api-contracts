@@ -1324,9 +1324,10 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * statut" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
  * has passed: the expiry is computed when the message is read, not run by a job, so from
  * `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
- * instant. A client that keeps a copy hides it at `clearsAt` itself. The message belongs to
- * the account, not to an organization; today only the person reads it. Session only: a
- * personal API token gets `403 auth.api-token-not-accepted`.
+ * instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
+ * version of the status message of the account (`0` before its first change). The message
+ * belongs to the account, not to an organization; today only the person reads it. Session
+ * only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Read the status message of the current user
  */
  getStatusMessage<TData = CurrentStatusMessage>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -1362,17 +1363,18 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
 /**
  * Replaces the whole status message of the account with the one of the dialog "Message de
  * statut" ("Enregistrer"): its pictogram, its text and when it is cleared ("Effacer
- * après"). identity-service removes the surrounding white space of the text and returns the
- * stored message. A `clearsAt` that is not later than the moment identity-service handles
- * the request answers `422 status-message.clears-at-passed`; the web application then lets
- * the person choose another duration.
+ * après", `clearAfter`). identity-service removes the surrounding white space of the text,
+ * computes `clearsAt` from `clearAfter` with its own clock and the time zone of the account,
+ * so that a wrong clock in the browser changes nothing, and returns the stored message.
  *
- * - No version, no `ETag` and no `If-Match`: this deliberately departs from the version of
- *   each aggregate, because the message is small, always replaced as a whole and never
- *   merged, so the last write wins.
- * - A message whose `icon`, `text` and `clearsAt` equal the current one answers `200` and
- *   emits nothing; a message that changes the current one, or that replaces an expired
- *   one, emits `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
+ * - No `ETag` and no `If-Match`: the message is small, always replaced as a whole and never
+ *   merged, so the last write wins. The response carries the `version` of the status
+ *   message, which the save moves when it changes something.
+ * - A save whose `icon`, trimmed `text`, `clearAfter` and computed `clearsAt` equal the
+ *   current message answers `200` and emits nothing: saving "Aujourd’hui" again the same
+ *   day or "Jamais" again changes nothing, while saving "1 h" again restarts the hour. A save
+ *   that changes the current message, or that replaces an expired one, emits
+ *   `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
  * - A save with an empty text clears the message: the web application sends
  *   `DELETE /v1/me/status-message` for it, since an empty or blank `text` answers
  *   `400 request.invalid`.
@@ -1416,8 +1418,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
 /**
  * Removes the status message of the account: the clear button of the header of the user
  * menu, and "Effacer" of Compte › Profil. Answers `204` also when there is none, or when it
- * has expired. Removing a current message emits `user.status-message-changed.v1` with
- * `statusMessage: null`; removing nothing emits nothing. Session only: a personal API token
+ * has expired. Removing a current message moves the `version` of the status message and
+ * emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
+ * nothing. Session only: a personal API token
  * gets `403 auth.api-token-not-accepted`.
  * @summary Clear the status message of the current user
  */

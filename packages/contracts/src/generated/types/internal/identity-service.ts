@@ -1523,15 +1523,42 @@ export type StatusMessageIconValue = string;
  * web application does; a JSON Schema validator counts code points, so a text that fits the
  * first count always fits the second. The pattern refuses a control character (U+0000 to
  * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
- * separators (U+2028, U+2029) and a text made only of white space;
- * its leading run matches white space only, so it runs in linear time on any input.
- * identity-service removes the surrounding white space before it stores the text, and the
- * responses and events return the stored text.
+ * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
+ * U+2069), and requires one visible character: white space and the invisible characters
+ * U+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches
+ * only those, so it runs in linear time on any input. identity-service removes the
+ * surrounding white space before it stores the text, and the responses and events return
+ * the stored text.
  * @minLength 1
  * @maxLength 80
- * @pattern ^[^\S\u0000-\u001F\u007F-\u009F ]*[^\s\u0000-\u001F\u007F-\u009F ][^\u0000-\u001F\u007F-\u009F ]*$
+ * @pattern ^(?:[^\S\u0000-\u001F\u007F-\u009F\u2028\u2029]|[\u200B-\u200D\u2060\u3164\u2800])*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069\u200B-\u200D\u2060\u3164\u2800][^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$
  */
 export type StatusMessageText = string;
+
+/**
+ * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
+ * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
+ * at the end of the current day in the time zone of the account (`timeZone` of the profile:
+ * the start of the next calendar day there), or `never` ("Jamais"). identity-service computes `clearsAt` from
+ * it with its own clock when it handles the save.
+ */
+export type StatusMessageClearAfter = typeof StatusMessageClearAfter[keyof typeof StatusMessageClearAfter];
+
+
+export const StatusMessageClearAfter = {
+  '30-minutes': '30-minutes',
+  '1-hour': '1-hour',
+  '4-hours': '4-hours',
+  today: 'today',
+  never: 'never',
+} as const;
+
+/**
+ * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
+ * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
+ */
+export type StatusMessageClearAfterValue = string;
 
 /**
  * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
@@ -1540,28 +1567,23 @@ export type StatusMessageText = string;
 export interface StatusMessageInput {
   icon: StatusMessageIcon;
   text: StatusMessageText;
-  /**
-     * UTC instant from which the message no longer exists ("Effacer après"); `null` for
-     * "Jamais". The web application computes it when the person saves: 30 minutes ("30
-     * min"), 1 hour ("1 h") or 4 hours ("4 h") after now, or the end of the current day in
-     * the time zone of the account (`timeZone` of the profile) for "Aujourd’hui". It must be
-     * later than the moment identity-service handles the request, else
-     * `422 status-message.clears-at-passed`.
-     * @nullable
-     */
-  clearsAt: string | null;
+  clearAfter: StatusMessageClearAfter;
 }
 
 /**
- * The current status message of an account, as identity-service stored it.
+ * The status message of an account, as identity-service stored it.
  */
 export interface StatusMessage {
   icon: StatusMessageIconValue;
   text: StatusMessageText;
+  clearAfter: StatusMessageClearAfterValue;
   /**
-     * UTC instant from which the message no longer exists, always later than the moment it
-     * was read; `null` when it stays until the person clears it ("Jamais"). A client that
-     * keeps a copy hides it at this instant without waiting for an event.
+     * UTC instant, written with `Z`, from which the message no longer exists, computed by
+     * identity-service from `clearAfter` when the message was saved; `null` for `never`. A
+     * response carries it only while it is later than the moment identity-service answered;
+     * an event delivered late may carry an instant already passed, and its consumer then
+     * treats the message as cleared. A client that keeps a copy hides it at this instant
+     * without waiting for an event.
      * @nullable
      */
   clearsAt: string | null;
@@ -1573,6 +1595,16 @@ export interface StatusMessage {
 export interface CurrentStatusMessage {
   /** The current message, or `null` when the person has none or it expired. */
   statusMessage: StatusMessage | null;
+  /**
+     * Version of the status message of the account: the `version` of its latest
+     * `user.status-message-changed.v1`, `0` before the first change. It never goes back,
+     * through clears and expiries included, so a consumer that reads the message and then
+     * receives an event ignores an event whose `version` is not greater. It is not an `ETag`:
+     * the routes take no `If-Match`.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
 }
 
 /**
@@ -1879,12 +1911,6 @@ export type CodeThrottledResponse = Problem;
  * `session.not-found`: no session with this id belongs to the actor.
  */
 export type SessionNotFoundResponse = Problem;
-
-/**
- * `status-message.clears-at-passed`: `clearsAt` is not later than the moment identity-service
- * handled the request. The gateway answers the French title of `openapi/public/auth.yaml`.
- */
-export type StatusMessageClearsAtPassedResponse = Problem;
 
 /**
  * `user.not-found`: no account with this id is readable by the actor.
