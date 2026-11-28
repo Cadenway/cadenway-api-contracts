@@ -1,13 +1,38 @@
 import { provideHttpClient } from '@angular/common/http';
 import { Component, inject, provideZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { AuthService, TaskQueriesService, type ListTasksQuery } from '@cadenway/api-client';
+import {
+  AuthService,
+  StatusMessageClearAfter,
+  StatusMessageIcon,
+  TaskQueriesService,
+  type CurrentStatusMessage,
+  type ListTasksQuery,
+  type StatusMessage,
+  type StatusMessageClearAfterValue,
+  type StatusMessageIconValue,
+  type StatusMessageInput,
+} from '@cadenway/api-client';
 import { STATUS_KEYS, type StatusKey } from '@cadenway/contracts';
 import type { CurrentUser } from '@cadenway/contracts/types/public/auth';
 
+// The status message models come from components/status-message.yaml, a component the public
+// documents share: the client publishes them like the models a document declares itself.
+const savedMessage: StatusMessageInput = {
+  icon: StatusMessageIcon.users,
+  text: 'En réunion',
+  clearAfter: StatusMessageClearAfter['1-hour'],
+};
+const storedMessage: StatusMessage = {
+  ...savedMessage,
+  icon: savedMessage.icon satisfies StatusMessageIconValue,
+  clearAfter: savedMessage.clearAfter satisfies StatusMessageClearAfterValue,
+  clearsAt: '2026-11-24T10:00:00Z',
+};
+
 @Component({
   selector: 'smoke-root',
-  template: '<p>{{ status }} {{ auth }}</p>',
+  template: '<p>{{ status }} {{ auth }} {{ statusMessage.statusMessage?.text }}</p>',
 })
 class SmokeRoot {
   readonly auth = inject(AuthService);
@@ -16,6 +41,8 @@ class SmokeRoot {
   readonly page = this.tasks.queryListTasks('019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f', this.query);
   readonly status: StatusKey = STATUS_KEYS[0];
   readonly currentUser?: CurrentUser;
+  readonly statusMessage: CurrentStatusMessage = { statusMessage: storedMessage, version: 4 };
+  readonly saved = this.auth.setStatusMessage(savedMessage);
 }
 
 void bootstrapApplication(SmokeRoot, {

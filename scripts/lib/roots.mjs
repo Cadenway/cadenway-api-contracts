@@ -9,6 +9,8 @@ import { existsSync, readdirSync } from 'node:fs';
  * @property {string} asyncapi Folder of the AsyncAPI documents.
  * @property {string} contracts Where the types, validators and events are written.
  * @property {string} client Where the Angular services of the public documents are written.
+ * @property {string} clientEntry The entry that exports every service and model of `client`,
+ *   written by scripts/generate-api-client-entry.mjs.
  */
 
 /**
@@ -26,6 +28,7 @@ export const ROOTS = [
     asyncapi: 'asyncapi',
     contracts: 'packages/contracts/src/generated',
     client: 'packages/api-client/src/generated',
+    clientEntry: 'packages/api-client/src/public-api.ts',
   },
   {
     name: 'fixture',
@@ -33,6 +36,7 @@ export const ROOTS = [
     asyncapi: 'tests/redocly/valid/asyncapi',
     contracts: 'tests/codegen/generated/contracts',
     client: 'tests/codegen/generated/api-client',
+    clientEntry: 'tests/codegen/generated/api-client/public-api.ts',
   },
 ];
 
