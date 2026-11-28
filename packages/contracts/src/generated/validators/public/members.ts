@@ -33,6 +33,13 @@ export const ListMembersQueryParams = zod.object({
   "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n')).min(1).max(listMembersQueryRoleMax).optional().describe('Roles to keep, separated by commas; every role when absent.')
 })
 
+export const listMembersHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ListMembersHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(listMembersHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+})
+
 export const listMembersResponseItemsItemEmailMax = 254;
 
 
@@ -83,6 +90,13 @@ export const GetMemberParams = zod.object({
   "memberId": zod.uuid().describe('Id of the member, as the member list gives it; not the id of the account.')
 })
 
+export const getMemberHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const GetMemberHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(getMemberHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+})
+
 export const getMemberResponseEmailMax = 254;
 
 
@@ -119,7 +133,11 @@ export const ChangeMemberRoleParams = zod.object({
   "memberId": zod.uuid().describe('Id of the member, as the member list gives it; not the id of the account.')
 })
 
+export const changeMemberRoleHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
 export const ChangeMemberRoleHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(changeMemberRoleHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
 })
 
@@ -162,6 +180,13 @@ export const RemoveMemberParams = zod.object({
   "memberId": zod.uuid().describe('Id of the member, as the member list gives it; not the id of the account.')
 })
 
+export const removeMemberHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const RemoveMemberHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(removeMemberHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+})
+
 export const RemoveMemberResponse = zod.void()
 
 
@@ -185,8 +210,70 @@ export const RemoveMemberResponse = zod.void()
  *
  * A batch, not one resource: the answer is `200` with the outcomes, not `201`. Emits one
  * `invitation.issued.v1` per `invited` address. Session only.
+ *
+ * **Idempotency.** The `Idempotency-Key` is scoped to the verified organization, acting user
+ * and this operation. The same key in another organization or from another user never replays
+ * this result. Before any replay, the current owner or admin authorization and organization
+ * preconditions, including `If-Organization-Match` at the gateway, must pass again. Otherwise
+ * the request answers as a fresh request would, including `403` or `412`, not the stored result.
+ *
+ * While authorization and preconditions still hold, an equivalent body with the same key
+ * replays the original `200` status and body for 24 hours without sending again or charging
+ * the daily allowances twice. A different body answers `422 idempotency.key-reused`; an
+ * equivalent request still running answers `409 idempotency.request-in-progress`. Only the
+ * `200` outcome is stored. No `429`, including `invitation.daily-limit-reached` and
+ * `invitation.keyed-batch-limit-reached`, or other error is stored; the same key may run
+ * again when the allowance or budget is available.
+ *
+ * When a key is supplied, the invitations, their `invitation.issued.v1` events in a
+ * transactional outbox or equivalent, and the replay record commit together in the same
+ * transaction. No part of the batch commits without its replay record. A request that fails
+ * without committing is not stored and the key may run again.
+ *
+ * **Replay record budget.** Each organization holds at most a service-defined number of
+ * keyed batches at once, across all its users: stored outcomes (replay records still inside
+ * their 24 hours) plus requests with a key still running. A running request counts once from
+ * the moment its key is reserved until it stores its outcome, from then on as that stored
+ * outcome, or until it ends without storing one, when it stops counting. The budget bounds
+ * keyed batches that send no email, such as a batch whose addresses are all members or
+ * already invited.
+ *
+ * It is checked only for a key that has no live record, after authorization, organization
+ * preconditions and the replay lookup, and before the daily allowances are checked;
+ * replays, `409 idempotency.request-in-progress` and `422 idempotency.key-reused` answer as
+ * before. The check and the reservation of the key are one step, serialized per
+ * organization, so concurrent requests with new keys never take the organization past the
+ * budget. When the budget is used up, the request answers
+ * `429 invitation.keyed-batch-limit-reached`: nothing is created, sent, emitted or stored,
+ * and the key is not reserved. A batch without `Idempotency-Key` never counts toward the
+ * budget and never answers this code.
+ *
+ * The guarantee holds once every serving release enforces the budget. During a rollout or a
+ * rollback, a release that predates it admits new keys without counting them; their stored
+ * outcomes count toward the budget from then on, and the organization may hold more than the
+ * budget until they expire.
+ *
+ * `details.nextAvailableAt` is the earliest instant at which the expiry of stored outcomes
+ * alone brings the count, stored outcomes plus running requests, below the budget: the
+ * expiry, 24 hours after it was stored, of the (count - budget + 1)-th oldest stored
+ * outcome of the organization. When running requests alone fill the budget, so that no
+ * expiry can free a place, it is a short service-defined delay away, within the lifetime of
+ * a running request. `Retry-After` is the seconds until
+ * `details.nextAvailableAt`, rounded up, at least `1`. A retry may succeed sooner when a
+ * running request ends without storing an outcome. The same key may be sent again after
+ * `Retry-After`.
  * @summary Invite people
  */
+export const inviteMembersHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const inviteMembersHeaderIdempotencyKeyMax = 255;
+
+
+
+export const InviteMembersHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(inviteMembersHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "Idempotency-Key": zod.string().min(1).max(inviteMembersHeaderIdempotencyKeyMax).optional().describe('Client-chosen key for replaying an equivalent request.')
+})
+
 export const inviteMembersBodyEmailsItemMax = 254;
 
 export const inviteMembersBodyEmailsMax = 50;
@@ -227,6 +314,13 @@ export const ListInvitationsQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(listInvitationsQueryLimitMax).default(listInvitationsQueryLimitDefault).describe('Page size.')
 })
 
+export const listInvitationsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ListInvitationsHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(listInvitationsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+})
+
 export const listInvitationsResponseItemsItemEmailMax = 254;
 
 
@@ -254,6 +348,44 @@ export const ListInvitationsResponse = zod.object({
 
 
 /**
+ * Returns an invitation of the current organization in any state. Owner and admins only.
+ * Session only.
+ * @summary Get an invitation
+ */
+export const GetInvitationParams = zod.object({
+  "invitationId": zod.uuid().describe('Id of the invitation, as a list or the email link gives it.')
+})
+
+export const getInvitationHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const GetInvitationHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(getInvitationHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+})
+
+export const getInvitationResponseEmailMax = 254;
+
+
+
+
+export const GetInvitationResponse = zod.object({
+  "id": zod.uuid(),
+  "email": zod.email().max(getInvitationResponseEmailMax).describe('Email address, compared without regard to case.'),
+  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`\n("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,\ngratuit"). Never `owner`.\n'),
+  "invitedBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string()
+}).describe('Who sent the invitation ("Invité par {nom}").'),
+  "status": zod.string().describe('The current lifecycle state of the invitation.'),
+  "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When the invitation was accepted or refused; otherwise null.'),
+  "revokedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the invitation was revoked; otherwise null.'),
+  "sentAt": zod.iso.datetime({"offset":true}).describe('When the email was last sent; a resend moves it.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`sentAt` plus 7 days.'),
+  "version": zod.int().min(1).describe('Version of the invitation; a resend adds one.')
+}).describe('An invitation in any state of its lifecycle.')
+
+
+/**
  * Revokes a pending invitation, expired or not ("Annuler", "Invitation annulée"): it leaves
  * the pending list and its link stops working (`409 invitation.revoked` for the invitee).
  * Revoking it again answers `204`; an invitation already accepted or refused answers
@@ -262,6 +394,13 @@ export const ListInvitationsResponse = zod.object({
  */
 export const RevokeInvitationParams = zod.object({
   "invitationId": zod.uuid().describe('Id of the invitation, as a list or the email link gives it.')
+})
+
+export const revokeInvitationHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const RevokeInvitationHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(revokeInvitationHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
 })
 
 export const RevokeInvitationResponse = zod.void()
@@ -292,6 +431,13 @@ export const RevokeInvitationResponse = zod.void()
  */
 export const ResendInvitationParams = zod.object({
   "invitationId": zod.uuid().describe('Id of the invitation, as a list or the email link gives it.')
+})
+
+export const resendInvitationHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ResendInvitationHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(resendInvitationHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
 })
 
 export const ResendInvitationBody = zod.object({
@@ -424,6 +570,13 @@ export const RefuseInvitationResponse = zod.void()
  * A body exceeding the JSON body limit yields `400 request.body-too-large`.
  * @summary List the members using a JSON query
  */
+export const queryListMembersHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const QueryListMembersHeader = zod.object({
+  "If-Organization-Match": zod.uuid().regex(queryListMembersHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+})
+
 export const queryListMembersBodySearchMax = 100;
 
 export const queryListMembersBodyRoleMax = 4;

@@ -197,6 +197,37 @@ export interface Invitation {
   version: number;
 }
 
+/**
+ * An invitation in any state of its lifecycle.
+ */
+export interface InvitationState {
+  id: string;
+  email: Email;
+  role: AssignableRole;
+  invitedBy: Inviter;
+  /** The current lifecycle state of the invitation. */
+  status: string;
+  /**
+     * When the invitation was accepted or refused; otherwise null.
+     * @nullable
+     */
+  answeredAt: string | null;
+  /**
+     * When the invitation was revoked; otherwise null.
+     * @nullable
+     */
+  revokedAt: string | null;
+  /** When the email was last sent; a resend moves it. */
+  sentAt: string;
+  /** `sentAt` plus 7 days. */
+  expiresAt: string;
+  /**
+     * Version of the invitation; a resend adds one.
+     * @minimum 1
+     */
+  version: number;
+}
+
 export interface InvitationPage {
   items: Invitation[];
   nextCursor: NextCursor | null;
@@ -405,7 +436,10 @@ export type SeatQuotaExceededResponse = Problem;
 export type OwnerProtectedResponse = Problem;
 
 /**
- * `request.version-mismatch`: `If-Match` is not the current version; `details.version` is.
+ * - `request.version-mismatch`: `If-Match` is not the current version; `details.version` is.
+ * - `organization.context-changed` when the expected organization differs from the verified
+ *   context. This problem has no details or ETag and is returned with
+ *   `Cache-Control: private, no-store`.
  */
 export type VersionMismatchResponse = Problem;
 
@@ -419,10 +453,16 @@ export type RateLimitedResponse = Problem;
  *   rolling allowance. `details.remaining` is the smaller allowance remaining.
  *   `details.nextAvailableAt` reports when the limiting allowance next grows or when both
  *   will have grown if they are equal. Nothing was created or sent.
+ * - `invitation.keyed-batch-limit-reached` when a request with an `Idempotency-Key` that has
+ *   no live replay record finds the organization's replay record budget used up.
+ *   `details.nextAvailableAt` reports when expiring stored outcomes next free a place in the
+ *   budget, or a short delay away when running requests alone fill it; there is no
+ *   `details.remaining`. Nothing was created, sent or stored. A request without the header
+ *   never answers it.
  * - `rate-limit.exceeded`: the gateway refuses more requests from this session for now.
  *
  * `Retry-After` says how many seconds to wait: until `details.nextAvailableAt` for
- * `invitation.daily-limit-reached`.
+ * `invitation.daily-limit-reached` and `invitation.keyed-batch-limit-reached`.
  */
 export type InvitationBatchLimitedResponse = Problem;
 
@@ -439,6 +479,16 @@ export type InvitationBatchLimitedResponse = Problem;
  * `invitation.daily-limit-reached`.
  */
 export type InvitationResendLimitedResponse = Problem;
+
+/**
+ * organization-service cannot answer: `upstream.unavailable`, `upstream.unreachable`,
+ * `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
+ * `upstream.deadline-exceeded`, with `details.service`. A request carrying `Idempotency-Key`
+ * also answers `upstream.unavailable` while the serving organization-service release cannot
+ * replay keyed batches (during a rollout or a rollback); nothing was run, and the same key may
+ * be sent again after `Retry-After`.
+ */
+export type InvitationBatchUnavailableResponse = Problem;
 
 /**
  * organization-service cannot answer: `upstream.unavailable`, `upstream.unreachable`,

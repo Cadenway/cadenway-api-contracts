@@ -453,6 +453,32 @@ export interface Invitation {
   version: number;
 }
 
+/**
+ * An invitation in any state of its lifecycle.
+ */
+export interface InvitationState {
+  id: string;
+  email: Email;
+  role: AssignableRole;
+  invitedBy: Inviter;
+  /** The current lifecycle state of the invitation. */
+  status: string;
+  /**
+     * When the invitation was accepted or refused; otherwise null.
+     * @nullable
+     */
+  answeredAt: string | null;
+  /**
+     * When the invitation was revoked; otherwise null.
+     * @nullable
+     */
+  revokedAt: string | null;
+  sentAt: string;
+  expiresAt: string;
+  /** @minimum 1 */
+  version: number;
+}
+
 export interface InvitationPage {
   items: Invitation[];
   nextCursor: NextCursor | null;
@@ -978,6 +1004,22 @@ export type InvitationClosedResponse = Problem;
 export type InvitationBatchLimitedResponse = Problem;
 
 /**
+ * - `invitation.daily-limit-reached` when the requested emails exceed the sender's or
+ *   organization's rolling allowance. `details.remaining` is the smaller allowance
+ *   remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
+ *   when both will have grown if they are equal.
+ * - `invitation.keyed-batch-limit-reached` when a request with an `Idempotency-Key` that has
+ *   no live replay record finds the organization's replay record budget used up.
+ *   `details.nextAvailableAt` reports when expiring stored outcomes next free a place in the
+ *   budget, or a short delay away when running requests alone fill it; there is no
+ *   `details.remaining`. A request without the header never answers it.
+ *
+ * `Retry-After` is the seconds until `details.nextAvailableAt`, rounded up. Nothing was
+ * created, sent, emitted or stored.
+ */
+export type KeyedInvitationBatchLimitedResponse = Problem;
+
+/**
  * - `invitation.resend-throttled`: the email of the invitation went out less than an hour
  *   ago; `details.resendAvailableAt` is `sentAt` plus one hour;
  * - `invitation.daily-limit-reached` when the organization or sender has no invitation
@@ -1018,9 +1060,18 @@ export type OwnerProtectedResponse = Problem;
 export type SlugTakenResponse = Problem;
 
 /**
- * `organization.slug-invalid`: the address derived from the name has fewer than 2 characters, with `details.slug`.
+ * - `organization.slug-invalid`: the address derived from the name has fewer than 2
+ *   characters, with `details.slug`.
+ * - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
+ *   schema of `openapi/public/organizations.yaml`, with `details.slug`.
  */
 export type SlugInvalidResponse = Problem;
+
+/**
+ * `organization.slug-reserved`: the new address is reserved by the `Slug` schema of
+ * `openapi/public/organizations.yaml`, with `details.slug`.
+ */
+export type SlugReservedResponse = Problem;
 
 /**
  * `request.version-mismatch`: `If-Match` is not the current version, with `details.version`.

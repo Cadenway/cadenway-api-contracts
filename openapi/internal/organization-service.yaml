@@ -25,8 +25,10 @@ info:
     | `GET /v1/members/{memberId}` | `GET /internal/v1/members/{memberId}` |
     | `PATCH /v1/members/{memberId}` | `PATCH /internal/v1/members/{memberId}` |
     | `DELETE /v1/members/{memberId}` | `DELETE /internal/v1/members/{memberId}` |
-    | `POST /v1/invitations` | `POST /internal/v1/invitations` |
+    | `POST /v1/invitations` without `Idempotency-Key` | `POST /internal/v1/invitations` |
+    | `POST /v1/invitations` with `Idempotency-Key` | `POST /internal/v1/invitation-batches`; a `404` that is not `organization.not-found` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` |
     | `GET /v1/invitations` | `GET /internal/v1/invitations` |
+    | `GET /v1/invitations/{invitationId}` | `GET /internal/v1/invitations/{invitationId}` |
     | `DELETE /v1/invitations/{invitationId}` | `DELETE /internal/v1/invitations/{invitationId}` |
     | `POST /v1/invitations/{invitationId}/resend` | `POST /internal/v1/invitations/{invitationId}/resend` |
     | `GET /v1/me/invitations` | `GET /internal/v1/users/{userId}/invitations` with the user the introspection returned |
@@ -149,8 +151,10 @@ paths:
       description: |
         Creates an organization owned by the actor, with the plan `free`, its owner member and the
         invitations of `inviteEmails` as `member`, in one transaction; derives the slug as
-        `POST /v1/organizations` says. Emits `organization.created.v1`, `member.joined.v1` and one
-        `invitation.issued.v1` per invited address. The actor's invitation emails count toward
+        `POST /v1/organizations` says and refuses, given or derived, the addresses that the `Slug`
+        schema of `openapi/public/organizations.yaml` reserves (`422 organization.slug-reserved`).
+        Emits `organization.created.v1`, `member.joined.v1` and one `invitation.issued.v1` per
+        invited address. The actor's invitation emails count toward
         their rolling 24-hour allowance of 100 across all organizations. They also count toward
         the new organization's allowance. If the actor cannot send all requested emails, return
         `429 invitation.daily-limit-reached` and create nothing. An address that sends no email
@@ -283,8 +287,11 @@ paths:
       summary: Update the organization of the token
       description: |
         Applies a JSON Merge Patch to the organization of the token. Owner and admins only
-        (`403 organization.role-forbidden`); `409 organization.slug-taken`; `If-Match` optional
-        (`412 request.version-mismatch`). Emits `organization.updated.v1` when something changed.
+        (`403 organization.role-forbidden`); `409 organization.slug-taken`; a new address that the
+        `Slug` schema of `openapi/public/organizations.yaml` reserves answers
+        `422 organization.slug-reserved`, the current address sent back unchanged is accepted;
+        `If-Match` optional (`412 request.version-mismatch`). Emits `organization.updated.v1` when
+        something changed.
         Internal token: actor `user`, organization required.
       tags: [organizations]
       parameters:
@@ -322,6 +329,8 @@ paths:
           $ref: '#/components/responses/SlugTaken'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/SlugReserved'
   /internal/v1/organization/logo/uploads:
     post:
       operationId: reserveOrganizationLogoUploadInternal
@@ -814,7 +823,19 @@ paths:
         when the limiting allowance next grows. If both remaining allowances are equal, it is
         when both will have grown. `Retry-After` is the delay in seconds rounded up.
         A batch whose addresses are all members or already invited uses neither allowance.
+
+        **Idempotency.** The gateway never sends `Idempotency-Key` to this route: keyed batches
+        go to `POST /internal/v1/invitation-batches`, which only a release with replay support
+        serves, so a rollback to an older release can never run a keyed retry as a fresh batch.
+        The optional header stays declared for compatibility; this route treats it as
+        `POST /internal/v1/invitation-batches` does, with the same key namespace, replay records,
+        in-progress reservation and replay record budget, including
+        `429 invitation.keyed-batch-limit-reached`. A batch without the header never counts toward
+        that budget and never answers that code.
+
       tags: [invitations]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -844,8 +865,12 @@ paths:
           $ref: '#/components/responses/RoleForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyInProgress'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
         '429':
-          $ref: '#/components/responses/InvitationBatchLimited'
+          $ref: '#/components/responses/KeyedInvitationBatchLimited'
     get:
       operationId: listInvitationsInternal
       summary: List the pending invitations
@@ -886,9 +911,160 @@ paths:
           $ref: '#/components/responses/RoleForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/invitation-batches:
+    post:
+      operationId: inviteMembersKeyedInternal
+      summary: Invite people with an idempotency key
+      description: |
+        Invites the addresses of the batch with one role, one outcome per distinct address, as
+        `POST /v1/invitations` says. Owner and admins only. Emits one `invitation.issued.v1` per
+        `invited` address. Internal token: actor `user`, organization required.
+
+        **Daily allowances.** Organization-service allows at most 100 invitation emails per
+        organization and 100 per sender across all organizations in any rolling 24 hours.
+        Each email from this route, organization creation or resend uses both allowances.
+        Once the body and role are accepted, a batch that would exceed either allowance returns
+        `429 invitation.daily-limit-reached`. Nothing is created, sent or emitted.
+        `details.remaining` is the smaller allowance remaining. `details.nextAvailableAt` is
+        when the limiting allowance next grows. If both remaining allowances are equal, it is
+        when both will have grown. `Retry-After` is the delay in seconds rounded up.
+        A batch whose addresses are all members or already invited uses neither allowance.
+
+        **Idempotency.** This route requires `Idempotency-Key` and exists only in releases that
+        store and replay keyed batches; an older release answers `404` on it, never a fresh batch.
+        The `Idempotency-Key` is scoped to the verified organization, the acting user and the
+        invitation of members: this route and `POST /internal/v1/invitations` share one key
+        namespace, the same replay records and the same in-progress reservation, records written
+        through either route before a gateway switch included, so a key used on one route replays,
+        conflicts or waits on the other for the whole replay window. The same key in another organization or from another user never replays
+        this result. Before any replay, the current owner or admin authorization and organization
+        preconditions, including `If-Organization-Match` at the gateway, must pass again. Otherwise
+        the request answers as a fresh request would, including `403` or `412`, not the stored result.
+
+        While authorization and preconditions still hold, an equivalent body with the same key
+        replays the original `200` status and body for 24 hours without sending again or charging
+        the daily allowances twice. A different body answers `422 idempotency.key-reused`; an
+        equivalent request still running answers `409 idempotency.request-in-progress`. Only the
+        `200` outcome is stored. No `429`, including `invitation.daily-limit-reached` and
+        `invitation.keyed-batch-limit-reached`, or other error is stored; the same key may run
+        again when the allowance or budget is available.
+
+        When a key is supplied, the invitations, their `invitation.issued.v1` events in a
+        transactional outbox or equivalent, and the replay record commit together in the same
+        transaction. No part of the batch commits without its replay record. A request that fails
+        without committing is not stored and the key may run again.
+
+        **Replay record budget.** Each organization holds at most a service-defined number of
+        keyed batches at once, across all its users and both invitation routes: stored outcomes
+        (replay records still inside their 24 hours) plus running requests. A running request
+        counts once from the moment its key is reserved until it stores its outcome, from then on
+        as that stored outcome, or until it ends without storing one, when it stops counting. The
+        budget bounds keyed batches that use no email allowance, such as a batch whose addresses
+        are all members or already invited.
+
+        It is checked only for a key that has no live record, after authorization, organization
+        preconditions and the replay lookup, and before the daily allowances are checked;
+        replays, `409 idempotency.request-in-progress` and `422 idempotency.key-reused` answer as
+        before. The check and the reservation of the key are one step, serialized per
+        organization, so concurrent requests with new keys never take the organization past the
+        budget. When the budget is used up, the request answers
+        `429 invitation.keyed-batch-limit-reached`: nothing is created, sent, emitted or stored,
+        and the key is not reserved.
+
+        The guarantee holds once every serving release enforces the budget. During a rollout or a
+        rollback, a release that predates it admits new keys without counting them; their stored
+        outcomes count toward the budget from then on, and the organization may hold more than the
+        budget until they expire.
+
+        `details.nextAvailableAt` is the earliest instant at which the expiry of stored outcomes
+        alone brings the count, stored outcomes plus running requests, below the budget: the
+        expiry, 24 hours after it was stored, of the (count - budget + 1)-th oldest stored
+        outcome of the organization. When running requests alone fill the budget, so that no
+        expiry can free a place, it is a short service-defined delay away, within the lifetime of
+        a running request. `Retry-After` is the seconds until
+        `details.nextAvailableAt`, rounded up, at least `1`. A retry may succeed sooner when a
+        running request ends without storing an outcome. The same key may be sent again after
+        `Retry-After`.
+      tags: [invitations]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-chosen key for replaying an equivalent request.
+          schema: { type: string, minLength: 1, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationBatch'
+            example:
+              emails: [marc.roux@ateliernord.fr]
+              role: member
+      responses:
+        '200':
+          description: The outcome of each address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationBatchResult'
+              example:
+                invitations:
+                  - email: marc.roux@ateliernord.fr
+                    outcome: invited
+                    invitationId: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a70
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyInProgress'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
+        '429':
+          $ref: '#/components/responses/KeyedInvitationBatchLimited'
   /internal/v1/invitations/{invitationId}:
     parameters:
       - $ref: '#/components/parameters/InvitationId'
+    get:
+      operationId: getInvitationInternal
+      summary: Get an invitation
+      description: |
+        Returns an invitation of the current organization in any state. Owner and admins only.
+        Internal token: actor `user`, organization required.
+      tags: [invitations]
+      responses:
+        '200':
+          description: The invitation and its current state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationState'
+              example:
+                id: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a70
+                email: marc.roux@ateliernord.fr
+                role: member
+                invitedBy:
+                  userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+                  name: Inès Robert
+                status: accepted
+                sentAt: '2026-11-06T16:20:00Z'
+                expiresAt: '2026-11-13T16:20:00Z'
+                answeredAt: '2026-11-07T09:30:00Z'
+                revokedAt: null
+                version: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationNotFound'
     delete:
       operationId: revokeInvitationInternal
       summary: Revoke an invitation
@@ -1763,6 +1939,15 @@ components:
         details:
           remaining: 2
           nextAvailableAt: '2026-11-07T09:12:00Z'
+    InvitationKeyedBatchLimitReached:
+      summary: Replay record budget of keyed invitation batches used up
+      value:
+        type: about:blank
+        title: Too Many Requests
+        status: 429
+        code: invitation.keyed-batch-limit-reached
+        details:
+          nextAvailableAt: '2026-11-07T10:05:00Z'
   responses:
     ListMembersSuccess:
       description: One page of members.
@@ -2306,6 +2491,32 @@ components:
           examples:
             dailyLimitReached:
               $ref: '#/components/examples/InvitationDailyLimitReached'
+    KeyedInvitationBatchLimited:
+      description: |
+        - `invitation.daily-limit-reached` when the requested emails exceed the sender's or
+          organization's rolling allowance. `details.remaining` is the smaller allowance
+          remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
+          when both will have grown if they are equal.
+        - `invitation.keyed-batch-limit-reached` when a request with an `Idempotency-Key` that has
+          no live replay record finds the organization's replay record budget used up.
+          `details.nextAvailableAt` reports when expiring stored outcomes next free a place in the
+          budget, or a short delay away when running requests alone fill it; there is no
+          `details.remaining`. A request without the header never answers it.
+
+        `Retry-After` is the seconds until `details.nextAvailableAt`, rounded up. Nothing was
+        created, sent, emitted or stored.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            dailyLimitReached:
+              $ref: '#/components/examples/InvitationDailyLimitReached'
+            keyedBatchLimitReached:
+              $ref: '#/components/examples/InvitationKeyedBatchLimitReached'
     InvitationResendLimited:
       description: |
         - `invitation.resend-throttled`: the email of the invitation went out less than an hour
@@ -2410,7 +2621,36 @@ components:
             details:
               slug: atelier-nord
     SlugInvalid:
-      description: '`organization.slug-invalid`: the address derived from the name has fewer than 2 characters, with `details.slug`.'
+      description: |
+        - `organization.slug-invalid`: the address derived from the name has fewer than 2
+          characters, with `details.slug`.
+        - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
+          schema of `openapi/public/organizations.yaml`, with `details.slug`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            slugInvalid:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: organization.slug-invalid
+                details:
+                  slug: e
+            slugReserved:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: organization.slug-reserved
+                details:
+                  slug: home
+    SlugReserved:
+      description: |
+        `organization.slug-reserved`: the new address is reserved by the `Slug` schema of
+        `openapi/public/organizations.yaml`, with `details.slug`.
       content:
         application/problem+json:
           schema:
@@ -2419,9 +2659,9 @@ components:
             type: about:blank
             title: Unprocessable Content
             status: 422
-            code: organization.slug-invalid
+            code: organization.slug-reserved
             details:
-              slug: e
+              slug: home
     VersionMismatch:
       description: '`request.version-mismatch`: `If-Match` is not the current version, with `details.version`.'
       content:
@@ -2987,6 +3227,42 @@ components:
         status:
           type: string
           x-extensible-enum: [pending, expired]
+        sentAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+    InvitationState:
+      description: An invitation in any state of its lifecycle.
+      type: object
+      required:
+        [id, email, role, invitedBy, status, sentAt, expiresAt, version, answeredAt, revokedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+        invitedBy:
+          $ref: '#/components/schemas/Inviter'
+        status:
+          type: string
+          description: The current lifecycle state of the invitation.
+          x-extensible-enum: [pending, accepted, refused, revoked, expired]
+        answeredAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the invitation was accepted or refused; otherwise null.
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the invitation was revoked; otherwise null.
         sentAt:
           type: string
           format: date-time

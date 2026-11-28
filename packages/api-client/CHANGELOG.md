@@ -1,5 +1,52 @@
 # @cadenway/api-client
 
+## 1.6.0
+
+### Minor Changes
+
+- 7c0e1d1: Add `429 invitation.keyed-batch-limit-reached` to keyed invitation batches (`inviteMembers`, `inviteMembersInternal` and `inviteMembersKeyedInternal`), with `Retry-After` and `details.nextAvailableAt`, so organization-service can bound the live replay records of each organization.
+
+## 1.5.0
+
+### Minor Changes
+
+- cecf823: Add `POST /internal/v1/invitation-batches` for keyed invitation batches, so a rollback to a release without replay support answers 404 instead of running a keyed retry as a fresh batch.
+
+## 1.4.0
+
+### Minor Changes
+
+- 293668a: Add idempotent invitation batches and an invitation state read.
+
+## 1.3.0
+
+### Minor Changes
+
+- 6d6b3e3: Add the read of a task's Git links: `GET /v1/tasks/{taskKey}/git-links` (`GitLinksService`),
+  its integration-service counterpart `GET /internal/v1/tasks/{taskKey}/git-links`, the shared
+  `GitLink` and `GitLinkPage` schemas, and the optional `development` part of `TaskDetail`.
+  `GitLink` carries optional provider fields from the webhook payloads (title, draft, web
+  addresses, repository, source branch, author, checks, review request, line counts, link
+  source), absent until integration-service has recorded them. Add the integration-service facts
+  `git.pr-reopened.v1` (a closed request reopened) and `git.link-updated.v1` (any other change to
+  the link projection, with `changed` member names), both relayed by the realtime gateway as
+  `git.links-changed.v1`.
+
+## 1.2.0
+
+### Minor Changes
+
+- b7a0a6f: Document the optional organization precondition and `organization.context-changed` response for organization-scoped operations in access, API tokens, archives, automations, billing, documents, goals, inbox, intake management, lists, members, profile media, realtime, reminders, reports, search, spaces, tasks, and time. Exclude account notification preferences and avatars, cross-organization invitations and organization selection, anonymous intake and public-site operations, authentication, and external webhook receivers. Attachments and current-organization settings were already pinned; the webhook specification contains external receivers only.
+
+## 1.1.0
+
+### Minor Changes
+
+- fc22348: Refuse organization addresses that are first path segments of the web application. Creating an
+  organization with such an address, given or derived from its name, or changing to one answers
+  `422 organization.slug-reserved` with `details.slug`. An organization keeps a current address that
+  became reserved after it was chosen.
+
 ## 1.0.0
 
 ### Major Changes

@@ -104,6 +104,8 @@ tags:
     description: Invitations of the current organization, and those addressed to the caller.
 paths:
   /v1/members:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
     get:
       operationId: listMembers
       summary: List the members
@@ -195,6 +197,8 @@ paths:
           $ref: '#/components/responses/MembersReadForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -230,12 +234,15 @@ paths:
           $ref: '#/components/responses/MembersReadForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/members/{memberId}:
     parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
       - $ref: '#/components/parameters/MemberId'
     get:
       operationId: getMember
@@ -271,6 +278,8 @@ paths:
           $ref: '#/components/responses/MembersReadForbidden'
         '404':
           $ref: '#/components/responses/MemberNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -362,6 +371,8 @@ paths:
           $ref: '#/components/responses/OrganizationWriteForbidden'
         '404':
           $ref: '#/components/responses/MemberNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '422':
           $ref: '#/components/responses/OwnerProtected'
         '429':
@@ -369,6 +380,8 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/invitations:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
     post:
       operationId: inviteMembers
       summary: Invite people
@@ -392,7 +405,61 @@ paths:
 
         A batch, not one resource: the answer is `200` with the outcomes, not `201`. Emits one
         `invitation.issued.v1` per `invited` address. Session only.
+
+        **Idempotency.** The `Idempotency-Key` is scoped to the verified organization, acting user
+        and this operation. The same key in another organization or from another user never replays
+        this result. Before any replay, the current owner or admin authorization and organization
+        preconditions, including `If-Organization-Match` at the gateway, must pass again. Otherwise
+        the request answers as a fresh request would, including `403` or `412`, not the stored result.
+
+        While authorization and preconditions still hold, an equivalent body with the same key
+        replays the original `200` status and body for 24 hours without sending again or charging
+        the daily allowances twice. A different body answers `422 idempotency.key-reused`; an
+        equivalent request still running answers `409 idempotency.request-in-progress`. Only the
+        `200` outcome is stored. No `429`, including `invitation.daily-limit-reached` and
+        `invitation.keyed-batch-limit-reached`, or other error is stored; the same key may run
+        again when the allowance or budget is available.
+
+        When a key is supplied, the invitations, their `invitation.issued.v1` events in a
+        transactional outbox or equivalent, and the replay record commit together in the same
+        transaction. No part of the batch commits without its replay record. A request that fails
+        without committing is not stored and the key may run again.
+
+        **Replay record budget.** Each organization holds at most a service-defined number of
+        keyed batches at once, across all its users: stored outcomes (replay records still inside
+        their 24 hours) plus requests with a key still running. A running request counts once from
+        the moment its key is reserved until it stores its outcome, from then on as that stored
+        outcome, or until it ends without storing one, when it stops counting. The budget bounds
+        keyed batches that send no email, such as a batch whose addresses are all members or
+        already invited.
+
+        It is checked only for a key that has no live record, after authorization, organization
+        preconditions and the replay lookup, and before the daily allowances are checked;
+        replays, `409 idempotency.request-in-progress` and `422 idempotency.key-reused` answer as
+        before. The check and the reservation of the key are one step, serialized per
+        organization, so concurrent requests with new keys never take the organization past the
+        budget. When the budget is used up, the request answers
+        `429 invitation.keyed-batch-limit-reached`: nothing is created, sent, emitted or stored,
+        and the key is not reserved. A batch without `Idempotency-Key` never counts toward the
+        budget and never answers this code.
+
+        The guarantee holds once every serving release enforces the budget. During a rollout or a
+        rollback, a release that predates it admits new keys without counting them; their stored
+        outcomes count toward the budget from then on, and the organization may hold more than the
+        budget until they expire.
+
+        `details.nextAvailableAt` is the earliest instant at which the expiry of stored outcomes
+        alone brings the count, stored outcomes plus running requests, below the budget: the
+        expiry, 24 hours after it was stored, of the (count - budget + 1)-th oldest stored
+        outcome of the organization. When running requests alone fill the budget, so that no
+        expiry can free a place, it is a short service-defined delay away, within the lifetime of
+        a running request. `Retry-After` is the seconds until
+        `details.nextAvailableAt`, rounded up, at least `1`. A retry may succeed sooner when a
+        running request ends without storing an outcome. The same key may be sent again after
+        `Retry-After`.
       tags: [invitations]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/IdempotencyKey'
       security:
         - sessionCookie: []
       requestBody:
@@ -433,10 +500,16 @@ paths:
           $ref: '#/components/responses/OrganizationWriteForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '409':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyInProgress'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
         '429':
           $ref: '#/components/responses/InvitationBatchLimited'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/InvitationBatchUnavailable'
     get:
       operationId: listInvitations
       summary: List the pending invitations
@@ -499,13 +572,59 @@ paths:
           $ref: '#/components/responses/OrganizationReadForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/invitations/{invitationId}:
     parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
       - $ref: '#/components/parameters/InvitationId'
+    get:
+      operationId: getInvitation
+      summary: Get an invitation
+      description: |
+        Returns an invitation of the current organization in any state. Owner and admins only.
+        Session only.
+      tags: [invitations]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The invitation and its current state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationState'
+              example:
+                id: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a70
+                email: marc.roux@ateliernord.fr
+                role: member
+                invitedBy:
+                  userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+                  name: Inès Robert
+                status: accepted
+                sentAt: '2026-11-06T16:20:00Z'
+                expiresAt: '2026-11-13T16:20:00Z'
+                answeredAt: '2026-11-07T09:30:00Z'
+                revokedAt: null
+                version: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationReadForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     delete:
       operationId: revokeInvitation
       summary: Revoke an invitation
@@ -530,12 +649,15 @@ paths:
           $ref: '#/components/responses/InvitationNotFound'
         '409':
           $ref: '#/components/responses/InvitationAnswered'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/invitations/{invitationId}/resend:
     parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
       - $ref: '#/components/parameters/InvitationId'
     post:
       operationId: resendInvitation
@@ -602,6 +724,8 @@ paths:
           $ref: '#/components/responses/InvitationNotFound'
         '409':
           $ref: '#/components/responses/InvitationClosed'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/InvitationResendLimited'
         '503':
@@ -927,6 +1051,15 @@ components:
         details:
           remaining: 2
           nextAvailableAt: '2026-11-08T08:40:00Z'
+    InvitationKeyedBatchLimitReached:
+      summary: Replay record budget of keyed invitation batches used up
+      value:
+        type: about:blank
+        title: Too Many Requests
+        status: 429
+        code: invitation.keyed-batch-limit-reached
+        details:
+          nextAvailableAt: '2026-11-08T09:15:00Z'
   responses:
     ListMembersSuccess:
       description: One page of members.
@@ -1230,18 +1363,26 @@ components:
             status: 422
             code: member.owner-protected
     VersionMismatch:
-      description: '`request.version-mismatch`: `If-Match` is not the current version; `details.version` is.'
+      description: |
+        - `request.version-mismatch`: `If-Match` is not the current version; `details.version` is.
+        - `organization.context-changed` when the expected organization differs from the verified
+          context. This problem has no details or ETag and is returned with
+          `Cache-Control: private, no-store`.
       content:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
-            status: 412
-            code: request.version-mismatch
-            details:
-              version: 3
+          examples:
+            versionMismatch:
+              value:
+                type: about:blank
+                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                status: 412
+                code: request.version-mismatch
+                details:
+                  version: 3
+            organizationContextChanged:
+              $ref: '../../components/http.yaml#/components/examples/OrganizationContextChanged'
     RateLimited:
       description: '`rate-limit.exceeded`: the gateway refuses more requests from this session or token for now.'
       headers:
@@ -1260,10 +1401,16 @@ components:
           rolling allowance. `details.remaining` is the smaller allowance remaining.
           `details.nextAvailableAt` reports when the limiting allowance next grows or when both
           will have grown if they are equal. Nothing was created or sent.
+        - `invitation.keyed-batch-limit-reached` when a request with an `Idempotency-Key` that has
+          no live replay record finds the organization's replay record budget used up.
+          `details.nextAvailableAt` reports when expiring stored outcomes next free a place in the
+          budget, or a short delay away when running requests alone fill it; there is no
+          `details.remaining`. Nothing was created, sent or stored. A request without the header
+          never answers it.
         - `rate-limit.exceeded`: the gateway refuses more requests from this session for now.
 
         `Retry-After` says how many seconds to wait: until `details.nextAvailableAt` for
-        `invitation.daily-limit-reached`.
+        `invitation.daily-limit-reached` and `invitation.keyed-batch-limit-reached`.
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
@@ -1274,6 +1421,8 @@ components:
           examples:
             dailyLimitReached:
               $ref: '#/components/examples/InvitationDailyLimitReached'
+            keyedBatchLimitReached:
+              $ref: '#/components/examples/InvitationKeyedBatchLimitReached'
             rateLimited:
               $ref: '#/components/examples/RateLimited'
     InvitationResendLimited:
@@ -1310,6 +1459,31 @@ components:
                   nextAvailableAt: '2026-11-08T08:40:00Z'
             rateLimited:
               $ref: '#/components/examples/RateLimited'
+    InvitationBatchUnavailable:
+      description: |
+        organization-service cannot answer: `upstream.unavailable`, `upstream.unreachable`,
+        `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
+        `upstream.deadline-exceeded`, with `details.service`. A request carrying `Idempotency-Key`
+        also answers `upstream.unavailable` while the serving organization-service release cannot
+        replay keyed batches (during a rollout or a rollback); nothing was run, and the same key may
+        be sent again after `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds to wait before sending the request again, when known.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: upstream.unavailable
+            details:
+              service: organization-service
     Unavailable:
       description: |
         organization-service cannot answer: `upstream.unavailable`, `upstream.unreachable`,
@@ -1523,6 +1697,45 @@ components:
             `pending` ("Expire dans {n} jours") or `expired` ("Expirée le {date}"); the list holds
             no other. Later versions may add statuses (`x-extensible-enum`).
           x-extensible-enum: [pending, expired]
+        sentAt:
+          type: string
+          format: date-time
+          description: When the email was last sent; a resend moves it.
+        expiresAt:
+          type: string
+          format: date-time
+          description: '`sentAt` plus 7 days.'
+        version:
+          type: integer
+          minimum: 1
+          description: Version of the invitation; a resend adds one.
+    InvitationState:
+      description: An invitation in any state of its lifecycle.
+      type: object
+      required:
+        [id, email, role, invitedBy, status, sentAt, expiresAt, version, answeredAt, revokedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/AssignableRole'
+        invitedBy:
+          $ref: '#/components/schemas/Inviter'
+        status:
+          type: string
+          description: The current lifecycle state of the invitation.
+          x-extensible-enum: [pending, accepted, refused, revoked, expired]
+        answeredAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the invitation was accepted or refused; otherwise null.
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When the invitation was revoked; otherwise null.
         sentAt:
           type: string
           format: date-time
