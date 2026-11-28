@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Integration verifies the SHA-256 HMAC over the raw JSON body before
  * decoding it or inspecting provider identifiers. It uses the signed payload's installation
  * and repository identifiers, as applicable, to find the active mapping. It checks the event
@@ -32,11 +62,11 @@ export const receiveGitHubWebhookInternalHeaderXGitHubEventMax = 64;
 export const receiveGitHubWebhookInternalHeaderXHubSignature256RegExp = new RegExp('^sha256=[a-f0-9]{64}$');
 
 
-export const ReceiveGitHubWebhookInternalHeader = zod.object({
+export const ReceiveGitHubWebhookInternalHeader = caseInsensitiveHeaders(zod.object({
   "X-GitHub-Delivery": zod.uuid().describe('Provider delivery UUID. GitHub sends the same value for a redelivery.'),
   "X-GitHub-Event": zod.string().min(1).max(receiveGitHubWebhookInternalHeaderXGitHubEventMax).describe('GitHub event name.'),
   "X-Hub-Signature-256": zod.string().regex(receiveGitHubWebhookInternalHeaderXHubSignature256RegExp).describe('GitHub HMAC-SHA256 signature of the raw body, with the sha256 prefix.')
-})
+}))
 
 export const ReceiveGitHubWebhookInternalBody = zod.union([zod.instanceof(Uint8Array), zod.instanceof(Blob)])
 
@@ -68,12 +98,12 @@ export const receiveGitLabWebhookInternalHeaderWebhookSignatureMax = 4096;
 
 
 
-export const ReceiveGitLabWebhookInternalHeader = zod.object({
+export const ReceiveGitLabWebhookInternalHeader = caseInsensitiveHeaders(zod.object({
   "webhook-id": zod.uuid().describe('Provider message UUID, consistent across retries.'),
   "X-Gitlab-Event": zod.string().min(1).max(receiveGitLabWebhookInternalHeaderXGitlabEventMax).describe('GitLab event name.'),
   "webhook-timestamp": zod.string().regex(receiveGitLabWebhookInternalHeaderWebhookTimestampRegExp).describe('Unix time in seconds, preserved as sent because it is part of the signed input.'),
   "webhook-signature": zod.string().min(1).max(receiveGitLabWebhookInternalHeaderWebhookSignatureMax).describe('Space-separated signatures. Integration verifies a supported v1 signature for this receiver.')
-})
+}))
 
 export const ReceiveGitLabWebhookInternalBody = zod.union([zod.instanceof(Uint8Array), zod.instanceof(Blob)])
 

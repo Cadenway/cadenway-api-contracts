@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Same answer for every address today: `password` and `email-code`. Internal token: actor
  * `anonymous`, no organization.
  * @summary Discover the sign-in methods of an address
@@ -974,9 +1004,9 @@ export const reserveAvatarUploadInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ReserveAvatarUploadInternalHeader = zod.object({
+export const ReserveAvatarUploadInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(reserveAvatarUploadInternalHeaderIdempotencyKeyMax).optional().describe('Key scoped to the verified actor and image owner.')
-})
+}))
 
 export const reserveAvatarUploadInternalBodySizeBytesMax = 5242880;
 
@@ -1039,9 +1069,9 @@ export const SetAvatarInternalParams = zod.object({
 export const setAvatarInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const SetAvatarInternalHeader = zod.object({
+export const SetAvatarInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(setAvatarInternalHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const setAvatarInternalBodyUploadIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 
@@ -1067,9 +1097,9 @@ export const DeleteAvatarInternalParams = zod.object({
 export const deleteAvatarInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteAvatarInternalHeader = zod.object({
+export const DeleteAvatarInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(deleteAvatarInternalHeaderIfMatchRegExp).optional().describe('Strong ETag of the current account or organization.')
-})
+}))
 
 export const DeleteAvatarInternalResponse = zod.void()
 
@@ -1095,11 +1125,12 @@ export const GetAvatarReferenceInternalResponse = zod.object({
 
 
 /**
- * Returns the status message of the account of the actor, as `GET /v1/me/status-message`
- * says: `statusMessage` is `null` when there is none or when its `clearsAt` has passed, an
- * expiry computed at the read, never by a job; `version` is the version of the status
- * message of the account, `0` before its first change, also sent as `ETag`. Another id, or
- * an unknown one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor
+ * Returns the status message of the account of the actor, as `GET /v1/me/status-message` says:
+ * `statusMessage` is `null` when there is none or when its `clearsAt` has passed, an expiry
+ * computed at the read, never by a job; `version` is the version of the status message of the
+ * account, `0` before its first change, also sent as `ETag`; an expired message reads as
+ * `null` with the same version on purpose, since the version moves only on writes. Another id,
+ * or an unknown one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor
  * `user` whose id is `userId`; any organization claim is ignored for this account-scoped
  * operation.
  * @summary Read the status message of a user
@@ -1130,19 +1161,20 @@ export const GetStatusMessageInternalResponse = zod.object({
 
 /**
  * Replaces the whole status message of the account of the actor, as
- * `PUT /v1/me/status-message` says: the surrounding white space of `text` is removed before
- * it is stored; `clearsAt` is computed from `clearAfter` with the clock of identity-service
- * and the time zone of the account; a `text` over 80 UTF-16 code units answers
- * `400 request.invalid`. `If-Match` is optional and the gateway forwards the one of the
- * public request as is: a version that is no longer the current one answers
+ * `PUT /v1/me/status-message` says: the surrounding white space of `text` is removed before it
+ * is stored; `clearsAt` is computed from `clearAfter` with the clock of identity-service and
+ * the time zone of the account; a `text` over 80 UTF-16 code units answers
+ * `400 request.invalid`. `If-Match` is optional and the gateway forwards the one of the public
+ * request as is: a version that is no longer the current one answers
  * `412 request.version-mismatch` before anything else, changes nothing and appends nothing;
- * without it, the last write wins. A save equal to the current message (same `icon`, trimmed
+ * without it, the last write wins. An expiry does not move the version, so an `If-Match` read
+ * before the expiry still matches. A save equal to the current message (same `icon`, trimmed
  * `text`, `clearAfter` and computed `clearsAt`) answers `200` with the same `version` and
  * appends nothing; any other moves `version` to the next one and appends
  * `user.status-message-changed.v1` with it in the same transaction as the change
- * (transactional outbox). Another id, or an unknown one, answers
- * `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
- * `userId`; any organization claim is ignored for this account-scoped operation.
+ * (transactional outbox). Another id, or an unknown one, answers `404 user.not-found`.
+ * Internal token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization
+ * claim is ignored for this account-scoped operation.
  * @summary Set the status message of a user
  */
 export const SetStatusMessageInternalParams = zod.object({
@@ -1152,9 +1184,9 @@ export const SetStatusMessageInternalParams = zod.object({
 export const setStatusMessageInternalHeaderIfMatchRegExp = new RegExp('^"(?:0|[1-9][0-9]*)"$');
 
 
-export const SetStatusMessageInternalHeader = zod.object({
+export const SetStatusMessageInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(setStatusMessageInternalHeaderIfMatchRegExp).optional().describe('`"<version>"` of the status message the change was made from, the `If-Match` of the public\nrequest as the gateway received it. A value that is not a quoted version answers\n`400 request.invalid`.\n')
-})
+}))
 
 export const setStatusMessageInternalBodyTextMax = 80;
 
@@ -1189,16 +1221,16 @@ export const SetStatusMessageInternalResponse = zod.object({
 
 
 /**
- * Removes the status message of the account of the actor, as
- * `DELETE /v1/me/status-message` says: `204` also when there is none or it has expired.
- * Removing a current message moves the version of the status message and appends
- * `user.status-message-changed.v1` with `statusMessage: null` in the same transaction
- * (transactional outbox); removing nothing appends nothing. `If-Match` is optional and
- * forwarded by the gateway as for `PUT`: a version that is no longer the current one answers
- * `412 request.version-mismatch` and removes nothing. The `204` carries the version after
- * the clear as `ETag`. Another id, or an unknown one, answers `404 user.not-found`. Internal
- * token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is
- * ignored for this account-scoped operation.
+ * Removes the status message of the account of the actor, as `DELETE /v1/me/status-message`
+ * says: `204` also when there is none or it has expired. Removing a current message moves the
+ * version of the status message and appends `user.status-message-changed.v1` with
+ * `statusMessage: null` in the same transaction (transactional outbox); removing nothing
+ * appends nothing. `If-Match` is optional and forwarded by the gateway as for `PUT`: a version
+ * that is no longer the current one answers `412 request.version-mismatch` and removes
+ * nothing; an expiry does not move the version. The `204` carries the version after the clear
+ * as `ETag`. Another id, or an unknown one, answers `404 user.not-found`. Internal token:
+ * issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is ignored
+ * for this account-scoped operation.
  * @summary Clear the status message of a user
  */
 export const ClearStatusMessageInternalParams = zod.object({
@@ -1208,9 +1240,9 @@ export const ClearStatusMessageInternalParams = zod.object({
 export const clearStatusMessageInternalHeaderIfMatchRegExp = new RegExp('^"(?:0|[1-9][0-9]*)"$');
 
 
-export const ClearStatusMessageInternalHeader = zod.object({
+export const ClearStatusMessageInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(clearStatusMessageInternalHeaderIfMatchRegExp).optional().describe('`"<version>"` of the status message the change was made from, the `If-Match` of the public\nrequest as the gateway received it. A value that is not a quoted version answers\n`400 request.invalid`.\n')
-})
+}))
 
 export const ClearStatusMessageInternalResponse = zod.void()
 
@@ -1255,9 +1287,9 @@ export const UpdateUserParams = zod.object({
   "userId": zod.uuid().describe('Id of the account, the actor.')
 })
 
-export const UpdateUserHeader = zod.object({
+export const UpdateUserHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateUserBodyNameMax = 120;
 
@@ -2251,9 +2283,9 @@ export const UpdateAuthenticationPolicyInternalQueryParams = zod.object({
   "sessionId": zod.uuid().describe('The session of the public request, as the introspection returned it, whose recent authentication is checked.')
 })
 
-export const UpdateAuthenticationPolicyInternalHeader = zod.object({
+export const UpdateAuthenticationPolicyInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UpdateAuthenticationPolicyInternalBody = zod.object({
   "twoStepVerificationRequiredFor": zod.enum(['nobody', 'admins', 'everyone']).optional(),
@@ -2334,9 +2366,9 @@ export const IssueRealtimeTicketInternalResponse = zod.object({
  * membership while the connection is active.
  * @summary Redeem a realtime ticket once
  */
-export const RedeemRealtimeTicketInternalHeader = zod.object({
+export const RedeemRealtimeTicketInternalHeader = caseInsensitiveHeaders(zod.object({
   "Prefer": zod.string().optional().describe('Confirms support for SAML source membership revalidation (RFC 7240). Required to redeem a SAML session\'s ticket.')
-})
+}))
 
 export const redeemRealtimeTicketInternalBodyTokenMin = 43;
 export const redeemRealtimeTicketInternalBodyTokenMax = 43;

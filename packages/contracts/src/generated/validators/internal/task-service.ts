@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Internal token: issuer `search-service` only, actor `{type: system, id: search-service}`,
  * organization required. The token supplies the tenant. The export is system-only and
  * does not grant any end-user access to its results. All responses are private, no-store.
@@ -305,9 +335,9 @@ export const createSpaceInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateSpaceInternalHeader = zod.object({
+export const CreateSpaceInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createSpaceInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createSpaceInternalBodyNameMax = 80;
 
@@ -623,9 +653,9 @@ export const UpdateSpaceInternalParams = zod.object({
   "spaceId": zod.uuid().describe('Id of the space.')
 })
 
-export const UpdateSpaceInternalHeader = zod.object({
+export const UpdateSpaceInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateSpaceInternalBodyNameMax = 80;
 
@@ -794,9 +824,9 @@ export const DeleteSpaceInternalParams = zod.object({
   "spaceId": zod.uuid().describe('Id of the space.')
 })
 
-export const DeleteSpaceInternalHeader = zod.object({
+export const DeleteSpaceInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DeleteSpaceInternalResponse = zod.void()
 
@@ -971,9 +1001,9 @@ export const createListInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateListInternalHeader = zod.object({
+export const CreateListInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createListInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createListInternalBodyNameMax = 80;
 
@@ -1123,9 +1153,9 @@ export const UpdateListInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const UpdateListInternalHeader = zod.object({
+export const UpdateListInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateListInternalBodyNameMax = 80;
 
@@ -1186,9 +1216,9 @@ export const DeleteListInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const DeleteListInternalHeader = zod.object({
+export const DeleteListInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DeleteListInternalResponse = zod.void()
 
@@ -1217,10 +1247,10 @@ export const duplicateListInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const DuplicateListInternalHeader = zod.object({
+export const DuplicateListInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(duplicateListInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.'),
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DuplicateListInternalBody = zod.strictObject({}).describe('Empty object for duplicating a list.')
 
@@ -1762,9 +1792,9 @@ export const createTaskInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskInternalHeader = zod.object({
+export const CreateTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createTaskInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createTaskInternalBodyDescriptionMentionsItemStartMin = 0;
 
@@ -2093,9 +2123,9 @@ export const executeBulkTaskActionInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ExecuteBulkTaskActionInternalHeader = zod.object({
+export const ExecuteBulkTaskActionInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(executeBulkTaskActionInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const executeBulkTaskActionInternalBodySelectionItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -2321,9 +2351,9 @@ export const UpdateTaskInternalParams = zod.object({
   "taskKey": zod.string().regex(updateTaskInternalPathTaskKeyRegExp).describe('Key of the task.')
 })
 
-export const UpdateTaskInternalHeader = zod.object({
+export const UpdateTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateTaskInternalBodyCustomFieldValuesTwoMax = 500;
 
@@ -2482,9 +2512,9 @@ export const applyGitTaskStatusActionInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ApplyGitTaskStatusActionInternalHeader = zod.object({
+export const ApplyGitTaskStatusActionInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(applyGitTaskStatusActionInternalHeaderIdempotencyKeyMax).describe('Stable command identity derived from the normalized Git delivery or triggering Task event,\nreused on every retry and redelivery for this actor, operation and task. Use an opaque\nvalue without raw provider headers or payload. Reserve a distinct value for each command\nwithin the signed organization and actor. Reusing a value for a different operation,\ntask key or body is refused. Task rechecks current target authorization before returning\nan execution receipt and retains receipts for at least 24 hours. Callers keep their own\ndurable delivery deduplication and do not resend a submitted command after that window.\n')
-})
+}))
 
 export const applyGitTaskStatusActionInternalBodySpaceIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const applyGitTaskStatusActionInternalBodyMappingAuthorUserIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
@@ -2543,9 +2573,9 @@ export const applyAutomationTaskActionInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ApplyAutomationTaskActionInternalHeader = zod.object({
+export const ApplyAutomationTaskActionInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(applyAutomationTaskActionInternalHeaderIdempotencyKeyMax).describe('Stable command identity derived from the normalized Git delivery or triggering Task event,\nreused on every retry and redelivery for this actor, operation and task. Use an opaque\nvalue without raw provider headers or payload. Reserve a distinct value for each command\nwithin the signed organization and actor. Reusing a value for a different operation,\ntask key or body is refused. Task rechecks current target authorization before returning\nan execution receipt and retains receipts for at least 24 hours. Callers keep their own\ndurable delivery deduplication and do not resend a submitted command after that window.\n')
-})
+}))
 
 export const applyAutomationTaskActionInternalBodyOneRuleAuthorUserIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const applyAutomationTaskActionInternalBodyTwoRuleAuthorUserIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
@@ -2601,9 +2631,9 @@ export const applyAutomationTaskCommentInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const ApplyAutomationTaskCommentInternalHeader = zod.object({
+export const ApplyAutomationTaskCommentInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(applyAutomationTaskCommentInternalHeaderIdempotencyKeyMax).describe('Stable command identity derived from the normalized Git delivery or triggering Task event,\nreused on every retry and redelivery for this actor, operation and task. Use an opaque\nvalue without raw provider headers or payload. Reserve a distinct value for each command\nwithin the signed organization and actor. Reusing a value for a different operation,\ntask key or body is refused. Task rechecks current target authorization before returning\nan execution receipt and retains receipts for at least 24 hours. Callers keep their own\ndurable delivery deduplication and do not resend a submitted command after that window.\n')
-})
+}))
 
 export const applyAutomationTaskCommentInternalBodyRuleAuthorUserIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const applyAutomationTaskCommentInternalBodyBodyMax = 5000;
@@ -2673,9 +2703,9 @@ export const AssignTaskInternalParams = zod.object({
   "userId": zod.uuid().describe('Account of the person to assign or to remove, not the actor.')
 })
 
-export const AssignTaskInternalHeader = zod.object({
+export const AssignTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const AssignTaskInternalBody = zod.object({
 
@@ -2774,9 +2804,9 @@ export const UnassignTaskInternalParams = zod.object({
   "userId": zod.uuid().describe('Account of the person to assign or to remove, not the actor.')
 })
 
-export const UnassignTaskInternalHeader = zod.object({
+export const UnassignTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UnassignTaskInternalResponse = zod.void()
 
@@ -2795,9 +2825,9 @@ export const AddTaskLabelInternalParams = zod.object({
   "taskKey": zod.string().regex(addTaskLabelInternalPathTaskKeyRegExp).describe('Key of the task.')
 })
 
-export const AddTaskLabelInternalHeader = zod.object({
+export const AddTaskLabelInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const addTaskLabelInternalBodyNameMax = 32;
 
@@ -2898,9 +2928,9 @@ export const RemoveTaskLabelInternalParams = zod.object({
   "taskKey": zod.string().regex(removeTaskLabelInternalPathTaskKeyRegExp).describe('Key of the task.')
 })
 
-export const RemoveTaskLabelInternalHeader = zod.object({
+export const RemoveTaskLabelInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const removeTaskLabelInternalBodyNameMax = 32;
 
@@ -3015,10 +3045,10 @@ export const duplicateTaskInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const DuplicateTaskInternalHeader = zod.object({
+export const DuplicateTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(duplicateTaskInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.'),
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DuplicateTaskInternalBody = zod.strictObject({}).describe('Empty object for duplicating a task.')
 
@@ -3409,9 +3439,9 @@ export const createTaskTimeEntryInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskTimeEntryInternalHeader = zod.object({
+export const CreateTaskTimeEntryInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createTaskTimeEntryInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createTaskTimeEntryInternalBodyMinutesMax = 1440;
 
@@ -3608,9 +3638,9 @@ export const RequestTaskApprovalInternalParams = zod.object({
 export const requestTaskApprovalInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const RequestTaskApprovalInternalHeader = zod.object({
+export const RequestTaskApprovalInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(requestTaskApprovalInternalHeaderIfMatchRegExp).describe('The strong task version ETag last returned on the task or approval state.')
-})
+}))
 
 export const requestTaskApprovalInternalBodyReviewerUserIdsMax = 20;
 
@@ -3664,9 +3694,9 @@ export const VoteOnTaskApprovalInternalParams = zod.object({
 export const voteOnTaskApprovalInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const VoteOnTaskApprovalInternalHeader = zod.object({
+export const VoteOnTaskApprovalInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(voteOnTaskApprovalInternalHeaderIfMatchRegExp).describe('The strong task version ETag last returned on the task or approval state.')
-})
+}))
 
 export const voteOnTaskApprovalInternalBodyTwoReasonMax = 5000;
 
@@ -3723,9 +3753,9 @@ export const WithdrawTaskApprovalVoteInternalParams = zod.object({
 export const withdrawTaskApprovalVoteInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const WithdrawTaskApprovalVoteInternalHeader = zod.object({
+export const WithdrawTaskApprovalVoteInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(withdrawTaskApprovalVoteInternalHeaderIfMatchRegExp).describe('The strong task version ETag last returned on the task or approval state.')
-})
+}))
 
 export const WithdrawTaskApprovalVoteInternalResponse = zod.void()
 
@@ -3814,9 +3844,9 @@ export const createTaskCommentInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskCommentInternalHeader = zod.object({
+export const CreateTaskCommentInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createTaskCommentInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createTaskCommentInternalBodyBodyMax = 5000;
 
@@ -3935,9 +3965,9 @@ export const UpdateTaskCommentInternalParams = zod.object({
   "commentId": zod.uuid().describe('ID of the comment on this task.')
 })
 
-export const UpdateTaskCommentInternalHeader = zod.object({
+export const UpdateTaskCommentInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().describe('The comment version as returned in its ETag.')
-})
+}))
 
 export const updateTaskCommentInternalBodyBodyMax = 5000;
 
@@ -4011,9 +4041,9 @@ export const DeleteTaskCommentInternalParams = zod.object({
   "commentId": zod.uuid().describe('ID of the comment on this task.')
 })
 
-export const DeleteTaskCommentInternalHeader = zod.object({
+export const DeleteTaskCommentInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('The comment version as returned in its ETag.')
-})
+}))
 
 export const DeleteTaskCommentInternalResponse = zod.void()
 
@@ -4112,9 +4142,9 @@ export const FollowTaskWatcherInternalParams = zod.object({
   "userId": zod.uuid().describe('Account whose watcher override is changed.')
 })
 
-export const FollowTaskWatcherInternalHeader = zod.object({
+export const FollowTaskWatcherInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const FollowTaskWatcherInternalBody = zod.strictObject({}).describe('Empty object `{}`, the body the public route carried.')
 
@@ -4143,9 +4173,9 @@ export const UnfollowTaskWatcherInternalParams = zod.object({
   "userId": zod.uuid().describe('Account whose watcher override is changed.')
 })
 
-export const UnfollowTaskWatcherInternalHeader = zod.object({
+export const UnfollowTaskWatcherInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UnfollowTaskWatcherInternalResponse = zod.void()
 
@@ -4296,10 +4326,10 @@ export const createTaskDependencyInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskDependencyInternalHeader = zod.object({
+export const CreateTaskDependencyInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.'),
   "Idempotency-Key": zod.string().min(1).max(createTaskDependencyInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createTaskDependencyInternalBodyOtherTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -4524,9 +4554,9 @@ export const DeleteTaskDependencyInternalParams = zod.object({
   "dependencyId": zod.uuid().describe('ID of a directed dependency edge.')
 })
 
-export const DeleteTaskDependencyInternalHeader = zod.object({
+export const DeleteTaskDependencyInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DeleteTaskDependencyInternalResponse = zod.void()
 
@@ -4710,9 +4740,9 @@ export const createSubtaskInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateSubtaskInternalHeader = zod.object({
+export const CreateSubtaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createSubtaskInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createSubtaskInternalBodyNameMax = 300;
 
@@ -4842,9 +4872,9 @@ export const addChecklistItemInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const AddChecklistItemInternalHeader = zod.object({
+export const AddChecklistItemInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(addChecklistItemInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const addChecklistItemInternalBodyTextMax = 300;
 
@@ -4947,9 +4977,9 @@ export const UpdateChecklistItemInternalParams = zod.object({
   "checklistItemId": zod.uuid().describe('Id of the checklist item.')
 })
 
-export const UpdateChecklistItemInternalHeader = zod.object({
+export const UpdateChecklistItemInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UpdateChecklistItemInternalBody = zod.object({
   "done": zod.boolean().describe('`true` ticks the item ("Terminer"), `false` unticks it ("Rouvrir").')
@@ -5424,9 +5454,9 @@ export const UpdateOnboardingInternalParams = zod.object({
   "userId": zod.uuid().describe('Id of the account of the actor, as the introspection returned it.')
 })
 
-export const UpdateOnboardingInternalHeader = zod.object({
+export const UpdateOnboardingInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateOnboardingInternalBodyNameOneMax = 80;
 
@@ -5484,9 +5514,9 @@ export const UpdateOnboardingChecklistInternalParams = zod.object({
   "userId": zod.uuid().describe('Id of the account of the actor, as the introspection returned it.')
 })
 
-export const UpdateOnboardingChecklistInternalHeader = zod.object({
+export const UpdateOnboardingChecklistInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UpdateOnboardingChecklistInternalBody = zod.strictObject({
   "presentation": zod.enum(['expanded', 'collapsed', 'dismissed']).optional().describe('Presentation state of the personal checklist.'),
@@ -5540,10 +5570,10 @@ export const finishOnboardingInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const FinishOnboardingInternalHeader = zod.object({
+export const FinishOnboardingInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.'),
   "Idempotency-Key": zod.string().min(1).max(finishOnboardingInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const finishOnboardingInternalBodyNameMax = 80;
 
@@ -5642,9 +5672,9 @@ export const SetSpaceGrantInternalParams = zod.object({
   "userId": zod.uuid().describe('Account of the person given access, not the actor.')
 })
 
-export const SetSpaceGrantInternalHeader = zod.object({
+export const SetSpaceGrantInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const SetSpaceGrantInternalBody = zod.object({
   "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Droit d’accès"): `edit` ("Peut modifier"), `comment` ("Peut\ncommenter", which reads like `view` until comments exist) or `view` ("Lecture seule"),\nfrom the most to the least. The owner of a space ("Propriétaire") holds no grant: they\nalways have `edit` on it and on its lists.\n')
@@ -5678,9 +5708,9 @@ export const RemoveSpaceGrantInternalParams = zod.object({
   "userId": zod.uuid().describe('Account of the person given access, not the actor.')
 })
 
-export const RemoveSpaceGrantInternalHeader = zod.object({
+export const RemoveSpaceGrantInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const RemoveSpaceGrantInternalResponse = zod.void()
 
@@ -5739,9 +5769,9 @@ export const SetListGrantInternalParams = zod.object({
   "userId": zod.uuid().describe('Account of the person given access, not the actor.')
 })
 
-export const SetListGrantInternalHeader = zod.object({
+export const SetListGrantInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const SetListGrantInternalBody = zod.object({
   "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Droit d’accès"): `edit` ("Peut modifier"), `comment` ("Peut\ncommenter", which reads like `view` until comments exist) or `view` ("Lecture seule"),\nfrom the most to the least. The owner of a space ("Propriétaire") holds no grant: they\nalways have `edit` on it and on its lists.\n')
@@ -5775,9 +5805,9 @@ export const RemoveListGrantInternalParams = zod.object({
   "userId": zod.uuid().describe('Account of the person given access, not the actor.')
 })
 
-export const RemoveListGrantInternalHeader = zod.object({
+export const RemoveListGrantInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const RemoveListGrantInternalResponse = zod.void()
 
@@ -5963,9 +5993,9 @@ export const ArchiveListInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const ArchiveListInternalHeader = zod.object({
+export const ArchiveListInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const ArchiveListInternalBody = zod.object({
 
@@ -6010,9 +6040,9 @@ export const UnarchiveListInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const UnarchiveListInternalHeader = zod.object({
+export const UnarchiveListInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UnarchiveListInternalBody = zod.object({
 
@@ -6061,9 +6091,9 @@ export const ArchiveTaskInternalParams = zod.object({
   "taskKey": zod.string().regex(archiveTaskInternalPathTaskKeyRegExp).describe('Key of the task.')
 })
 
-export const ArchiveTaskInternalHeader = zod.object({
+export const ArchiveTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const ArchiveTaskInternalBody = zod.object({
 
@@ -6163,9 +6193,9 @@ export const UnarchiveTaskInternalParams = zod.object({
   "taskKey": zod.string().regex(unarchiveTaskInternalPathTaskKeyRegExp).describe('Key of the task.')
 })
 
-export const UnarchiveTaskInternalHeader = zod.object({
+export const UnarchiveTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const UnarchiveTaskInternalBody = zod.object({
 
@@ -6406,9 +6436,9 @@ export const TrashTaskInternalParams = zod.object({
   "taskKey": zod.string().regex(trashTaskInternalPathTaskKeyRegExp).describe('Key of the task.')
 })
 
-export const TrashTaskInternalHeader = zod.object({
+export const TrashTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const TrashTaskInternalBody = zod.object({
 
@@ -6948,9 +6978,9 @@ export const createTaskTemplateInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateTaskTemplateInternalHeader = zod.object({
+export const CreateTaskTemplateInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createTaskTemplateInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createTaskTemplateInternalBodySourceTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 export const createTaskTemplateInternalBodyNameMax = 80;
@@ -7028,9 +7058,9 @@ export const DeleteTaskTemplateInternalParams = zod.object({
   "templateId": zod.uuid().describe('ID of the template.')
 })
 
-export const DeleteTaskTemplateInternalHeader = zod.object({
+export const DeleteTaskTemplateInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DeleteTaskTemplateInternalResponse = zod.void()
 
@@ -7137,9 +7167,9 @@ export const createSavedViewInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateSavedViewInternalHeader = zod.object({
+export const CreateSavedViewInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createSavedViewInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createSavedViewInternalBodyNameMax = 80;
 
@@ -7326,9 +7356,9 @@ export const UpdateSavedViewInternalParams = zod.object({
   "viewId": zod.uuid().describe('ID of the saved view.')
 })
 
-export const UpdateSavedViewInternalHeader = zod.object({
+export const UpdateSavedViewInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateSavedViewInternalBodyNameMax = 80;
 
@@ -7448,9 +7478,9 @@ export const DeleteSavedViewInternalParams = zod.object({
   "viewId": zod.uuid().describe('ID of the saved view.')
 })
 
-export const DeleteSavedViewInternalHeader = zod.object({
+export const DeleteSavedViewInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DeleteSavedViewInternalResponse = zod.void()
 
@@ -7481,10 +7511,10 @@ export const duplicateSavedViewInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const DuplicateSavedViewInternalHeader = zod.object({
+export const DuplicateSavedViewInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(duplicateSavedViewInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.'),
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DuplicateSavedViewInternalBody = zod.strictObject({}).describe('Empty object for duplicating a saved view.')
 
@@ -7598,9 +7628,9 @@ export const createFavoriteInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateFavoriteInternalHeader = zod.object({
+export const CreateFavoriteInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createFavoriteInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const CreateFavoriteInternalBody = zod.object({
   "kind": zod.enum(['space', 'list', 'saved-view']).describe('Kind of active target to favorite.'),
@@ -7670,9 +7700,9 @@ export const DeleteFavoriteInternalParams = zod.object({
   "favoriteId": zod.uuid().describe('ID of the favorite.')
 })
 
-export const DeleteFavoriteInternalHeader = zod.object({
+export const DeleteFavoriteInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DeleteFavoriteInternalResponse = zod.void()
 
@@ -7737,9 +7767,9 @@ export const createSpaceCustomFieldInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateSpaceCustomFieldInternalHeader = zod.object({
+export const CreateSpaceCustomFieldInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createSpaceCustomFieldInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createSpaceCustomFieldInternalBodyNameMax = 80;
 
@@ -7821,9 +7851,9 @@ export const UpdateSpaceCustomFieldInternalParams = zod.object({
   "fieldId": zod.uuid().regex(updateSpaceCustomFieldInternalPathFieldIdRegExp)
 })
 
-export const UpdateSpaceCustomFieldInternalHeader = zod.object({
+export const UpdateSpaceCustomFieldInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const updateSpaceCustomFieldInternalBodyNameMax = 80;
 
@@ -7874,9 +7904,9 @@ export const RetireSpaceCustomFieldInternalParams = zod.object({
   "fieldId": zod.uuid().regex(retireSpaceCustomFieldInternalPathFieldIdRegExp)
 })
 
-export const RetireSpaceCustomFieldInternalHeader = zod.object({
+export const RetireSpaceCustomFieldInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const RetireSpaceCustomFieldInternalResponse = zod.void()
 
@@ -8076,9 +8106,9 @@ export const createGoalInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateGoalInternalHeader = zod.object({
+export const CreateGoalInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(createGoalInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createGoalInternalBodyNameMax = 300;
 
@@ -8347,9 +8377,9 @@ export const UpdateGoalInternalQueryParams = zod.object({
   "today": zod.iso.date().describe('The caller\'s calendar day. Expected goal progress is\n`100 * clamp((today - quarterStart) / (quarterEnd - quarterStart), 0, 1)`,\nusing calendar days. Compare expected and actual percentages before display rounding.\n')
 })
 
-export const UpdateGoalInternalHeader = zod.object({
+export const UpdateGoalInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const updateGoalInternalBodyNameMax = 300;
 
@@ -8465,9 +8495,9 @@ export const DeleteGoalInternalParams = zod.object({
   "goalId": zod.uuid().describe('UUID of the goal.')
 })
 
-export const DeleteGoalInternalHeader = zod.object({
+export const DeleteGoalInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const DeleteGoalInternalResponse = zod.void()
 
@@ -8487,10 +8517,10 @@ export const createGoalResultInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const CreateGoalResultInternalHeader = zod.object({
+export const CreateGoalResultInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.'),
   "Idempotency-Key": zod.string().min(1).max(createGoalResultInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
-})
+}))
 
 export const createGoalResultInternalBodyOneLabelMax = 300;
 
@@ -8696,9 +8726,9 @@ export const UpdateGoalResultInternalParams = zod.object({
   "resultId": zod.uuid().describe('UUID of the key result within the goal.')
 })
 
-export const UpdateGoalResultInternalHeader = zod.object({
+export const UpdateGoalResultInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const updateGoalResultInternalBodyLabelMax = 300;
 
@@ -8793,9 +8823,9 @@ export const DeleteGoalResultInternalParams = zod.object({
   "resultId": zod.uuid().describe('UUID of the key result within the goal.')
 })
 
-export const DeleteGoalResultInternalHeader = zod.object({
+export const DeleteGoalResultInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('Strong ETag of the goal aggregate underlying the change.')
-})
+}))
 
 export const DeleteGoalResultInternalResponse = zod.void()
 
@@ -8961,9 +8991,9 @@ export const UpdateIntakeFormConfigurationInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const UpdateIntakeFormConfigurationInternalHeader = zod.object({
+export const UpdateIntakeFormConfigurationInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().describe('Strong ETag of the current form settings.')
-})
+}))
 
 export const updateIntakeFormConfigurationInternalBodyTitleMax = 300;
 
@@ -9020,9 +9050,9 @@ export const PublishIntakeFormInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const PublishIntakeFormInternalHeader = zod.object({
+export const PublishIntakeFormInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const publishIntakeFormInternalResponseTitleMax = 300;
 
@@ -9059,9 +9089,9 @@ export const DisableIntakeFormInternalParams = zod.object({
   "listId": zod.uuid().describe('Id of the list.')
 })
 
-export const DisableIntakeFormInternalHeader = zod.object({
+export const DisableIntakeFormInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
-})
+}))
 
 export const DisableIntakeFormInternalResponse = zod.void()
 
@@ -9143,10 +9173,10 @@ export const submitPublicIntakeFormInternalHeaderIdempotencyKeyMax = 255;
 export const submitPublicIntakeFormInternalHeaderIntakeDraftKeyRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
 
 
-export const SubmitPublicIntakeFormInternalHeader = zod.object({
+export const SubmitPublicIntakeFormInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(submitPublicIntakeFormInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.'),
   "Intake-Draft-Key": zod.string().regex(submitPublicIntakeFormInternalHeaderIntakeDraftKeyRegExp).optional().describe('Private applicant key, required when claiming attachment IDs.')
-})
+}))
 
 export const submitPublicIntakeFormInternalBodyTitleMax = 300;
 
@@ -9200,10 +9230,10 @@ export const allocateIntakeAttachmentInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const AllocateIntakeAttachmentInternalHeader = zod.object({
+export const AllocateIntakeAttachmentInternalHeader = caseInsensitiveHeaders(zod.object({
   "Intake-Draft-Key": zod.string().regex(allocateIntakeAttachmentInternalHeaderIntakeDraftKeyRegExp).describe('Private applicant key presented by the gateway for this same draft.'),
   "Idempotency-Key": zod.string().min(1).max(allocateIntakeAttachmentInternalHeaderIdempotencyKeyMax).describe('Client-chosen key for this reservation within its tenant, publication and draft.')
-})
+}))
 
 export const allocateIntakeAttachmentInternalBodyFileNameMax = 255;
 
@@ -9254,9 +9284,9 @@ export const ResolveIntakeAttachmentInternalParams = zod.object({
 export const resolveIntakeAttachmentInternalHeaderIntakeDraftKeyRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
 
 
-export const ResolveIntakeAttachmentInternalHeader = zod.object({
+export const ResolveIntakeAttachmentInternalHeader = caseInsensitiveHeaders(zod.object({
   "Intake-Draft-Key": zod.string().regex(resolveIntakeAttachmentInternalHeaderIntakeDraftKeyRegExp).describe('Private applicant key presented by the gateway for this same draft.')
-})
+}))
 
 export const resolveIntakeAttachmentInternalResponsePublicationIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const resolveIntakeAttachmentInternalResponseAttachmentIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
@@ -9289,9 +9319,9 @@ export const ReleaseIntakeAttachmentInternalParams = zod.object({
 export const releaseIntakeAttachmentInternalHeaderIntakeDraftKeyRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
 
 
-export const ReleaseIntakeAttachmentInternalHeader = zod.object({
+export const ReleaseIntakeAttachmentInternalHeader = caseInsensitiveHeaders(zod.object({
   "Intake-Draft-Key": zod.string().regex(releaseIntakeAttachmentInternalHeaderIntakeDraftKeyRegExp).describe('Private applicant key presented by the gateway for this same draft.')
-})
+}))
 
 export const ReleaseIntakeAttachmentInternalResponse = zod.void()
 

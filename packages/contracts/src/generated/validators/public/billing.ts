@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * The selected organization comes from the verified browser session. The gateway checks
  * the caller's current membership with Organization. Only an active owner can
  * read the subscription and usage. Billing returns its current plan and available usage
@@ -19,9 +49,9 @@ import * as zod from 'zod';
 export const getBillingSubscriptionHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetBillingSubscriptionHeader = zod.object({
+export const GetBillingSubscriptionHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getBillingSubscriptionHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getBillingSubscriptionResponseSeatsUsedMin = 0;
 export const getBillingSubscriptionResponseSeatsUsedMax = 9007199254740991;
@@ -76,10 +106,10 @@ export const startBillingCheckoutHeaderIdempotencyKeyMax = 255;
 export const startBillingCheckoutHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
 
 
-export const StartBillingCheckoutHeader = zod.object({
+export const StartBillingCheckoutHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(startBillingCheckoutHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "Idempotency-Key": zod.string().min(1).max(startBillingCheckoutHeaderIdempotencyKeyMax).regex(startBillingCheckoutHeaderIdempotencyKeyRegExp).describe('Reuse this key when retrying the same checkout request.')
-})
+}))
 
 export const StartBillingCheckoutBody = zod.strictObject({
   "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.')
@@ -115,9 +145,9 @@ export const ListBillingInvoicesQueryParams = zod.object({
 export const listBillingInvoicesHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const ListBillingInvoicesHeader = zod.object({
+export const ListBillingInvoicesHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listBillingInvoicesHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 
 export const listBillingInvoicesResponseItemsItemTotalMinorUnitsMin = -9007199254740991;
@@ -158,9 +188,9 @@ export const receiveStripeBillingWebhookHeaderStripeSignatureMax = 4096;
 
 
 
-export const ReceiveStripeBillingWebhookHeader = zod.object({
+export const ReceiveStripeBillingWebhookHeader = caseInsensitiveHeaders(zod.object({
   "Stripe-Signature": zod.string().min(1).max(receiveStripeBillingWebhookHeaderStripeSignatureMax).describe('Stripe\'s timestamp and signature for the exact request bytes. Billing verifies it.')
-})
+}))
 
 export const ReceiveStripeBillingWebhookBody = zod.instanceof(Blob)
 

@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Accepts a help request for delivery to the configured Cadenway support mailbox.
  * The browser displays its local email and subject label after acceptance. The server
  * returns no submission identifier or personal data and sends no automatic reply to the
@@ -18,9 +48,9 @@ import * as zod from 'zod';
 export const submitContactFormHeaderIdempotencyKeyRegExp = new RegExp('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
 
 
-export const SubmitContactFormHeader = zod.object({
+export const SubmitContactFormHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().regex(submitContactFormHeaderIdempotencyKeyRegExp).describe('Random UUIDv4. Reuse it when retrying the same contact submission.')
-})
+}))
 
 export const submitContactFormBodyEmailMax = 254;
 

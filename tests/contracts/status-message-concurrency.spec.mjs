@@ -3,19 +3,24 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { CreateTaskCommentHeader } from '../../packages/contracts/src/generated/validators/public/tasks';
 import {
   ClearStatusMessageInternalHeader,
   SetStatusMessageInternalHeader,
+  UpdateUserHeader,
 } from '../../packages/contracts/src/generated/validators/internal/identity-service';
 import {
   ClearStatusMessageHeader,
   SetStatusMessageHeader,
+  UpdateCurrentUserHeader,
 } from '../../packages/contracts/src/generated/validators/public/auth';
 import { dereference } from '../../scripts/lib/dereference.mjs';
 
 // Pins the optimistic concurrency of the status message on both surfaces: reads and writes answer
 // the version as ETag, PUT and DELETE take an optional If-Match and answer 412
-// request.version-mismatch on a stale one, and the gateway forwards the header unchanged.
+// request.version-mismatch on a stale one, and the gateway forwards the header unchanged. Header
+// validators match names in any case, as HTTP and Node do, so a lowercase if-match keeps the
+// precondition instead of being stripped.
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -70,5 +75,33 @@ describe.each([
         expect(header.safeParse({ 'If-Match': value }).success, value).toBe(false);
       }
     }
+  });
+
+  it('keeps the precondition of If-Match sent in any case, and still refuses a malformed one', () => {
+    for (const header of headers) {
+      for (const name of ['if-match', 'IF-MATCH', 'iF-mAtCh']) {
+        expect(header.parse({ [name]: '"4"' }), name).toEqual({ 'If-Match': '"4"' });
+        expect(header.safeParse({ [name]: 'W/"4"' }).success, name).toBe(false);
+      }
+      expect(header.safeParse({ 'If-Match': '"4"', 'if-match': '"5"' }).success).toBe(false);
+      expect(header.parse({ 'if-match': '"4"', connection: 'keep-alive' })).toEqual({
+        'If-Match': '"4"',
+      });
+      expect(header.shape['If-Match']).toBeDefined();
+    }
+  });
+});
+
+describe('header validators of other operations', () => {
+  it('match header names in any case and keep their shape', () => {
+    for (const header of [UpdateCurrentUserHeader, UpdateUserHeader]) {
+      expect(header.parse({ 'if-match': '"3"' })).toEqual({ 'If-Match': '"3"' });
+      expect(header.parse({})).toEqual({});
+      expect(header.shape['If-Match'].safeParse('"3"').success).toBe(true);
+    }
+    expect(CreateTaskCommentHeader.parse({ 'idempotency-key': 'comment-1' })).toEqual({
+      'Idempotency-Key': 'comment-1',
+    });
+    expect(CreateTaskCommentHeader.safeParse({ 'idempotency-key': '' }).success).toBe(false);
   });
 });

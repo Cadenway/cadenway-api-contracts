@@ -1334,8 +1334,12 @@ paths:
         `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
         instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
         version of the status message of the account (`0` before its first change), also sent as
-        `ETag: "<version>"`; an expiry does not move it. The message belongs to the account, not
-        to an organization; today only the person reads it. Session only: a personal API token
+        `ETag: "<version>"`. An expired message reads as `null` with the same `version` and `ETag`
+        on purpose: the expiry is computed from the stored `clearsAt`, never written, so a
+        conditional write made from the representation read before the expiry cannot lose any
+        change, and the version moves only on writes, which keeps the order of
+        `user.status-message-changed.v1` simple. The message belongs to the account, not to an
+        organization; today only the person reads it. Session only: a personal API token
         gets `403 auth.api-token-not-accepted`.
       tags: [auth]
       security:
@@ -1379,7 +1383,9 @@ paths:
           nothing and emits nothing. The precondition is checked first, so a save equal to the
           current message with a stale `If-Match` also answers `412`. Without `If-Match`, the last
           write wins. The response carries the `version` of the status message, also as `ETag`,
-          which the save moves when it changes something.
+          which the save moves when it changes something. An expiry does not move it (see
+          `GET /v1/me/status-message`): an `If-Match` read before the expiry still matches, and
+          the save replaces the expired message.
         - The web application sends in `If-Match` the version it holds: the `ETag` of its latest
           read or save. When the outcome of a save is unknown (timeout, lost response), it does
           not resend the save blindly: it reads the message again. A `412` answered to a save sent
@@ -1456,8 +1462,12 @@ paths:
         emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
         nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer
         the current one answers `412 request.version-mismatch`, removes nothing and emits nothing;
-        without it, the clear always applies. The `204` carries the version after the clear as
-        `ETag`. Session only: a personal API token gets `403 auth.api-token-not-accepted`.
+        without it, the clear always applies. An expiry does not move the version (see
+        `GET /v1/me/status-message`), so clearing an expired message with the `If-Match` read
+        before the expiry answers `204` and emits nothing. The `204` carries the version after the
+        clear as `ETag`. A value of `If-Match` that is not a quoted version answers
+        `400 request.invalid`. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`.
       tags: [auth]
       security:
         - sessionCookie: []
@@ -1469,6 +1479,8 @@ paths:
           headers:
             ETag:
               $ref: '#/components/headers/StatusMessageETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':

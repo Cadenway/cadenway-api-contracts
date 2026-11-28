@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Requires `edit` on the list and `tasks:read` for a personal API token. A list without
  * changes to its configuration starts with the default draft at version 1. Its publication
  * key is null. When initializing the draft, the service selects `triage` if available,
@@ -19,9 +49,9 @@ export const GetIntakeFormConfigurationParams = zod.object({
 export const getIntakeFormConfigurationHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetIntakeFormConfigurationHeader = zod.object({
+export const GetIntakeFormConfigurationHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getIntakeFormConfigurationHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getIntakeFormConfigurationResponseTitleMax = 300;
 
@@ -63,10 +93,10 @@ export const UpdateIntakeFormConfigurationParams = zod.object({
 export const updateIntakeFormConfigurationHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const UpdateIntakeFormConfigurationHeader = zod.object({
+export const UpdateIntakeFormConfigurationHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(updateIntakeFormConfigurationHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().describe('Strong ETag of the current form settings.')
-})
+}))
 
 export const updateIntakeFormConfigurationBodyTitleMax = 300;
 
@@ -127,10 +157,10 @@ export const PublishIntakeFormParams = zod.object({
 export const publishIntakeFormHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const PublishIntakeFormHeader = zod.object({
+export const PublishIntakeFormHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(publishIntakeFormHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Expected form version. A stale version is refused.')
-})
+}))
 
 export const publishIntakeFormResponseTitleMax = 300;
 
@@ -170,10 +200,10 @@ export const DisableIntakeFormParams = zod.object({
 export const disableIntakeFormHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const DisableIntakeFormHeader = zod.object({
+export const DisableIntakeFormHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(disableIntakeFormHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
   "If-Match": zod.string().optional().describe('Expected form version. A stale version is refused.')
-})
+}))
 
 export const DisableIntakeFormResponse = zod.void()
 
@@ -195,9 +225,9 @@ export const GetTaskIntakeContactParams = zod.object({
 export const getTaskIntakeContactHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
 
 
-export const GetTaskIntakeContactHeader = zod.object({
+export const GetTaskIntakeContactHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getTaskIntakeContactHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
-})
+}))
 
 export const getTaskIntakeContactResponseContactEmailOneMax = 254;
 
@@ -270,10 +300,10 @@ export const submitPublicIntakeFormHeaderIdempotencyKeyMax = 255;
 export const submitPublicIntakeFormHeaderIntakeDraftKeyRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
 
 
-export const SubmitPublicIntakeFormHeader = zod.object({
+export const SubmitPublicIntakeFormHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(submitPublicIntakeFormHeaderIdempotencyKeyMax).optional().describe('Client-chosen key scoped to this publication, retained for 24 hours.'),
   "Intake-Draft-Key": zod.string().regex(submitPublicIntakeFormHeaderIntakeDraftKeyRegExp).optional().describe('Private applicant key, required when attachment IDs are supplied.')
-})
+}))
 
 export const submitPublicIntakeFormBodyTitleMax = 300;
 
@@ -336,10 +366,10 @@ export const startPublicIntakeAttachmentUploadHeaderIdempotencyKeyMax = 255;
 
 
 
-export const StartPublicIntakeAttachmentUploadHeader = zod.object({
+export const StartPublicIntakeAttachmentUploadHeader = caseInsensitiveHeaders(zod.object({
   "Intake-Draft-Key": zod.string().regex(startPublicIntakeAttachmentUploadHeaderIntakeDraftKeyRegExp).describe('Private applicant key reused for the reservations and submission of this draft.'),
   "Idempotency-Key": zod.string().min(1).max(startPublicIntakeAttachmentUploadHeaderIdempotencyKeyMax).describe('Client-chosen reservation key scoped to the publication and draft.')
-})
+}))
 
 export const startPublicIntakeAttachmentUploadBodyFileNameMax = 255;
 
@@ -390,9 +420,9 @@ export const AbandonPublicIntakeAttachmentUploadParams = zod.object({
 export const abandonPublicIntakeAttachmentUploadHeaderIntakeDraftKeyRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
 
 
-export const AbandonPublicIntakeAttachmentUploadHeader = zod.object({
+export const AbandonPublicIntakeAttachmentUploadHeader = caseInsensitiveHeaders(zod.object({
   "Intake-Draft-Key": zod.string().regex(abandonPublicIntakeAttachmentUploadHeaderIntakeDraftKeyRegExp).describe('Private applicant key reused for the reservations and submission of this draft.')
-})
+}))
 
 export const AbandonPublicIntakeAttachmentUploadResponse = zod.void()
 
@@ -418,9 +448,9 @@ export const CompletePublicIntakeAttachmentUploadParams = zod.object({
 export const completePublicIntakeAttachmentUploadHeaderIntakeDraftKeyRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
 
 
-export const CompletePublicIntakeAttachmentUploadHeader = zod.object({
+export const CompletePublicIntakeAttachmentUploadHeader = caseInsensitiveHeaders(zod.object({
   "Intake-Draft-Key": zod.string().regex(completePublicIntakeAttachmentUploadHeaderIntakeDraftKeyRegExp).describe('Private applicant key reused for the reservations and submission of this draft.')
-})
+}))
 
 export const completePublicIntakeAttachmentUploadResponseIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 

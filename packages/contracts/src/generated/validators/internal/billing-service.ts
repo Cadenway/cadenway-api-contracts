@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Requires an `api-gateway` token with a `user` actor, an organization and a
  * `billing-service` audience. The gateway verifies an active owner membership with
  * Organization before calling this operation. Billing reads only the organization
@@ -111,9 +141,9 @@ export const startBillingCheckoutInternalHeaderIdempotencyKeyMax = 255;
 export const startBillingCheckoutInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
 
 
-export const StartBillingCheckoutInternalHeader = zod.object({
+export const StartBillingCheckoutInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(startBillingCheckoutInternalHeaderIdempotencyKeyMax).regex(startBillingCheckoutInternalHeaderIdempotencyKeyRegExp).describe('Reuse this key when retrying the same checkout request.')
-})
+}))
 
 export const StartBillingCheckoutInternalBody = zod.strictObject({
   "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.')
@@ -186,9 +216,9 @@ export const receiveStripeBillingWebhookInternalHeaderStripeSignatureMax = 4096;
 
 
 
-export const ReceiveStripeBillingWebhookInternalHeader = zod.object({
+export const ReceiveStripeBillingWebhookInternalHeader = caseInsensitiveHeaders(zod.object({
   "Stripe-Signature": zod.string().min(1).max(receiveStripeBillingWebhookInternalHeaderStripeSignatureMax).describe('Stripe\'s timestamp and signature for the exact request bytes. Billing verifies it.')
-})
+}))
 
 export const ReceiveStripeBillingWebhookInternalBody = zod.instanceof(Blob)
 

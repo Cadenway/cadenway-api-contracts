@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Available on the configured upload origin when Storage issues ticket-based capabilities.
  * Only the opaque URL and fields returned by the reservation authorize the transfer. Send
  * the `ticket` form field unchanged, followed by exactly one file part. Send no application
@@ -204,9 +234,9 @@ export const startTaskAttachmentUploadInternalHeaderIdempotencyKeyMax = 255;
 
 
 
-export const StartTaskAttachmentUploadInternalHeader = zod.object({
+export const StartTaskAttachmentUploadInternalHeader = caseInsensitiveHeaders(zod.object({
   "Idempotency-Key": zod.string().min(1).max(startTaskAttachmentUploadInternalHeaderIdempotencyKeyMax).optional().describe('Client-chosen key for an upload reservation.')
-})
+}))
 
 export const startTaskAttachmentUploadInternalBodyFileNameMax = 255;
 
@@ -299,9 +329,9 @@ export const DeleteTaskAttachmentInternalParams = zod.object({
 export const deleteTaskAttachmentInternalHeaderIfMatchRegExp = new RegExp('^"[1-9][0-9]*"$');
 
 
-export const DeleteTaskAttachmentInternalHeader = zod.object({
+export const DeleteTaskAttachmentInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(deleteTaskAttachmentInternalHeaderIfMatchRegExp).optional().describe('Strong ETag of the attachment version when a conditional deletion is needed.')
-})
+}))
 
 export const DeleteTaskAttachmentInternalResponse = zod.void()
 

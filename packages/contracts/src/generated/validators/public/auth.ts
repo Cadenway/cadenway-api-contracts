@@ -5,6 +5,36 @@
 import * as zod from 'zod';
 
 /**
+ * Matches the keys of a header record with the declared header names, ignoring case, as HTTP
+ * does (RFC 9110). Two keys of one header with different values are kept both, so that the
+ * header schema refuses them.
+ */
+function canonicalHeaderRecord(value: unknown, names: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = new Map<string, unknown>();
+  for (const [key, item] of Object.entries(value)) {
+    const name = names.get(key.toLowerCase()) ?? key;
+    const previous = record.get(name);
+    record.set(name, record.has(name) && previous !== item ? [previous, item] : item);
+  }
+  return Object.fromEntries(record);
+}
+
+/**
+ * Returns the header validator itself, made to match incoming header names in any case before
+ * it validates them, so that `if-match` keeps the precondition of `If-Match`.
+ */
+function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema): TSchema {
+  const names = new Map(Object.keys(schema.shape).map((name) => [name.toLowerCase(), name]));
+  const run = schema._zod.run;
+  schema._zod.run = (payload, context) => {
+    payload.value = canonicalHeaderRecord(payload.value, names);
+    return run(payload, context);
+  };
+  return schema;
+}
+
+/**
  * Returns the methods the sign-in screen offers for an address. The address travels in the
  * body so that it never sits in a URL or an access log.
  *
@@ -989,9 +1019,9 @@ export const GetCurrentUserResponse = zod.object({
  * gets `403 auth.api-token-not-accepted`.
  * @summary Update the profile of the current user
  */
-export const UpdateCurrentUserHeader = zod.object({
+export const UpdateCurrentUserHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
-})
+}))
 
 export const updateCurrentUserBodyNameMax = 120;
 
@@ -1040,8 +1070,12 @@ export const UpdateCurrentUserResponse = zod.object({
  * `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
  * instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
  * version of the status message of the account (`0` before its first change), also sent as
- * `ETag: "<version>"`; an expiry does not move it. The message belongs to the account, not
- * to an organization; today only the person reads it. Session only: a personal API token
+ * `ETag: "<version>"`. An expired message reads as `null` with the same `version` and `ETag`
+ * on purpose: the expiry is computed from the stored `clearsAt`, never written, so a
+ * conditional write made from the representation read before the expiry cannot lose any
+ * change, and the version moves only on writes, which keeps the order of
+ * `user.status-message-changed.v1` simple. The message belongs to the account, not to an
+ * organization; today only the person reads it. Session only: a personal API token
  * gets `403 auth.api-token-not-accepted`.
  * @summary Read the status message of the current user
  */
@@ -1078,7 +1112,9 @@ export const GetStatusMessageResponse = zod.object({
  *   nothing and emits nothing. The precondition is checked first, so a save equal to the
  *   current message with a stale `If-Match` also answers `412`. Without `If-Match`, the last
  *   write wins. The response carries the `version` of the status message, also as `ETag`,
- *   which the save moves when it changes something.
+ *   which the save moves when it changes something. An expiry does not move it (see
+ *   `GET /v1/me/status-message`): an `If-Match` read before the expiry still matches, and
+ *   the save replaces the expired message.
  * - The web application sends in `If-Match` the version it holds: the `ETag` of its latest
  *   read or save. When the outcome of a save is unknown (timeout, lost response), it does
  *   not resend the save blindly: it reads the message again. A `412` answered to a save sent
@@ -1100,9 +1136,9 @@ export const GetStatusMessageResponse = zod.object({
 export const setStatusMessageHeaderIfMatchRegExp = new RegExp('^"(?:0|[1-9][0-9]*)"$');
 
 
-export const SetStatusMessageHeader = zod.object({
+export const SetStatusMessageHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(setStatusMessageHeaderIfMatchRegExp).optional().describe('`"<version>"` of the status message the change was made from, as the `ETag` or the\n`version` of the latest read or save gave it. A value that is not a quoted version answers\n`400 request.invalid`.\n')
-})
+}))
 
 export const setStatusMessageBodyTextMax = 80;
 
@@ -1143,16 +1179,20 @@ export const SetStatusMessageResponse = zod.object({
  * emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
  * nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer
  * the current one answers `412 request.version-mismatch`, removes nothing and emits nothing;
- * without it, the clear always applies. The `204` carries the version after the clear as
- * `ETag`. Session only: a personal API token gets `403 auth.api-token-not-accepted`.
+ * without it, the clear always applies. An expiry does not move the version (see
+ * `GET /v1/me/status-message`), so clearing an expired message with the `If-Match` read
+ * before the expiry answers `204` and emits nothing. The `204` carries the version after the
+ * clear as `ETag`. A value of `If-Match` that is not a quoted version answers
+ * `400 request.invalid`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`.
  * @summary Clear the status message of the current user
  */
 export const clearStatusMessageHeaderIfMatchRegExp = new RegExp('^"(?:0|[1-9][0-9]*)"$');
 
 
-export const ClearStatusMessageHeader = zod.object({
+export const ClearStatusMessageHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().regex(clearStatusMessageHeaderIfMatchRegExp).optional().describe('`"<version>"` of the status message the change was made from, as the `ETag` or the\n`version` of the latest read or save gave it. A value that is not a quoted version answers\n`400 request.invalid`.\n')
-})
+}))
 
 export const ClearStatusMessageResponse = zod.void()
 
