@@ -54,8 +54,9 @@ Decisions and their reasons:
 - **OpenAPI validators receive a postprocessing step.** `scripts/postprocess-validators.mjs`
   inspects dereferenced query parameters to parse `true` and `false`, applies strict empty-body
   validation only to marked new operations, and preserves published empty validators. It also
-  corrects Unicode code-point lengths, milestone response constants and bulk action constraints
-  that Orval cannot express directly. It makes every header validator match header names in any
+  keeps the code-point length checks of published validators with their `custom` issues, and
+  corrects milestone response constants and bulk action constraints that Orval cannot express
+  directly. It makes every header validator match header names in any
   case, as HTTP does and as Node exposes them (lowercase), while keeping its `ZodObject` type and
   `shape`. Re-run `pnpm generate`; never edit generated output by hand.
 
@@ -91,7 +92,7 @@ What the choice costs, each point handled in this repository:
 - the Redocly rules follow a `$ref` written inside a shared component from the file that holds it (`rules/contracts-redocly.mjs`);
 - an event payload still declares `properties` and `required` itself: a member may be a `$ref`, the envelope is never composed with `allOf`;
 - the shipped specs are bundled, so a consumer never sees the reference;
-- orval generates every schema of a referenced component file in each document that references it, so the documents of spaces, lists and tasks each carry the whole of `components/task.yaml`, and `packages/api-client/src/public-api.ts` exports each of its declarations once;
+- orval generates every schema of a referenced component file in each document that references it, so the documents of spaces, lists and tasks each carry the whole of `components/task.yaml`, and the package entry `packages/api-client/src/public-api.ts`, which `scripts/generate-api-client-entry.mjs` rewrites on every generation, exports every service, result type and model once, from the first document that declares it, and fails on two different declarations of one name;
 - orval drops the keywords written beside a `$ref` inside a component file, a `default` included: a member of `components/task.yaml` with a default declares its values itself, and `tests/contracts/task.spec.ts` compares them with the shared schema they copy (`StatusKey`, `PriorityKey`, `LookColor`, `LookIcon`, `Visibility`), the first two also with `packages/contracts/src/enums/`.
 
 These component files are valid documents and are linted like the specs. When a spec needs one of

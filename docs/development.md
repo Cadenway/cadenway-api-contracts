@@ -39,13 +39,16 @@ and `$cw-quality` in Codex.
    and package archive verification.
 2. Run `pnpm changeset status` when checking a change to a published package.
 
-`generate:openapi` runs Orval, the validator and Angular client postprocessors, and Angular's service
-migration for the published client. Orval's Zod generator receives a temporary transformed view of
-`QUERY` operations so that it generates their request and response validators. The Angular client
-postprocessor enables text decoding for text-only `QUERY` operations. The validator postprocessor
+`generate:openapi` runs Orval, the validator and Angular client postprocessors, Angular's service
+migration for the published client, and `scripts/generate-api-client-entry.mjs`, which rewrites
+`packages/api-client/src/public-api.ts`, the explicit export of every service and model of the
+public documents; never edit that entry by hand. Orval's Zod generator receives a temporary
+transformed view of `QUERY` operations so that it generates their request and response
+validators. The Angular client postprocessor enables text decoding for text-only `QUERY` operations. The validator postprocessor
 reads dereferenced operations to parse boolean query strings, applies strict empty-body validators
-only where new operations opt in with `x-cadenway-strict-empty`, corrects the documented
-Unicode-length, milestone and bulk-action validators, and makes header validators match header
+only where new operations opt in with `x-cadenway-strict-empty`, keeps the documented
+Unicode-length checks with their published issues, corrects the milestone and bulk-action
+validators, and makes header validators match header
 names without regard to case. Published empty-body validators retain their
 existing behavior until a major release.
 
