@@ -1135,10 +1135,9 @@ export const GetStatusMessageInternalResponse = zod.object({
  * equal to the current message (same `icon`, trimmed `text`, `clearAfter` and computed
  * `clearsAt`) answers `200` with the same `version` and appends nothing; any other moves
  * `version` to the next one and appends `user.status-message-changed.v1` with it in the same
- * transaction as the change (transactional outbox). Another id, or an unknown
- * one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user`
- * whose id is `userId`; any organization claim is ignored for this account-scoped
- * operation.
+ * transaction as the change (transactional outbox). Another id, or an unknown one, answers
+ * `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
+ * `userId`; any organization claim is ignored for this account-scoped operation.
  * @summary Set the status message of a user
  */
 export const SetStatusMessageInternalParams = zod.object({
@@ -1154,7 +1153,7 @@ export const setStatusMessageInternalBodyTextRegExp = new RegExp('^(?:[^\\S\\u00
 export const SetStatusMessageInternalBody = zod.strictObject({
   "icon": zod.enum(['chat', 'users', 'airplane', 'car', 'train', 'house', 'headphones', 'code', 'pencil', 'lightbulb', 'calendar', 'coffee', 'fork-knife', 'barbell', 'book', 'thermometer', 'sun-horizon', 'moon']).describe('Pictogram of a status message, in the order of the picker of the dialog ("Icône du\nmessage"): `chat` ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`\n("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),\n`code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`\n("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`\n("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") or `moon` ("Repos"), the\nentries of `STATUS_ICONS` of the mockup. The web application sends `chat` when the person\npicked none.\n'),
   "text": zod.string().min(1).max(setStatusMessageInternalBodyTextMax).regex(setStatusMessageInternalBodyTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 characters at most (the\ncounter "n / 80"). The generated validators count UTF-16 code units, as the input of the\nweb application does; a JSON Schema validator counts code points, so a text that fits the\nfirst count always fits the second. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.enum(['30-minutes', '1-hour', '4-hours', 'today', 'never']).describe('When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`\n("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")\nat the end of the current day in the time zone of the account (`timeZone` of the profile:\nthe start of the next calendar day there), or `never` ("Jamais"). identity-service computes `clearsAt` from\nit with its own clock when it handles the save.\n')
+  "clearAfter": zod.enum(['30-minutes', '1-hour', '4-hours', 'today', 'never']).describe('When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`\n("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")\nat the end of the current day in the time zone of the account (`timeZone` of the profile:\nthe start of the next calendar day there), or `never` ("Jamais"). identity-service\ncomputes `clearsAt` from it with its own clock when it handles the save.\n')
 }).describe('The whole status message, as the dialog saves it ("Enregistrer"). Every member is\nrequired: a save replaces the current message.\n')
 
 export const setStatusMessageInternalResponseStatusMessageOneTextMax = 80;
@@ -1182,9 +1181,9 @@ export const SetStatusMessageInternalResponse = zod.object({
  * `DELETE /v1/me/status-message` says: `204` also when there is none or it has expired.
  * Removing a current message moves the version of the status message and appends
  * `user.status-message-changed.v1` with `statusMessage: null` in the same transaction
- * (transactional outbox); removing nothing appends nothing. Another id, or an unknown one, answers `404 user.not-found`. Internal
- * token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is
- * ignored for this account-scoped operation.
+ * (transactional outbox); removing nothing appends nothing. Another id, or an unknown one,
+ * answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id
+ * is `userId`; any organization claim is ignored for this account-scoped operation.
  * @summary Clear the status message of a user
  */
 export const ClearStatusMessageInternalParams = zod.object({

@@ -1354,10 +1354,9 @@ paths:
         equal to the current message (same `icon`, trimmed `text`, `clearAfter` and computed
         `clearsAt`) answers `200` with the same `version` and appends nothing; any other moves
         `version` to the next one and appends `user.status-message-changed.v1` with it in the same
-        transaction as the change (transactional outbox). Another id, or an unknown
-        one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user`
-        whose id is `userId`; any organization claim is ignored for this account-scoped
-        operation.
+        transaction as the change (transactional outbox). Another id, or an unknown one, answers
+        `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
+        `userId`; any organization claim is ignored for this account-scoped operation.
       tags: [users]
       x-cadenway-strict-body: true
       requestBody:
@@ -1396,9 +1395,9 @@ paths:
         `DELETE /v1/me/status-message` says: `204` also when there is none or it has expired.
         Removing a current message moves the version of the status message and appends
         `user.status-message-changed.v1` with `statusMessage: null` in the same transaction
-        (transactional outbox); removing nothing appends nothing. Another id, or an unknown one, answers `404 user.not-found`. Internal
-        token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is
-        ignored for this account-scoped operation.
+        (transactional outbox); removing nothing appends nothing. Another id, or an unknown one,
+        answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id
+        is `userId`; any organization claim is ignored for this account-scoped operation.
       tags: [users]
       responses:
         '204':

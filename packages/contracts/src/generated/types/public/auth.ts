@@ -1018,8 +1018,8 @@ export type StatusMessageText = string;
  * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
  * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
  * at the end of the current day in the time zone of the account (`timeZone` of the profile:
- * the start of the next calendar day there), or `never` ("Jamais"). identity-service computes `clearsAt` from
- * it with its own clock when it handles the save.
+ * the start of the next calendar day there), or `never` ("Jamais"). identity-service
+ * computes `clearsAt` from it with its own clock when it handles the save.
  */
 export type StatusMessageClearAfter = typeof StatusMessageClearAfter[keyof typeof StatusMessageClearAfter];
 
