@@ -152,7 +152,10 @@ for (const root of ROOTS) {
         generated = generated.replace(object, declaration + 'zod.strictObject({');
       }
     }
-    // Orval's zod max counts UTF-16 units; JSON Schema string length counts Unicode code points.
+    // JSON Schema string lengths count Unicode code points, and so does zod's max() since zod 4.6
+    // (the floor of the catalog). The code-point refine calls below and further on replace max()
+    // rather than repeat it, and they keep the issue the published validators report (`custom`,
+    // with its message, where max() reports `too_big`), so they stay until a major release.
     if (
       root.name === 'contracts' &&
       (spec === 'public/tasks' || spec === 'internal/task-service')
