@@ -713,6 +713,10 @@ components:
         (`CurrentStatusMessage`), so a consumer that reads the message and then receives this
         event applies it only when its `version` is greater than the one it read.
 
+        `statusMessage.text` is at most 80 UTF-16 code units, the limit identity-service
+        enforces on the save (`StatusMessageText`); its `maxLength` counts code points and is only
+        an upper bound, for the generated event validator as for a generic JSON Schema validator.
+
         Personal data: `text`, the free text the person wrote, which the product shows to the
         organizations of the account. No address or other profile member.
       headers:

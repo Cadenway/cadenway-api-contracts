@@ -1325,9 +1325,10 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * has passed: the expiry is computed when the message is read, not run by a job, so from
  * `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
  * instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
- * version of the status message of the account (`0` before its first change). The message
- * belongs to the account, not to an organization; today only the person reads it. Session
- * only: a personal API token gets `403 auth.api-token-not-accepted`.
+ * version of the status message of the account (`0` before its first change), also sent as
+ * `ETag: "<version>"`; an expiry does not move it. The message belongs to the account, not
+ * to an organization; today only the person reads it. Session only: a personal API token
+ * gets `403 auth.api-token-not-accepted`.
  * @summary Read the status message of the current user
  */
  getStatusMessage<TData = CurrentStatusMessage>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -1367,9 +1368,18 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * computes `clearsAt` from `clearAfter` with its own clock and the time zone of the account,
  * so that a wrong clock in the browser changes nothing, and returns the stored message.
  *
- * - No `ETag` and no `If-Match`: the message is small, always replaced as a whole and never
- *   merged, so the last write wins. The response carries the `version` of the status
- *   message, which the save moves when it changes something.
+ * - `If-Match: "<version>"` is optional. With it, identity-service applies the save only
+ *   while the version of the status message is still that one; otherwise it answers
+ *   `412 request.version-mismatch` with the current version in `details.version`, changes
+ *   nothing and emits nothing. The precondition is checked first, so a save equal to the
+ *   current message with a stale `If-Match` also answers `412`. Without `If-Match`, the last
+ *   write wins. The response carries the `version` of the status message, also as `ETag`,
+ *   which the save moves when it changes something.
+ * - The web application sends in `If-Match` the version it holds: the `ETag` of its latest
+ *   read or save. When the outcome of a save is unknown (timeout, lost response), it does
+ *   not resend the save blindly: it reads the message again. A `412` answered to a save sent
+ *   again after a lost response means that the first one may have been applied: it reads
+ *   the message and compares it with the one it saved before it tells the person anything.
  * - A save whose `icon`, trimmed `text`, `clearAfter` and computed `clearsAt` equal the
  *   current message answers `200` and emits nothing: saving "Aujourd’hui" again the same
  *   day or "Jamais" again changes nothing, while saving "1 h" again restarts the hour. A save
@@ -1377,7 +1387,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
  * - A save with an empty text clears the message: the web application sends
  *   `DELETE /v1/me/status-message` for it, since an empty or blank `text` answers
- *   `400 request.invalid`.
+ *   `400 request.invalid`, and so does a `text` over 80 UTF-16 code units
+ *   (`StatusMessageText`).
  *
  * Session only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Set the status message of the current user
@@ -1420,8 +1431,10 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * menu, and "Effacer" of Compte › Profil. Answers `204` also when there is none, or when it
  * has expired. Removing a current message moves the `version` of the status message and
  * emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
- * nothing. Session only: a personal API token
- * gets `403 auth.api-token-not-accepted`.
+ * nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer
+ * the current one answers `412 request.version-mismatch`, removes nothing and emits nothing;
+ * without it, the clear always applies. The `204` carries the version after the clear as
+ * `ETag`. Session only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Clear the status message of the current user
  */
  clearStatusMessage<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;

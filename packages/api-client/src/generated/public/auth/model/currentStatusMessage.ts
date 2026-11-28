@@ -14,8 +14,8 @@ export interface CurrentStatusMessage {
      * Version of the status message of the account: the `version` of its latest
      * `user.status-message-changed.v1`, `0` before the first change. It never goes back,
      * through clears and expiries included, so a consumer that reads the message and then
-     * receives an event ignores an event whose `version` is not greater. It is not an `ETag`:
-     * the routes take no `If-Match`.
+     * receives an event ignores an event whose `version` is not greater. The routes also send
+     * it as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.
      * @minimum 0
      * @maximum 9007199254740991
      */

@@ -1098,9 +1098,10 @@ export const GetAvatarReferenceInternalResponse = zod.object({
  * Returns the status message of the account of the actor, as `GET /v1/me/status-message`
  * says: `statusMessage` is `null` when there is none or when its `clearsAt` has passed, an
  * expiry computed at the read, never by a job; `version` is the version of the status
- * message of the account, `0` before its first change. Another id, or an unknown one, answers
- * `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
- * `userId`; any organization claim is ignored for this account-scoped operation.
+ * message of the account, `0` before its first change, also sent as `ETag`. Another id, or
+ * an unknown one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor
+ * `user` whose id is `userId`; any organization claim is ignored for this account-scoped
+ * operation.
  * @summary Read the status message of a user
  */
 export const GetStatusMessageInternalParams = zod.object({
@@ -1119,11 +1120,11 @@ export const getStatusMessageInternalResponseVersionMax = 9007199254740991;
 export const GetStatusMessageInternalResponse = zod.object({
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(getStatusMessageInternalResponseStatusMessageOneTextMax).regex(getStatusMessageInternalResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 characters at most (the\ncounter "n / 80"). The generated validators count UTF-16 code units, as the input of the\nweb application does; a JSON Schema validator counts code points, so a text that fits the\nfirst count always fits the second. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "text": zod.string().min(1).max(getStatusMessageInternalResponseStatusMessageOneTextMax).regex(getStatusMessageInternalResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
   "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
 }).describe('The status message of an account, as identity-service stored it.'),zod.null()]).describe('The current message, or `null` when the person has none or it expired.'),
-  "version": zod.int().min(getStatusMessageInternalResponseVersionMin).max(getStatusMessageInternalResponseVersionMax).describe('Version of the status message of the account: the `version` of its latest\n`user.status-message-changed.v1`, `0` before the first change. It never goes back,\nthrough clears and expiries included, so a consumer that reads the message and then\nreceives an event ignores an event whose `version` is not greater. It is not an `ETag`:\nthe routes take no `If-Match`.\n')
+  "version": zod.int().min(getStatusMessageInternalResponseVersionMin).max(getStatusMessageInternalResponseVersionMax).describe('Version of the status message of the account: the `version` of its latest\n`user.status-message-changed.v1`, `0` before the first change. It never goes back,\nthrough clears and expiries included, so a consumer that reads the message and then\nreceives an event ignores an event whose `version` is not greater. The routes also send\nit as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.\n')
 }).describe('The status message of the account, read or just saved.')
 
 
@@ -1131,17 +1132,28 @@ export const GetStatusMessageInternalResponse = zod.object({
  * Replaces the whole status message of the account of the actor, as
  * `PUT /v1/me/status-message` says: the surrounding white space of `text` is removed before
  * it is stored; `clearsAt` is computed from `clearAfter` with the clock of identity-service
- * and the time zone of the account; no `ETag` or `If-Match`, the last write wins. A save
- * equal to the current message (same `icon`, trimmed `text`, `clearAfter` and computed
- * `clearsAt`) answers `200` with the same `version` and appends nothing; any other moves
- * `version` to the next one and appends `user.status-message-changed.v1` with it in the same
- * transaction as the change (transactional outbox). Another id, or an unknown one, answers
+ * and the time zone of the account; a `text` over 80 UTF-16 code units answers
+ * `400 request.invalid`. `If-Match` is optional and the gateway forwards the one of the
+ * public request as is: a version that is no longer the current one answers
+ * `412 request.version-mismatch` before anything else, changes nothing and appends nothing;
+ * without it, the last write wins. A save equal to the current message (same `icon`, trimmed
+ * `text`, `clearAfter` and computed `clearsAt`) answers `200` with the same `version` and
+ * appends nothing; any other moves `version` to the next one and appends
+ * `user.status-message-changed.v1` with it in the same transaction as the change
+ * (transactional outbox). Another id, or an unknown one, answers
  * `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
  * `userId`; any organization claim is ignored for this account-scoped operation.
  * @summary Set the status message of a user
  */
 export const SetStatusMessageInternalParams = zod.object({
   "userId": zod.uuid().describe('Id of the account, the actor.')
+})
+
+export const setStatusMessageInternalHeaderIfMatchRegExp = new RegExp('^"(?:0|[1-9][0-9]*)"$');
+
+
+export const SetStatusMessageInternalHeader = zod.object({
+  "If-Match": zod.string().regex(setStatusMessageInternalHeaderIfMatchRegExp).optional().describe('`"<version>"` of the status message the change was made from, the `If-Match` of the public\nrequest as the gateway received it. A value that is not a quoted version answers\n`400 request.invalid`.\n')
 })
 
 export const setStatusMessageInternalBodyTextMax = 80;
@@ -1152,7 +1164,7 @@ export const setStatusMessageInternalBodyTextRegExp = new RegExp('^(?:[^\\S\\u00
 
 export const SetStatusMessageInternalBody = zod.strictObject({
   "icon": zod.enum(['chat', 'users', 'airplane', 'car', 'train', 'house', 'headphones', 'code', 'pencil', 'lightbulb', 'calendar', 'coffee', 'fork-knife', 'barbell', 'book', 'thermometer', 'sun-horizon', 'moon']).describe('Pictogram of a status message, in the order of the picker of the dialog ("Icône du\nmessage"): `chat` ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`\n("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),\n`code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`\n("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`\n("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") or `moon` ("Repos"), the\nentries of `STATUS_ICONS` of the mockup. The web application sends `chat` when the person\npicked none.\n'),
-  "text": zod.string().min(1).max(setStatusMessageInternalBodyTextMax).regex(setStatusMessageInternalBodyTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 characters at most (the\ncounter "n / 80"). The generated validators count UTF-16 code units, as the input of the\nweb application does; a JSON Schema validator counts code points, so a text that fits the\nfirst count always fits the second. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "text": zod.string().min(1).max(setStatusMessageInternalBodyTextMax).refine((value) => value.length <= setStatusMessageInternalBodyTextMax, { message: 'At most 80 UTF-16 code units' }).regex(setStatusMessageInternalBodyTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
   "clearAfter": zod.enum(['30-minutes', '1-hour', '4-hours', 'today', 'never']).describe('When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`\n("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")\nat the end of the current day in the time zone of the account (`timeZone` of the profile:\nthe start of the next calendar day there), or `never` ("Jamais"). identity-service\ncomputes `clearsAt` from it with its own clock when it handles the save.\n')
 }).describe('The whole status message, as the dialog saves it ("Enregistrer"). Every member is\nrequired: a save replaces the current message.\n')
 
@@ -1168,11 +1180,11 @@ export const setStatusMessageInternalResponseVersionMax = 9007199254740991;
 export const SetStatusMessageInternalResponse = zod.object({
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(setStatusMessageInternalResponseStatusMessageOneTextMax).regex(setStatusMessageInternalResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 characters at most (the\ncounter "n / 80"). The generated validators count UTF-16 code units, as the input of the\nweb application does; a JSON Schema validator counts code points, so a text that fits the\nfirst count always fits the second. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "text": zod.string().min(1).max(setStatusMessageInternalResponseStatusMessageOneTextMax).regex(setStatusMessageInternalResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
   "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
 }).describe('The status message of an account, as identity-service stored it.'),zod.null()]).describe('The current message, or `null` when the person has none or it expired.'),
-  "version": zod.int().min(setStatusMessageInternalResponseVersionMin).max(setStatusMessageInternalResponseVersionMax).describe('Version of the status message of the account: the `version` of its latest\n`user.status-message-changed.v1`, `0` before the first change. It never goes back,\nthrough clears and expiries included, so a consumer that reads the message and then\nreceives an event ignores an event whose `version` is not greater. It is not an `ETag`:\nthe routes take no `If-Match`.\n')
+  "version": zod.int().min(setStatusMessageInternalResponseVersionMin).max(setStatusMessageInternalResponseVersionMax).describe('Version of the status message of the account: the `version` of its latest\n`user.status-message-changed.v1`, `0` before the first change. It never goes back,\nthrough clears and expiries included, so a consumer that reads the message and then\nreceives an event ignores an event whose `version` is not greater. The routes also send\nit as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.\n')
 }).describe('The status message of the account, read or just saved.')
 
 
@@ -1181,13 +1193,23 @@ export const SetStatusMessageInternalResponse = zod.object({
  * `DELETE /v1/me/status-message` says: `204` also when there is none or it has expired.
  * Removing a current message moves the version of the status message and appends
  * `user.status-message-changed.v1` with `statusMessage: null` in the same transaction
- * (transactional outbox); removing nothing appends nothing. Another id, or an unknown one,
- * answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id
- * is `userId`; any organization claim is ignored for this account-scoped operation.
+ * (transactional outbox); removing nothing appends nothing. `If-Match` is optional and
+ * forwarded by the gateway as for `PUT`: a version that is no longer the current one answers
+ * `412 request.version-mismatch` and removes nothing. The `204` carries the version after
+ * the clear as `ETag`. Another id, or an unknown one, answers `404 user.not-found`. Internal
+ * token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is
+ * ignored for this account-scoped operation.
  * @summary Clear the status message of a user
  */
 export const ClearStatusMessageInternalParams = zod.object({
   "userId": zod.uuid().describe('Id of the account, the actor.')
+})
+
+export const clearStatusMessageInternalHeaderIfMatchRegExp = new RegExp('^"(?:0|[1-9][0-9]*)"$');
+
+
+export const ClearStatusMessageInternalHeader = zod.object({
+  "If-Match": zod.string().regex(clearStatusMessageInternalHeaderIfMatchRegExp).optional().describe('`"<version>"` of the status message the change was made from, the `If-Match` of the public\nrequest as the gateway received it. A value that is not a quoted version answers\n`400 request.invalid`.\n')
 })
 
 export const ClearStatusMessageInternalResponse = zod.void()

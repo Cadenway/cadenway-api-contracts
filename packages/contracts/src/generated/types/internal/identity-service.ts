@@ -1518,10 +1518,15 @@ export const StatusMessageIcon = {
 export type StatusMessageIconValue = string;
 
 /**
- * Text of a status message ("Que faites-vous ?"), one line of 80 characters at most (the
- * counter "n / 80"). The generated validators count UTF-16 code units, as the input of the
- * web application does; a JSON Schema validator counts code points, so a text that fits the
- * first count always fits the second. The pattern refuses a control character (U+0000 to
+ * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * (the counter "n / 80" of the dialog counts them, as the input of the web application
+ * does). That is the authoritative limit: identity-service and the generated request
+ * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
+ * JSON Schema does, so for a generic JSON Schema validator, and for the generated response
+ * and event validators, it is only an upper bound: a text of 80 code points or fewer that
+ * takes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,
+ * such as an emoji, takes two) is valid for this schema and still answers
+ * `400 request.invalid`. The pattern refuses a control character (U+0000 to
  * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
  * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
  * U+2069), and requires one visible character: white space and the invisible characters
@@ -1599,8 +1604,8 @@ export interface CurrentStatusMessage {
      * Version of the status message of the account: the `version` of its latest
      * `user.status-message-changed.v1`, `0` before the first change. It never goes back,
      * through clears and expiries included, so a consumer that reads the message and then
-     * receives an event ignores an event whose `version` is not greater. It is not an `ETag`:
-     * the routes take no `If-Match`.
+     * receives an event ignores an event whose `version` is not greater. The routes also send
+     * it as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.
      * @minimum 0
      * @maximum 9007199254740991
      */
@@ -2006,6 +2011,13 @@ export type OrganizationOwnerResponse = Problem;
  *   gateway answers it as `401 auth.session-expired`.
  */
 export type UserOrSessionNotFoundResponse = Problem;
+
+/**
+ * `"<version>"` of the status message the change was made from, the `If-Match` of the public
+ * request as the gateway received it. A value that is not a quoted version answers
+ * `400 request.invalid`.
+ */
+export type StatusMessageIfMatchParameter = string;
 
 export type ListUserSessionsInternalParams = {
   /** The session of the public request, as the introspection returned it. */

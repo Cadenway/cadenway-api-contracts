@@ -101,27 +101,34 @@ describe('status message routes', () => {
       expect(body.safeParse({ ...IN_A_MEETING_INPUT, text: '  En réunion  ' }).success).toBe(true);
       expect(body.safeParse({ ...IN_A_MEETING_INPUT, text: 'x'.repeat(80) }).success).toBe(true);
       expect(
-        body.safeParse({ ...IN_A_MEETING_INPUT, text: '​Développement \u{1F469}‍\u{1F4BB}' })
-          .success,
+        body.safeParse({ ...IN_A_MEETING_INPUT, text: '\u{1F4BB}'.repeat(40) }).success,
+        '40 emoji take 80 UTF-16 code units',
+      ).toBe(true);
+      expect(
+        body.safeParse({
+          ...IN_A_MEETING_INPUT,
+          text: '\u200BDéveloppement \u{1F469}\u200D\u{1F4BB}',
+        }).success,
       ).toBe(true);
     }
   });
 
-  it('refuses a blank or invisible text, a text over 80 characters and a text of several lines', () => {
+  it('refuses a blank or invisible text, a text over 80 UTF-16 code units and a text of several lines', () => {
     for (const body of BODIES) {
       for (const text of [
         '',
         '   ',
-        ' 　',
-        '​‍⁠',
-        'ㅤ',
-        ' ⠀ ',
+        ' \u3000',
+        '\u200B\u200D\u2060',
+        '\u3164',
+        ' \u2800 ',
         'x'.repeat(81),
+        '\u{1F4BB}'.repeat(41),
         'En\nréunion',
         'En\tréunion',
         'En\u0085réunion',
-        'En réunion',
-        'En réunion ',
+        'En\u2028réunion',
+        'En réunion\u2029',
       ]) {
         expect(body.safeParse({ ...IN_A_MEETING_INPUT, text }).success, JSON.stringify(text)).toBe(
           false,
@@ -132,7 +139,15 @@ describe('status message routes', () => {
 
   it('refuses the bidirectional controls anywhere in the text', () => {
     for (const body of BODIES) {
-      for (const control of ['‪', '‫', '‬', '‭', '‮', '⁦', '⁩']) {
+      for (const control of [
+        '\u202A',
+        '\u202B',
+        '\u202C',
+        '\u202D',
+        '\u202E',
+        '\u2066',
+        '\u2069',
+      ]) {
         for (const text of [
           `${control}En réunion`,
           `En ${control}réunion`,

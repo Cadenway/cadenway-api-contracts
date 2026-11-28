@@ -129,6 +129,7 @@ export * from './statusMessageClearAfter';
 export * from './statusMessageClearAfterValue';
 export * from './statusMessageIcon';
 export * from './statusMessageIconValue';
+export * from './statusMessageIfMatchParameter';
 export * from './statusMessageInput';
 export * from './statusMessageText';
 export * from './timeZone';

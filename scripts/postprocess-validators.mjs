@@ -229,6 +229,21 @@ for (const root of ROOTS) {
         );
       }
     }
+    // The status message text is limited to 80 UTF-16 code units, the count of the dialog, while
+    // zod's max and JSON Schema maxLength count code points: the request validators check both.
+    if (root.name === 'contracts' && ['public/auth', 'internal/identity-service'].includes(spec)) {
+      const limit =
+        spec === 'public/auth'
+          ? 'setStatusMessageBodyTextMax'
+          : 'setStatusMessageInternalBodyTextMax';
+      const original = `.max(${limit})`;
+      if (generated.split(original).length !== 2)
+        throw new Error(`${source}: missing status message text length ${limit}`);
+      generated = generated.replace(
+        original,
+        `${original}.refine((value) => value.length <= ${limit}, { message: 'At most 80 UTF-16 code units' })`,
+      );
+    }
     // Notification inputs are closed, including each subject and preference branch.
     if (
       root.name === 'contracts' &&

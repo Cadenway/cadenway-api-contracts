@@ -1316,13 +1316,17 @@ paths:
         Returns the status message of the account of the actor, as `GET /v1/me/status-message`
         says: `statusMessage` is `null` when there is none or when its `clearsAt` has passed, an
         expiry computed at the read, never by a job; `version` is the version of the status
-        message of the account, `0` before its first change. Another id, or an unknown one, answers
-        `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
-        `userId`; any organization claim is ignored for this account-scoped operation.
+        message of the account, `0` before its first change, also sent as `ETag`. Another id, or
+        an unknown one, answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor
+        `user` whose id is `userId`; any organization claim is ignored for this account-scoped
+        operation.
       tags: [users]
       responses:
         '200':
           description: The current status message, or `null`.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
           content:
             application/json:
               schema:
@@ -1350,14 +1354,20 @@ paths:
         Replaces the whole status message of the account of the actor, as
         `PUT /v1/me/status-message` says: the surrounding white space of `text` is removed before
         it is stored; `clearsAt` is computed from `clearAfter` with the clock of identity-service
-        and the time zone of the account; no `ETag` or `If-Match`, the last write wins. A save
-        equal to the current message (same `icon`, trimmed `text`, `clearAfter` and computed
-        `clearsAt`) answers `200` with the same `version` and appends nothing; any other moves
-        `version` to the next one and appends `user.status-message-changed.v1` with it in the same
-        transaction as the change (transactional outbox). Another id, or an unknown one, answers
+        and the time zone of the account; a `text` over 80 UTF-16 code units answers
+        `400 request.invalid`. `If-Match` is optional and the gateway forwards the one of the
+        public request as is: a version that is no longer the current one answers
+        `412 request.version-mismatch` before anything else, changes nothing and appends nothing;
+        without it, the last write wins. A save equal to the current message (same `icon`, trimmed
+        `text`, `clearAfter` and computed `clearsAt`) answers `200` with the same `version` and
+        appends nothing; any other moves `version` to the next one and appends
+        `user.status-message-changed.v1` with it in the same transaction as the change
+        (transactional outbox). Another id, or an unknown one, answers
         `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id is
         `userId`; any organization claim is ignored for this account-scoped operation.
       tags: [users]
+      parameters:
+        - $ref: '#/components/parameters/StatusMessageIfMatch'
       x-cadenway-strict-body: true
       requestBody:
         required: true
@@ -1372,6 +1382,9 @@ paths:
       responses:
         '200':
           description: The status message after the change.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
           content:
             application/json:
               schema:
@@ -1387,6 +1400,8 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/UserNotFound'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
     delete:
       operationId: clearStatusMessageInternal
       summary: Clear the status message of a user
@@ -1395,13 +1410,21 @@ paths:
         `DELETE /v1/me/status-message` says: `204` also when there is none or it has expired.
         Removing a current message moves the version of the status message and appends
         `user.status-message-changed.v1` with `statusMessage: null` in the same transaction
-        (transactional outbox); removing nothing appends nothing. Another id, or an unknown one,
-        answers `404 user.not-found`. Internal token: issuer `api-gateway`, actor `user` whose id
-        is `userId`; any organization claim is ignored for this account-scoped operation.
+        (transactional outbox); removing nothing appends nothing. `If-Match` is optional and
+        forwarded by the gateway as for `PUT`: a version that is no longer the current one answers
+        `412 request.version-mismatch` and removes nothing. The `204` carries the version after
+        the clear as `ETag`. Another id, or an unknown one, answers `404 user.not-found`. Internal
+        token: issuer `api-gateway`, actor `user` whose id is `userId`; any organization claim is
+        ignored for this account-scoped operation.
       tags: [users]
+      parameters:
+        - $ref: '#/components/parameters/StatusMessageIfMatch'
       responses:
         '204':
           description: The account has no status message.
+          headers:
+            ETag:
+              $ref: '#/components/headers/StatusMessageETag'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1410,6 +1433,8 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/UserNotFound'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
   /internal/v1/users/{userId}:
     get:
       operationId: getUser
@@ -3201,6 +3226,18 @@ components:
         type: string
         format: uuid
         examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
+    StatusMessageIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        `"<version>"` of the status message the change was made from, the `If-Match` of the public
+        request as the gateway received it. A value that is not a quoted version answers
+        `400 request.invalid`.
+      schema:
+        type: string
+        pattern: '^"(?:0|[1-9][0-9]*)"$'
+        examples: ['"4"']
   headers:
     VerifiedEmailNoStore:
       required: true
@@ -3225,6 +3262,14 @@ components:
       schema:
         type: integer
         minimum: 1
+    StatusMessageETag:
+      required: true
+      description: |
+        Version of the status message of the account, `"<version>"`: the `version` of the body,
+        or the version after the clear.
+      schema:
+        type: string
+        examples: ['"4"']
   examples:
     StatusMessageInAMeeting:
       summary: Camille Martin is in a meeting for 1 hour
