@@ -181,6 +181,11 @@ components:
         The actor is the billing-service system actor (`type: system`, `id: billing-service`).
         The event contains the complete entitlement limits for this version of the subscription.
         Billing emits a new version when the plan changes, including when the limits stay equal.
+        It also emits one when the paid seat quantity changes (`updateBillingSeatsInternal` or a
+        reconciled Stripe change). The seat limit can then go down on Team as well: an owner
+        cannot lower the quantity below the seats in use, and a member Organization admits
+        meanwhile is kept like on the Free return. Enable seat decreases after Organization
+        applies a lower Team seat limit under its seat admission lock.
         A scheduled Stripe cancellation keeps the Team entitlement in effect. When the return
         to Free is enabled, Billing may emit a newer Free snapshot after an authenticated
         Stripe read confirms cancellation of the bound subscription. The Free limits are

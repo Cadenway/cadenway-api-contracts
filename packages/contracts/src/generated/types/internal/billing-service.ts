@@ -116,6 +116,188 @@ export interface BillingSubscription {
 }
 
 /**
+ * Stripe status of the paid subscription: `active`, `trialing`, `past-due` (a payment
+ * failed and Stripe retries it), `unpaid`, `paused` or `incomplete` (the first payment is
+ * pending). `none` when the organization has no paid subscription, on the Free plan.
+ * Consumers must handle later values.
+ */
+export type BillingSubscriptionStatus = string;
+
+export interface BillingSeatAllocation {
+  /**
+     * Active owners, administrators and members occupying a seat, from Billing's usage measurement.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  used: number;
+  /**
+     * Seat limit of the committed entitlement: five on Free, the paid quantity on Team
+     * and never fewer than the Free five. Seats available are `limit` minus `used`, at least
+     * zero.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  limit: number;
+  /**
+     * Seats billed on the paid subscription, the Stripe subscription quantity. `null`
+     * without a paid self-service subscription.
+     * @minimum 1
+     * @maximum 10000
+     * @nullable
+     */
+  quantity: number | null;
+}
+
+/**
+ * The current billing period of the paid subscription; `end` is the renewal.
+ */
+export interface BillingPeriod {
+  start: string;
+  end: string;
+}
+
+/**
+ * A plan change Billing has scheduled for the end of the current billing period.
+ */
+export interface BillingScheduledPlanChange {
+  plan: BillingPlan;
+  /** When the change takes effect, the end of the current billing period. */
+  effectiveAt: string;
+}
+
+/**
+ * The next invoice Stripe will issue for the subscription ("Prochaine facture").
+ */
+export interface BillingUpcomingInvoice {
+  /**
+     * Expected total in the currency's smallest unit, including taxes, discounts and prorations.
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  totalMinorUnits: number;
+  /**
+     * ISO 4217 currency code.
+     * @pattern ^[A-Z]{3}$
+     */
+  currency: string;
+  /** When Stripe will issue the invoice. */
+  issuesAt: string;
+  /**
+     * `renewal` for the invoice of the next billing period, `seat-adjustment` for the
+     * prorated seats added during the period ("sièges ajoutés en cours d'année").
+     * Consumers must handle later values.
+     */
+  reason: string;
+}
+
+/**
+ * The default payment method of the Stripe customer, as a summary. Cadenway never sees nor
+ * stores card numbers: the owner changes the method in the Stripe Billing Portal.
+ */
+export interface BillingPaymentMethod {
+  /** `card`, `sepa-debit` or `other`. Consumers must handle later values. */
+  type: string;
+  /**
+     * Card network as Stripe names it (`visa`, `mastercard`, `amex`…); `null` for other methods.
+     * @maxLength 40
+     * @nullable
+     */
+  brand: string | null;
+  /**
+     * Last four digits of the card or account; `null` when Stripe gives none.
+     * @nullable
+     * @pattern ^[0-9]{4}$
+     */
+  last4: string | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  expiryMonth: number | null;
+  /**
+     * @minimum 2000
+     * @maximum 2200
+     * @nullable
+     */
+  expiryYear: number | null;
+}
+
+export interface BillingAddress {
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  line1: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  line2: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  postalCode: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  city: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  state: string | null;
+  /**
+     * ISO 3166-1 alpha-2 country code.
+     * @nullable
+     * @pattern ^[A-Z]{2}$
+     */
+  country: string | null;
+}
+
+export interface BillingTaxId {
+  /**
+     * Stripe tax ID type, for example `eu_vat`.
+     * @maxLength 40
+     */
+  type: string;
+  /**
+     * The tax ID as the owner entered it ("N° de TVA").
+     * @maxLength 100
+     */
+  value: string;
+}
+
+/**
+ * Billing details of the Stripe customer, edited in the Stripe Billing Portal.
+ */
+export interface BillingContact {
+  /**
+     * @maxLength 256
+     * @nullable
+     */
+  name: string | null;
+  /**
+     * Address invoices are sent to ("Envoi des factures").
+     * @maxLength 512
+     * @nullable
+     */
+  email: string | null;
+  /** Billing address ("Adresse de facturation"). */
+  address: BillingAddress | null;
+  /** @maxItems 10 */
+  taxIds: BillingTaxId[];
+}
+
+/**
+ * A part of the subscription details read from Stripe that Billing could not read in
+ * time; its member is `null`. Consumers must handle later values.
+ */
+export type BillingSubscriptionPart = string;
+
+/**
  * Recurrence of a price: `month` or `year`. Consumers must handle later intervals.
  */
 export type BillingInterval = string;
@@ -150,6 +332,65 @@ export interface BillingPrice {
      * later values.
      */
   taxBehavior: string;
+}
+
+export interface BillingSubscriptionDetails {
+  plan: BillingPlan;
+  status: BillingSubscriptionStatus;
+  /**
+     * Version of the subscription record, also returned as `ETag`. Zero for an organization
+     * that never had a paid subscription.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+  seats: BillingSeatAllocation;
+  /**
+     * Price per seat of the paid subscription ("Annuel" when `interval` is `year`);
+     * `null` without a paid subscription or when listed in `partial`.
+     */
+  price: BillingPrice | null;
+  /** Current billing period; `null` without a paid subscription or when listed in `partial`. */
+  billingPeriod: BillingPeriod | null;
+  /** The plan change scheduled for the renewal, `null` when none is. */
+  scheduledPlanChange: BillingScheduledPlanChange | null;
+  /** Next invoice; `null` when Stripe has none to issue or when listed in `partial`. */
+  upcomingInvoice: BillingUpcomingInvoice | null;
+  /**
+     * Default payment method of the Stripe customer; `null` without a customer, without a
+     * default method or when listed in `partial`.
+     */
+  paymentMethod: BillingPaymentMethod | null;
+  /** Billing details; `null` without a Stripe customer or when listed in `partial`. */
+  billingContact: BillingContact | null;
+  /**
+     * Parts Billing could not read from Stripe in time; empty when the details are complete.
+     * @maxItems 10
+     */
+  partial: BillingSubscriptionPart[];
+}
+
+export interface BillingSeatQuantityRequest {
+  /**
+     * Seats to bill from now on. At least the seats in use; at most 10,000 for
+     * self-service.
+     * @minimum 1
+     * @maximum 10000
+     */
+  quantity: number;
+}
+
+/**
+ * The seats after the change, committed by Billing.
+ */
+export interface BillingSeatChange {
+  /**
+     * Version of the subscription record after the change, also returned as `ETag`.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+  seats: BillingSeatAllocation;
 }
 
 /**
@@ -332,6 +573,11 @@ export type BadRequestResponse = Problem;
  * `auth.token-missing` or `auth.token-invalid`.
  */
 export type UnauthenticatedResponse = Problem;
+
+/**
+ * `request.version-mismatch` when `If-Match` is not the current version of the subscription record; `details.version` is.
+ */
+export type VersionMismatchResponse = Problem;
 
 /**
  * `auth.issuer-not-allowed` or `auth.actor-not-allowed`.

@@ -3,8 +3,8 @@ info:
   title: billing-service internal routes
   version: 1.0.0
   description: |
-    Serves organization subscriptions, measured usage, hosted Checkout, invoices and verified
-    Stripe event deliveries. Billing uses verified internal token claims for the request scope.
+    Serves the plan catalog, organization subscriptions and their seats, measured usage, hosted
+    Checkout, invoices and verified Stripe event deliveries. Billing uses verified internal token claims for the request scope.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -128,6 +128,106 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/EntitlementUnavailable'
+  /internal/v1/billing/subscription/details:
+    get:
+      operationId: getBillingSubscriptionDetailsInternal
+      summary: Read the subscription details for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway verifies an active owner membership with
+        Organization before calling this operation. Billing reads only the organization in the
+        verified token.
+
+        Billing returns its committed plan, seat limit, seat quantity, scheduled plan change and
+        subscription record version, with the seats in use from its usage measurement. It reads
+        the price, billing period, upcoming invoice preview, default payment method and customer
+        billing details from Stripe outside any database transaction, within the route budget. A
+        part it cannot read in time is `null` and named in `partial`. It returns `503
+        billing.unavailable` when the committed state or the seat usage baseline is unavailable.
+        Stripe identifiers are never returned.
+      tags: [billing]
+      responses:
+        '200':
+          description: The subscription details of the signed organization.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSubscriptionDetails'
+              examples:
+                team:
+                  $ref: '../../components/billing-subscription.yaml#/components/examples/AtelierNordTeamDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /internal/v1/billing/subscription/seats:
+    put:
+      operationId: updateBillingSeatsInternal
+      summary: Change the seat quantity of the signed organization's subscription
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call, including retries.
+
+        Billing compares `If-Match` with the version of the subscription record, then reads the
+        active seat count from Organization through the signed `getBillingActiveSeatCountInternal`
+        operation and refuses a quantity below it. It updates the quantity of the bound Stripe
+        subscription with the saved provider idempotency key: prorations for an increase from the
+        change to the end of the period, no proration for a decrease, which is billed from the
+        renewal. It then reads the subscription back from Stripe and, in one tenant transaction,
+        commits the subscription record with a new version, the entitlement snapshot with its
+        new seat limit and the `subscription.changed.v1` outbox event. The same quantity changes
+        nothing.
+
+        Billing replays the original response for 24 hours for the same actor, organization,
+        key and equivalent body. A repeat of an uncertain Stripe update uses the same provider
+        idempotency key and parameters, and Billing reconciles with Stripe before answering.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSeatQuantityRequest'
+      responses:
+        '200':
+          description: The seats after the change.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSeatChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingSeatConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/plans:
     get:
       operationId: listBillingPlansInternal
@@ -377,6 +477,15 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     Unauthenticated:
       description: '`auth.token-missing` or `auth.token-invalid`.'
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    VersionMismatch:
+      description: '`request.version-mismatch` when `If-Match` is not the current version of the subscription record; `details.version` is.'
       headers:
         Cache-Control:
           $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'

@@ -1597,8 +1597,9 @@ export const ListBillingMembershipsInternalResponse = zod.object({
  * and members in one read snapshot. Guests, pending invitations and removed memberships
  * contribute zero seats. The response contains only the total for that snapshot.
  *
- * Billing uses this read to determine the quantity for a new Checkout attempt. The
- * API gateway verifies the current owner role before forwarding the Checkout request.
+ * Billing uses this read to determine the quantity for a new Checkout attempt and the
+ * minimum quantity of a seat change (`updateBillingSeatsInternal`). The API gateway
+ * verifies the current owner role before forwarding either request.
  * @summary Read the current active seat count for Checkout
  */
 export const getBillingActiveSeatCountInternalResponseActiveSeatCountMin = 0;

@@ -83,6 +83,210 @@ export const GetBillingSubscriptionResponse = zod.object({
 
 
 /**
+ * Feeds the plan card of Organisation › Facturation ("Visible par la propriétaire
+ * uniquement"). The gateway takes the organization from the browser session and verifies an
+ * active owner membership with Organization on every request.
+ *
+ * Billing returns its committed plan, seat limit, seat quantity, scheduled plan change and
+ * subscription record version, the seats in use from its usage measurement, and reads from
+ * Stripe the price, the billing period, the upcoming invoice preview, the default payment
+ * method and the billing details of the customer. A Stripe part Billing cannot read in time
+ * is `null` and named in `partial`; the route answers `503` only when the committed state
+ * or the seat usage is unavailable. The `ETag` is the version to send in `If-Match` with a
+ * seat or plan change.
+ * @summary Read the plan, seats, next invoice and payment details of the subscription
+ */
+export const getBillingSubscriptionDetailsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const GetBillingSubscriptionDetailsHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(getBillingSubscriptionDetailsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const getBillingSubscriptionDetailsResponseVersionMin = 0;
+export const getBillingSubscriptionDetailsResponseVersionMax = 9007199254740991;
+
+export const getBillingSubscriptionDetailsResponseSeatsUsedMin = 0;
+export const getBillingSubscriptionDetailsResponseSeatsUsedMax = 9007199254740991;
+
+export const getBillingSubscriptionDetailsResponseSeatsLimitMax = 9007199254740991;
+
+export const getBillingSubscriptionDetailsResponseSeatsQuantityMax = 10000;
+
+export const getBillingSubscriptionDetailsResponsePriceOneUnitAmountMinorUnitsMin = 0;
+export const getBillingSubscriptionDetailsResponsePriceOneUnitAmountMinorUnitsMax = 9007199254740991;
+
+export const getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMin = 0;
+export const getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMax = 9007199254740991;
+
+export const getBillingSubscriptionDetailsResponsePriceOneCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getBillingSubscriptionDetailsResponseUpcomingInvoiceOneTotalMinorUnitsMin = -9007199254740991;
+export const getBillingSubscriptionDetailsResponseUpcomingInvoiceOneTotalMinorUnitsMax = 9007199254740991;
+
+export const getBillingSubscriptionDetailsResponseUpcomingInvoiceOneCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getBillingSubscriptionDetailsResponsePaymentMethodOneBrandMax = 40;
+
+export const getBillingSubscriptionDetailsResponsePaymentMethodOneLast4RegExp = new RegExp('^[0-9]{4}$');
+export const getBillingSubscriptionDetailsResponsePaymentMethodOneExpiryMonthMax = 12;
+
+export const getBillingSubscriptionDetailsResponsePaymentMethodOneExpiryYearMin = 2000;
+export const getBillingSubscriptionDetailsResponsePaymentMethodOneExpiryYearMax = 2200;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneNameMax = 256;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneEmailMax = 512;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneAddressOneLine1Max = 200;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneAddressOneLine2Max = 200;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneAddressOnePostalCodeMax = 20;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneAddressOneCityMax = 200;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneAddressOneStateMax = 200;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneAddressOneCountryRegExp = new RegExp('^[A-Z]{2}$');
+export const getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemTypeMax = 40;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemValueMax = 100;
+
+export const getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsMax = 10;
+
+export const getBillingSubscriptionDetailsResponsePartialMax = 10;
+
+
+
+export const GetBillingSubscriptionDetailsResponse = zod.object({
+  "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
+  "status": zod.string().describe('Stripe status of the paid subscription: `active`, `trialing`, `past-due` (a payment\nfailed and Stripe retries it), `unpaid`, `paused` or `incomplete` (the first payment is\npending). `none` when the organization has no paid subscription, on the Free plan.\nConsumers must handle later values.\n'),
+  "version": zod.int().min(getBillingSubscriptionDetailsResponseVersionMin).max(getBillingSubscriptionDetailsResponseVersionMax).describe('Version of the subscription record, also returned as `ETag`. Zero for an organization\nthat never had a paid subscription.\n'),
+  "seats": zod.object({
+  "used": zod.int().min(getBillingSubscriptionDetailsResponseSeatsUsedMin).max(getBillingSubscriptionDetailsResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
+  "limit": zod.int().min(1).max(getBillingSubscriptionDetailsResponseSeatsLimitMax).describe('Seat limit of the committed entitlement: five on Free, the paid quantity on Team\nand never fewer than the Free five. Seats available are `limit` minus `used`, at least\nzero.\n'),
+  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseSeatsQuantityMax).nullable().describe('Seats billed on the paid subscription, the Stripe subscription quantity. `null`\nwithout a paid self-service subscription.\n')
+}),
+  "price": zod.union([zod.object({
+  "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
+  "unitAmountMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponsePriceOneUnitAmountMinorUnitsMin).max(getBillingSubscriptionDetailsResponsePriceOneUnitAmountMinorUnitsMax).describe('Amount charged per seat for one interval, in the currency\'s smallest unit.'),
+  "monthlyUnitAmountMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMin).max(getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMax).describe('Amount per seat and per month, in the currency\'s smallest unit, for display ("par\nsiège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly\nprice, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.\n'),
+  "currency": zod.string().regex(getBillingSubscriptionDetailsResponsePriceOneCurrencyRegExp).describe('ISO 4217 currency code.'),
+  "taxBehavior": zod.string().describe('Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),\n`inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle\nlater values.\n')
+}).describe('A recurring price per seat, read from the active Stripe Price Billing configured.'),zod.null()]).describe('Price per seat of the paid subscription ("Annuel" when `interval` is `year`);\n`null` without a paid subscription or when listed in `partial`.\n'),
+  "billingPeriod": zod.union([zod.object({
+  "start": zod.iso.datetime({"offset":true}),
+  "end": zod.iso.datetime({"offset":true})
+}).describe('The current billing period of the paid subscription; `end` is the renewal.'),zod.null()]).describe('Current billing period; `null` without a paid subscription or when listed in `partial`.'),
+  "scheduledPlanChange": zod.union([zod.object({
+  "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
+  "effectiveAt": zod.iso.datetime({"offset":true}).describe('When the change takes effect, the end of the current billing period.')
+}).describe('A plan change Billing has scheduled for the end of the current billing period.'),zod.null()]).describe('The plan change scheduled for the renewal, `null` when none is.'),
+  "upcomingInvoice": zod.union([zod.object({
+  "totalMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponseUpcomingInvoiceOneTotalMinorUnitsMin).max(getBillingSubscriptionDetailsResponseUpcomingInvoiceOneTotalMinorUnitsMax).describe('Expected total in the currency\'s smallest unit, including taxes, discounts and prorations.'),
+  "currency": zod.string().regex(getBillingSubscriptionDetailsResponseUpcomingInvoiceOneCurrencyRegExp).describe('ISO 4217 currency code.'),
+  "issuesAt": zod.iso.datetime({"offset":true}).describe('When Stripe will issue the invoice.'),
+  "reason": zod.string().describe('`renewal` for the invoice of the next billing period, `seat-adjustment` for the\nprorated seats added during the period ("sièges ajoutés en cours d\'année").\nConsumers must handle later values.\n')
+}).describe('The next invoice Stripe will issue for the subscription ("Prochaine facture").'),zod.null()]).describe('Next invoice; `null` when Stripe has none to issue or when listed in `partial`.'),
+  "paymentMethod": zod.union([zod.object({
+  "type": zod.string().describe('`card`, `sepa-debit` or `other`. Consumers must handle later values.'),
+  "brand": zod.string().max(getBillingSubscriptionDetailsResponsePaymentMethodOneBrandMax).nullable().describe('Card network as Stripe names it (`visa`, `mastercard`, `amex`…); `null` for other methods.'),
+  "last4": zod.string().regex(getBillingSubscriptionDetailsResponsePaymentMethodOneLast4RegExp).nullable().describe('Last four digits of the card or account; `null` when Stripe gives none.'),
+  "expiryMonth": zod.int().min(1).max(getBillingSubscriptionDetailsResponsePaymentMethodOneExpiryMonthMax).nullable(),
+  "expiryYear": zod.int().min(getBillingSubscriptionDetailsResponsePaymentMethodOneExpiryYearMin).max(getBillingSubscriptionDetailsResponsePaymentMethodOneExpiryYearMax).nullable()
+}).describe('The default payment method of the Stripe customer, as a summary. Cadenway never sees nor\nstores card numbers: the owner changes the method in the Stripe Billing Portal.\n'),zod.null()]).describe('Default payment method of the Stripe customer; `null` without a customer, without a\ndefault method or when listed in `partial`.\n'),
+  "billingContact": zod.union([zod.object({
+  "name": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneNameMax).nullable(),
+  "email": zod.email().max(getBillingSubscriptionDetailsResponseBillingContactOneEmailMax).nullable().describe('Address invoices are sent to ("Envoi des factures").'),
+  "address": zod.union([zod.object({
+  "line1": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneLine1Max).nullable(),
+  "line2": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneLine2Max).nullable(),
+  "postalCode": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOnePostalCodeMax).nullable(),
+  "city": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneCityMax).nullable(),
+  "state": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneStateMax).nullable(),
+  "country": zod.string().regex(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneCountryRegExp).nullable().describe('ISO 3166-1 alpha-2 country code.')
+}),zod.null()]).describe('Billing address ("Adresse de facturation").'),
+  "taxIds": zod.array(zod.object({
+  "type": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemTypeMax).describe('Stripe tax ID type, for example `eu_vat`.'),
+  "value": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemValueMax).describe('The tax ID as the owner entered it ("N° de TVA").')
+})).max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsMax)
+}).describe('Billing details of the Stripe customer, edited in the Stripe Billing Portal.'),zod.null()]).describe('Billing details; `null` without a Stripe customer or when listed in `partial`.'),
+  "partial": zod.array(zod.string().describe('A part of the subscription details read from Stripe that Billing could not read in\ntime; its member is `null`. Consumers must handle later values.\n')).max(getBillingSubscriptionDetailsResponsePartialMax).describe('Parts Billing could not read from Stripe in time; empty when the details are complete.')
+})
+
+
+/**
+ * "Gérer les sièges" of Organisation › Facturation. The gateway verifies an active owner
+ * membership with Organization on every request, including retries. Only a paid
+ * self-service subscription (Team) that is `active` or `trialing` has seats to change:
+ * otherwise `409 billing.seats-not-adjustable`.
+ *
+ * The quantity cannot go below the seats in use, which Billing reads from Organization when
+ * it handles the request (`409 billing.seats-below-usage`). A member admitted concurrently is
+ * kept. Billing updates the quantity of the Stripe subscription, commits the new seat limit
+ * and publishes `subscription.changed.v1` with a new entitlement version; Organization
+ * applies the limit to seat admission when it receives the event.
+ *
+ * - **More seats** take effect at once. Stripe prorates them from the change to the end of
+ *   the current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged
+ *   at once: the prorated amount goes on the next seat-adjustment invoice, issued monthly
+ *   for an annual price, or on the renewal invoice for a monthly price.
+ * - **Fewer seats** lower the seat limit at once and are billed from the renewal ("retirés
+ *   au prochain renouvellement"): no credit or refund for the current period.
+ * - The same quantity changes nothing and answers `200` with the current version.
+ *
+ * `If-Match` is required: another version answers `412 request.version-mismatch`. The same
+ * `Idempotency-Key` with an equivalent body replays the original response for 24 hours.
+ * @summary Change the number of seats billed on the subscription
+ */
+export const updateBillingSeatsHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const updateBillingSeatsHeaderIfMatchMin = 3;
+export const updateBillingSeatsHeaderIfMatchMax = 24;
+
+
+export const updateBillingSeatsHeaderIfMatchRegExp = new RegExp('^"[0-9]{1,16}"$');
+export const updateBillingSeatsHeaderIdempotencyKeyMax = 255;
+
+
+export const updateBillingSeatsHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const UpdateBillingSeatsHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(updateBillingSeatsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "If-Match": zod.string().min(updateBillingSeatsHeaderIfMatchMin).max(updateBillingSeatsHeaderIfMatchMax).regex(updateBillingSeatsHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
+  "Idempotency-Key": zod.string().min(1).max(updateBillingSeatsHeaderIdempotencyKeyMax).regex(updateBillingSeatsHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+}))
+
+export const updateBillingSeatsBodyQuantityMax = 10000;
+
+
+
+export const UpdateBillingSeatsBody = zod.strictObject({
+  "quantity": zod.int().min(1).max(updateBillingSeatsBodyQuantityMax).describe('Seats to bill from now on. At least the seats in use; at most 10,000 for\nself-service.\n')
+})
+
+export const updateBillingSeatsResponseVersionMin = 0;
+export const updateBillingSeatsResponseVersionMax = 9007199254740991;
+
+export const updateBillingSeatsResponseSeatsUsedMin = 0;
+export const updateBillingSeatsResponseSeatsUsedMax = 9007199254740991;
+
+export const updateBillingSeatsResponseSeatsLimitMax = 9007199254740991;
+
+export const updateBillingSeatsResponseSeatsQuantityMax = 10000;
+
+
+
+export const UpdateBillingSeatsResponse = zod.object({
+  "version": zod.int().min(updateBillingSeatsResponseVersionMin).max(updateBillingSeatsResponseVersionMax).describe('Version of the subscription record after the change, also returned as `ETag`.'),
+  "seats": zod.object({
+  "used": zod.int().min(updateBillingSeatsResponseSeatsUsedMin).max(updateBillingSeatsResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
+  "limit": zod.int().min(1).max(updateBillingSeatsResponseSeatsLimitMax).describe('Seat limit of the committed entitlement: five on Free, the paid quantity on Team\nand never fewer than the Free five. Seats available are `limit` minus `used`, at least\nzero.\n'),
+  "quantity": zod.int().min(1).max(updateBillingSeatsResponseSeatsQuantityMax).nullable().describe('Seats billed on the paid subscription, the Stripe subscription quantity. `null`\nwithout a paid self-service subscription.\n')
+})
+}).describe('The seats after the change, committed by Billing.')
+
+
+/**
  * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe

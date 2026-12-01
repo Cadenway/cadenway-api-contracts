@@ -1,0 +1,459 @@
+openapi: 3.1.0
+info:
+  title: Cadenway shared billing subscription management components
+  version: 1.0.0
+  description: |
+    The paid subscription of an organization as Organisation › Facturation shows and changes it:
+    plan, price, billing period, seats, scheduled plan change, next invoice, payment method and
+    billing contact. Billing keeps a version of the organization's subscription record; a change
+    of plan, seat quantity, price, billing period or scheduled plan change adds one to it,
+    including a change made in Stripe and reconciled from a verified webhook.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  parameters:
+    BillingIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: |
+        `"<version>"` of the subscription record the change was made from, as the `ETag` of
+        `getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed
+        value answers `400 request.invalid`; another version answers
+        `412 request.version-mismatch` with `details.version`.
+      schema:
+        type: string
+        minLength: 3
+        maxLength: 24
+        pattern: '^"[0-9]{1,16}"$'
+        examples: ['"7"']
+    BillingIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Client-chosen key for this change. Send the same key with an equivalent request to retry
+        it: Billing replays the original response for 24 hours while the caller remains
+        authorized, without checking `If-Match` again.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+  headers:
+    BillingSubscriptionETag:
+      required: true
+      description: Version of the subscription record, `"<version>"`.
+      schema:
+        type: string
+        pattern: '^"[0-9]{1,16}"$'
+        examples: ['"7"']
+  responses:
+    BillingIdempotencyKeyReused:
+      description: '`idempotency.key-reused` when the key was already used with a different request.'
+      headers:
+        Cache-Control:
+          $ref: './billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './http.yaml#/components/schemas/Problem'
+    BillingSeatConflict:
+      description: |
+        - `billing.seats-not-adjustable`: the organization has no paid self-service subscription
+          (the Free plan has no seats to buy; the Enterprise plan is managed by contract), its
+          subscription is not `active` or `trialing`, or a Checkout is still pending.
+        - `billing.seats-below-usage`: the quantity is below the seats in use; `details.seatsInUse`
+          gives the count Billing read from Organization.
+        - `idempotency.request-in-progress`: an equivalent request with this key is still running.
+      headers:
+        Cache-Control:
+          $ref: './billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './http.yaml#/components/schemas/Problem'
+          examples:
+            belowUsage:
+              summary: Atelier Nord tries to keep 16 seats while 18 are in use
+              value:
+                type: about:blank
+                title: Il y a plus de membres que de sièges demandés.
+                status: 409
+                code: billing.seats-below-usage
+                details:
+                  seatsInUse: 18
+  schemas:
+    BillingSubscriptionStatus:
+      type: string
+      description: |
+        Stripe status of the paid subscription: `active`, `trialing`, `past-due` (a payment
+        failed and Stripe retries it), `unpaid`, `paused` or `incomplete` (the first payment is
+        pending). `none` when the organization has no paid subscription, on the Free plan.
+        Consumers must handle later values.
+      x-extensible-enum: [none, active, trialing, past-due, unpaid, paused, incomplete]
+      examples: [active]
+    BillingSeatAllocation:
+      type: object
+      additionalProperties: false
+      required: [used, limit, quantity]
+      properties:
+        used:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Active owners, administrators and members occupying a seat, from Billing's usage measurement.
+          example: 18
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: |
+            Seat limit of the committed entitlement: five on Free, the paid quantity on Team
+            and never fewer than the Free five. Seats available are `limit` minus `used`, at least
+            zero.
+          example: 25
+        quantity:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10000
+          description: |
+            Seats billed on the paid subscription, the Stripe subscription quantity. `null`
+            without a paid self-service subscription.
+          example: 25
+    BillingPeriod:
+      type: object
+      additionalProperties: false
+      required: [start, end]
+      description: The current billing period of the paid subscription; `end` is the renewal.
+      properties:
+        start:
+          type: string
+          format: date-time
+          example: '2026-03-01T00:00:00Z'
+        end:
+          type: string
+          format: date-time
+          example: '2027-03-01T00:00:00Z'
+    BillingScheduledPlanChange:
+      type: object
+      additionalProperties: false
+      required: [plan, effectiveAt]
+      description: A plan change Billing has scheduled for the end of the current billing period.
+      properties:
+        plan:
+          $ref: './billing.yaml#/components/schemas/BillingPlan'
+        effectiveAt:
+          type: string
+          format: date-time
+          description: When the change takes effect, the end of the current billing period.
+          example: '2027-03-01T00:00:00Z'
+    BillingUpcomingInvoice:
+      type: object
+      additionalProperties: false
+      required: [totalMinorUnits, currency, issuesAt, reason]
+      description: The next invoice Stripe will issue for the subscription ("Prochaine facture").
+      properties:
+        totalMinorUnits:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Expected total in the currency's smallest unit, including taxes, discounts and prorations.
+          example: 3500
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 currency code.
+          example: EUR
+        issuesAt:
+          type: string
+          format: date-time
+          description: When Stripe will issue the invoice.
+          example: '2026-12-01T00:00:00Z'
+        reason:
+          type: string
+          description: |
+            `renewal` for the invoice of the next billing period, `seat-adjustment` for the
+            prorated seats added during the period ("sièges ajoutés en cours d'année").
+            Consumers must handle later values.
+          x-extensible-enum: [renewal, seat-adjustment]
+          example: seat-adjustment
+    BillingPaymentMethod:
+      type: object
+      additionalProperties: false
+      required: [type, brand, last4, expiryMonth, expiryYear]
+      description: |
+        The default payment method of the Stripe customer, as a summary. Cadenway never sees nor
+        stores card numbers: the owner changes the method in the Stripe Billing Portal.
+      properties:
+        type:
+          type: string
+          description: '`card`, `sepa-debit` or `other`. Consumers must handle later values.'
+          x-extensible-enum: [card, sepa-debit, other]
+          example: card
+        brand:
+          type: [string, 'null']
+          maxLength: 40
+          description: Card network as Stripe names it (`visa`, `mastercard`, `amex`…); `null` for other methods.
+          example: visa
+        last4:
+          type: [string, 'null']
+          pattern: '^[0-9]{4}$'
+          description: Last four digits of the card or account; `null` when Stripe gives none.
+          example: '4242'
+        expiryMonth:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 12
+          example: 8
+        expiryYear:
+          type: [integer, 'null']
+          minimum: 2000
+          maximum: 2200
+          example: 2028
+    BillingAddress:
+      type: object
+      additionalProperties: false
+      required: [line1, line2, postalCode, city, state, country]
+      properties:
+        line1:
+          type: [string, 'null']
+          maxLength: 200
+        line2:
+          type: [string, 'null']
+          maxLength: 200
+        postalCode:
+          type: [string, 'null']
+          maxLength: 20
+        city:
+          type: [string, 'null']
+          maxLength: 200
+        state:
+          type: [string, 'null']
+          maxLength: 200
+        country:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}$'
+          description: ISO 3166-1 alpha-2 country code.
+    BillingTaxId:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type:
+          type: string
+          maxLength: 40
+          description: Stripe tax ID type, for example `eu_vat`.
+          example: eu_vat
+        value:
+          type: string
+          maxLength: 100
+          description: The tax ID as the owner entered it ("N° de TVA").
+          example: FR40123456789
+    BillingContact:
+      type: object
+      additionalProperties: false
+      required: [name, email, address, taxIds]
+      description: Billing details of the Stripe customer, edited in the Stripe Billing Portal.
+      properties:
+        name:
+          type: [string, 'null']
+          maxLength: 256
+          example: Atelier Nord
+        email:
+          type: [string, 'null']
+          format: email
+          maxLength: 512
+          description: Address invoices are sent to ("Envoi des factures").
+          example: compta@ateliernord.fr
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/BillingAddress'
+            - type: 'null'
+          description: Billing address ("Adresse de facturation").
+        taxIds:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/BillingTaxId'
+    BillingSubscriptionPart:
+      type: string
+      description: |
+        A part of the subscription details read from Stripe that Billing could not read in
+        time; its member is `null`. Consumers must handle later values.
+      x-extensible-enum: [price, billingPeriod, upcomingInvoice, paymentMethod, billingContact]
+    BillingSubscriptionDetails:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          plan,
+          status,
+          version,
+          seats,
+          price,
+          billingPeriod,
+          scheduledPlanChange,
+          upcomingInvoice,
+          paymentMethod,
+          billingContact,
+          partial,
+        ]
+      properties:
+        plan:
+          $ref: './billing.yaml#/components/schemas/BillingPlan'
+        status:
+          $ref: '#/components/schemas/BillingSubscriptionStatus'
+        version:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: |
+            Version of the subscription record, also returned as `ETag`. Zero for an organization
+            that never had a paid subscription.
+          example: 7
+        seats:
+          $ref: '#/components/schemas/BillingSeatAllocation'
+        price:
+          oneOf:
+            - $ref: './billing-plans.yaml#/components/schemas/BillingPrice'
+            - type: 'null'
+          description: |
+            Price per seat of the paid subscription ("Annuel" when `interval` is `year`);
+            `null` without a paid subscription or when listed in `partial`.
+        billingPeriod:
+          oneOf:
+            - $ref: '#/components/schemas/BillingPeriod'
+            - type: 'null'
+          description: Current billing period; `null` without a paid subscription or when listed in `partial`.
+        scheduledPlanChange:
+          oneOf:
+            - $ref: '#/components/schemas/BillingScheduledPlanChange'
+            - type: 'null'
+          description: The plan change scheduled for the renewal, `null` when none is.
+        upcomingInvoice:
+          oneOf:
+            - $ref: '#/components/schemas/BillingUpcomingInvoice'
+            - type: 'null'
+          description: Next invoice; `null` when Stripe has none to issue or when listed in `partial`.
+        paymentMethod:
+          oneOf:
+            - $ref: '#/components/schemas/BillingPaymentMethod'
+            - type: 'null'
+          description: |
+            Default payment method of the Stripe customer; `null` without a customer, without a
+            default method or when listed in `partial`.
+        billingContact:
+          oneOf:
+            - $ref: '#/components/schemas/BillingContact'
+            - type: 'null'
+          description: Billing details; `null` without a Stripe customer or when listed in `partial`.
+        partial:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Parts Billing could not read from Stripe in time; empty when the details are complete.
+          items:
+            $ref: '#/components/schemas/BillingSubscriptionPart'
+    BillingSeatQuantityRequest:
+      type: object
+      additionalProperties: false
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: |
+            Seats to bill from now on. At least the seats in use; at most 10,000 for
+            self-service.
+          example: 27
+    BillingSeatChange:
+      type: object
+      additionalProperties: false
+      required: [version, seats]
+      description: The seats after the change, committed by Billing.
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Version of the subscription record after the change, also returned as `ETag`.
+          example: 8
+        seats:
+          $ref: '#/components/schemas/BillingSeatAllocation'
+  examples:
+    AtelierNordTeamDetails:
+      summary: Atelier Nord on the annual Team plan, 18 of 25 seats in use
+      value:
+        plan: team
+        status: active
+        version: 7
+        seats:
+          used: 18
+          limit: 25
+          quantity: 25
+        price:
+          interval: year
+          unitAmountMinorUnits: 6000
+          monthlyUnitAmountMinorUnits: 500
+          currency: EUR
+          taxBehavior: exclusive
+        billingPeriod:
+          start: '2026-03-01T00:00:00Z'
+          end: '2027-03-01T00:00:00Z'
+        scheduledPlanChange: null
+        upcomingInvoice:
+          totalMinorUnits: 3500
+          currency: EUR
+          issuesAt: '2026-12-01T00:00:00Z'
+          reason: seat-adjustment
+        paymentMethod:
+          type: card
+          brand: visa
+          last4: '4242'
+          expiryMonth: 8
+          expiryYear: 2028
+        billingContact:
+          name: Atelier Nord
+          email: compta@ateliernord.fr
+          address:
+            line1: 12 rue Esquermoise
+            line2: null
+            postalCode: '59000'
+            city: Lille
+            state: null
+            country: FR
+          taxIds:
+            - type: eu_vat
+              value: FR40123456789
+        partial: []
+    AtelierNordFreeDetails:
+      summary: Atelier Nord on the Free plan, before any paid subscription
+      value:
+        plan: free
+        status: none
+        version: 0
+        seats:
+          used: 3
+          limit: 5
+          quantity: null
+        price: null
+        billingPeriod: null
+        scheduledPlanChange: null
+        upcomingInvoice: null
+        paymentMethod: null
+        billingContact: null
+        partial: []
+    AtelierNordSeatChange:
+      summary: Atelier Nord goes from 25 to 27 seats
+      value:
+        version: 8
+        seats:
+          used: 18
+          limit: 27
+          quantity: 27

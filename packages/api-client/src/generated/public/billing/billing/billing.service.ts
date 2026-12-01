@@ -22,7 +22,10 @@ import type {
   BillingCheckoutSession,
   BillingInvoicePage,
   BillingPlanCatalog,
+  BillingSeatChange,
+  BillingSeatQuantityRequest,
   BillingSubscription,
+  BillingSubscriptionDetails,
   ListBillingInvoicesParams
 } from '../model';
 
@@ -187,6 +190,107 @@ export class BillingService {
 
     return this.http.get<TData>(
       `/v1/billing/subscription`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Feeds the plan card of Organisation › Facturation ("Visible par la propriétaire
+ * uniquement"). The gateway takes the organization from the browser session and verifies an
+ * active owner membership with Organization on every request.
+ *
+ * Billing returns its committed plan, seat limit, seat quantity, scheduled plan change and
+ * subscription record version, the seats in use from its usage measurement, and reads from
+ * Stripe the price, the billing period, the upcoming invoice preview, the default payment
+ * method and the billing details of the customer. A Stripe part Billing cannot read in time
+ * is `null` and named in `partial`; the route answers `503` only when the committed state
+ * or the seat usage is unavailable. The `ETag` is the version to send in `If-Match` with a
+ * seat or plan change.
+ * @summary Read the plan, seats, next invoice and payment details of the subscription
+ */
+ getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>( options?: HttpClientBodyOptions): Observable<TData>;
+ getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/billing/subscription/details`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/billing/subscription/details`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/billing/subscription/details`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Gérer les sièges" of Organisation › Facturation. The gateway verifies an active owner
+ * membership with Organization on every request, including retries. Only a paid
+ * self-service subscription (Team) that is `active` or `trialing` has seats to change:
+ * otherwise `409 billing.seats-not-adjustable`.
+ *
+ * The quantity cannot go below the seats in use, which Billing reads from Organization when
+ * it handles the request (`409 billing.seats-below-usage`). A member admitted concurrently is
+ * kept. Billing updates the quantity of the Stripe subscription, commits the new seat limit
+ * and publishes `subscription.changed.v1` with a new entitlement version; Organization
+ * applies the limit to seat admission when it receives the event.
+ *
+ * - **More seats** take effect at once. Stripe prorates them from the change to the end of
+ *   the current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged
+ *   at once: the prorated amount goes on the next seat-adjustment invoice, issued monthly
+ *   for an annual price, or on the renewal invoice for a monthly price.
+ * - **Fewer seats** lower the seat limit at once and are billed from the renewal ("retirés
+ *   au prochain renouvellement"): no credit or refund for the current period.
+ * - The same quantity changes nothing and answers `200` with the current version.
+ *
+ * `If-Match` is required: another version answers `412 request.version-mismatch`. The same
+ * `Idempotency-Key` with an equivalent body replays the original response for 24 hours.
+ * @summary Change the number of seats billed on the subscription
+ */
+ updateBillingSeats<TData = BillingSeatChange>(billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ updateBillingSeats<TData = BillingSeatChange>(billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ updateBillingSeats<TData = BillingSeatChange>(billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  updateBillingSeats<TData = BillingSeatChange>(
+    billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/seats`,
+      billingSeatQuantityRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/seats`,
+      billingSeatQuantityRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/v1/billing/subscription/seats`,
+      billingSeatQuantityRequest,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -371,6 +475,8 @@ export class BillingService {
 };
 
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
+export type GetBillingSubscriptionDetailsClientResult = NonNullable<BillingSubscriptionDetails>
+export type UpdateBillingSeatsClientResult = NonNullable<BillingSeatChange>
 export type ListBillingPlansClientResult = NonNullable<BillingPlanCatalog>
 export type StartBillingCheckoutClientResult = NonNullable<BillingCheckoutSession>
 export type ListBillingInvoicesClientResult = NonNullable<BillingInvoicePage>

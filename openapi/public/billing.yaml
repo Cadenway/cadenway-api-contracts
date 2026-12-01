@@ -2,7 +2,9 @@ openapi: 3.1.0
 info:
   title: Cadenway organization billing
   version: 1.0.0
-  description: Subscription, measured usage, hosted checkout and invoices for the selected organization.
+  description: |
+    Subscription, measured usage, plan catalog, seats, hosted checkout and invoices for the
+    selected organization.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -13,7 +15,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Authorizes organization billing and relays signed Stripe deliveries to Billing.
     - repository: cadenway-webapp
-      uses: Shows the current plan, usage, Checkout and invoice history in organization settings.
+      uses: Shows the plans, current plan, seats, usage, Checkout and invoice history in organization settings and changes the seats.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -78,6 +80,134 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/billing/subscription/details:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getBillingSubscriptionDetails
+      summary: Read the plan, seats, next invoice and payment details of the subscription
+      description: |
+        Feeds the plan card of Organisation › Facturation ("Visible par la propriétaire
+        uniquement"). The gateway takes the organization from the browser session and verifies an
+        active owner membership with Organization on every request.
+
+        Billing returns its committed plan, seat limit, seat quantity, scheduled plan change and
+        subscription record version, the seats in use from its usage measurement, and reads from
+        Stripe the price, the billing period, the upcoming invoice preview, the default payment
+        method and the billing details of the customer. A Stripe part Billing cannot read in time
+        is `null` and named in `partial`; the route answers `503` only when the committed state
+        or the seat usage is unavailable. The `ETag` is the version to send in `If-Match` with a
+        seat or plan change.
+      tags: [billing]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The subscription details of the selected organization.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSubscriptionDetails'
+              examples:
+                team:
+                  $ref: '../../components/billing-subscription.yaml#/components/examples/AtelierNordTeamDetails'
+                free:
+                  $ref: '../../components/billing-subscription.yaml#/components/examples/AtelierNordFreeDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/billing/subscription/seats:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    put:
+      operationId: updateBillingSeats
+      summary: Change the number of seats billed on the subscription
+      description: |
+        "Gérer les sièges" of Organisation › Facturation. The gateway verifies an active owner
+        membership with Organization on every request, including retries. Only a paid
+        self-service subscription (Team) that is `active` or `trialing` has seats to change:
+        otherwise `409 billing.seats-not-adjustable`.
+
+        The quantity cannot go below the seats in use, which Billing reads from Organization when
+        it handles the request (`409 billing.seats-below-usage`). A member admitted concurrently is
+        kept. Billing updates the quantity of the Stripe subscription, commits the new seat limit
+        and publishes `subscription.changed.v1` with a new entitlement version; Organization
+        applies the limit to seat admission when it receives the event.
+
+        - **More seats** take effect at once. Stripe prorates them from the change to the end of
+          the current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged
+          at once: the prorated amount goes on the next seat-adjustment invoice, issued monthly
+          for an annual price, or on the renewal invoice for a monthly price.
+        - **Fewer seats** lower the seat limit at once and are billed from the renewal ("retirés
+          au prochain renouvellement"): no credit or refund for the current period.
+        - The same quantity changes nothing and answers `200` with the current version.
+
+        `If-Match` is required: another version answers `412 request.version-mismatch`. The same
+        `Idempotency-Key` with an equivalent body replays the original response for 24 hours.
+      tags: [billing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSeatQuantityRequest'
+            example:
+              quantity: 27
+      responses:
+        '200':
+          description: The seats after the change.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSeatChange'
+              examples:
+                moreSeats:
+                  $ref: '../../components/billing-subscription.yaml#/components/examples/AtelierNordSeatChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OwnerWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingSeatConflict'
+        '412':
+          $ref: '#/components/responses/SubscriptionPreconditionFailed'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /v1/billing/plans:
     get:
       operationId: listBillingPlans
@@ -311,6 +441,43 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
+    OwnerWriteForbidden:
+      description: |
+        `auth.api-token-not-accepted`, `organization.not-selected`, `organization.mfa-required`,
+        or `organization.role-forbidden` when the current active membership lacks the owner role.
+        `auth.csrf-rejected` applies when the gateway refuses the `Origin` or `Content-Type`.
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    SubscriptionPreconditionFailed:
+      description: |
+        - `organization.context-changed`: `If-Organization-Match` differs from the organization
+          verified for this request; the problem omits `details`.
+        - `request.version-mismatch`: `If-Match` is not the current version of the subscription
+          record; `details.version` is. Read the details again before retrying.
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            organizationContextChanged:
+              $ref: '../../components/http.yaml#/components/examples/OrganizationContextChanged'
+            versionMismatch:
+              summary: The subscription of Atelier Nord changed since it was read
+              value:
+                type: about:blank
+                title: L’abonnement a changé entre-temps.
+                status: 412
+                code: request.version-mismatch
+                details:
+                  version: 8
     SessionRequired:
       description: '`auth.api-token-not-accepted` when a personal API token calls a session-only route.'
       headers:
