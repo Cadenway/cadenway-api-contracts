@@ -1281,6 +1281,12 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * list answers `400 request.invalid`. A change of a preference makes the version of the
  * account the next one, like a change of the profile.
  *
+ * A gateway or identity-service older than this version drops the preferences from the
+ * patch and answers `200` without saving them. The answer therefore decides: a server that
+ * saves preferences returns all five in the `CurrentUser` it answers. A client offers the
+ * preferences only when the account it read carries them, and treats an answer to a
+ * preference change that lacks them, or carries another value, as not saved.
+ *
  * - `timeZone` is an IANA time zone name; a name identity-service does not know answers
  *   `400 request.invalid` with an issue on `timeZone`.
  * - `If-Match` is optional; a version that is no longer the current one answers

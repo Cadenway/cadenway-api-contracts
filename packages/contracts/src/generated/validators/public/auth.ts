@@ -203,7 +203,7 @@ export const VerifySignUpResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -354,7 +354,7 @@ export const FinishFederatedSignInResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -429,7 +429,7 @@ export const SignInWithPasswordResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -515,7 +515,7 @@ export const SignInWithCodeResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -625,7 +625,7 @@ export const AnswerSignInChallengeWithAuthenticatorAppResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -680,7 +680,7 @@ export const AnswerSignInChallengeWithBackupCodeResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -809,7 +809,7 @@ export const AnswerSignInChallengeWithSecurityKeyResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -1040,7 +1040,7 @@ export const GetCurrentUserResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
@@ -1054,6 +1054,12 @@ export const GetCurrentUserResponse = zod.object({
  * `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
  * list answers `400 request.invalid`. A change of a preference makes the version of the
  * account the next one, like a change of the profile.
+ *
+ * A gateway or identity-service older than this version drops the preferences from the
+ * patch and answers `200` without saving them. The answer therefore decides: a server that
+ * saves preferences returns all five in the `CurrentUser` it answers. A client offers the
+ * preferences only when the account it read carries them, and treats an answer to a
+ * preference change that lacks them, or carries another value, as not saved.
  *
  * - `timeZone` is an IANA time zone name; a name identity-service does not know answers
  *   `400 request.invalid` with an issue on `timeZone`.
@@ -1119,7 +1125,7 @@ export const UpdateCurrentUserResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
@@ -1331,7 +1337,7 @@ export const ChangePasswordResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
@@ -1428,7 +1434,7 @@ export const ConfirmEmailChangeResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
-}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**

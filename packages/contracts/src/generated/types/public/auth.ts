@@ -162,7 +162,9 @@ export type ListDensity = string;
  * The account of the session. The five preferences (`dateFormat`, `weekStart`,
  * `listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway
  * and identity-service run this version of the contracts; until then a client reads a
- * missing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.
+ * missing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their
+ * absence also tells the client that the server cannot save them yet (see the patch of
+ * `/v1/me`).
  */
 export interface CurrentUser {
   id: string;
