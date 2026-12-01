@@ -85,8 +85,9 @@ info:
     "Personnes ayant accès" of the share dialog, which labels its grants with these routes.
     `GET /v1/members`, `QUERY /v1/members` and `GET /v1/members/{memberId}` carry it in
     `statusMessage`, with its version in `statusMessageVersion`. The gateway reads them from
-    identity-service (`POST /internal/v1/status-messages/lookup`) for the accounts of the members
-    organization-service answered, in the same organization, after it: they are never read for an
+    identity-service (`POST /internal/v1/status-messages/lookup`) after organization-service
+    answered, for the accounts of the members of that answer only, and skips the read for an
+    empty page: organization-service decides who is a member, and a message is never read for an
     account outside the organization of the request. The message belongs to the account, so it
     is the same in every organization of the account; identity-service applies its expiry at the
     read. A personal API token with `members:read` reads it as its user does. These three answers
@@ -1657,9 +1658,9 @@ components:
             an expiry identity-service applies at the read. The same for every organization of the
             account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
             `QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role
-            change, and absent for a member whose account identity-service does not list yet in
-            the organization (for a few seconds after a join), which the web application shows
-            without a message. Absent until the gateway runs this version of the contracts. A
+            change, and absent for a member whose account identity-service no longer knows, which
+            the web application shows without a message. Absent until the gateway runs this
+            version of the contracts. A
             client that keeps it hides it at `clearsAt` without waiting for a notice.
         statusMessageVersion:
           type: integer

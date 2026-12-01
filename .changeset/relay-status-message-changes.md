@@ -10,9 +10,11 @@ live.
   `statusMessage` (`StatusMessage` or `null`, expiry applied at the read) and
   `statusMessageVersion` of each member, with `Cache-Control: private, no-store`. The member `ETag`
   stays the version of the membership.
-- identity-service gains `POST /internal/v1/status-messages/lookup`, which the gateway calls after
-  organization-service with the accounts of the members it answered. It returns only accounts that
-  are members of the organization of the token.
+- identity-service gains `POST /internal/v1/status-messages/lookup`, callable by the gateway only.
+  The gateway calls it after organization-service, with only the accounts of the members that
+  organization-service answered, and skips it for an empty page. identity-service answers for the
+  given accounts without checking its copy of the memberships, omits unknown accounts, and answers
+  `items: []` to an empty list.
 - organization-service gains `GET /internal/v1/users/{userId}/memberships` for realtime-gateway.
 - realtime-gateway consumes identity-service's `user.status-message-changed.v1` (new event name,
   payload type and validator in the realtime-gateway events module). It sends the empty notice

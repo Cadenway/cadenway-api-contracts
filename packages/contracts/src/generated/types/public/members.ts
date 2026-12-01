@@ -152,9 +152,9 @@ export interface Member {
      * an expiry identity-service applies at the read. The same for every organization of the
      * account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
      * `QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role
-     * change, and absent for a member whose account identity-service does not list yet in
-     * the organization (for a few seconds after a join), which the web application shows
-     * without a message. Absent until the gateway runs this version of the contracts. A
+     * change, and absent for a member whose account identity-service no longer knows, which
+     * the web application shows without a message. Absent until the gateway runs this
+     * version of the contracts. A
      * client that keeps it hides it at `clearsAt` without waiting for a notice.
      */
   statusMessage?: StatusMessage | null;

@@ -76,12 +76,22 @@ describe('status messages on the member routes', () => {
       true,
     );
     expect(LookupStatusMessagesInternalBody.safeParse({ userIds: ids }).success).toBe(false);
-    expect(LookupStatusMessagesInternalBody.safeParse({ userIds: [] }).success).toBe(false);
     expect(LookupStatusMessagesInternalResponse.parse(result)).toEqual(result);
     const { version: _version, ...withoutVersion } = result.items[0];
     expect(
       LookupStatusMessagesInternalResponse.safeParse({ items: [withoutVersion] }).success,
     ).toBe(false);
+  });
+
+  it('answers an empty lookup with no result instead of failing', () => {
+    expect(LookupStatusMessagesInternalBody.safeParse({ userIds: [] }).success).toBe(true);
+    expect(LookupStatusMessagesInternalResponse.parse({ items: [] })).toEqual({ items: [] });
+  });
+
+  it('leaves membership to the gateway: no organization refusal from identity-service', () => {
+    const { responses } = identity.paths['/internal/v1/status-messages/lookup'].post;
+
+    expect(Object.keys(responses).sort()).toEqual(['200', '400', '401', '403']);
   });
 
   it("lists an account's memberships as organization and membership ids only", () => {

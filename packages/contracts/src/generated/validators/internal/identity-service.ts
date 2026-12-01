@@ -1248,34 +1248,39 @@ export const ClearStatusMessageInternalResponse = zod.void()
 
 
 /**
- * Returns the current status message and its version for each requested account that the
- * copy of the memberships lists as an active member of the organization of the token, as
+ * Returns the current status message and its version for each requested account, as
  * `GET /internal/v1/users/{userId}/status-message` reads it: `statusMessage` is `null` when
  * there is none or when its `clearsAt` has passed, an expiry computed at the read; `version`
- * is `0` before the first change. An account outside that organization, including one
- * that just joined and that the copy does not list yet, is omitted, so the lookup never
- * tells anything about an account to another organization. Repeated and case-equivalent
- * identifiers give one result per account; the order of the results is unspecified.
+ * is `0` before the first change. An unknown or deleted account is omitted. Repeated and
+ * case-equivalent identifiers give one result per account; the order of the results is
+ * unspecified. An empty `userIds` answers `items: []`.
  *
- * The gateway calls it for `GET /v1/members`, `QUERY /v1/members` and
- * `GET /v1/members/{memberId}`, after organization-service answered, with the `userId` of
- * the members of that answer only, for the same actor and organization, and copies each
- * result into `statusMessage` and `statusMessageVersion` of its member; an omitted account
- * leaves both absent. A failure fails the member read with `503`: the gateway already
- * depends on identity-service for the introspection of every request.
+ * **Trust boundary.** identity-service does not decide who may see these messages and does
+ * not check the accounts against its copy of the memberships, which can lag behind
+ * organization-service: the gateway is the authority, through organization-service. The
+ * gateway calls this route for `GET /v1/members`, `QUERY /v1/members` and
+ * `GET /v1/members/{memberId}` only, after organization-service answered for the verified
+ * actor and organization of the request, and passes only the `userId` of the members of
+ * that answer. It never passes an account from any other source (a request parameter, a
+ * cache, another organization or another route), so the route never discloses the message
+ * of an account to people who cannot see that account as a member. It skips the call when
+ * the answer holds no member. It copies each result into `statusMessage` and
+ * `statusMessageVersion` of its member; an omitted account leaves both absent. A failure
+ * fails the member read with `503`: the gateway already depends on identity-service for the
+ * introspection of every request.
  *
- * Internal token: issuer `api-gateway`, actor `user`, organization required. An actor that
- * the copy of the memberships does not list in that organization gets
- * `404 organization.not-found`. Every response carries `Cache-Control: no-store`. Emits no
- * event.
- * @summary Read the status messages of members of the organization
+ * Internal token: issuer `api-gateway` only, actor `user` and the organization of the
+ * request, which identity-service records for tracing but does not check against its copy
+ * of the memberships. Every response carries `Cache-Control: no-store`. Emits no event.
+ * @summary Read the status messages of the members the gateway lists
  */
+export const lookupStatusMessagesInternalBodyUserIdsMin = 0;
 export const lookupStatusMessagesInternalBodyUserIdsMax = 100;
 
 
 
 export const LookupStatusMessagesInternalBody = zod.object({
-  "userIds": zod.array(zod.uuid()).min(1).max(lookupStatusMessagesInternalBodyUserIdsMax).describe('Accounts of the members of one page or of one member read, 100 at most.')
+  "userIds": zod.array(zod.uuid()).min(lookupStatusMessagesInternalBodyUserIdsMin).max(lookupStatusMessagesInternalBodyUserIdsMax).describe('Accounts of the members of one organization-service answer (a page or one member),\n100 at most; empty answers `items: []`.\n')
 })
 
 export const lookupStatusMessagesInternalResponseItemsItemStatusMessageOneTextMax = 80;

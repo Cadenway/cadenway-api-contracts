@@ -232,8 +232,9 @@ export type Language = string;
 
 export interface StatusMessageLookup {
   /**
-     * Accounts of the members of one page or of one member read, 100 at most.
-     * @minItems 1
+     * Accounts of the members of one organization-service answer (a page or one member),
+     * 100 at most; empty answers `items: []`.
+     * @minItems 0
      * @maxItems 100
      */
   userIds: string[];
