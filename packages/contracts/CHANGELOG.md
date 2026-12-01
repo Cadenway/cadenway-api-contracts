@@ -1,5 +1,11 @@
 # @cadenway/contracts
 
+## 0.50.1
+
+### Patch Changes
+
+- d78f864: Declare `auth.organization-not-allowed` on `listAccountMembershipsInternal`: a token scoped to an organization is refused, as on the other cross-organization system routes, and the refusal carries `Cache-Control: private, no-store`.
+
 ## 0.50.0
 
 ### Minor Changes
