@@ -36,6 +36,7 @@ export * from './invitationLinkRoleRequest';
 export * from './invitationLinkToken';
 export * from './invitationLinkTokenRequest';
 export * from './invitationLinkValidityDays';
+export * from './invitationLinkWriteLimitedResponse';
 export * from './invitationNotFoundResponse';
 export * from './invitationNotPendingResponse';
 export * from './invitationPage';

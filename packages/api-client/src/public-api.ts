@@ -956,6 +956,7 @@ export { InvitationLinkRoleRequest } from './generated/public/members/model/invi
 export type { InvitationLinkToken } from './generated/public/members/model/invitationLinkToken';
 export type { InvitationLinkTokenRequest } from './generated/public/members/model/invitationLinkTokenRequest';
 export { InvitationLinkValidityDays } from './generated/public/members/model/invitationLinkValidityDays';
+export type { InvitationLinkWriteLimitedResponse } from './generated/public/members/model/invitationLinkWriteLimitedResponse';
 export type { InvitationNotFoundResponse } from './generated/public/members/model/invitationNotFoundResponse';
 export type { InvitationNotPendingResponse } from './generated/public/members/model/invitationNotPendingResponse';
 export type { InvitationPage } from './generated/public/members/model/invitationPage';
@@ -1057,6 +1058,7 @@ export type { OwnershipTransferNotPendingResponse } from './generated/public/org
 export type { OwnershipTransferOrOrganizationNotFoundResponse } from './generated/public/organizations/model/ownershipTransferOrOrganizationNotFoundResponse';
 export type { OwnershipTransferParty } from './generated/public/organizations/model/ownershipTransferParty';
 export type { OwnershipTransferRequest } from './generated/public/organizations/model/ownershipTransferRequest';
+export type { OwnershipTransferRequestLimitedResponse } from './generated/public/organizations/model/ownershipTransferRequestLimitedResponse';
 export type { OwnershipTransferRequestUnprocessableResponse } from './generated/public/organizations/model/ownershipTransferRequestUnprocessableResponse';
 export type { PolicyWriteForbiddenResponse } from './generated/public/organizations/model/policyWriteForbiddenResponse';
 export type { ReceivedOwnershipTransfer } from './generated/public/organizations/model/receivedOwnershipTransfer';
