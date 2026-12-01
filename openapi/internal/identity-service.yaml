@@ -1553,8 +1553,11 @@ paths:
         Applies a JSON Merge Patch to the profile of the account of the actor, as
         `PATCH /v1/me` says: another id, or an unknown one, answers `404 user.not-found`; a time
         zone that is not an IANA name answers `400 request.invalid`; `If-Match` is optional
-        (`412 request.version-mismatch`). Emits `user.profile-updated.v1` when something changed.
-        Internal token: actor `user`, no organization.
+        (`412 request.version-mismatch`). The same patch changes the preferences (`dateFormat`,
+        `weekStart`, `listDensity`, `reducedMotion`, `singleKeyShortcuts`); a change of one makes
+        the version of the account the next one. Emits `user.profile-updated.v1` when a member of
+        the profile changed, with `changed` naming those members only: a patch that changes only
+        preferences emits nothing. Internal token: actor `user`, no organization.
       tags: [users]
       parameters:
         - name: userId
@@ -3368,6 +3371,11 @@ components:
         jobTitle: Responsable produit
         timeZone: Europe/Paris
         passwordChangedAt: '2026-08-12T09:30:00Z'
+        dateFormat: numeric
+        weekStart: monday
+        listDensity: standard
+        reducedMotion: false
+        singleKeyShortcuts: true
         version: 3
     SignInChallenge:
       summary: The challenge of Camille Martin, with the app, two keys and 7 backup codes
@@ -4880,12 +4888,39 @@ components:
             identity-service always sends it from this version on; it is optional so that the
             gateway can move to this version first, and the gateway leaves it out of the public
             answer until identity-service sends it.
+        dateFormat:
+          type: string
+          description: |
+            "Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`
+            ("2026-11-08"). identity-service always sends the five preferences from this version
+            on, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set
+            them; they are optional here so that the API gateway can move to this version first,
+            and until then the gateway leaves them out of the public answer, which a client reads
+            as those defaults.
+          x-extensible-enum: [numeric, abbreviated, iso]
+          examples: [numeric]
+        weekStart:
+          type: string
+          description: '"Début de semaine": `monday`, `sunday` or `saturday`.'
+          x-extensible-enum: [monday, sunday, saturday]
+          examples: [monday]
+        listDensity:
+          type: string
+          description: '"Densité des listes": `compact`, `standard` or `comfortable`.'
+          x-extensible-enum: [compact, standard, comfortable]
+          examples: [standard]
+        reducedMotion:
+          type: boolean
+          description: '"Réduire les animations"; `false` follows the setting of the device.'
+        singleKeyShortcuts:
+          type: boolean
+          description: '"Raccourcis à une touche".'
         version:
           type: integer
           minimum: 1
           description: |
-            Version of the account. A change of the profile, avatar, password, address,
-            two-step verification or scheduled deletion makes it the next one.
+            Version of the account. A change of the profile, preferences, avatar, password,
+            address, two-step verification or scheduled deletion makes it the next one.
     Role:
       $ref: '../../components/organization.yaml#/components/schemas/Role'
     ProfilePatch:
@@ -4913,6 +4948,19 @@ components:
         language:
           type: string
           enum: [fr, en, de, es]
+        dateFormat:
+          type: string
+          enum: [numeric, abbreviated, iso]
+        weekStart:
+          type: string
+          enum: [monday, sunday, saturday]
+        listDensity:
+          type: string
+          enum: [compact, standard, comfortable]
+        reducedMotion:
+          type: boolean
+        singleKeyShortcuts:
+          type: boolean
     OrganizationChoice:
       type: object
       required: [organizationId]

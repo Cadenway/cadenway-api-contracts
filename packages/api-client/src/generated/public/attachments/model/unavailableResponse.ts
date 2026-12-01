@@ -5,7 +5,8 @@
 import type { Problem } from './problem';
 
 /**
- * `storage.unavailable` for a storage dependency failure, or `upstream.unavailable`,
+ * `storage.unavailable` for a storage dependency failure, `task.visibility-unavailable` when
+ * task-service cannot decide which tasks the caller reads, or `upstream.unavailable`,
  * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
  * `upstream.unauthorized` or `upstream.deadline-exceeded` for an internal service failure.
  */

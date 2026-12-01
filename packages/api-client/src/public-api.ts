@@ -264,6 +264,7 @@ export {
   type DeleteTaskAttachmentClientResult,
   type GetTaskAttachmentClientResult,
   type GetTaskAttachmentDownloadClientResult,
+  type ListLargestAttachmentsClientResult,
   type ListTaskAttachmentsClientResult,
   type StartTaskAttachmentUploadClientResult,
 } from './generated/public/attachments/attachments/attachments.service';
@@ -277,14 +278,19 @@ export type { AttachmentPage } from './generated/public/attachments/model/attach
 export type { AttachmentUpload } from './generated/public/attachments/model/attachmentUpload';
 export type { AttachmentUploadFields } from './generated/public/attachments/model/attachmentUploadFields';
 export type { IdempotencyKeyParameter } from './generated/public/attachments/model/idempotencyKeyParameter';
+export type { LargestAttachmentPage } from './generated/public/attachments/model/largestAttachmentPage';
+export type { LargestAttachmentsForbiddenResponse } from './generated/public/attachments/model/largestAttachmentsForbiddenResponse';
+export type { ListLargestAttachmentsParams } from './generated/public/attachments/model/listLargestAttachmentsParams';
 export type { ListTaskAttachmentsParams } from './generated/public/attachments/model/listTaskAttachmentsParams';
 export type { ReadForbiddenResponse } from './generated/public/attachments/model/readForbiddenResponse';
+export type { RedactedLargestAttachment } from './generated/public/attachments/model/redactedLargestAttachment';
 export type { StartAttachmentUpload } from './generated/public/attachments/model/startAttachmentUpload';
 export type { TaskAttachment } from './generated/public/attachments/model/taskAttachment';
 export type { UploadCompletionConflictResponse } from './generated/public/attachments/model/uploadCompletionConflictResponse';
 export type { UploadContentRefusedResponse } from './generated/public/attachments/model/uploadContentRefusedResponse';
 export type { UploadStartConflictResponse } from './generated/public/attachments/model/uploadStartConflictResponse';
 export type { UploadStartRefusedResponse } from './generated/public/attachments/model/uploadStartRefusedResponse';
+export type { VisibleLargestAttachment } from './generated/public/attachments/model/visibleLargestAttachment';
 export type { WriteForbiddenResponse } from './generated/public/attachments/model/writeForbiddenResponse';
 
 // openapi/public/auth.yaml
@@ -364,6 +370,7 @@ export type { CredentialsRefusedResponse } from './generated/public/auth/model/c
 export type { CrossSiteRefusedResponse } from './generated/public/auth/model/crossSiteRefusedResponse';
 export type { CurrentStatusMessage } from './generated/public/auth/model/currentStatusMessage';
 export type { CurrentUser } from './generated/public/auth/model/currentUser';
+export type { DateFormat } from './generated/public/auth/model/dateFormat';
 export type { DeletionScheduled } from './generated/public/auth/model/deletionScheduled';
 export type { Device } from './generated/public/auth/model/device';
 export type { Email } from './generated/public/auth/model/email';
@@ -391,6 +398,7 @@ export type { FederatedSignInStart } from './generated/public/auth/model/federat
 export type { FederatedState } from './generated/public/auth/model/federatedState';
 export type { FederatedUnavailableResponse } from './generated/public/auth/model/federatedUnavailableResponse';
 export type { Language } from './generated/public/auth/model/language';
+export type { ListDensity } from './generated/public/auth/model/listDensity';
 export type { ListSessionsParams } from './generated/public/auth/model/listSessionsParams';
 export type { MfaRequiredByOrganizationResponse } from './generated/public/auth/model/mfaRequiredByOrganizationResponse';
 export type { OAuthAuthorizationCode } from './generated/public/auth/model/oAuthAuthorizationCode';
@@ -414,7 +422,10 @@ export type { PasswordResetToken } from './generated/public/auth/model/passwordR
 export type { PasswordSignIn } from './generated/public/auth/model/passwordSignIn';
 export type { ProfileForbiddenResponse } from './generated/public/auth/model/profileForbiddenResponse';
 export type { ProfilePatch } from './generated/public/auth/model/profilePatch';
+export { ProfilePatchDateFormat } from './generated/public/auth/model/profilePatchDateFormat';
 export { ProfilePatchLanguage } from './generated/public/auth/model/profilePatchLanguage';
+export { ProfilePatchListDensity } from './generated/public/auth/model/profilePatchListDensity';
+export { ProfilePatchWeekStart } from './generated/public/auth/model/profilePatchWeekStart';
 export type { ReauthenticationRequest } from './generated/public/auth/model/reauthenticationRequest';
 export type { RecentAuthentication } from './generated/public/auth/model/recentAuthentication';
 export type { RecentAuthenticationForbiddenResponse } from './generated/public/auth/model/recentAuthenticationForbiddenResponse';
@@ -481,6 +492,7 @@ export type { WebAuthnCreationOptionsRp } from './generated/public/auth/model/we
 export type { WebAuthnCreationOptionsUser } from './generated/public/auth/model/webAuthnCreationOptionsUser';
 export type { WebAuthnCredentialDescriptor } from './generated/public/auth/model/webAuthnCredentialDescriptor';
 export type { WebAuthnRequestOptions } from './generated/public/auth/model/webAuthnRequestOptions';
+export type { WeekStart } from './generated/public/auth/model/weekStart';
 
 // openapi/public/automations.yaml
 export {
@@ -1141,6 +1153,7 @@ export {
   type CreateTaskClientResult,
   type CreateTaskCommentClientResult,
   type CreateTaskDependencyClientResult,
+  type DeleteChecklistItemClientResult,
   type DeleteTaskCommentClientResult,
   type DeleteTaskDependencyClientResult,
   type DuplicateTaskClientResult,

@@ -21,6 +21,8 @@ import type {
   AttachmentDownload,
   AttachmentPage,
   AttachmentUpload,
+  LargestAttachmentPage,
+  ListLargestAttachmentsParams,
   ListTaskAttachmentsParams,
   StartAttachmentUpload,
   TaskAttachment
@@ -150,6 +152,77 @@ function filterParams(
 @Service()
 export class AttachmentsService {
   private readonly http = inject(HttpClient);
+/**
+ * Lists the ready task attachments of the current organization from the largest to the
+ * smallest, in descending `(sizeBytes,id)` order, for the "Fichiers les plus volumineux"
+ * dialog of Organization › Quotas ("Voir les fichiers"). Pending and deleted attachments are
+ * excluded. Documents and exports are not attachments and are not listed.
+ *
+ * Only a current owner or admin of the organization reads it
+ * (`403 organization.role-forbidden`), with a session (`403 auth.api-token-not-accepted`).
+ * The API gateway checks that role through organization-service, then reads one page of
+ * `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
+ *
+ * Disclosure policy. The organization role does not open every task. The owners and admins
+ * of an organization manage its storage, and for that they are authorized to see the size
+ * and upload date of every attachment of the organization, including the attachments of
+ * tasks they cannot read. What identifies such a file or its task (its name, task key,
+ * author, id and media type) is withheld from them. So the gateway keeps every record of
+ * the storage page, in its order, and redacts the others: through one
+ * `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
+ * page (at most 100, like `limit`), each attachment of a task the caller cannot read now
+ * becomes a `RedactedLargestAttachment` with `redacted: true`, its `sizeBytes` and its
+ * `uploadedAt` only: no id, file name, media type, task key or author. A page holds as many
+ * items as the storage page, so the pagination tells nothing beyond the sizes and dates
+ * this policy authorizes. An empty storage page is answered as it is, without the visibility call. When
+ * task-service cannot decide, the route answers `503` without any item. A readable archived
+ * task keeps its attachments listed in full.
+ *
+ * `nextCursor` is the gateway's own: it seals the cursor of storage-service, which may carry
+ * the id of the last record of the page, a redacted one included, with authenticated
+ * encryption bound to the organization and to this operation, and opens it on the next
+ * request. A cursor the gateway did not seal for this organization and operation answers
+ * `400 request.invalid`. The caller never sees the cursor of storage-service.
+ *
+ * A visible item carries `redacted: false` and the metadata of `getTaskAttachment`:
+ * `authorUserId` names the person who uploaded the file, whose name the application shows
+ * from the member directory, and its deletion is `deleteTaskAttachment`, which keeps its own
+ * rules: `edit` on the list of an active task. A redacted item has no id and cannot be
+ * deleted from this list; the application shows it as a private file with its size.
+ * @summary List the organization's largest attachments
+ */
+ listLargestAttachments<TData = LargestAttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ listLargestAttachments<TData = LargestAttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ listLargestAttachments<TData = LargestAttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  listLargestAttachments<TData = LargestAttachmentPage>(
+    params?: ListLargestAttachmentsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/attachments/largest`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/attachments/largest`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/attachments/largest`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
 /**
  * Lists ready attachments in descending `(uploadedAt,id)` order. The opaque cursor is
  * bound to the caller's organization, task and ordering. The caller must be able to read
@@ -425,6 +498,7 @@ export class AttachmentsService {
   }
 };
 
+export type ListLargestAttachmentsClientResult = NonNullable<LargestAttachmentPage>
 export type ListTaskAttachmentsClientResult = NonNullable<AttachmentPage>
 export type StartTaskAttachmentUploadClientResult = NonNullable<AttachmentUpload>
 export type GetTaskAttachmentClientResult = NonNullable<TaskAttachment>

@@ -9,6 +9,12 @@ info:
     answers `404 task.not-found`. A readable archived task remains available for reads. Edits
     require the `edit` list role and an active task and list. The upload and download capabilities
     have their own expiration. Send them without application credentials.
+
+    The largest attachments of the organization (Organization › Quotas, "Voir les fichiers") are
+    read by its owner and admins, who manage its storage and are authorized to see the size and
+    upload date of every attachment of the organization. An attachment of a task the reader
+    cannot read now is listed redacted: its size and upload date, nothing that identifies the file
+    or its task.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -19,7 +25,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves these routes and relays authorized requests to storage-service.
     - repository: cadenway-webapp
-      uses: Uploads and previews task attachments with the generated API client.
+      uses: Uploads and previews task attachments with the generated API client, and lists the largest ones in Organization › Quotas.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -27,6 +33,105 @@ tags:
   - name: attachments
     description: Signed upload and download, attachment metadata and cleanup.
 paths:
+  /v1/attachments/largest:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: listLargestAttachments
+      summary: List the organization's largest attachments
+      description: |
+        Lists the ready task attachments of the current organization from the largest to the
+        smallest, in descending `(sizeBytes,id)` order, for the "Fichiers les plus volumineux"
+        dialog of Organization › Quotas ("Voir les fichiers"). Pending and deleted attachments are
+        excluded. Documents and exports are not attachments and are not listed.
+
+        Only a current owner or admin of the organization reads it
+        (`403 organization.role-forbidden`), with a session (`403 auth.api-token-not-accepted`).
+        The API gateway checks that role through organization-service, then reads one page of
+        `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
+
+        Disclosure policy. The organization role does not open every task. The owners and admins
+        of an organization manage its storage, and for that they are authorized to see the size
+        and upload date of every attachment of the organization, including the attachments of
+        tasks they cannot read. What identifies such a file or its task (its name, task key,
+        author, id and media type) is withheld from them. So the gateway keeps every record of
+        the storage page, in its order, and redacts the others: through one
+        `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
+        page (at most 100, like `limit`), each attachment of a task the caller cannot read now
+        becomes a `RedactedLargestAttachment` with `redacted: true`, its `sizeBytes` and its
+        `uploadedAt` only: no id, file name, media type, task key or author. A page holds as many
+        items as the storage page, so the pagination tells nothing beyond the sizes and dates
+        this policy authorizes. An empty storage page is answered as it is, without the visibility call. When
+        task-service cannot decide, the route answers `503` without any item. A readable archived
+        task keeps its attachments listed in full.
+
+        `nextCursor` is the gateway's own: it seals the cursor of storage-service, which may carry
+        the id of the last record of the page, a redacted one included, with authenticated
+        encryption bound to the organization and to this operation, and opens it on the next
+        request. A cursor the gateway did not seal for this organization and operation answers
+        `400 request.invalid`. The caller never sees the cursor of storage-service.
+
+        A visible item carries `redacted: false` and the metadata of `getTaskAttachment`:
+        `authorUserId` names the person who uploaded the file, whose name the application shows
+        from the member directory, and its deletion is `deleteTaskAttachment`, which keeps its own
+        rules: `edit` on the list of an active task. A redacted item has no id and cannot be
+        deleted from this list; the application shows it as a private file with its size.
+      tags: [attachments]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: |
+            One page of the ready attachments, the largest first, as many as the storage page,
+            those of tasks the caller cannot read redacted.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LargestAttachmentPage'
+              example:
+                items:
+                  - redacted: false
+                    id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f21
+                    taskKey: CAD-482
+                    fileName: Visite-chantier-Roubaix.mp4
+                    contentType: video/mp4
+                    sizeBytes: 25165824
+                    authorUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+                    uploadedAt: '2026-10-21T14:12:00Z'
+                    version: 1
+                  - redacted: true
+                    sizeBytes: 23068672
+                    uploadedAt: '2026-09-03T16:20:00Z'
+                  - redacted: false
+                    id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f22
+                    taskKey: CAD-490
+                    fileName: Photos-HD-salon-Maison-Objet.zip
+                    contentType: application/zip
+                    sizeBytes: 19922944
+                    authorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                    uploadedAt: '2026-09-12T09:40:00Z'
+                    version: 1
+                nextCursor: gw1.Q2FkZW53YXlTZWFsZWRDdXJzb3JFeGFtcGxl
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/LargestAttachmentsForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/tasks/{taskKey}/attachments:
     parameters:
       - $ref: '#/components/parameters/TaskKey'
@@ -351,6 +456,62 @@ components:
       type: http
       scheme: bearer
       description: Personal API token with the operation's required task scope.
+  schemas:
+    LargestAttachmentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          description: |
+            The records of one storage page in descending `(sizeBytes,id)` order, each visible or
+            redacted; told apart by `redacted`.
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/VisibleLargestAttachment'
+              - $ref: '#/components/schemas/RedactedLargestAttachment'
+        nextCursor:
+          $ref: '../../components/http.yaml#/components/schemas/NextCursor'
+    VisibleLargestAttachment:
+      type: object
+      description: An attachment of a task the caller can read, with the metadata of `getTaskAttachment`.
+      required:
+        [redacted, id, taskKey, fileName, contentType, sizeBytes, authorUserId, uploadedAt, version]
+      properties:
+        redacted:
+          type: boolean
+          const: false
+        id: { $ref: '../../components/attachments.yaml#/components/schemas/AttachmentId' }
+        taskKey: { $ref: '../../components/task.yaml#/components/schemas/TaskKey' }
+        fileName:
+          { $ref: '../../components/attachments.yaml#/components/schemas/AttachmentFileName' }
+        contentType:
+          $ref: '../../components/attachments.yaml#/components/schemas/AttachmentContentType'
+        sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+        authorUserId:
+          type: [string, 'null']
+          format: uuid
+          description: Account that attached the file. An attachment from a public intake submission has no account author.
+        uploadedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    RedactedLargestAttachment:
+      type: object
+      description: |
+        An attachment of a task the caller cannot read. The owners and admins of the
+        organization manage its storage and are authorized to see the size and upload date of
+        every attachment of the organization, including on tasks they cannot read; what
+        identifies the file or its task (id, file name, media type, task key, author) is withheld.
+        It cannot be deleted from this list. Closed on purpose: a redacted item that carries any other member
+        is invalid, so that a gateway fault fails instead of disclosing it. A later member needs
+        a new schema.
+      additionalProperties: false
+      required: [redacted, sizeBytes, uploadedAt]
+      properties:
+        redacted:
+          type: boolean
+          const: true
+        sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+        uploadedAt: { type: string, format: date-time }
   parameters:
     TaskKey:
       name: taskKey
@@ -434,6 +595,42 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
+    LargestAttachmentsForbidden:
+      description: |
+        - `organization.role-forbidden`: the current role is neither owner nor admin;
+        - `auth.api-token-not-accepted`: a personal API token does not read this route;
+        - `organization.not-selected`, `organization.mfa-required`: no current organization, or
+          one that requires two-step verification the caller has not set up.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            roleForbidden:
+              summary: A member who is neither owner nor admin
+              value:
+                type: about:blank
+                title: Votre rôle ne permet pas cette action.
+                status: 403
+                code: organization.role-forbidden
+            apiTokenNotAccepted:
+              summary: Personal API token on a session-only route
+              value:
+                type: about:blank
+                title: Cette requête n’accepte pas de jeton d’API.
+                status: 403
+                code: auth.api-token-not-accepted
+    OrganizationNotFound:
+      description: '`organization.not-found` when the organization or the current membership is absent.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Organisation introuvable.
+            status: 404
+            code: organization.not-found
     TaskNotFound:
       description: |
         `task.not-found` for an invisible, trashed or erased task, or `organization.not-found`
@@ -541,7 +738,8 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     Unavailable:
       description: |
-        `storage.unavailable` for a storage dependency failure, or `upstream.unavailable`,
+        `storage.unavailable` for a storage dependency failure, `task.visibility-unavailable` when
+        task-service cannot decide which tasks the caller reads, or `upstream.unavailable`,
         `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
         `upstream.unauthorized` or `upstream.deadline-exceeded` for an internal service failure.
       content:

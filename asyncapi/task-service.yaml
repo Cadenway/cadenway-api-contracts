@@ -2618,8 +2618,9 @@ components:
       description: |
         Emitted when a change of a task is committed and changes something, whatever changed: its
         properties, its list or parent, its assignees and labels, each added or removed by its own
-        route, its checklist, or its assignees when a removed member leaves them (`actor`
-        `{ type: 'system', id: 'task-service' }`). Carries the task after the
+        route, its checklist (an item added, ticked, unticked or removed), or its assignees when a
+        removed member leaves them (`actor` `{ type: 'system', id: 'task-service' }`). Carries the
+        task after the
         change and `changed`, the members of the task that changed: `name`, `description`,
         `status`, `cancelReason`, `cancelNote`, `priority`, `assigneeIds`, `dueDate`, `startDate`,
         `estimateMinutes`, `labels`, `listId`, `spaceId`, `parentKey`, `checklist`, `comments`,

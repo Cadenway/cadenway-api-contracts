@@ -2880,6 +2880,37 @@ export const UpdateChecklistItemResponse = zod.object({
 
 
 /**
+ * Removes an item, ticked or not, from the checklist of a task the caller sees, with `edit`
+ * on its list. The other items keep their order and their ids; `checklistCounts` follows. An
+ * id the task does not have, including one already removed, answers
+ * `404 checklist-item.not-found`, so that a retried removal is told apart from a removal
+ * that changed the task. `If-Match` is optional (`412 request.version-mismatch`), with the
+ * version of the task; `ETag` gives the version after the change.
+ *
+ * Not recorded in the activity log. Emits `task.updated.v1` with `changed: [checklist]`.
+ * Scope `tasks:write` for a personal API token.
+ * @summary Remove a checklist item
+ */
+export const deleteChecklistItemPathTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+
+
+export const DeleteChecklistItemParams = zod.object({
+  "taskKey": zod.string().regex(deleteChecklistItemPathTaskKeyRegExp).describe('Key of the task.'),
+  "checklistItemId": zod.uuid().describe('Id of the checklist item, as the task gives it.')
+})
+
+export const deleteChecklistItemHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const DeleteChecklistItemHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(deleteChecklistItemHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
+}))
+
+export const DeleteChecklistItemResponse = zod.void()
+
+
+/**
  * Adds a person to the assignees of a task the caller sees, after the others ("Assignés",
  * "Inès Robert assigné"). The person is a current member of the organization, guests
  * excepted (`422 task.assignee-invalid`); a task has 20 assignees at most

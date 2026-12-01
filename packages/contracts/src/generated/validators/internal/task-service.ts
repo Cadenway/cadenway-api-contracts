@@ -5064,6 +5064,30 @@ export const UpdateChecklistItemInternalResponse = zod.object({
 
 
 /**
+ * Removes an item of the checklist of a task the actor sees, as
+ * `DELETE /v1/tasks/{taskKey}/checklist-items/{checklistItemId}` says: the other items keep
+ * their order and ids; `404 checklist-item.not-found` for an id the task does not have,
+ * including one already removed; `412` on a stale `If-Match`. `ETag` gives the version
+ * after the change. Emits `task.updated.v1` with `changed: [checklist]`. Internal token:
+ * actor `user`, organization required.
+ * @summary Remove a checklist item
+ */
+export const deleteChecklistItemInternalPathTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+
+
+export const DeleteChecklistItemInternalParams = zod.object({
+  "taskKey": zod.string().regex(deleteChecklistItemInternalPathTaskKeyRegExp).describe('Key of the task.'),
+  "checklistItemId": zod.uuid().describe('Id of the checklist item.')
+})
+
+export const DeleteChecklistItemInternalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
+}))
+
+export const DeleteChecklistItemInternalResponse = zod.void()
+
+
+/**
  * Lists the entries of the activity log of a task the actor sees, the most recent first.
  * Internal token: actor `user`, organization required.
  * @summary Read the activity log of a task

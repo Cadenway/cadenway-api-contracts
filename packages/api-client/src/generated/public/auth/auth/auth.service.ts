@@ -1231,8 +1231,10 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Returns the account of the session and its profile ("Profil"). The organizations of the
- * account are listed by `GET /v1/organizations` and the current one is read by
+ * Returns the account of the session, its profile ("Profil") and its preferences
+ * ("Préférences": date format, week start, list density, reduced motion and single-key
+ * shortcuts), which follow the account on every device. The theme is not one of them: it
+ * stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
  * `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
  * token gets `403 auth.api-token-not-accepted`.
  * @summary Read the current user
@@ -1273,6 +1275,18 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * `jobTitle`. Colleagues see the change at once ("Vos collègues verront les changements tout
  * de suite.").
  *
+ * The same patch changes the preferences of Compte › Préférences, each saved alone as the
+ * person picks it: `dateFormat`, `weekStart`, `listDensity`, `reducedMotion` and
+ * `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
+ * list answers `400 request.invalid`. A change of a preference makes the version of the
+ * account the next one, like a change of the profile.
+ *
+ * A gateway or identity-service older than this version drops the preferences from the
+ * patch and answers `200` without saving them. The answer therefore decides: a server that
+ * saves preferences returns all five in the `CurrentUser` it answers. A client offers the
+ * preferences only when the account it read carries them, and treats an answer to a
+ * preference change that lacks them, or carries another value, as not saved.
+ *
  * - `timeZone` is an IANA time zone name; a name identity-service does not know answers
  *   `400 request.invalid` with an issue on `timeZone`.
  * - `If-Match` is optional; a version that is no longer the current one answers
@@ -1280,9 +1294,11 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * - Change the address with `POST /v1/me/email-change`, the password with
  *   `PUT /v1/me/password` and the photo with the avatar operations in `profile-media.yaml`.
  *
- * Emits `user.profile-updated.v1` when something changed; a patch that changes nothing
- * answers `200` with the same version and emits nothing. Session only: a personal API token
- * gets `403 auth.api-token-not-accepted`.
+ * Emits `user.profile-updated.v1` when a member of the profile changed, with `changed`
+ * naming those members only; the preferences concern the person's own clients and do not
+ * travel, so a patch that changes only preferences emits nothing. A patch that changes
+ * nothing answers `200` with the same version and emits nothing. Session only: a personal
+ * API token gets `403 auth.api-token-not-accepted`.
  * @summary Update the profile of the current user
  */
  updateCurrentUser<TData = CurrentUser>(profilePatch: ProfilePatch, options?: HttpClientBodyOptions): Observable<TData>;

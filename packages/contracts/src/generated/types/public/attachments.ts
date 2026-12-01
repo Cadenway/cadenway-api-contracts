@@ -3,10 +3,91 @@
  * Do not edit: change the spec and run `pnpm generate`.
  */
 /**
+ * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$
+ */
+export type AttachmentId = string;
+
+/**
+ * Key of a task, the only way a task is named outside task-service: the prefix of the space
+ * it was created in, a dash and a number. A key never changes, also when the task moves to
+ * another space or its space changes prefix, and is never given to another task.
+ * @pattern ^[A-Z]{2,5}-[1-9][0-9]{0,8}$
+ */
+export type TaskKey = string;
+
+/**
+ * Original Unicode basename without path separators, control characters or whitespace-padded dot segments.
+ * @minLength 1
+ * @maxLength 255
+ * @pattern ^(?=[\s\S]*\S)(?!\s*\.{1,2}\s*$)(?:[^/\\\x00-\x1F\x7F-\x9F\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])+$
+ */
+export type AttachmentFileName = string;
+
+/**
+ * Concrete media type and subtype without wildcards or parameters.
+ * @minLength 1
+ * @maxLength 127
+ * @pattern ^(?!\*\/)[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+/(?!\*$)[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+$
+ */
+export type AttachmentContentType = string;
+
+/**
+ * An attachment of a task the caller can read, with the metadata of `getTaskAttachment`.
+ */
+export interface VisibleLargestAttachment {
+  redacted: false;
+  id: AttachmentId;
+  taskKey: TaskKey;
+  fileName: AttachmentFileName;
+  contentType: AttachmentContentType;
+  /**
+     * @minimum 1
+     * @maximum 26214400
+     */
+  sizeBytes: number;
+  /**
+     * Account that attached the file. An attachment from a public intake submission has no account author.
+     * @nullable
+     */
+  authorUserId: string | null;
+  uploadedAt: string;
+  /** @minimum 1 */
+  version: number;
+}
+
+/**
+ * An attachment of a task the caller cannot read. The owners and admins of the
+ * organization manage its storage and are authorized to see the size and upload date of
+ * every attachment of the organization, including on tasks they cannot read; what
+ * identifies the file or its task (id, file name, media type, task key, author) is withheld.
+ * It cannot be deleted from this list. Closed on purpose: a redacted item that carries any other member
+ * is invalid, so that a gateway fault fails instead of disclosing it. A later member needs
+ * a new schema.
+ */
+export interface RedactedLargestAttachment {
+  redacted: true;
+  /**
+     * @minimum 1
+     * @maximum 26214400
+     */
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+/**
  * Cursor of the next page; `null` on the last page.
  * @nullable
  */
 export type NextCursor = string | null;
+
+export interface LargestAttachmentPage {
+  /**
+     * The records of one storage page in descending `(sizeBytes,id)` order, each visible or
+     * redacted; told apart by `redacted`.
+     */
+  items: (VisibleLargestAttachment | RedactedLargestAttachment)[];
+  nextCursor: NextCursor | null;
+}
 
 /**
  * Members specific to the code, for example the fields that failed validation.
@@ -33,27 +114,6 @@ export interface Problem {
   details?: ProblemDetails;
 }
 
-/**
- * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$
- */
-export type AttachmentId = string;
-
-/**
- * Original Unicode basename without path separators, control characters or whitespace-padded dot segments.
- * @minLength 1
- * @maxLength 255
- * @pattern ^(?=[\s\S]*\S)(?!\s*\.{1,2}\s*$)(?:[^/\\\x00-\x1F\x7F-\x9F\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])+$
- */
-export type AttachmentFileName = string;
-
-/**
- * Concrete media type and subtype without wildcards or parameters.
- * @minLength 1
- * @maxLength 127
- * @pattern ^(?!\*\/)[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+/(?!\*$)[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+$
- */
-export type AttachmentContentType = string;
-
 export interface StartAttachmentUpload {
   fileName: AttachmentFileName;
   contentType: AttachmentContentType;
@@ -79,14 +139,6 @@ export interface AttachmentUpload {
   fields: AttachmentUploadFields;
   expiresAt: string;
 }
-
-/**
- * Key of a task, the only way a task is named outside task-service: the prefix of the space
- * it was created in, a dash and a number. A key never changes, also when the task moves to
- * another space or its space changes prefix, and is never given to another task.
- * @pattern ^[A-Z]{2,5}-[1-9][0-9]{0,8}$
- */
-export type TaskKey = string;
 
 export interface TaskAttachment {
   id: AttachmentId;
@@ -2418,6 +2470,19 @@ export type ReadForbiddenResponse = Problem;
 export type WriteForbiddenResponse = Problem;
 
 /**
+ * - `organization.role-forbidden`: the current role is neither owner nor admin;
+ * - `auth.api-token-not-accepted`: a personal API token does not read this route;
+ * - `organization.not-selected`, `organization.mfa-required`: no current organization, or
+ *   one that requires two-step verification the caller has not set up.
+ */
+export type LargestAttachmentsForbiddenResponse = Problem;
+
+/**
+ * `organization.not-found` when the organization or the current membership is absent.
+ */
+export type OrganizationNotFoundResponse = Problem;
+
+/**
  * `task.not-found` for an invisible, trashed or erased task, or `organization.not-found`
  * for an inactive membership.
  */
@@ -2477,7 +2542,8 @@ export type VersionMismatchResponse = Problem;
 export type RateLimitedResponse = Problem;
 
 /**
- * `storage.unavailable` for a storage dependency failure, or `upstream.unavailable`,
+ * `storage.unavailable` for a storage dependency failure, `task.visibility-unavailable` when
+ * task-service cannot decide which tasks the caller reads, or `upstream.unavailable`,
  * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
  * `upstream.unauthorized` or `upstream.deadline-exceeded` for an internal service failure.
  */
@@ -2492,6 +2558,17 @@ export type IdempotencyKeyParameter = string;
  * Strong ETag of the attachment version when a conditional deletion is needed.
  */
 export type IfMatchParameter = string;
+
+export type ListLargestAttachmentsParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
 
 export type ListTaskAttachmentsParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
