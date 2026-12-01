@@ -20,9 +20,10 @@ export interface BillingSeatAllocation {
   limit: number;
   /**
      * Seats billed on the paid subscription, the Stripe subscription quantity. `null`
-     * without a paid self-service subscription.
+     * without a paid self-service subscription. A quantity set outside self-service can
+     * exceed the 10,000 seats `updateBillingSeats` accepts.
      * @minimum 1
-     * @maximum 10000
+     * @maximum 9007199254740991
      * @nullable
      */
   quantity: number | null;

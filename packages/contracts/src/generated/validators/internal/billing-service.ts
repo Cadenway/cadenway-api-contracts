@@ -139,7 +139,7 @@ export const getBillingSubscriptionDetailsInternalResponseSeatsUsedMax = 9007199
 
 export const getBillingSubscriptionDetailsInternalResponseSeatsLimitMax = 9007199254740991;
 
-export const getBillingSubscriptionDetailsInternalResponseSeatsQuantityMax = 10000;
+export const getBillingSubscriptionDetailsInternalResponseSeatsQuantityMax = 9007199254740991;
 
 export const getBillingSubscriptionDetailsInternalResponsePriceOneUnitAmountMinorUnitsMin = 0;
 export const getBillingSubscriptionDetailsInternalResponsePriceOneUnitAmountMinorUnitsMax = 9007199254740991;
@@ -192,7 +192,7 @@ export const GetBillingSubscriptionDetailsInternalResponse = zod.object({
   "seats": zod.object({
   "used": zod.int().min(getBillingSubscriptionDetailsInternalResponseSeatsUsedMin).max(getBillingSubscriptionDetailsInternalResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
   "limit": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseSeatsLimitMax).describe('Seat limit of the committed entitlement: five on Free, the paid quantity on Team\nand never fewer than the Free five. Seats available are `limit` minus `used`, at least\nzero.\n'),
-  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed on the paid subscription, the Stripe subscription quantity. `null`\nwithout a paid self-service subscription.\n')
+  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed on the paid subscription, the Stripe subscription quantity. `null`\nwithout a paid self-service subscription. A quantity set outside self-service can\nexceed the 10,000 seats `updateBillingSeats` accepts.\n')
 }),
   "price": zod.union([zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
@@ -294,7 +294,7 @@ export const updateBillingSeatsInternalResponseSeatsUsedMax = 9007199254740991;
 
 export const updateBillingSeatsInternalResponseSeatsLimitMax = 9007199254740991;
 
-export const updateBillingSeatsInternalResponseSeatsQuantityMax = 10000;
+export const updateBillingSeatsInternalResponseSeatsQuantityMax = 9007199254740991;
 
 
 
@@ -303,7 +303,7 @@ export const UpdateBillingSeatsInternalResponse = zod.object({
   "seats": zod.object({
   "used": zod.int().min(updateBillingSeatsInternalResponseSeatsUsedMin).max(updateBillingSeatsInternalResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
   "limit": zod.int().min(1).max(updateBillingSeatsInternalResponseSeatsLimitMax).describe('Seat limit of the committed entitlement: five on Free, the paid quantity on Team\nand never fewer than the Free five. Seats available are `limit` minus `used`, at least\nzero.\n'),
-  "quantity": zod.int().min(1).max(updateBillingSeatsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed on the paid subscription, the Stripe subscription quantity. `null`\nwithout a paid self-service subscription.\n')
+  "quantity": zod.int().min(1).max(updateBillingSeatsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed on the paid subscription, the Stripe subscription quantity. `null`\nwithout a paid self-service subscription. A quantity set outside self-service can\nexceed the 10,000 seats `updateBillingSeats` accepts.\n')
 })
 }).describe('The seats after the change, committed by Billing.')
 
