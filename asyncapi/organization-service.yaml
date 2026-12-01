@@ -4,8 +4,8 @@ info:
   title: organization-service events
   version: 1.0.0
   description: |
-    What organization-service tells the other services about organizations, members and
-    invitations. Every event leaves through the outbox of `@cadenway/nest-messaging` once its
+    What organization-service tells the other services about organizations, their ownership,
+    members and invitations. Every event leaves through the outbox of `@cadenway/nest-messaging` once its
     change is committed, at least once: a consumer deduplicates on `id` and ignores a `version` of
     the aggregate it has already applied.
 
@@ -19,7 +19,10 @@ info:
     memberships from `member.joined.v1`, `member.role-changed.v1` and `member.removed.v1`, to check
     the choice of an organization and to fill the introspections, and task-service keeps one to
     decide who sees and changes spaces, lists and tasks; each copy follows within seconds.
-    The aggregate of the three is the membership, `memberId`: its `version` orders them. The
+    The aggregate of the three is the membership, `memberId`: its `version` orders them.
+    `organization.ownership-transferred.v1` changes the role of two memberships, each with its
+    `membershipVersion` in the same order; a consumer that keeps a copy of the memberships
+    consumes it too. The
     events travel on separate subjects and may arrive out of order: a consumer applies a membership
     by its `version` and keeps a removed one as removed, so that a late `member.joined.v1` or
     `member.role-changed.v1` never brings it back. A person who joins again after a removal gets a
@@ -37,20 +40,22 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   tags:
     - name: organizations
-      description: Organizations.
+      description: Organizations and the transfers of their ownership.
     - name: members
       description: Memberships of an organization.
     - name: invitations
       description: Invitations to join an organization.
   x-consumers:
     - repository: cadenway-identity-service
-      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, for its copy of the memberships (choice of the current organization, introspection of sessions and personal API tokens).
+      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, for its copy of the memberships (choice of the current organization, introspection of sessions and personal API tokens); planned, organization.ownership-transferred.v1 for the same copy, required before organization-service enables transfers of ownership.
     - repository: cadenway-notification-service
-      uses: invitation.issued.v1, to send the invitation email.
+      uses: invitation.issued.v1, to send the invitation email; planned, organization.ownership-transfer-requested.v1, to tell the proposed owner, and organization.ownership-transfer-cancelled.v1 and organization.ownership-transferred.v1, to tell the owner of the answer.
     - repository: cadenway-billing-service
-      uses: Planned, organization.created.v1, member.joined.v1, member.role-changed.v1 and member.removed.v1, for the subscription and the seats.
+      uses: Planned, organization.created.v1, organization.ownership-transferred.v1, member.joined.v1, member.role-changed.v1 and member.removed.v1, for the subscription, its owner and the seats.
     - repository: cadenway-task-service
-      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, through the consumers task-service__project-member-joined, task-service__project-member-role-changed and task-service__project-member-removed, for its copy of the members and their roles (who sees and changes spaces, lists and tasks, who can be assigned), to unassign a removed member and to give the private spaces they owned to the owner of the organization.
+      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, through the consumers task-service__project-member-joined, task-service__project-member-role-changed and task-service__project-member-removed, for its copy of the members and their roles (who sees and changes spaces, lists and tasks, who can be assigned), to unassign a removed member and to give the private spaces they owned to the owner of the organization; planned, organization.ownership-transferred.v1 for the same copy and the current owner, required before organization-service enables transfers of ownership.
+    - repository: cadenway-realtime-gateway
+      uses: member.role-changed.v1 and member.removed.v1, through asyncapi/realtime-gateway.yaml, to revalidate open connections; planned, organization.ownership-transferred.v1 for the same purpose, required before organization-service enables transfers of ownership and added to asyncapi/realtime-gateway.yaml with the gateway's handler.
     - repository: cadenway-search-service
       uses: Planned, member events, to filter results by membership.
     - repository: cadenway-storage-service
@@ -120,6 +125,33 @@ channels:
     messages:
       memberRemovedV1:
         $ref: '#/components/messages/memberRemovedV1'
+  organizationOwnershipTransferRequestedV1:
+    address: evt.organization.ownership-transfer-requested.v1
+    description: |
+      The owner asked an admin or a member to become the owner. Emitted by organization-service.
+      Consumers: none yet; planned, cadenway-notification-service, to tell the proposed owner.
+    messages:
+      organizationOwnershipTransferRequestedV1:
+        $ref: '#/components/messages/organizationOwnershipTransferRequestedV1'
+  organizationOwnershipTransferCancelledV1:
+    address: evt.organization.ownership-transfer-cancelled.v1
+    description: |
+      A pending transfer of ownership ended without moving the ownership. Emitted by
+      organization-service. Consumers: none yet; planned, cadenway-notification-service.
+    messages:
+      organizationOwnershipTransferCancelledV1:
+        $ref: '#/components/messages/organizationOwnershipTransferCancelledV1'
+  organizationOwnershipTransferredV1:
+    address: evt.organization.ownership-transferred.v1
+    description: |
+      The ownership of an organization moved to another member. Emitted by organization-service.
+      Consumers: none yet. Required before organization-service enables transfers of ownership:
+      cadenway-identity-service, cadenway-task-service and cadenway-realtime-gateway, which keep
+      copies of the roles. Planned: cadenway-billing-service (the owner manages billing) and
+      cadenway-notification-service.
+    messages:
+      organizationOwnershipTransferredV1:
+        $ref: '#/components/messages/organizationOwnershipTransferredV1'
   invitationIssuedV1:
     address: evt.invitation.issued.v1
     description: |
@@ -185,6 +217,30 @@ operations:
       $ref: '#/channels/memberRemovedV1'
     messages:
       - $ref: '#/channels/memberRemovedV1/messages/memberRemovedV1'
+  publishOrganizationOwnershipTransferRequestedV1:
+    action: send
+    summary: organization-service publishes a request of transfer of ownership.
+    description: Sent from the outbox of organization-service once the request is committed.
+    channel:
+      $ref: '#/channels/organizationOwnershipTransferRequestedV1'
+    messages:
+      - $ref: '#/channels/organizationOwnershipTransferRequestedV1/messages/organizationOwnershipTransferRequestedV1'
+  publishOrganizationOwnershipTransferCancelledV1:
+    action: send
+    summary: organization-service publishes the end of a transfer of ownership that did not happen.
+    description: Sent from the outbox of organization-service once the cancellation or the refusal is committed.
+    channel:
+      $ref: '#/channels/organizationOwnershipTransferCancelledV1'
+    messages:
+      - $ref: '#/channels/organizationOwnershipTransferCancelledV1/messages/organizationOwnershipTransferCancelledV1'
+  publishOrganizationOwnershipTransferredV1:
+    action: send
+    summary: organization-service publishes a transfer of ownership.
+    description: Sent from the outbox of organization-service once the acceptance is committed; no member.role-changed.v1 accompanies it.
+    channel:
+      $ref: '#/channels/organizationOwnershipTransferredV1'
+    messages:
+      - $ref: '#/channels/organizationOwnershipTransferredV1/messages/organizationOwnershipTransferredV1'
   publishInvitationIssuedV1:
     action: send
     summary: organization-service publishes an invitation to email.
@@ -505,8 +561,11 @@ components:
       summary: A person became a member of an organization.
       description: |
         Emitted when a membership is created: the owner at the creation of the organization
-        (`invitationId` is `null`), or the account that accepted an invitation. `actor` is the
-        account that joined, `{ type: 'user', id: userId }`.
+        (`invitationId` is `null`), the account that accepted an invitation, or the account that
+        joined with the invitation link of the organization (`invitationId` is `null` and
+        `invitationLinkId` names the link). `actor` is the account that joined,
+        `{ type: 'user', id: userId }`. A consumer that does not read `invitationLinkId` handles a
+        join by link as it handles any membership whose `invitationId` is `null`.
 
         Personal data: none beyond the ids. A consumer that needs the name or the address reads
         them from `user.signed-up.v1`, `user.profile-updated.v1` and `user.email-changed.v1` of
@@ -548,14 +607,37 @@ components:
           invitationId:
             type: [string, 'null']
             format: uuid
-            description: Invitation accepted; `null` for the owner at the creation.
+            description: Invitation accepted; `null` for the owner at the creation and for a join by link.
+          invitationLinkId:
+            type: string
+            format: uuid
+            description: |
+              Id of the invitation link used to join, present only for a join by link (the `id` of
+              `InvitationLink` in `components/invitation-link.yaml`), never its token. Absent from
+              the events published before this member existed.
+      examples:
+        - name: joinedWithInvitationLink
+          payload:
+            id: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a40
+            occurredAt: '2026-11-09T10:30:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-c4d5-7e6f-8a7b-9c0d1e2f3a45 }
+            version: 1
+            memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e52
+            userId: 019a5f3c-c4d5-7e6f-8a7b-9c0d1e2f3a45
+            role: member
+            invitationId: null
+            invitationLinkId: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
     memberRoleChangedV1:
       name: member.role-changed.v1
       title: Member role changed
       summary: The role of a member changed.
       description: |
         Emitted when an owner or an admin gives a member another role; the same role emits nothing.
-        The role never becomes nor stops being `owner`. `actor` is who changed it.
+        The role never becomes nor stops being `owner`. `actor` is who changed it. The transfer of
+        ownership, which moves the role `owner`, emits none of these: it publishes
+        `organization.ownership-transferred.v1`, which a consumer that keeps a copy of the roles
+        applies as well.
 
         Personal data: none beyond the ids.
       headers:
@@ -641,6 +723,304 @@ components:
             format: uuid
           role:
             $ref: '#/components/schemas/Role'
+    organizationOwnershipTransferRequestedV1:
+      name: organization.ownership-transfer-requested.v1
+      title: Ownership transfer requested
+      summary: The owner asked an admin or a member to become the owner.
+      description: |
+        Emitted when the owner asks for a transfer of ownership
+        (`POST /v1/organization/ownership-transfer`). Nothing changed in the organization yet: the
+        proposed owner has until `expiresAt` to accept or decline it under
+        `/v1/me/ownership-transfers`. A newer request for the same organization replaces this
+        one, which then ends with `organization.ownership-transfer-cancelled.v1`. `actor` is the
+        owner, also `requester`. The aggregate is the transfer, `transferId`: its `version` is 1.
+
+        Personal data: `requester.name`, shown in the message to the proposed owner, and the
+        name of the organization. A consumer reads the address of the proposed owner from the
+        account, never from this event.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            transferId,
+            requester,
+            recipient,
+            organization,
+            expiresAt,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the request was committed.
+          organizationId:
+            type: string
+            format: uuid
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            const: 1
+            description: Version of the transfer at its request, 1.
+          transferId:
+            type: string
+            format: uuid
+            description: Id of the transfer.
+          requester:
+            type: object
+            required: [userId, memberId, name]
+            description: The owner who asked.
+            properties:
+              userId:
+                type: string
+                format: uuid
+              memberId:
+                type: string
+                format: uuid
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+                examples: [Camille Martin]
+          recipient:
+            type: object
+            required: [userId, memberId, role]
+            description: The proposed owner, with their role at the request.
+            properties:
+              userId:
+                type: string
+                format: uuid
+              memberId:
+                type: string
+                format: uuid
+              role:
+                $ref: '#/components/schemas/Role'
+          organization:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+                examples: [Atelier Nord]
+          expiresAt:
+            type: string
+            format: date-time
+            description: When the request stops being acceptable, 7 days after it.
+      examples:
+        - name: camilleAsksInes
+          payload:
+            id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c60
+            occurredAt: '2026-11-08T10:00:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+            version: 1
+            transferId: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+            requester:
+              userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+              name: Camille Martin
+            recipient:
+              userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+              role: admin
+            organization:
+              name: Atelier Nord
+            expiresAt: '2026-11-15T10:00:00Z'
+    organizationOwnershipTransferCancelledV1:
+      name: organization.ownership-transfer-cancelled.v1
+      title: Ownership transfer cancelled
+      summary: A pending transfer of ownership ended without moving the ownership.
+      description: |
+        Emitted when a pending transfer ends otherwise than by its acceptance, its last event:
+        `reason` says why. `cancelled`: the owner cancelled it (`actor` the owner). `replaced`:
+        the owner asked for a newer transfer (`actor` the owner), in the same transaction as its
+        `organization.ownership-transfer-requested.v1`. `declined`: the proposed owner declined
+        it (`actor` the proposed owner). `recipient-ineligible`: the proposed owner was removed
+        or became a guest (`actor` who removed them or changed their role, or the system for a
+        deleted account). Later versions may add reasons, which a consumer treats as a
+        cancellation. An expired transfer emits nothing.
+
+        Personal data: none beyond the ids.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required:
+          [id, occurredAt, organizationId, actor, version, transferId, recipientUserId, reason]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the end was committed.
+          organizationId:
+            type: string
+            format: uuid
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            const: 2
+            description: Version of the transfer at its end, 2.
+          transferId:
+            type: string
+            format: uuid
+          recipientUserId:
+            type: string
+            format: uuid
+            description: The account of the proposed owner.
+          reason:
+            type: string
+            description: |
+              `cancelled`, `replaced`, `declined` or `recipient-ineligible` today; a consumer
+              treats an unknown reason as a cancellation.
+            examples: [declined]
+      examples:
+        - name: inesDeclines
+          payload:
+            id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c61
+            occurredAt: '2026-11-09T08:45:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31 }
+            version: 2
+            transferId: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+            recipientUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+            reason: declined
+    organizationOwnershipTransferredV1:
+      name: organization.ownership-transferred.v1
+      title: Ownership transferred
+      summary: The ownership of an organization moved to another member.
+      description: |
+        Emitted when the proposed owner accepts a transfer of ownership, the only change that gives
+        or takes the role `owner`. In one transaction, the membership of `newOwner` goes from
+        `admin` or `member` to `owner` and that of `previousOwner` from `owner` to `admin`; the
+        version of each membership moves by one, and that of the organization too. No
+        `member.role-changed.v1` is emitted for these two changes: that event keeps its v1
+        invariant, a role never becomes nor stops being `owner`.
+
+        **Consumers that keep a copy of the roles** (identity-service, task-service,
+        realtime-gateway) consume this event as well and apply each of the two membership changes
+        by its `membershipVersion`, exactly as a `member.role-changed.v1` of that version: a later
+        `member.role-changed.v1` or `member.removed.v1` of the same membership carries a greater
+        version. The aggregate of the event is the organization: `version` is the version of the
+        organization after the transfer, which a consumer of `organization.updated.v1` skips over.
+        `actor` is the new owner.
+
+        **Rollout.** organization-service accepts transfers of ownership only once
+        identity-service, task-service and realtime-gateway consume this event; until then the
+        acceptance stays disabled, so that no copy of the roles misses a change.
+
+        Personal data: none beyond the ids.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required:
+          [id, occurredAt, organizationId, actor, version, transferId, newOwner, previousOwner]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the transfer was committed.
+          organizationId:
+            type: string
+            format: uuid
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 2
+            description: Version of the organization after the transfer.
+          transferId:
+            type: string
+            format: uuid
+          newOwner:
+            type: object
+            required: [memberId, userId, role, previousRole, membershipVersion]
+            description: The membership that became the owner.
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              userId:
+                type: string
+                format: uuid
+              role:
+                type: string
+                const: owner
+                description: The role after the transfer.
+              previousRole:
+                type: string
+                enum: [admin, member]
+                description: The role before the transfer.
+              membershipVersion:
+                type: integer
+                minimum: 2
+                description: Version of this membership after the transfer.
+          previousOwner:
+            type: object
+            required: [memberId, userId, role, previousRole, membershipVersion]
+            description: The membership that was the owner.
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              userId:
+                type: string
+                format: uuid
+              role:
+                type: string
+                const: admin
+                description: The role after the transfer.
+              previousRole:
+                type: string
+                const: owner
+                description: The role before the transfer.
+              membershipVersion:
+                type: integer
+                minimum: 2
+                description: Version of this membership after the transfer.
+      examples:
+        - name: inesBecomesOwner
+          payload:
+            id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c62
+            occurredAt: '2026-11-09T08:45:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31 }
+            version: 4
+            transferId: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+            newOwner:
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+              userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+              role: owner
+              previousRole: admin
+              membershipVersion: 3
+            previousOwner:
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+              userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+              role: admin
+              previousRole: owner
+              membershipVersion: 2
     invitationIssuedV1:
       name: invitation.issued.v1
       title: Invitation issued

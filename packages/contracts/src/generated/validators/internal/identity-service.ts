@@ -1641,6 +1641,28 @@ export const ReauthenticateInternalResponse = zod.object({
 
 
 /**
+ * Tells the gateway, before it calls another service for a route that needs a recent
+ * authentication (the request of a transfer of ownership of
+ * `openapi/public/organizations.yaml`, served by organization-service), whether the person
+ * of the session proved who they are in the last 10 minutes, by the rules of "Recent
+ * authentication" above. Answers `200` with the window when they did, else
+ * `403 auth.reauthentication-required` with `details.methods`, which the gateway forwards
+ * with its French title and without calling the other service. Reading the window neither
+ * opens nor extends it. A session of another user, an unknown or an ended one, answers
+ * `404 session.not-found`. Internal token: actor `user`, no organization.
+ * @summary Check the recent authentication of a session
+ */
+export const GetRecentAuthenticationInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const GetRecentAuthenticationInternalResponse = zod.object({
+  "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+})
+
+
+/**
  * Revokes every open session of the actor except `sessionId`, each with
  * `session.revoked.v1`, and says how many, and forgets every trusted device of the account,
  * the one of `sessionId` included. The personal API tokens stay. A session of another

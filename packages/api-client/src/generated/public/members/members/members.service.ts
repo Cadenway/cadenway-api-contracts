@@ -143,6 +143,20 @@ function filterParams(
   return filteredParams;
 }
 
+function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: readonly string[]): T {
+  const joined: Record<string, unknown> = { ...params };
+  for (const key of keys) {
+    const value = joined[key];
+    if (Array.isArray(value) && value.length === 0) {
+      delete joined[key];
+    } else if (Array.isArray(value)) {
+      joined[key] = value.join(',');
+    }
+  }
+  return joined as T;
+}
+
+
 
 
 
@@ -169,7 +183,7 @@ export class MembersService {
  listMembers<TData = MemberPage>(params?: ListMembersParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   listMembers<TData = MemberPage>(
     params?: ListMembersParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = joinFormArrays(filterParams({...params, ...options?.params}, new Set<string>([])), ['role']);
 
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -276,9 +290,10 @@ export class MembersService {
   }
 /**
  * Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
- * Owner and admins only. The role of the owner never changes and
- * nobody becomes owner: `422 member.owner-protected` for the owner, `400 request.invalid`
- * for `role: owner`. `If-Match` is optional (`412 request.version-mismatch`).
+ * Owner and admins only. The role of the owner never changes here and
+ * nobody becomes owner here: `422 member.owner-protected` for the owner,
+ * `400 request.invalid` for `role: owner`; the transfer of ownership
+ * (`openapi/public/organizations.yaml`) is the way. `If-Match` is optional (`412 request.version-mismatch`).
  *
  * Giving a guest the admin or member role consumes one seat. If that increase would exceed
  * the organization's plan limit, this answers `409 organization.seat-quota-exceeded`

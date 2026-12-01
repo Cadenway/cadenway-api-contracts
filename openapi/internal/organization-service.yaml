@@ -4,8 +4,8 @@ info:
   title: organization-service internal routes
   version: 1.0.0
   description: |
-    What organization-service exposes to the API gateway for organizations, members and
-    invitations, and the member name lookup it uses for CSV export and notifications. The service has no
+    What organization-service exposes to the API gateway for organizations, members,
+    invitations, the transfer of ownership and the audit log, and the member name lookup it uses for CSV export and notifications. The service has no
     public route: the gateway serves `openapi/public/organizations.yaml` and
     `openapi/public/members.yaml` and calls the corresponding internal routes.
     Notification-service resolves eligible quota alert recipients through its own internal calls.
@@ -34,10 +34,25 @@ info:
     | `GET /v1/me/invitations` | `GET /internal/v1/users/{userId}/invitations` with the user the introspection returned |
     | `POST /v1/me/invitations/{invitationId}/accept` | `POST /internal/v1/users/{userId}/invitations/{invitationId}/accept` |
     | `POST /v1/me/invitations/{invitationId}/refuse` | `POST /internal/v1/users/{userId}/invitations/{invitationId}/refuse` |
+    | `GET /v1/organization/invitation-link` | `GET /internal/v1/organization/invitation-link` |
+    | `POST /v1/organization/invitation-link` | `POST /internal/v1/organization/invitation-link` |
+    | `DELETE /v1/organization/invitation-link` | `DELETE /internal/v1/organization/invitation-link` |
+    | `POST /v1/organization/invitation-link/regenerate` | `POST /internal/v1/organization/invitation-link/regenerate` |
+    | `POST /v1/invitation-links/inspection` | `POST /internal/v1/invitation-links/inspection` with the actor `anonymous`, or `user` when a session came along |
+    | `POST /v1/invitation-links/acceptance` | `POST /internal/v1/users/{userId}/invitation-links/acceptance` with the user the introspection returned |
+    | `GET /v1/organization/ownership-transfer` | `GET /internal/v1/organization/ownership-transfer` |
+    | `POST /v1/organization/ownership-transfer` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` of identity-service with the session the introspection returned, then `POST /internal/v1/organization/ownership-transfer` |
+    | `DELETE /v1/organization/ownership-transfer` | `DELETE /internal/v1/organization/ownership-transfer` |
+    | `GET /v1/me/ownership-transfers` | `GET /internal/v1/users/{userId}/ownership-transfers` with the user the introspection returned |
+    | `POST /v1/me/ownership-transfers/{transferId}/accept` | `POST /internal/v1/users/{userId}/ownership-transfers/{transferId}/accept` |
+    | `POST /v1/me/ownership-transfers/{transferId}/decline` | `POST /internal/v1/users/{userId}/ownership-transfers/{transferId}/decline` |
+    | `GET /v1/organization/audit-log` | `GET /internal/v1/audit-log` |
+    | `GET /v1/organization/audit-log/export` | `GET /internal/v1/audit-log/export` |
 
     **Internal token.** Every call carries the internal token of `@cadenway/nest-common`
     (`Authorization: Bearer`, Ed25519, 60 seconds, `aud` = `organization-service`). Gateway routes
-    accept the issuer `api-gateway` and the actor `user` only. The isolated Search routes accept
+    accept the issuer `api-gateway` and the actor `user` only, except the inspection of an
+    invitation link, which also accepts the actor `anonymous`. The isolated Search routes accept
     `search-service` with the actor and scope declared by each operation. The isolated Billing usage
     routes accept the issuer `billing-service` and the system identity declared by each operation.
     Identity membership proofs, rebuild and account deletion reservations accept `identity-service`
@@ -68,7 +83,66 @@ info:
 
     **Cross-organization reads.** Listing the organizations of the actor and the invitations
     addressed to them read across organizations, with an explicit filter on the actor, outside a
-    tenant transaction.
+    tenant transaction. The inspection and the acceptance of an invitation link find the
+    organization of a token across organizations by a keyed digest of the token, outside a tenant
+    transaction; that read only locates the organization and decides nothing for the acceptance,
+    which validates the link again inside the tenant transaction (see "Invitation link").
+
+    **Transfer of ownership.** organization-service keeps at most one pending transfer per
+    organization (`openapi/public/organizations.yaml`), valid 7 days. In the transaction that
+    removes its proposed owner or changes their role to `guest`, it cancels it
+    (`organization.ownership-transfer-cancelled.v1`, `reason: recipient-ineligible`). Its
+    acceptance is the only change that gives or takes the role `owner`: both role changes, the
+    new versions of the two memberships and of the organization, the end of the transfer and
+    `organization.ownership-transferred.v1` commit together, so that an organization always has
+    exactly one owner; no `member.role-changed.v1` is emitted for them. An expired transfer emits
+    nothing. Rollout: organization-service enables the transfer routes only once
+    identity-service, task-service and realtime-gateway consume
+    `organization.ownership-transferred.v1`; until then it does not serve them.
+
+    **Invitation link.** organization-service keeps at most one invitation link per organization
+    (`openapi/public/members.yaml`). It keeps the token so that the owner and the admins can copy
+    it again, encrypted at rest, and never writes it in a log, an event or the audit log; the
+    audit log records the link by its `id`. A creation or a regeneration gives a new `id` and a
+    new token and ends the previous ones in the same transaction.
+
+    **Invitation link retries.** Creating and regenerating the link require `Idempotency-Key`,
+    which the gateway forwards as received, with the rules of "Invitation link retries" in
+    `openapi/public/members.yaml`. organization-service keeps one replay record per verified
+    organization, acting user, operation and key for 24 hours, written in the transaction that
+    rotates the token, under the lock of the invitation link slot, together with the audit entry;
+    it holds the original status and body, the token encrypted at rest. Under the same lock, a
+    replay first checks that the link of the record is still the current link (same `id`): if
+    so it returns the stored answer and rotates nothing; if not it answers
+    `409 invitation-link.replay-superseded`. A different body answers `422 idempotency.key-reused`,
+    a request with the key still running `409 idempotency.request-in-progress`; only `201` and
+    `200` answers are stored. Authorization and the organization of the token are checked again
+    before any replay.
+
+    Every write of the link (creation, replacement, regeneration, disabling) and every acceptance
+    takes the same lock first, in the tenant transaction of the organization: the row of the
+    organization's invitation link slot, `SELECT … FOR UPDATE`, which exists for each
+    organization whether a link is enabled or not. Under that lock the acceptance reads the
+    current link again and checks that it is enabled, that the digest of the token sent is that
+    of its current token and that it has not expired, then commits the membership in the same
+    transaction. A disabling, a replacement or a regeneration therefore stops the previous token
+    at once: an acceptance that commits after it answers `404 invitation-link.not-found`, and one
+    that committed before it is a join that the write could not have prevented.
+
+    **Account deletion reservations.** The acceptance of an invitation link and of a transfer of
+    ownership create a membership or make an owner, so they serialize with
+    `PUT /internal/v1/users/{userId}/account-deletion-reservations/{attemptId}` exactly as the
+    acceptance of an invitation does: in their transaction, before any other lock, they lock the
+    directory entry of the accepting account (`FOR SHARE`, the row the reservation locks
+    `FOR UPDATE`) and refuse an account that has a deletion attempt reserved, with the not-found
+    code of the route (`404 invitation-link.not-found`, `404 ownership-transfer.not-found`), as
+    the invitation answers `404 invitation.not-found`. A reservation therefore either commits
+    before the acceptance, which then refuses, or finds the membership or the ownership the
+    acceptance committed (an owner is refused with `409 account.organization-owner`). Like a
+    pending invitation, a pending transfer to the account does not block its reservation: it
+    can no longer be accepted, and when `user.deleted.v1` removes the memberships of the account,
+    organization-service cancels it with `reason: recipient-ineligible`, as for any removal of
+    the proposed owner.
 
     **User directory.** organization-service keeps the id, name, address and verification of
     every account from `user.signed-up.v1`, `user.email-verified.v1`, `user.profile-updated.v1`
@@ -88,6 +162,27 @@ info:
     deliveries. Member image reads still check live membership and resolve Identity's current
     reference before accessing Storage.
 
+    **Audit log.** organization-service owns the audit log of each organization ("Journal
+    d'audit", `openapi/public/organizations.yaml`): it stores the entries in the tenant of the
+    organization, never changes one, and deletes those older than the retention, 90 days, or 730
+    days while the latest entitlement applied from `subscription.changed.v1` is the plan
+    `enterprise`. It records its own actions in the transaction that commits them, the
+    revocation of an invitation and the creation, regeneration and disabling of the invitation
+    link included, with the event it publishes when there is one
+    (`organization.created.v1`, `organization.updated.v1`, `organization.logo-changed.v1`,
+    `organization.ownership-transfer-requested.v1`, `organization.ownership-transfer-cancelled.v1`,
+    `organization.ownership-transferred.v1`, `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
+    It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
+    (`asyncapi/billing-service.yaml`) and records one entry per event `id`, so that a redelivery
+    records nothing more. On `user.deleted.v1` it clears the name of the account from the actor,
+    the target and `details.previousOwnerName` of the entries (found by `actor.id`, by the
+    account of the target membership and by `details.previousOwnerUserId`), keeping the ids.
+
+    **Client address.** On every call it relays from a browser or an API client, the gateway sends
+    `X-Forwarded-For` with the one client address it trusts. organization-service reads it only
+    from a token of the issuer `api-gateway` and keeps it in the `ipAddress` of the audit entries
+    of the action; any other caller's header is ignored. A call without it records `null`.
+
     **Errors.** The gateway forwards the `code` and the `details` and answers the French `title`
     of the public spec; the titles here are English. The internal client does not carry the
     headers of a problem: on a `429` the gateway derives `Retry-After` from `details`
@@ -105,7 +200,8 @@ info:
   x-consumers:
     - repository: cadenway-api-gateway
       uses: >-
-        Relays the organization, member and logo routes exposed in the public specs, and looks
+        Relays the organization, member, logo and audit log routes exposed in the public specs,
+        with the client address in `X-Forwarded-For`, and looks
         up names for list CSV export and authorized notification actors. Checks current membership
         before signing a recipient proof for an automation rule.
     - repository: cadenway-search-service
@@ -136,6 +232,12 @@ tags:
     description: Members of the organization of the token.
   - name: invitations
     description: Invitations of the organization of the token, and those addressed to the actor.
+  - name: invitation-link
+    description: The invitation link of the organization of the token, and joining with a link.
+  - name: ownership-transfer
+    description: The transfer of ownership of the organization of the token, and the answer of the proposed owner.
+  - name: audit-log
+    description: The audit log of the organization of the token.
   - name: search
     description: Organization IDs for search rebuilds and current membership proofs.
   - name: identity-authority
@@ -516,6 +618,338 @@ paths:
           $ref: '#/components/responses/OrganizationNotFound'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+  /internal/v1/organization/ownership-transfer:
+    get:
+      operationId: getOwnershipTransferInternal
+      summary: Read the pending transfer of ownership of the organization of the token
+      description: |
+        Returns the latest transfer of the organization of the token while it is pending or
+        expired; `404 ownership-transfer.not-found` otherwise. Owner only
+        (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
+      tags: [ownership-transfer]
+      responses:
+        '200':
+          description: The pending or expired transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferNotFound'
+    post:
+      operationId: requestOwnershipTransferInternal
+      summary: Ask a member to become the owner of the organization of the token
+      description: |
+        Creates a pending transfer of the organization of the token to the admin or member of
+        `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says, with its
+        checks in this order: owner only (`403 organization.role-forbidden`);
+        `Idempotency-Key`, required, with the replay rules of that route ("Retries"): a replay
+        returns the stored `201` while its transfer is still the pending one, else
+        `409 ownership-transfer.replay-superseded`, and changes nothing; `If-Match`
+        optional on the version of the organization (`412 request.version-mismatch`);
+        `404 member.not-found`; `422 ownership-transfer.recipient-ineligible` with `details.role`
+        for a guest or the owner. A pending transfer is cancelled in the same
+        transaction (`organization.ownership-transfer-cancelled.v1`, `reason: replaced`). Emits
+        `organization.ownership-transfer-requested.v1`. The gateway has checked the recent
+        authentication of the session with identity-service before the call; this route does not
+        check it again. Internal token: actor `user`, organization required.
+      tags: [ownership-transfer]
+      parameters:
+        - $ref: '../../components/ownership-transfer.yaml#/components/parameters/OwnershipTransferIdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipTransferRequest'
+            example:
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+      responses:
+        '201':
+          description: The transfer is pending.
+          headers:
+            Location:
+              description: '`/internal/v1/organization/ownership-transfer`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/MemberNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferIdempotencyConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/OwnershipTransferRequestUnprocessable'
+    delete:
+      operationId: cancelOwnershipTransferInternal
+      summary: Cancel the pending transfer of ownership of the organization of the token
+      description: |
+        Cancels the pending transfer of the organization of the token; again answers `204`. Emits
+        `organization.ownership-transfer-cancelled.v1` with `reason: cancelled` when one was
+        pending. Owner only (`403 organization.role-forbidden`). Internal token: actor `user`,
+        organization required.
+      tags: [ownership-transfer]
+      responses:
+        '204':
+          description: No transfer is pending any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/users/{userId}/ownership-transfers:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: listReceivedOwnershipTransfersInternal
+      summary: List the transfers of ownership proposed to the actor
+      description: |
+        Lists the pending transfers, not expired, whose proposed owner is the actor, from every
+        organization, the most recent first. Reads across organizations with an explicit filter
+        on the actor, outside a tenant transaction. A `userId` other than the actor answers
+        `404 user.not-found`. Internal token: actor `user`, no organization.
+      tags: [ownership-transfer]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of transfers proposed to the actor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedOwnershipTransferPage'
+              example:
+                items:
+                  - id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+                    organization:
+                      id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                      name: Atelier Nord
+                      slug: atelier-nord
+                    requestedBy:
+                      userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                      name: Camille Martin
+                    expiresAt: '2026-11-15T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+  /internal/v1/users/{userId}/ownership-transfers/{transferId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: acceptOwnershipTransferInternal
+      summary: Make the actor the owner of an organization
+      description: |
+        Accepts a transfer whose proposed owner is the actor, in the tenant transaction of its
+        organization, serialized with the role changes and removals of its members. First locks
+        the directory entry of the actor and refuses an account reserved for deletion (see
+        "Account deletion reservations" above), with `404 ownership-transfer.not-found`. Checks
+        that the transfer exists and proposes the actor (`404 ownership-transfer.not-found`), then
+        that it is
+        pending (`409 ownership-transfer.not-pending` with `details.status`). Then, in the same
+        transaction: the actor's role becomes `owner`, the previous owner's `admin`, the version
+        of the organization and of both memberships moves by one, and the transfer is
+        `accepted`. Emits `organization.ownership-transferred.v1` with both membership changes and
+        their membership versions, and no `member.role-changed.v1`. A `userId` other than the actor answers
+        `404 user.not-found`. Internal token: actor `user`, no organization.
+      tags: [ownership-transfer]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: The actor is the owner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                accepted:
+                  $ref: '#/components/examples/AcceptedOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferNotPending'
+  /internal/v1/users/{userId}/ownership-transfers/{transferId}/decline:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: declineOwnershipTransferInternal
+      summary: Decline the ownership of an organization
+      description: |
+        Declines a transfer whose proposed owner is the actor, with the checks of the acceptance.
+        Emits `organization.ownership-transfer-cancelled.v1` with `reason: declined`. A `userId`
+        other than the actor answers `404 user.not-found`. Internal token: actor `user`, no
+        organization.
+      tags: [ownership-transfer]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '204':
+          description: The transfer is declined.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferNotPending'
+  /internal/v1/audit-log:
+    get:
+      operationId: listAuditLogInternal
+      summary: List the audit log of the organization of the token
+      description: |
+        Lists the audit entries of the organization of the token that its retention still keeps,
+        `occurredAt` descending then `id` descending, with the filters of
+        `GET /v1/organization/audit-log`; `occurredFrom` later than `occurredTo`, or a cursor sent
+        with other filters than those it was made with, answers `400 request.invalid`. Owner and
+        admins only (`403 organization.role-forbidden`), decided from the members of the service.
+        See "Audit log" above for what feeds it. Internal token: actor `user`, organization
+        required.
+      tags: [audit-log]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AuditCategoryFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditOccurredFrom'
+        - $ref: '#/components/parameters/AuditOccurredTo'
+      responses:
+        '200':
+          description: One page of entries, the most recent first.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuditLogPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryPage'
+              example:
+                items:
+                  - id: 019a6f20-7a1b-7c2d-8e3f-4a5b6c7d8e01
+                    occurredAt: '2026-11-07T18:03:00Z'
+                    category: members
+                    action: member.role-changed
+                    actor:
+                      type: user
+                      id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                      name: Camille Martin
+                    target:
+                      type: member
+                      id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+                      label: Inès Robert
+                    ipAddress: 192.0.2.14
+                    details:
+                      role: admin
+                      previousRole: member
+                nextCursor: null
+                retentionDays: 90
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/audit-log/export:
+    get:
+      operationId: exportAuditLogInternal
+      summary: Export the audit log of the organization of the token as CSV
+      description: |
+        Streams, as `GET /v1/organization/audit-log/export` describes, every entry
+        `GET /internal/v1/audit-log` would list with the same filters, in the same order. Checks the
+        10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
+        `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
+        `Content-Disposition`, which the gateway forwards. Owner and admins only
+        (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
+      tags: [audit-log]
+      parameters:
+        - $ref: '#/components/parameters/AuditCategoryFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditOccurredFrom'
+        - $ref: '#/components/parameters/AuditOccurredTo'
+      responses:
+        '200':
+          description: The complete CSV file, with the header row even when no entry matches.
+          headers:
+            Content-Disposition:
+              required: true
+              description: Safe attachment basename with the .csv extension, without path segments or control characters.
+              schema:
+                type: string
+                examples: ['attachment; filename="atelier-nord-audit-log-2026-11-08.csv"']
+            Cache-Control:
+              $ref: '#/components/headers/AuditLogPrivateNoStore'
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                "Date";"Auteur";"Action";"Cible";"Adresse IP"
+                "2026-11-07T18:03:00Z";"Camille Martin";"a changé le rôle de Inès Robert";"Membre → Administratrice";"192.0.2.14"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '#/components/responses/AuditExportRowLimitReached'
   /internal/v1/members:
     get:
       operationId: listMembersInternal
@@ -1279,6 +1713,266 @@ paths:
           $ref: '#/components/responses/InvitationNotPending'
         '503':
           $ref: '#/components/responses/InvitationAuthorityUnavailable'
+  /internal/v1/organization/invitation-link:
+    get:
+      operationId: getInvitationLinkInternal
+      summary: Read the invitation link of the organization of the token
+      description: |
+        Returns the invitation link of the organization of the token, expired or not, with its
+        token; `404 invitation-link.not-found` without one. Owner and admins only. Internal token:
+        actor `user`, organization required.
+      tags: [invitation-link]
+      responses:
+        '200':
+          description: The invitation link.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/InvitationLinkPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+    post:
+      operationId: createInvitationLinkInternal
+      summary: Create the invitation link of the organization of the token
+      description: |
+        Creates the invitation link of the organization of the token with a new random token and
+        a new id, replacing any previous link, whose token stops working in the same transaction,
+        as `POST /v1/organization/invitation-link` says. Takes the lock of the invitation link
+        slot first (see "Invitation link" above). Requires `Idempotency-Key` and replays as
+        "Invitation link retries" above says. Records `invitation-link.created` in the
+        audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+        organization required.
+      tags: [invitation-link]
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkCreation'
+            example:
+              role: member
+              validityDays: 7
+              allowedEmailDomain: ateliernord.fr
+      responses:
+        '201':
+          description: The new link.
+          headers:
+            Location:
+              description: '`/internal/v1/organization/invitation-link`.'
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/InvitationLinkPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
+    delete:
+      operationId: disableInvitationLinkInternal
+      summary: Disable the invitation link of the organization of the token
+      description: |
+        Removes the invitation link of the organization of the token, whose token stops working
+        for every acceptance that commits after it: it takes the lock of the invitation link slot
+        first (see "Invitation link" above). Again answers `204`. Records `invitation-link.disabled` in the audit log when there was a
+        link; emits nothing. Owner and admins only. Internal token: actor `user`, organization
+        required.
+      tags: [invitation-link]
+      responses:
+        '204':
+          description: There is no invitation link any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/organization/invitation-link/regenerate:
+    post:
+      operationId: regenerateInvitationLinkInternal
+      summary: Give the invitation link of the organization of the token a new token
+      description: |
+        Gives the link a new token and a new id, keeps its role, domain and number of days, which
+        start again now, and stops the previous token in the same transaction, under the lock of
+        the invitation link slot (see "Invitation link" above); requires `Idempotency-Key` and
+        replays as "Invitation link retries" above says;
+        `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
+        the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+        organization required.
+      tags: [invitation-link]
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: The link with its new token and expiry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/InvitationLinkPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
+  /internal/v1/invitation-links/inspection:
+    post:
+      operationId: inspectInvitationLinkInternal
+      summary: Read the organization of an invitation link
+      description: |
+        Finds the working link of a token across organizations, outside a tenant transaction, by a
+        keyed digest of the token rather than the token itself, and returns its organization,
+        role, domain and expiry without using it. An unknown, malformed, replaced or disabled
+        token answers `404 invitation-link.not-found`, an expired one
+        `409 invitation-link.expired` with `details.expiresAt`. Internal token: actor `anonymous`
+        or `user`, no organization; a session the request may carry plays no part.
+      tags: [invitation-link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkTokenRequest'
+            example:
+              token: ExampleOnlyInvitationLinkToken0000
+      responses:
+        '200':
+          description: The link works; the organization it is for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLinkPreview'
+              example:
+                organization:
+                  id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                  name: Atelier Nord
+                  slug: atelier-nord
+                  description: null
+                  memberCount: 18
+                role: member
+                allowedEmailDomain: ateliernord.fr
+                expiresAt: '2026-11-15T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkExpired'
+  /internal/v1/users/{userId}/invitation-links/acceptance:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: acceptInvitationLinkInternal
+      summary: Join an organization with its invitation link
+      description: |
+        Makes the actor a member of the organization of the link, with its role, with the checks
+        and their order of `POST /v1/invitation-links/acceptance`. The digest lookup outside a
+        tenant transaction only locates the organization of the token (`404
+        invitation-link.not-found` when none), and the actor's current verified address is
+        resolved from Identity before the transaction when that link is kept to a domain
+        (`503 upstream.unavailable` when Identity cannot answer). Then, in the tenant transaction
+        of the organization, the directory entry of the actor is locked first and an account
+        reserved for deletion is refused with `404 invitation-link.not-found` (see "Account
+        deletion reservations" above); then, under the lock of its invitation link slot (see
+        "Invitation link" above), the current link is read again and every link check runs on it: enabled and its
+        current token (`404 invitation-link.not-found`, also when it was disabled, replaced or
+        regenerated since the lookup), not expired (`409 invitation-link.expired`), the domain
+        (`403 invitation-link.email-domain-mismatch`). Then: an actor already a member answers
+        `200` with that membership and changes nothing; the actor in the user directory
+        (`404 user.not-synchronized`); the seat limit under the seat admission lock
+        (`409 organization.seat-quota-exceeded`). Emits `member.joined.v1` with
+        `invitationId: null` and the `invitationLinkId`, and records `member.joined` in the audit
+        log. A `userId` other than the actor answers `404 user.not-found`. Internal token: actor
+        `user`, no organization.
+      tags: [invitation-link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkTokenRequest'
+            example:
+              token: ExampleOnlyInvitationLinkToken0000
+      responses:
+        '200':
+          description: The actor is a member of the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyOrganization'
+              example:
+                id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                name: Atelier Nord
+                slug: atelier-nord
+                role: member
+                memberCount: 19
+                plan: team
+                joinedAt: '2026-11-09T10:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InvitationLinkForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkAcceptanceConflict'
+        '503':
+          $ref: '#/components/responses/InvitationAuthorityUnavailable'
   /internal/v1/search-organizations:
     get:
       operationId: listSearchOrganizationsInternal
@@ -1744,8 +2438,11 @@ paths:
 
         Organization checks current ownership and creates a durable reservation in one
         transaction, serialized with operations that give the account ownership or a new
-        membership. A confirmed owner keeps their account. A reserved account cannot become
-        an owner or gain a new membership. The reservation persists through retry and until
+        membership: the acceptance of an invitation, of an invitation link and of a transfer of
+        ownership (see "Account deletion reservations" above). A confirmed owner keeps their
+        account. A reserved account cannot become an owner or gain a new membership. A pending
+        invitation or transfer of ownership to the account does not prevent the reservation; it
+        can no longer be accepted. The reservation persists through retry and until
         the account deletion event is applied. Expiration or absence of an HTTP response does
         not release it. An equivalent retry of a stored attempt confirms the same reservation.
         A different attempt cannot replace a reservation.
@@ -1850,7 +2547,67 @@ components:
       description: '`"<version>"` the change was made from.'
       schema:
         type: string
+    TransferId:
+      name: transferId
+      in: path
+      required: true
+      description: Id of the transfer of ownership.
+      schema:
+        type: string
+        format: uuid
+        examples: [019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51]
+    AuditCategoryFilter:
+      name: category
+      in: query
+      required: false
+      description: Categories to keep, separated by commas; every category when absent.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 10
+        uniqueItems: true
+        items:
+          $ref: '../../components/audit-log.yaml#/components/schemas/AuditCategoryRequest'
+    AuditActorFilter:
+      name: actorId
+      in: query
+      required: false
+      description: Keep the entries whose `actor.id` is this one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    AuditOccurredFrom:
+      name: occurredFrom
+      in: query
+      required: false
+      description: Keep the entries that occurred at or after this UTC instant.
+      schema:
+        type: string
+        format: date-time
+    AuditOccurredTo:
+      name: occurredTo
+      in: query
+      required: false
+      description: Keep the entries that occurred strictly before this UTC instant.
+      schema:
+        type: string
+        format: date-time
   headers:
+    InvitationLinkPrivateNoStore:
+      required: true
+      description: Keeps the invitation link and its token out of HTTP caches.
+      schema:
+        type: string
+        const: 'private, no-store'
+    AuditLogPrivateNoStore:
+      required: true
+      description: Keeps audit entries out of HTTP caches.
+      schema:
+        type: string
+        const: 'private, no-store'
     IdentityAuthorityPrivateNoStore:
       required: true
       description: Keeps Identity authority responses out of HTTP caches.
@@ -1905,6 +2662,75 @@ components:
         type: integer
         minimum: 1
   examples:
+    PendingOwnershipTransfer:
+      summary: Camille Martin asks Inès Robert to become the owner of Atelier Nord
+      value:
+        id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+        status: pending
+        from:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+          name: Camille Martin
+        to:
+          userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+          name: Inès Robert
+        requestedAt: '2026-11-08T10:00:00Z'
+        expiresAt: '2026-11-15T10:00:00Z'
+        answeredAt: null
+    AcceptedOwnershipTransfer:
+      summary: Inès Robert accepted to become the owner of Atelier Nord
+      value:
+        id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+        status: accepted
+        from:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+          name: Camille Martin
+        to:
+          userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+          name: Inès Robert
+        requestedAt: '2026-11-08T10:00:00Z'
+        expiresAt: '2026-11-15T10:00:00Z'
+        answeredAt: '2026-11-09T08:45:00Z'
+    OwnershipTransferNotFound:
+      summary: No such transfer
+      value:
+        type: about:blank
+        title: Not Found
+        status: 404
+        code: ownership-transfer.not-found
+    AtelierNordInvitationLink:
+      summary: The invitation link of Atelier Nord in the mockup
+      value:
+        id: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+        token: ExampleOnlyInvitationLinkToken0000
+        role: member
+        validityDays: 7
+        allowedEmailDomain: ateliernord.fr
+        status: active
+        createdBy:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          name: Camille Martin
+        createdAt: '2026-11-08T09:30:00Z'
+        expiresAt: '2026-11-15T09:30:00Z'
+    InvitationLinkNotFound:
+      summary: No working link with this token, or no link at all
+      value:
+        type: about:blank
+        title: Not Found
+        status: 404
+        code: invitation-link.not-found
+    InvitationLinkExpired:
+      summary: Link expired
+      value:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: invitation-link.expired
+        details:
+          expiresAt: '2026-11-15T09:30:00Z'
     SeatQuotaExceeded:
       summary: No seat available under the organization's plan
       value:
@@ -2744,6 +3570,199 @@ components:
             code: organization.slug-reserved
             details:
               slug: home
+    OwnershipTransferNotFound:
+      description: |
+        - `ownership-transfer.not-found`: no transfer of the organization of the token is pending
+          or expired;
+        - `organization.not-found`: the actor does not belong to the organization of the token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ownershipTransferNotFound:
+              $ref: '#/components/examples/OwnershipTransferNotFound'
+    OwnershipTransferOrUserNotFound:
+      description: |
+        - `ownership-transfer.not-found`: no transfer with this id proposes the actor as owner;
+        - `user.not-found`: the `userId` of the path is not the actor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ownershipTransferNotFound:
+              $ref: '#/components/examples/OwnershipTransferNotFound'
+    OwnershipTransferNotPending:
+      description: |
+        `ownership-transfer.not-pending`: the transfer is no longer pending, with `details.status`
+        (`expired`, `accepted`, `declined` or `cancelled`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: ownership-transfer.not-pending
+            details:
+              status: expired
+    OwnershipTransferIdempotencyConflict:
+      description: |
+        - `ownership-transfer.replay-superseded`: the key replays a request whose transfer is no
+          longer the pending one, with `details.transferId`; nothing changed;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            replaySuperseded:
+              summary: The requested transfer ended or was replaced since
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: ownership-transfer.replay-superseded
+                details:
+                  transferId: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    OwnershipTransferRequestUnprocessable:
+      description: |
+        - `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner,
+          with `details.role`;
+        - `idempotency.key-reused`: this key was already used with another body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: ownership-transfer.recipient-ineligible
+            details:
+              role: guest
+    InvitationLinkNotFound:
+      description: |
+        `invitation-link.not-found`: the organization has no invitation link, or the token is not
+        that of a working link (unknown, malformed, replaced or disabled).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkNotFound:
+              $ref: '#/components/examples/InvitationLinkNotFound'
+    InvitationLinkExpired:
+      description: '`invitation-link.expired`: the link expired, with `details.expiresAt`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkExpired:
+              $ref: '#/components/examples/InvitationLinkExpired'
+    InvitationLinkIdempotencyConflict:
+      description: |
+        - `invitation-link.replay-superseded`: the key replays an answer whose link was replaced
+          since, with `details.invitationLinkId`; nothing changed;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            replaySuperseded:
+              summary: The answered link was replaced since
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: invitation-link.replay-superseded
+                details:
+                  invitationLinkId: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    InvitationLinkOrUserNotFound:
+      description: |
+        - `invitation-link.not-found`: the token is not that of a working link;
+        - `user.not-synchronized`: the actor is not in the user directory yet;
+        - `user.not-found`: the `userId` of the path is not the actor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkNotFound:
+              $ref: '#/components/examples/InvitationLinkNotFound'
+            userNotSynchronized:
+              summary: Actor not in the user directory yet
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: user.not-synchronized
+    InvitationLinkAcceptanceConflict:
+      description: |
+        - `invitation-link.expired`: the link expired, with `details.expiresAt`;
+        - `organization.seat-quota-exceeded`: joining would add a seat beyond the plan limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkExpired:
+              $ref: '#/components/examples/InvitationLinkExpired'
+            seatQuotaExceeded:
+              $ref: '#/components/examples/SeatQuotaExceeded'
+    InvitationLinkForbidden:
+      description: |
+        - `invitation-link.email-domain-mismatch`: the verified address of the actor is not at the
+          domain the link is kept to, or there is none, with `details.allowedEmailDomain`;
+        - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            emailDomainMismatch:
+              summary: Verified address at another domain
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: invitation-link.email-domain-mismatch
+                details:
+                  allowedEmailDomain: ateliernord.fr
+            actorNotAllowed:
+              $ref: '#/components/examples/ActorNotAllowed'
+    AuditExportRowLimitReached:
+      description: |
+        `audit-log.export-row-limit-reached` when more than 10,000 entries match, with
+        `details.maxRows`; no CSV byte was sent.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: audit-log.export-row-limit-reached
+            details: { maxRows: 10000 }
     VersionMismatch:
       description: '`request.version-mismatch`: `If-Match` is not the current version, with `details.version`.'
       content:
@@ -3432,3 +4451,19 @@ components:
             $ref: '#/components/schemas/ReceivedInvitation'
         nextCursor:
           $ref: '../../components/http.yaml#/components/schemas/NextCursor'
+    AuditEntryPage:
+      $ref: '../../components/audit-log.yaml#/components/schemas/AuditEntryPage'
+    InvitationLink:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLink'
+    InvitationLinkCreation:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkCreation'
+    InvitationLinkTokenRequest:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkTokenRequest'
+    InvitationLinkPreview:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkPreview'
+    OwnershipTransfer:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransfer'
+    OwnershipTransferRequest:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransferRequest'
+    ReceivedOwnershipTransferPage:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/ReceivedOwnershipTransferPage'

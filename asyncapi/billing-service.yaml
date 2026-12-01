@@ -39,7 +39,7 @@ info:
     - repository: cadenway-notification-service
       uses: Planned in P5, quota.threshold-reached.v1 to notify current organization owners and administrators.
     - repository: cadenway-organization-service
-      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock.
+      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records subscription.changed.v1 and quota.threshold-reached.v1 in the audit log of the organization.
     - repository: cadenway-storage-service
       uses: Applies subscription.changed.v1 to the attachment byte limit under the tenant's storage quota lock.
 servers:
@@ -51,7 +51,7 @@ defaultContentType: application/json
 channels:
   quotaThresholdReachedV1:
     address: evt.quota.threshold-reached.v1
-    description: Emitted by billing-service. Planned consumer cadenway-notification-service.
+    description: Emitted by billing-service. Consumer cadenway-organization-service (audit log); planned consumer cadenway-notification-service.
     messages:
       quotaThresholdReachedV1:
         $ref: '#/components/messages/quotaThresholdReachedV1'

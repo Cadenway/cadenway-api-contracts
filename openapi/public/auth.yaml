@@ -96,7 +96,8 @@ info:
     deletion of the account (`POST /v1/me/deletion`), creating a personal API token
     (`POST /v1/api-tokens`, `openapi/public/api-tokens.yaml`), changing the authentication policy
     of an organization (`PATCH /v1/organization/authentication-policy`,
-    `openapi/public/organizations.yaml`), every change of the two-step verification that starts or
+    `openapi/public/organizations.yaml`), requesting a transfer of ownership of an organization
+    (`POST /v1/organization/ownership-transfer`, same document), every change of the two-step verification that starts or
     removes something (setting up or reconfiguring the app, turning it off, regenerating the backup
     codes, starting the registration of a security key and removing one), and, for an account with
     two-step verification, changing the password (`PUT /v1/me/password`) need a session whose

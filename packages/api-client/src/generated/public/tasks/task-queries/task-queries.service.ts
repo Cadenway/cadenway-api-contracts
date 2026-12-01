@@ -145,6 +145,20 @@ function filterParams(
   return filteredParams;
 }
 
+function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: readonly string[]): T {
+  const joined: Record<string, unknown> = { ...params };
+  for (const key of keys) {
+    const value = joined[key];
+    if (Array.isArray(value) && value.length === 0) {
+      delete joined[key];
+    } else if (Array.isArray(value)) {
+      joined[key] = value.join(',');
+    }
+  }
+  return joined as T;
+}
+
+
 
 
 
@@ -193,7 +207,7 @@ export class TaskQueriesService {
   listTasks<TData = TaskSummaryPage>(
     listId: string,
     params?: ListTasksParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = joinFormArrays(filterParams({...params, ...options?.params}, new Set<string>([])), ['status', 'priority', 'assignee', 'label']);
 
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -290,7 +304,7 @@ export class TaskQueriesService {
   countTaskGroups<TData = TaskGroupPage>(
     listId: string,
     params: CountTaskGroupsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = joinFormArrays(filterParams({...params, ...options?.params}, new Set<string>([])), ['status', 'priority', 'assignee', 'label']);
 
     if (options?.observe === 'events') {
       return this.http.get<TData>(

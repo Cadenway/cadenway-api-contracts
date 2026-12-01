@@ -12,7 +12,10 @@ export interface JoinedOrganization {
   id: string;
   name: string;
   slug: string;
-  /** Role of the caller in it, the role of the invitation. */
+  /**
+     * Role of the caller in it: the role of the invitation or of the link, or the role a
+     * member already had when they open a link again.
+     */
   role: Role;
   /**
      * Members that take a seat, the caller included unless a guest.

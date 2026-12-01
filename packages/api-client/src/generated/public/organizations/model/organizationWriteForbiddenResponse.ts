@@ -8,7 +8,7 @@ import type { Problem } from './problem';
  * - `organization.not-selected`: the session has no current organization;
  * - `organization.mfa-required`: see `OrganizationReadForbidden`;
  * - `organization.role-forbidden`: only the owner and the admins change the organization and
- *   its authentication policy;
+ *   its authentication policy, and only the owner transfers its ownership;
  * - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
  */
 export type OrganizationWriteForbiddenResponse = Problem;

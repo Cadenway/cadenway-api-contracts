@@ -1,14 +1,16 @@
 # Public routes of the members of the current organization and of invitations: list, read, change
 # the role of and remove members; invite, list, resend and revoke invitations; and, for the invitee,
-# list, accept and refuse the invitations addressed to them. Served by cadenway-api-gateway, which
-# calls openapi/internal/organization-service.yaml for each of them.
+# list, accept and refuse the invitations addressed to them; manage the reusable invitation link and
+# join with it. Served by cadenway-api-gateway, which calls
+# openapi/internal/organization-service.yaml for each of them.
 openapi: 3.2.0
 info:
   title: Cadenway members and invitations
   version: 1.0.0
   description: |
     Who belongs to the current organization, with which role, and how a person is invited to join
-    it. The API gateway serves these routes and answers them through organization-service.
+    it, by invitation or with the invitation link. The API gateway serves these routes and answers
+    them through organization-service.
 
     **Current organization.** The member and invitation routes act on the current organization of
     the session (`PUT /v1/session/organization`, `openapi/public/organizations.yaml`) or on the
@@ -17,11 +19,15 @@ info:
     two-step verification for the role of the caller, who has none, they answer
     `403 organization.mfa-required` (see "Authentication policy" in
     `openapi/public/organizations.yaml`). The routes under `/v1/me/invitations` act on the
-    invitations addressed to the caller, whatever the current organization.
+    invitations addressed to the caller, and those under `/v1/invitation-links` on the organization
+    of the link they are sent, whatever the current organization.
 
     **Roles.** `owner` ("Propriétaire"), `admin` ("Administrateur"), `member` ("Membre"), `guest`
-    ("Invité"). The owner, the creator of the organization, is the only one; nobody changes the
-    role of the owner or removes them, and nobody becomes owner by a change of role. The owner and
+    ("Invité"). The owner, the creator of the organization or the person its ownership was
+    transferred to, is the only one; nobody changes the role of the owner or removes them, and
+    nobody becomes owner by a change of role: only the transfer of ownership of
+    `openapi/public/organizations.yaml` moves the role `owner`, which the previous owner leaves
+    for `admin`. The owner and
     the admins invite, change roles and remove members; owner, admins and members read the member
     list; guests do not. Pending invitations are visible to the owner and the admins only. A
     refusal answers `403 organization.role-forbidden`. organization-service decides all of this
@@ -100,8 +106,56 @@ info:
     The realtime notice `member.status-message-changed.v1` (`asyncapi/realtime-gateway.yaml`)
     tells the open pages of the organization which member to read again.
 
+    **Invitation link.** An organization has at most one reusable invitation link ("Lien
+    d'invitation"), which its owner and admins turn on (`POST /v1/organization/invitation-link`),
+    copy, regenerate and turn off. It grants `member`, works for 1, 7 or 30 days after its
+    creation or regeneration, and may be kept to one address domain ("Réservé aux adresses
+    @ateliernord.fr, rôle Membre, valable 7 jours."). The link is
+    `<web application>/invite/link#token=<token>`: the token is a secret, in the fragment so that
+    it reaches no server log, and the API takes it in a body only. The path cannot collide with an
+    organization address, since `invite` is reserved (the `Slug` of
+    `openapi/public/organizations.yaml`), nor with an invitation, since `invite/<invitationId>`
+    takes a UUID (`invitationId`) and `link` is not one; the web application declares the route
+    `invite/link` before `invite/:invitationId`. The join page reads the
+    organization of the link without a session (`POST /v1/invitation-links/inspection`), then
+    the person signs in or signs up and joins (`POST /v1/invitation-links/acceptance`), which
+    emits `member.joined.v1` like the acceptance of an invitation. A regeneration, a
+    replacement or a disabling stops the previous token at once, also for a join under way:
+    organization-service checks the link again, under the same lock as those changes, when it
+    commits the join. The people who joined stay members.
+
+    **Invitation link retries.** Creating and regenerating the link each give it a new token, so
+    both require `Idempotency-Key`; a request without it answers `400 request.invalid` with an
+    issue on the header. The key is scoped to the verified organization, the acting user and the
+    operation: a creation and a regeneration never share a key, and the same key in another
+    organization or from another user never replays. Before any replay, the current owner or
+    admin authorization and the organization preconditions, `If-Organization-Match` included,
+    must pass again; otherwise the request answers as a fresh one would (`403`, `412`). Then,
+    within 24 hours of the original answer:
+
+    - the same key with an equivalent body replays the original status and body, the original
+      token included, and rotates nothing, as long as the link of that answer is still the
+      current link of the organization (same `id`);
+    - if a later creation, regeneration or disabling has replaced that link since, the replay
+      answers `409 invitation-link.replay-superseded` with `details.invitationLinkId`, the link it
+      had answered, and changes nothing: the original token no longer works, and the web
+      application reads `GET /v1/organization/invitation-link` for the current one. A replay
+      never answers a token that no longer works, and never rotates again;
+    - the same key with another body answers `422 idempotency.key-reused`;
+    - while the original request is still running, `409 idempotency.request-in-progress`.
+
+    Only a `201` or `200` answer is stored; an error is not, and the same key may run again. The
+    rotation of the token, the audit entry and the replay record commit in one transaction, under
+    the lock of the invitation link (see `openapi/internal/organization-service.yaml`), and the
+    stored answer, which holds the token, is kept encrypted like the link and never logged.
+    Two requests with different keys are two rotations: the one that commits last gives the
+    current token, and the other answer names a link already replaced. A join takes
+    a seat and nothing from the invitation email allowances, since no email is sent.
+
     **Later versions** add, without changing what is here: presence and last activity (realtime),
-    verified domains, auto-join and the reusable invitation link, and the transfer of ownership.
+    verified domains (to which a link could then be restricted), auto-join, and roles other than
+    `member` for the invitation link. The transfer of ownership is in
+    `openapi/public/organizations.yaml`.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -112,7 +166,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/organization-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (settings "Membres" with its column "Deux étapes" and the members' status messages, invite dialog, pending invitations, picker "Invitation en attente", the people of the share dialog).
+      uses: Calls every route through @cadenway/api-client (settings "Membres" with its column "Deux étapes", the members' status messages and the "Lien d'invitation" section, invite dialog, pending invitations, picker "Invitation en attente", the join page of an invitation link, the people of the share dialog).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -123,6 +177,8 @@ tags:
     description: Members of the current organization.
   - name: invitations
     description: Invitations of the current organization, and those addressed to the caller.
+  - name: invitation-link
+    description: The reusable invitation link of the current organization, and joining with it.
 paths:
   /v1/members:
     parameters:
@@ -332,9 +388,10 @@ paths:
       summary: Change the role of a member
       description: |
         Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
-        Owner and admins only. The role of the owner never changes and
-        nobody becomes owner: `422 member.owner-protected` for the owner, `400 request.invalid`
-        for `role: owner`. `If-Match` is optional (`412 request.version-mismatch`).
+        Owner and admins only. The role of the owner never changes here and
+        nobody becomes owner here: `422 member.owner-protected` for the owner,
+        `400 request.invalid` for `role: owner`; the transfer of ownership
+        (`openapi/public/organizations.yaml`) is the way. `If-Match` is optional (`412 request.version-mismatch`).
 
         Giving a guest the admin or member role consumes one seat. If that increase would exceed
         the organization's plan limit, this answers `409 organization.seat-quota-exceeded`
@@ -921,6 +978,334 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/organization/invitation-link:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getInvitationLink
+      summary: Read the invitation link of the current organization
+      description: |
+        Returns the reusable invitation link of the current organization ("Lien d'invitation"),
+        expired or not, with its token, so that the web application shows and copies
+        `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
+        created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
+        only. Session only. The answer carries `Cache-Control: private, no-store`.
+      tags: [invitation-link]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The invitation link.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationReadForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: createInvitationLink
+      summary: Create the invitation link of the current organization
+      description: |
+        Turns the invitation link on (the switch "Lien d'invitation") with a new token, the role it
+        grants, how many days it works and the address domain it is kept to ("Réservé aux adresses
+        @ateliernord.fr, rôle Membre, valable 7 jours."). An organization has at most one link: an
+        existing one, expired or not, is replaced, and its token stops working at once. The link
+        works for `validityDays` from now; afterwards it answers `409 invitation-link.expired`
+        until it is created again or regenerated. Creating it sends nothing and takes nothing from
+        the invitation email allowances.
+
+        Owner and admins only. Session only. Requires `Idempotency-Key`; a retry with the same key
+        replays the original answer and its token without rotating it again, or answers
+        `409 invitation-link.replay-superseded` once a later change replaced that link (see
+        "Invitation link retries"). Emits nothing: organization-service records it in the audit
+        log (`invitation-link.created`). Answers `201` with `Location`.
+      tags: [invitation-link]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkCreation'
+            example:
+              role: member
+              validityDays: 7
+              allowedEmailDomain: ateliernord.fr
+      responses:
+        '201':
+          description: The new link, which replaced any previous one.
+          headers:
+            Location:
+              description: '`/v1/organization/invitation-link`, where the link reads.'
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: disableInvitationLink
+      summary: Disable the invitation link of the current organization
+      description: |
+        Turns the invitation link off (the switch "Lien d'invitation"): its token stops working at
+        once (`404 invitation-link.not-found` for whoever opens it). Disabling it again answers
+        `204`. People who already joined with it stay members. Owner and admins only. Session
+        only. Emits nothing: organization-service records it in the audit log
+        (`invitation-link.disabled`) when there was a link.
+      tags: [invitation-link]
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: There is no invitation link any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/organization/invitation-link/regenerate:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: regenerateInvitationLink
+      summary: Give the invitation link a new token
+      description: |
+        Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
+        lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
+        days, which start again from now. The previous token stops working at once. Without a
+        link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
+        `Idempotency-Key`; a retry with the same key replays the original answer and its token
+        without rotating it again, or answers `409 invitation-link.replay-superseded` once a later
+        change replaced that link (see "Invitation link retries"). An action: answers `200` with
+        the link. Emits nothing: organization-service records it in the audit log
+        (`invitation-link.regenerated`).
+      tags: [invitation-link]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: The link with its new token and expiry.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationWriteForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/invitation-links/inspection:
+    post:
+      operationId: inspectInvitationLink
+      summary: Read the organization of an invitation link
+      description: |
+        Tells the join page (`<web application>/invite/link#token=<token>`) which organization a link
+        is for, with the role it grants, the domain it is kept to and its expiry, before the person
+        signs in or signs up. The web application reads the token from the fragment of the link and
+        sends it in the body, never in a URL of the API. Reading a link does not use it.
+
+        An unknown, malformed (empty or over-long included), replaced or disabled token answers `404 invitation-link.not-found`;
+        an expired one `409 invitation-link.expired` with `details.expiresAt` and nothing about the
+        organization. No session needed, and a session sent is ignored. The gateway counts these
+        requests per client address, like the other routes without a session, so that tokens
+        cannot be guessed (`429 rate-limit.exceeded`). Scopes: none.
+      tags: [invitation-link]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkTokenRequest'
+            example:
+              token: ExampleOnlyInvitationLinkToken0000
+      responses:
+        '200':
+          description: The link works; the organization it is for.
+          headers:
+            Cache-Control:
+              description: '`no-store`: the answer depends on a secret.'
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLinkPreview'
+              example:
+                organization:
+                  id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                  name: Atelier Nord
+                  slug: atelier-nord
+                  description: Studio de conception de mobilier et d’aménagement, 18 personnes entre Lille et Lyon.
+                  memberCount: 18
+                role: member
+                allowedEmailDomain: ateliernord.fr
+                expiresAt: '2026-11-15T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/CrossSiteRefused'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkExpired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/invitation-links/acceptance:
+    post:
+      operationId: acceptInvitationLink
+      summary: Join an organization with its invitation link
+      description: |
+        Makes the caller a member of the organization of the link, with the role of the link
+        ("Rejoindre"). The session does not move to it: the web application then calls
+        `PUT /v1/session/organization`, retrying for a few seconds, as after the acceptance of an
+        invitation. The token travels in the body, never in a URL of the API.
+
+        The checks run in this order:
+
+        1. The token is that of a link that exists and is enabled: `404 invitation-link.not-found`
+           otherwise (unknown, malformed, replaced or disabled), and also when the caller's
+           account is reserved for deletion, as for an invitation.
+        2. It has not expired: `409 invitation-link.expired` with `details.expiresAt`.
+        3. When the link is kept to a domain, the current verified address of the caller, which
+           organization-service reads from identity-service, is at that domain, compared without
+           regard to case, subdomains excluded: `403 invitation-link.email-domain-mismatch` with
+           `details.allowedEmailDomain` otherwise, also when the caller has no verified address.
+        4. A caller who is already a member answers `200` with their membership as it is: nothing
+           changes and nothing is emitted.
+        5. organization-service knows the caller (`404 user.not-synchronized` for a few seconds
+           after a sign-up: the web application retries).
+        6. If joining would add a seat beyond the plan limit, `409 organization.seat-quota-exceeded`
+           and nothing changes.
+
+        An action: answers `200` with the organization as the picker lists it. Emits
+        `member.joined.v1` with `invitationId: null` and `invitationLinkId`. A person removed
+        earlier joins again with a new membership. Session only: a personal API token cannot call
+        it.
+      tags: [invitation-link]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkTokenRequest'
+            example:
+              token: ExampleOnlyInvitationLinkToken0000
+      responses:
+        '200':
+          description: The caller is a member of the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinedOrganization'
+              example:
+                id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                name: Atelier Nord
+                slug: atelier-nord
+                role: member
+                memberCount: 19
+                plan: team
+                joinedAt: '2026-11-09T10:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/InvitationLinkForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkAcceptanceConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -984,6 +1369,36 @@ components:
         type: integer
         minimum: 1
   examples:
+    AtelierNordInvitationLink:
+      summary: The invitation link of Atelier Nord in the mockup
+      value:
+        id: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+        token: ExampleOnlyInvitationLinkToken0000
+        role: member
+        validityDays: 7
+        allowedEmailDomain: ateliernord.fr
+        status: active
+        createdBy:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          name: Camille Martin
+        createdAt: '2026-11-08T09:30:00Z'
+        expiresAt: '2026-11-15T09:30:00Z'
+    InvitationLinkNotFound:
+      summary: No working link with this token, or no link at all
+      value:
+        type: about:blank
+        title: 'Ce lien d’invitation ne fonctionne plus : demandez-en un nouveau.'
+        status: 404
+        code: invitation-link.not-found
+    InvitationLinkExpired:
+      summary: Link expired
+      value:
+        type: about:blank
+        title: 'Ce lien d’invitation a expiré : demandez-en un nouveau à un administrateur de l’organisation.'
+        status: 409
+        code: invitation-link.expired
+        details:
+          expiresAt: '2026-11-15T09:30:00Z'
     SeatQuotaExceeded:
       summary: No seat available under the organization's plan
       value:
@@ -1253,7 +1668,8 @@ components:
         - `organization.mfa-required`: the authentication policy of the organization requires
           two-step verification for the role of the caller, who has none; `details.organizationId`
           names it;
-        - `organization.role-forbidden`: only the owner and the admins see pending invitations;
+        - `organization.role-forbidden`: only the owner and the admins see pending invitations and
+          the invitation link;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
         application/problem+json:
@@ -1274,8 +1690,8 @@ components:
         - `organization.mfa-required`: the authentication policy of the organization requires
           two-step verification for the role of the caller, who has none; `details.organizationId`
           names it;
-        - `organization.role-forbidden`: only the owner and the admins invite, change roles and
-          remove members;
+        - `organization.role-forbidden`: only the owner and the admins invite, manage the
+          invitation link, change roles and remove members;
         - `auth.csrf-rejected`: the `Origin` or the `Content-Type` of the request is refused;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
@@ -1397,6 +1813,120 @@ components:
               $ref: '#/components/examples/InvitationAnswered'
             invitationExpired:
               $ref: '#/components/examples/InvitationExpired'
+    InvitationLinkNotFound:
+      description: |
+        `invitation-link.not-found`: the organization has no invitation link, or the token is not
+        that of its current link (unknown, malformed, replaced by a regeneration or disabled).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkNotFound:
+              $ref: '#/components/examples/InvitationLinkNotFound'
+    InvitationLinkIdempotencyConflict:
+      description: |
+        - `invitation-link.replay-superseded`: the key replays an answer whose link a later
+          creation, regeneration or disabling replaced; `details.invitationLinkId` is that link.
+          Nothing changed, and its token no longer works;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            replaySuperseded:
+              summary: The answered link was replaced since
+              value:
+                type: about:blank
+                title: 'Ce lien d’invitation a été remplacé entre-temps : rechargez la page.'
+                status: 409
+                code: invitation-link.replay-superseded
+                details:
+                  invitationLinkId: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    InvitationLinkOrUserNotFound:
+      description: |
+        - `invitation-link.not-found`: the token is not that of a working link;
+        - `user.not-synchronized`: organization-service has not applied the sign-up of the caller
+          yet; it does within seconds, and the web application retries.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkNotFound:
+              $ref: '#/components/examples/InvitationLinkNotFound'
+            userNotSynchronized:
+              summary: Account not known yet
+              value:
+                type: about:blank
+                title: 'Votre compte est en cours de préparation : réessayez dans un instant.'
+                status: 404
+                code: user.not-synchronized
+    InvitationLinkExpired:
+      description: '`invitation-link.expired`: the link expired; `details.expiresAt` says when.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkExpired:
+              $ref: '#/components/examples/InvitationLinkExpired'
+    InvitationLinkAcceptanceConflict:
+      description: |
+        - `invitation-link.expired`: the link expired; `details.expiresAt` says when;
+        - `organization.seat-quota-exceeded`: joining would add a seat beyond the plan limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkExpired:
+              $ref: '#/components/examples/InvitationLinkExpired'
+            seatQuotaExceeded:
+              $ref: '#/components/examples/SeatQuotaExceeded'
+    InvitationLinkForbidden:
+      description: |
+        - `invitation-link.email-domain-mismatch`: the link is kept to a domain and the verified
+          address of the caller is not at it, or the caller has no verified address;
+          `details.allowedEmailDomain` names the domain;
+        - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `OrganizationWriteForbidden`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            emailDomainMismatch:
+              summary: Verified address at another domain
+              value:
+                type: about:blank
+                title: Ce lien est réservé aux adresses @ateliernord.fr.
+                status: 403
+                code: invitation-link.email-domain-mismatch
+                details:
+                  allowedEmailDomain: ateliernord.fr
+            crossSiteRefused:
+              $ref: '#/components/examples/CrossSiteRefused'
+            apiTokenNotAccepted:
+              $ref: '#/components/examples/ApiTokenNotAccepted'
+    CrossSiteRefused:
+      description: |
+        `auth.csrf-rejected`: the `Origin` of the request is not an allowed origin, or its
+        `Content-Type` is not `application/json`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            crossSiteRefused:
+              $ref: '#/components/examples/CrossSiteRefused'
     InvitationAcceptanceConflict:
       description: |
         - `invitation.revoked`: the invitation was revoked;
@@ -1940,6 +2470,14 @@ components:
             $ref: '#/components/schemas/ReceivedInvitation'
         nextCursor:
           $ref: '../../components/http.yaml#/components/schemas/NextCursor'
+    InvitationLink:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLink'
+    InvitationLinkCreation:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkCreation'
+    InvitationLinkTokenRequest:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkTokenRequest'
+    InvitationLinkPreview:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkPreview'
     JoinedOrganization:
       type: object
       required: [id, name, slug, role, memberCount, plan, joinedAt]
@@ -1958,7 +2496,9 @@ components:
           examples: [lumen]
         role:
           $ref: '#/components/schemas/Role'
-          description: Role of the caller in it, the role of the invitation.
+          description: |
+            Role of the caller in it: the role of the invitation or of the link, or the role a
+            member already had when they open a link again.
         memberCount:
           type: integer
           minimum: 1

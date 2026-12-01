@@ -1,0 +1,144 @@
+# Components of the transfer of ownership of an organization, shared by the public and internal
+# organization contracts.
+openapi: 3.1.0
+info:
+  title: Cadenway shared ownership transfer components
+  version: 1.0.0
+  description: |
+    The transfer of ownership that `openapi/public/organizations.yaml` and
+    `openapi/internal/organization-service.yaml` both describe. organization-service owns it: see
+    "Transfer of ownership" in both documents.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  parameters:
+    OwnershipTransferIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required key of one request of transfer of ownership, chosen by the client (a UUID for
+        example) and sent again, unchanged, when the same request is retried, so that a retry
+        never replaces the transfer it created. See `POST /v1/organization/ownership-transfer`:
+        the same key with an equivalent body replays the original answer for 24 hours while that
+        transfer is still the pending one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+        examples: [4f8e2a6c-1b3d-4c5e-9f7a-8b0c2d4e6f10]
+  schemas:
+    OwnershipTransferRequest:
+      type: object
+      additionalProperties: false
+      required: [memberId]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+          description: |
+            The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+            the organization, never a guest nor the owner.
+    OwnershipTransferParty:
+      type: object
+      required: [userId, memberId, name]
+      description: A person of a transfer, as the organization knows them.
+      properties:
+        userId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+          description: Full name of the account; `null` once the account is deleted.
+          examples: [Inès Robert]
+    OwnershipTransfer:
+      type: object
+      required: [id, status, from, to, requestedAt, expiresAt, answeredAt]
+      description: |
+        A request to transfer the ownership of an organization ("Demande de transfert envoyée",
+        "{name} doit l’accepter sous 7 jours.").
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the transfer, a UUID v7, the `transferId` of the routes and events.
+        status:
+          type: string
+          description: |
+            `pending` until the proposed owner answers, `expired` once `expiresAt` has passed
+            without an answer, `accepted` (the ownership moved), `declined` by the proposed owner,
+            or `cancelled` by the owner, by a newer request or because the proposed owner stopped
+            being an admin or a member. Later versions may add statuses (`x-extensible-enum`).
+          x-extensible-enum: [pending, expired, accepted, declined, cancelled]
+        from:
+          $ref: '#/components/schemas/OwnershipTransferParty'
+          description: The owner who asked.
+        to:
+          $ref: '#/components/schemas/OwnershipTransferParty'
+          description: The proposed owner.
+        requestedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: '`requestedAt` plus 7 days.'
+        answeredAt:
+          type: [string, 'null']
+          format: date-time
+          description: When it was accepted, declined or cancelled; `null` while pending or expired.
+    ReceivedOwnershipTransfer:
+      type: object
+      required: [id, organization, requestedBy, expiresAt]
+      description: |
+        A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
+        propriétaire d’Atelier Nord").
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization:
+          type: object
+          required: [id, name, slug]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              examples: [Atelier Nord]
+            slug:
+              type: string
+              examples: [atelier-nord]
+        requestedBy:
+          type: object
+          required: [userId, name]
+          description: The owner who asked.
+          properties:
+            userId:
+              type: string
+              format: uuid
+            name:
+              type: [string, 'null']
+              examples: [Camille Martin]
+        expiresAt:
+          type: string
+          format: date-time
+    ReceivedOwnershipTransferPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivedOwnershipTransfer'
+        nextCursor:
+          $ref: './http.yaml#/components/schemas/NextCursor'

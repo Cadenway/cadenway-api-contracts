@@ -860,6 +860,15 @@ export type { WorkLogMinutes } from './generated/public/lists/model/workLogMinut
 
 // openapi/public/members.yaml
 export {
+  InvitationLinkService,
+  type AcceptInvitationLinkClientResult,
+  type CreateInvitationLinkClientResult,
+  type DisableInvitationLinkClientResult,
+  type GetInvitationLinkClientResult,
+  type InspectInvitationLinkClientResult,
+  type RegenerateInvitationLinkClientResult,
+} from './generated/public/members/invitation-link/invitation-link.service';
+export {
   InvitationsService,
   type AcceptInvitationClientResult,
   type GetInvitationClientResult,
@@ -879,6 +888,7 @@ export {
   type RemoveMemberClientResult,
 } from './generated/public/members/members/members.service';
 export { AssignableRole } from './generated/public/members/model/assignableRole';
+export type { EmailDomain } from './generated/public/members/model/emailDomain';
 export type { Invitation } from './generated/public/members/model/invitation';
 export type { InvitationAcceptanceConflictResponse } from './generated/public/members/model/invitationAcceptanceConflictResponse';
 export type { InvitationAnsweredResponse } from './generated/public/members/model/invitationAnsweredResponse';
@@ -888,6 +898,22 @@ export type { InvitationBatchResult } from './generated/public/members/model/inv
 export type { InvitationBatchUnavailableResponse } from './generated/public/members/model/invitationBatchUnavailableResponse';
 export type { InvitationClosedResponse } from './generated/public/members/model/invitationClosedResponse';
 export type { InvitationForbiddenResponse } from './generated/public/members/model/invitationForbiddenResponse';
+export type { InvitationLink } from './generated/public/members/model/invitationLink';
+export type { InvitationLinkAcceptanceConflictResponse } from './generated/public/members/model/invitationLinkAcceptanceConflictResponse';
+export type { InvitationLinkCreation } from './generated/public/members/model/invitationLinkCreation';
+export type { InvitationLinkCreator } from './generated/public/members/model/invitationLinkCreator';
+export type { InvitationLinkExpiredResponse } from './generated/public/members/model/invitationLinkExpiredResponse';
+export type { InvitationLinkForbiddenResponse } from './generated/public/members/model/invitationLinkForbiddenResponse';
+export type { InvitationLinkIdempotencyConflictResponse } from './generated/public/members/model/invitationLinkIdempotencyConflictResponse';
+export type { InvitationLinkNotFoundResponse } from './generated/public/members/model/invitationLinkNotFoundResponse';
+export type { InvitationLinkOrganization } from './generated/public/members/model/invitationLinkOrganization';
+export type { InvitationLinkOrUserNotFoundResponse } from './generated/public/members/model/invitationLinkOrUserNotFoundResponse';
+export type { InvitationLinkPreview } from './generated/public/members/model/invitationLinkPreview';
+export type { InvitationLinkRole } from './generated/public/members/model/invitationLinkRole';
+export { InvitationLinkRoleRequest } from './generated/public/members/model/invitationLinkRoleRequest';
+export type { InvitationLinkToken } from './generated/public/members/model/invitationLinkToken';
+export type { InvitationLinkTokenRequest } from './generated/public/members/model/invitationLinkTokenRequest';
+export { InvitationLinkValidityDays } from './generated/public/members/model/invitationLinkValidityDays';
 export type { InvitationNotFoundResponse } from './generated/public/members/model/invitationNotFoundResponse';
 export type { InvitationNotPendingResponse } from './generated/public/members/model/invitationNotPendingResponse';
 export type { InvitationPage } from './generated/public/members/model/invitationPage';
@@ -918,6 +944,11 @@ export type { SessionReadForbiddenResponse } from './generated/public/members/mo
 
 // openapi/public/organizations.yaml
 export {
+  AuditLogService,
+  type ExportAuditLogClientResult,
+  type ListAuditLogClientResult,
+} from './generated/public/organizations/audit-log/audit-log.service';
+export {
   AuthenticationPolicyService,
   type GetAuthenticationPolicyClientResult,
   type UpdateAuthenticationPolicyClientResult,
@@ -930,6 +961,29 @@ export {
   type SwitchOrganizationClientResult,
   type UpdateCurrentOrganizationClientResult,
 } from './generated/public/organizations/organizations/organizations.service';
+export {
+  OwnershipTransferService,
+  type AcceptOwnershipTransferClientResult,
+  type CancelOwnershipTransferClientResult,
+  type DeclineOwnershipTransferClientResult,
+  type GetOwnershipTransferClientResult,
+  type ListReceivedOwnershipTransfersClientResult,
+  type RequestOwnershipTransferClientResult,
+} from './generated/public/organizations/ownership-transfer/ownership-transfer.service';
+export type { AuditAction } from './generated/public/organizations/model/auditAction';
+export type { AuditActor } from './generated/public/organizations/model/auditActor';
+export type { AuditActorFilterParameter } from './generated/public/organizations/model/auditActorFilterParameter';
+export type { AuditCategory } from './generated/public/organizations/model/auditCategory';
+export type { AuditCategoryFilterParameter } from './generated/public/organizations/model/auditCategoryFilterParameter';
+export { AuditCategoryRequest } from './generated/public/organizations/model/auditCategoryRequest';
+export type { AuditDetails } from './generated/public/organizations/model/auditDetails';
+export type { AuditEntry } from './generated/public/organizations/model/auditEntry';
+export type { AuditEntryPage } from './generated/public/organizations/model/auditEntryPage';
+export type { AuditExportRowLimitReachedResponse } from './generated/public/organizations/model/auditExportRowLimitReachedResponse';
+export type { AuditOccurredFromParameter } from './generated/public/organizations/model/auditOccurredFromParameter';
+export type { AuditOccurredToParameter } from './generated/public/organizations/model/auditOccurredToParameter';
+export type { AuditRole } from './generated/public/organizations/model/auditRole';
+export type { AuditTarget } from './generated/public/organizations/model/auditTarget';
 export type { AuthenticationPolicy } from './generated/public/organizations/model/authenticationPolicy';
 export type { AuthenticationPolicyMembersWithoutTwoStepVerification } from './generated/public/organizations/model/authenticationPolicyMembersWithoutTwoStepVerification';
 export type { AuthenticationPolicyPatch } from './generated/public/organizations/model/authenticationPolicyPatch';
@@ -937,7 +991,11 @@ export { AuthenticationPolicyPatchSessionInactivityTimeoutMinutes } from './gene
 export { AuthenticationPolicyPatchTwoStepVerificationRequiredFor } from './generated/public/organizations/model/authenticationPolicyPatchTwoStepVerificationRequiredFor';
 export type { CreatorUnknownResponse } from './generated/public/organizations/model/creatorUnknownResponse';
 export { DefaultLanguage } from './generated/public/organizations/model/defaultLanguage';
+export type { ExportAuditLogParams } from './generated/public/organizations/model/exportAuditLogParams';
+export type { ListAuditLogParams } from './generated/public/organizations/model/listAuditLogParams';
 export type { ListMyOrganizationsParams } from './generated/public/organizations/model/listMyOrganizationsParams';
+export type { ListReceivedOwnershipTransfersParams } from './generated/public/organizations/model/listReceivedOwnershipTransfersParams';
+export type { MemberOrOrganizationNotFoundResponse } from './generated/public/organizations/model/memberOrOrganizationNotFoundResponse';
 export type { MyOrganization } from './generated/public/organizations/model/myOrganization';
 export type { MyOrganizationPage } from './generated/public/organizations/model/myOrganizationPage';
 export type { Organization } from './generated/public/organizations/model/organization';
@@ -950,7 +1008,19 @@ export { OrganizationCreationPrimaryUse } from './generated/public/organizations
 export { OrganizationCreationTeamSize } from './generated/public/organizations/model/organizationCreationTeamSize';
 export type { OrganizationName } from './generated/public/organizations/model/organizationName';
 export type { OrganizationPatch } from './generated/public/organizations/model/organizationPatch';
+export type { OwnershipTransfer } from './generated/public/organizations/model/ownershipTransfer';
+export type { OwnershipTransferIdempotencyConflictResponse } from './generated/public/organizations/model/ownershipTransferIdempotencyConflictResponse';
+export type { OwnershipTransferNotFoundResponse } from './generated/public/organizations/model/ownershipTransferNotFoundResponse';
+export type { OwnershipTransferNotPendingResponse } from './generated/public/organizations/model/ownershipTransferNotPendingResponse';
+export type { OwnershipTransferOrOrganizationNotFoundResponse } from './generated/public/organizations/model/ownershipTransferOrOrganizationNotFoundResponse';
+export type { OwnershipTransferParty } from './generated/public/organizations/model/ownershipTransferParty';
+export type { OwnershipTransferRequest } from './generated/public/organizations/model/ownershipTransferRequest';
+export type { OwnershipTransferRequestUnprocessableResponse } from './generated/public/organizations/model/ownershipTransferRequestUnprocessableResponse';
 export type { PolicyWriteForbiddenResponse } from './generated/public/organizations/model/policyWriteForbiddenResponse';
+export type { ReceivedOwnershipTransfer } from './generated/public/organizations/model/receivedOwnershipTransfer';
+export type { ReceivedOwnershipTransferOrganization } from './generated/public/organizations/model/receivedOwnershipTransferOrganization';
+export type { ReceivedOwnershipTransferPage } from './generated/public/organizations/model/receivedOwnershipTransferPage';
+export type { ReceivedOwnershipTransferRequestedBy } from './generated/public/organizations/model/receivedOwnershipTransferRequestedBy';
 export type { SessionOrganization } from './generated/public/organizations/model/sessionOrganization';
 export type { Slug } from './generated/public/organizations/model/slug';
 export type { SlugInvalidResponse } from './generated/public/organizations/model/slugInvalidResponse';

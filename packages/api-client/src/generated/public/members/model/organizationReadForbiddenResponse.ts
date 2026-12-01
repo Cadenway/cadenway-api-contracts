@@ -9,7 +9,8 @@ import type { Problem } from './problem';
  * - `organization.mfa-required`: the authentication policy of the organization requires
  *   two-step verification for the role of the caller, who has none; `details.organizationId`
  *   names it;
- * - `organization.role-forbidden`: only the owner and the admins see pending invitations;
+ * - `organization.role-forbidden`: only the owner and the admins see pending invitations and
+ *   the invitation link;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type OrganizationReadForbiddenResponse = Problem;

@@ -390,3 +390,388 @@ export const UpdateAuthenticationPolicyResponse = zod.object({
 }).describe('Members whose account has no two-step verification, for the hints of the switches ("7\npersonnes ne l’ont pas configurée : elles devront le faire à leur prochaine\nconnexion.").\n'),
   "version": zod.int().min(1).describe('Version of the policy, also sent as `ETag`; 1 for the default policy.')
 }).describe('"Politique d\'authentification" of the organization, kept and applied by identity-service.\nA new organization has the default policy: `nobody`, `720`.\n')
+
+
+/**
+ * Returns the latest transfer of ownership of the current organization while it is pending
+ * or expired, so that "Zone sensible" can say who must accept it and until when. Without
+ * one, or once it was accepted, declined or cancelled, `404 ownership-transfer.not-found`.
+ * Owner only (`403 organization.role-forbidden`): the proposed owner reads it under
+ * `/v1/me/ownership-transfers`. Session only.
+ * @summary Read the pending transfer of ownership of the current organization
+ */
+export const getOwnershipTransferHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const GetOwnershipTransferHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(getOwnershipTransferHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const GetOwnershipTransferResponse = zod.object({
+  "id": zod.uuid().describe('Id of the transfer, a UUID v7, the `transferId` of the routes and events.'),
+  "status": zod.string().describe('`pending` until the proposed owner answers, `expired` once `expiresAt` has passed\nwithout an answer, `accepted` (the ownership moved), `declined` by the proposed owner,\nor `cancelled` by the owner, by a newer request or because the proposed owner stopped\nbeing an admin or a member. Later versions may add statuses (`x-extensible-enum`).\n'),
+  "from": zod.object({
+  "userId": zod.uuid(),
+  "memberId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('A person of a transfer, as the organization knows them.'),
+  "to": zod.object({
+  "userId": zod.uuid(),
+  "memberId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('A person of a transfer, as the organization knows them.'),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
+  "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
+}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+
+
+/**
+ * Asks an admin or a member to become the owner ("Transférer la propriété d'Atelier Nord ?",
+ * "Transférer la propriété"). Nothing changes until they accept, within 7 days ("Demande de
+ * transfert envoyée", "Inès Robert doit l’accepter sous 7 jours."); the owner stays the owner
+ * meanwhile.
+ *
+ * The checks run in this order, after the session, the cross-site check and the current
+ * organization (`403 organization.not-selected`, `403 organization.mfa-required`):
+ *
+ * 1. The caller is the owner: `403 organization.role-forbidden` otherwise, before any
+ *    question of recent authentication. The gateway checks it from the role of the
+ *    introspection, which identity-service confirms with organization-service on every
+ *    request, and organization-service checks it again from its members.
+ * 2. A recent authentication of this session (the sign-in, a password or a code of the app
+ *    in the last 10 minutes, see "Recent authentication" in `openapi/public/auth.yaml`),
+ *    which the gateway asks identity-service for before it calls organization-service:
+ *    `403 auth.reauthentication-required` with `details.methods` otherwise, as for the
+ *    authentication policy, so that a stolen session cannot hand the organization over.
+ * 3. `Idempotency-Key`, required (`400 request.invalid` without it): see "Retries" below.
+ * 4. `If-Match`, optional: the version of the organization the owner saw, as
+ *    `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
+ * 5. `memberId` names a member of the organization: `404 member.not-found` otherwise.
+ * 6. That member is an admin or a member ("Administrateurs", "Membres" of the list), never a
+ *    guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise.
+ *
+ * A pending transfer is replaced: it is cancelled in the same transaction
+ * (`organization.ownership-transfer-cancelled.v1` with `reason: replaced`).
+ *
+ * **Retries.** Since a new request replaces the pending one, a retry must not run again.
+ * The key is scoped to the verified organization, the acting user and this operation; the
+ * same key in another organization or from another user never replays. A replay happens
+ * only once steps 1 and 2 pass again, and `If-Organization-Match` too; otherwise the request
+ * answers as a fresh one would. Then, within 24 hours of the original answer:
+ *
+ * - the same key with an equivalent body replays the original `201` and body, and changes
+ *   nothing, as long as that transfer is still the pending transfer of the organization
+ *   (same `id`, still `pending`);
+ * - once that transfer was accepted, declined, cancelled, replaced or has expired, the replay
+ *   answers `409 ownership-transfer.replay-superseded` with `details.transferId` and changes
+ *   nothing: the owner reads `GET /v1/organization/ownership-transfer`;
+ * - the same key with another body answers `422 idempotency.key-reused`;
+ * - while the original request is still running, `409 idempotency.request-in-progress`.
+ *
+ * Only a `201` is stored; an error is not, and the same key may run again. The transfer, its
+ * event in the outbox and the replay record commit in one transaction.
+ *
+ * Emits `organization.ownership-transfer-requested.v1`, from which notification-service tells
+ * the proposed owner. Answers `201` with `Location`. Session only: a personal API token
+ * cannot call it.
+ * @summary Ask a member to become the owner of the current organization
+ */
+export const requestOwnershipTransferHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const requestOwnershipTransferHeaderIdempotencyKeyMax = 255;
+
+
+export const requestOwnershipTransferHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const RequestOwnershipTransferHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(requestOwnershipTransferHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "Idempotency-Key": zod.string().min(1).max(requestOwnershipTransferHeaderIdempotencyKeyMax).regex(requestOwnershipTransferHeaderIdempotencyKeyRegExp).describe('Required key of one request of transfer of ownership, chosen by the client (a UUID for\nexample) and sent again, unchanged, when the same request is retried, so that a retry\nnever replaces the transfer it created. See `POST /v1/organization/ownership-transfer`:\nthe same key with an equivalent body replays the original answer for 24 hours while that\ntransfer is still the pending one.\n'),
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
+}))
+
+export const RequestOwnershipTransferBody = zod.object({
+  "memberId": zod.uuid().describe('The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of\nthe organization, never a guest nor the owner.\n')
+})
+
+export const RequestOwnershipTransferResponse = zod.object({
+  "id": zod.uuid().describe('Id of the transfer, a UUID v7, the `transferId` of the routes and events.'),
+  "status": zod.string().describe('`pending` until the proposed owner answers, `expired` once `expiresAt` has passed\nwithout an answer, `accepted` (the ownership moved), `declined` by the proposed owner,\nor `cancelled` by the owner, by a newer request or because the proposed owner stopped\nbeing an admin or a member. Later versions may add statuses (`x-extensible-enum`).\n'),
+  "from": zod.object({
+  "userId": zod.uuid(),
+  "memberId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('A person of a transfer, as the organization knows them.'),
+  "to": zod.object({
+  "userId": zod.uuid(),
+  "memberId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('A person of a transfer, as the organization knows them.'),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
+  "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
+}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+
+
+/**
+ * Cancels the pending transfer: the proposed owner can no longer accept it. Without a
+ * pending transfer, answers `204` all the same. Owner only
+ * (`403 organization.role-forbidden`). Emits `organization.ownership-transfer-cancelled.v1`
+ * with `reason: cancelled` when a transfer was pending. Session only.
+ * @summary Cancel the pending transfer of ownership of the current organization
+ */
+export const cancelOwnershipTransferHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const CancelOwnershipTransferHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(cancelOwnershipTransferHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const CancelOwnershipTransferResponse = zod.void()
+
+
+/**
+ * Lists the pending transfers, not expired, that propose to the caller to become the owner
+ * of an organization, from every organization, the most recent first. Works without a
+ * current organization, like `GET /v1/me/invitations`. Session only.
+ * @summary List the transfers of ownership proposed to the caller
+ */
+export const listReceivedOwnershipTransfersQueryLimitDefault = 50;
+export const listReceivedOwnershipTransfersQueryLimitMax = 100;
+
+
+
+export const ListReceivedOwnershipTransfersQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listReceivedOwnershipTransfersQueryLimitMax).default(listReceivedOwnershipTransfersQueryLimitDefault).describe('Page size.')
+})
+
+export const ListReceivedOwnershipTransfersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "organization": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string()
+}),
+  "requestedBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable()
+}).describe('The owner who asked.'),
+  "expiresAt": zod.iso.datetime({"offset":true})
+}).describe('A pending transfer proposed to the caller ("Camille Martin vous propose de devenir\npropriétaire d’Atelier Nord").\n')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
+ * Accepts a transfer proposed to the caller. In one transaction, the caller becomes the
+ * owner ("Le nouveau propriétaire reçoit la facturation et pourra supprimer
+ * l'organisation.") and the previous owner becomes an admin ("Vous resterez
+ * Administratrice."); the number of seats does not change. The version of the organization
+ * moves by one.
+ *
+ * The checks run in this order:
+ *
+ * 1. The transfer exists and proposes the caller as owner: `404 ownership-transfer.not-found`
+ *    otherwise, also for a transfer of another person and when the caller's account is
+ *    reserved for deletion (an account being deleted never becomes an owner).
+ * 2. It is still pending: `409 ownership-transfer.not-pending` with `details.status`
+ *    (`expired`, `accepted`, `declined` or `cancelled`).
+ *
+ * If the authentication policy of the organization requires two-step verification of the
+ * owner and the admins and the caller has none, the organization is then withheld from them
+ * until they set it up (`403 organization.mfa-required`), as for any admin.
+ *
+ * An action: answers `200` with the accepted transfer. Emits
+ * `organization.ownership-transferred.v1` alone, with both membership changes; it emits no
+ * `member.role-changed.v1`, whose roles never become nor stop being `owner`. The sessions of
+ * both act with their new role from their next request, once identity-service has applied
+ * the event, within seconds. Session only.
+ * @summary Become the owner of an organization
+ */
+export const AcceptOwnershipTransferParams = zod.object({
+  "transferId": zod.uuid().describe('Id of the transfer of ownership, as `GET /v1/me/ownership-transfers` gives it.')
+})
+
+export const AcceptOwnershipTransferBody = zod.object({
+
+}).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
+
+export const AcceptOwnershipTransferResponse = zod.object({
+  "id": zod.uuid().describe('Id of the transfer, a UUID v7, the `transferId` of the routes and events.'),
+  "status": zod.string().describe('`pending` until the proposed owner answers, `expired` once `expiresAt` has passed\nwithout an answer, `accepted` (the ownership moved), `declined` by the proposed owner,\nor `cancelled` by the owner, by a newer request or because the proposed owner stopped\nbeing an admin or a member. Later versions may add statuses (`x-extensible-enum`).\n'),
+  "from": zod.object({
+  "userId": zod.uuid(),
+  "memberId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('A person of a transfer, as the organization knows them.'),
+  "to": zod.object({
+  "userId": zod.uuid(),
+  "memberId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('A person of a transfer, as the organization knows them.'),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
+  "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
+}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+
+
+/**
+ * Declines a transfer proposed to the caller, with the checks of the acceptance: nothing
+ * changes in the organization, and the owner can ask again. Emits
+ * `organization.ownership-transfer-cancelled.v1` with `reason: declined`. Session only.
+ * @summary Decline the ownership of an organization
+ */
+export const DeclineOwnershipTransferParams = zod.object({
+  "transferId": zod.uuid().describe('Id of the transfer of ownership, as `GET /v1/me/ownership-transfers` gives it.')
+})
+
+export const DeclineOwnershipTransferBody = zod.object({
+
+}).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
+
+export const DeclineOwnershipTransferResponse = zod.void()
+
+
+/**
+ * Lists the entries of the "Journal d'audit" of the current organization ("Actions sensibles
+ * des 90 derniers jours"), the most recent first: `occurredAt` descending, then `id`
+ * descending. Each entry says when (column "Date"), who (column "Auteur"), what and on what
+ * (column "Action") and from which address (column "Adresse IP"); see "Audit log" above for
+ * what is recorded and for how long. The filters are optional and combine: the mockup shows
+ * none, so the web application sends none until it gains them. An unknown parameter answers
+ * `400 request.invalid`, as does `occurredFrom` later than `occurredTo`. A cursor carries the
+ * filters it was made with; sent with others, it answers `400 request.invalid`.
+ *
+ * Owner and admins only (`403 organization.role-forbidden`). Session only: a personal API
+ * token cannot call it. The answer carries `Cache-Control: private, no-store`.
+ * @summary List the audit log of the current organization
+ */
+export const listAuditLogQueryLimitDefault = 50;
+export const listAuditLogQueryLimitMax = 100;
+
+export const listAuditLogQueryCategoryMax = 10;
+
+export const listAuditLogQueryActorIdMax = 100;
+
+
+
+export const ListAuditLogQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listAuditLogQueryLimitMax).default(listAuditLogQueryLimitDefault).describe('Page size.'),
+  "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(listAuditLogQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
+  "actorId": zod.string().min(1).max(listAuditLogQueryActorIdMax).optional().describe('Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or\n`organization-service` and `billing-service` for the system.\n'),
+  "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+})
+
+export const listAuditLogHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ListAuditLogHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(listAuditLogHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const listAuditLogResponseItemsItemActorIdMax = 100;
+
+export const listAuditLogResponseItemsItemActorNameMax = 120;
+
+export const listAuditLogResponseItemsItemTargetOneIdMax = 100;
+
+export const listAuditLogResponseItemsItemTargetOneLabelMax = 254;
+
+export const listAuditLogResponseItemsItemIpAddressMax = 45;
+
+export const listAuditLogResponseItemsItemDetailsChangedItemMax = 50;
+
+export const listAuditLogResponseItemsItemDetailsChangedMax = 20;
+
+export const listAuditLogResponseItemsItemDetailsThresholdPercentMax = 100;
+
+
+export const listAuditLogResponseItemsItemDetailsAllowedEmailDomainMax = 253;
+
+export const listAuditLogResponseItemsItemDetailsPreviousOwnerNameMax = 120;
+
+
+
+
+export const ListAuditLogResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
+  "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
+  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "actor": zod.object({
+  "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
+  "id": zod.string().min(1).max(listAuditLogResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
+  "name": zod.string().max(listAuditLogResponseItemsItemActorNameMax).nullable().describe('Name of the person when the entry was recorded; `null` for any other type (the web\napplication shows "Cadenway" for `system`) and once the account is deleted.\n')
+}).describe('Who did it (column "Auteur"). An action made with a personal API token is recorded as its\nuser.\n'),
+  "target": zod.union([zod.object({
+  "type": zod.string().describe('`organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions\nadd types (`x-extensible-enum`).\n'),
+  "id": zod.string().max(listAuditLogResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership, the invitation or the invitation link (never\nits token), or the metric of a quota (`seats`, `storage`); `null` when the target has\nnone.\n'),
+  "label": zod.string().max(listAuditLogResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota or an\ninvitation link, whose label the web application derives from `details`, and once the\naccount of a member is deleted.\n')
+}).describe('What the action was on (the muted text after the action).'),zod.null()]).describe('What the action was on; `null` when it has no target.'),
+  "ipAddress": zod.string().max(listAuditLogResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
+  "details": zod.object({
+  "role": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
+  "previousRole": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
+  "changed": zod.array(zod.string().max(listAuditLogResponseItemsItemDetailsChangedItemMax)).max(listAuditLogResponseItemsItemDetailsChangedMax).optional().describe('The members of the organization profile that changed.'),
+  "plan": zod.string().optional().describe('The plan after the change, `free`, `team` or `enterprise` today.'),
+  "metric": zod.string().optional().describe('The metric of a quota, `seats` or `storage` today.'),
+  "thresholdPercent": zod.int().min(1).max(listAuditLogResponseItemsItemDetailsThresholdPercentMax).optional().describe('The threshold crossed, `80` today.'),
+  "validityDays": zod.int().min(1).optional().describe('How many days an invitation link works.'),
+  "allowedEmailDomain": zod.string().max(listAuditLogResponseItemsItemDetailsAllowedEmailDomainMax).nullish().describe('The domain an invitation link is kept to, or `null` for anybody.'),
+  "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined` or `recipient-ineligible` today (`x-extensible-enum`).\n'),
+  "previousOwnerUserId": zod.uuid().optional().describe('Account of the previous owner of a transfer of ownership, by which organization-service\nfinds the entry when that account is deleted.\n'),
+  "previousOwnerName": zod.string().max(listAuditLogResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account of `previousOwnerUserId` is deleted.\n')
+}).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
+}).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
+  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Actions sensibles\ndes 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2\nans"). Later plans may keep another duration (`x-extensible-enum`).\n')
+})
+
+
+/**
+ * Downloads the entries `GET /v1/organization/audit-log` would list with the same filters,
+ * every page at once, in the same order ("Exporter (CSV)"). Without a filter, it is the whole
+ * log the retention keeps.
+ *
+ * The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled, and the
+ * headers of the mockup: "Date", "Auteur", "Action", "Cible" and "Adresse IP". "Date" is the
+ * UTC instant in ISO 8601 with `Z`; "Auteur" the recorded name of the actor, "Cadenway" for
+ * `system`; "Action" the French label of the action ("a changé le rôle de Inès Robert");
+ * "Cible" the label of the target ("Membre → Administratrice"); "Adresse IP" the address or
+ * "—" when none was recorded. Formula-like text (a name, an address, a label starting with
+ * `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
+ *
+ * organization-service checks the 10,000-row limit before sending any byte:
+ * `422 audit-log.export-row-limit-reached` with `details.maxRows`; a narrower period or
+ * category fits. The gateway serves the file with the producer's safe filename,
+ * `<slug>-audit-log-<YYYY-MM-DD>.csv` with the day of the export in UTC. Owner and admins
+ * only (`403 organization.role-forbidden`). Session only: a personal API token cannot call
+ * it.
+ * @summary Download the audit log of the current organization as CSV
+ */
+export const exportAuditLogQueryCategoryMax = 10;
+
+export const exportAuditLogQueryActorIdMax = 100;
+
+
+
+export const ExportAuditLogQueryParams = zod.object({
+  "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(exportAuditLogQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
+  "actorId": zod.string().min(1).max(exportAuditLogQueryActorIdMax).optional().describe('Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or\n`organization-service` and `billing-service` for the system.\n'),
+  "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+})
+
+export const exportAuditLogHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ExportAuditLogHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(exportAuditLogHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const ExportAuditLogResponse = zod.string()

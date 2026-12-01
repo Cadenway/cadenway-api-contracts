@@ -525,6 +525,425 @@ export interface ReceivedInvitationPage {
 }
 
 /**
+ * Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
+ * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
+ * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
+ * categories (`x-extensible-enum`); a client shows an unknown one without a label.
+ */
+export type AuditCategory = string;
+
+/**
+ * What happened, `<entity>.<fact>`, from the event or the action that recorded it:
+ *
+ * - `organization.created`, `organization.updated` (`details.changed` names the members of
+ *   the profile that moved), `organization.logo-changed`;
+ * - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
+ *   the proposed owner as target, and `organization.ownership-transferred`, with the new
+ *   owner as target and the previous owner in `details.previousOwnerUserId` and
+ *   `details.previousOwnerName`; the two role
+ *   changes of a transfer are part of its entry, not entries of their own;
+ * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
+ *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
+ * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
+ * - `invitation-link.created` (`details.role`, `details.validityDays`,
+ *   `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,
+ *   each with the link as target and never its token;
+ * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
+ *   (`details.metric`, `details.thresholdPercent`).
+ *
+ * Later versions add actions as their producers publish the facts (`x-extensible-enum`); a
+ * client shows an unknown action with a generic label rather than hiding the entry.
+ */
+export type AuditAction = string;
+
+/**
+ * Who did it (column "Auteur"). An action made with a personal API token is recorded as its
+ * user.
+ */
+export interface AuditActor {
+  /**
+     * `user`, `automation`, `git` or `system`, as the `actor` of the events
+     * (`components/events.yaml`). Later versions may add types (`x-extensible-enum`).
+     */
+  type: string;
+  /**
+     * Account id for `user`, rule id for `automation`, integration id for `git`, service name
+     * for `system` (`organization-service`, `billing-service`).
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * Name of the person when the entry was recorded; `null` for any other type (the web
+     * application shows "Cadenway" for `system`) and once the account is deleted.
+     * @maxLength 120
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * What the action was on (the muted text after the action).
+ */
+export interface AuditTarget {
+  /**
+     * `organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions
+     * add types (`x-extensible-enum`).
+     */
+  type: string;
+  /**
+     * Id of the organization, the membership, the invitation or the invitation link (never
+     * its token), or the metric of a quota (`seats`, `storage`); `null` when the target has
+     * none.
+     * @maxLength 100
+     * @nullable
+     */
+  id: string | null;
+  /**
+     * What the web application shows of the target when the entry was recorded: the name of
+     * the organization or of the member, the invited address. `null` for a quota or an
+     * invitation link, whose label the web application derives from `details`, and once the
+     * account of a member is deleted.
+     * @maxLength 254
+     * @nullable
+     */
+  label: string | null;
+}
+
+/**
+ * A role in the organization, `owner`, `admin`, `member` or `guest` today
+ * (`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).
+ */
+export type AuditRole = string;
+
+/**
+ * The few values an action needs to be read, each present only for the actions that list it
+ * in `AuditAction`. Never a secret, a token, a password or the content of a task. Later
+ * versions add members; a client ignores those it does not know.
+ */
+export interface AuditDetails {
+  role?: AuditRole;
+  previousRole?: AuditRole;
+  /**
+     * The members of the organization profile that changed.
+     * @maxItems 20
+     * @items.maxLength 50
+     */
+  changed?: string[];
+  /** The plan after the change, `free`, `team` or `enterprise` today. */
+  plan?: string;
+  /** The metric of a quota, `seats` or `storage` today. */
+  metric?: string;
+  /**
+     * The threshold crossed, `80` today.
+     * @minimum 1
+     * @maximum 100
+     */
+  thresholdPercent?: number;
+  /**
+     * How many days an invitation link works.
+     * @minimum 1
+     */
+  validityDays?: number;
+  /**
+     * The domain an invitation link is kept to, or `null` for anybody.
+     * @maxLength 253
+     * @nullable
+     */
+  allowedEmailDomain?: string | null;
+  /**
+     * Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
+     * `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+     */
+  reason?: string;
+  /**
+     * Account of the previous owner of a transfer of ownership, by which organization-service
+     * finds the entry when that account is deleted.
+     */
+  previousOwnerUserId?: string;
+  /**
+     * Name of the previous owner of a transfer of ownership when it was recorded; `null`
+     * once the account of `previousOwnerUserId` is deleted.
+     * @maxLength 120
+     * @nullable
+     */
+  previousOwnerName?: string | null;
+}
+
+/**
+ * One line of the "Journal d'audit". Entries never change once recorded.
+ */
+export interface AuditEntry {
+  /** Id of the entry, a UUID v7. */
+  id: string;
+  /** When the action was committed (column "Date"), a UTC instant. */
+  occurredAt: string;
+  category: AuditCategory;
+  action: AuditAction;
+  actor: AuditActor;
+  /** What the action was on; `null` when it has no target. */
+  target: AuditTarget | null;
+  /**
+     * IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway
+     * forwarded it to the recording service; `null` ("—") when none was recorded: always for
+     * `system`, and for the facts of other services, whose events carry no address.
+     * @maxLength 45
+     * @nullable
+     */
+  ipAddress: string | null;
+  details: AuditDetails;
+}
+
+export interface AuditEntryPage {
+  items: AuditEntry[];
+  nextCursor: NextCursor | null;
+  /**
+     * How many days the log keeps an entry of this organization: `90` ("Actions sensibles
+     * des 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2
+     * ans"). Later plans may keep another duration (`x-extensible-enum`).
+     * @minimum 1
+     */
+  retentionDays: number;
+}
+
+/**
+ * The secret of an invitation link, as organization-service issues it: at least 128 random
+ * bits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is
+ * `<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the
+ * API, and never logged.
+ * @minLength 22
+ * @maxLength 64
+ * @pattern ^[A-Za-z0-9_-]+$
+ */
+export type InvitationLinkToken = string;
+
+/**
+ * Role the link grants, `member` today (`x-extensible-enum`).
+ */
+export type InvitationLinkRole = string;
+
+/**
+ * Who created or last regenerated the link.
+ */
+export interface InvitationLinkCreator {
+  userId: string;
+  /**
+     * Full name of the account; `null` once the account is deleted.
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * The reusable invitation link of an organization, as its owner and admins see it.
+ */
+export interface InvitationLink {
+  /**
+     * Id of the link, a UUID v7, new at each creation and regeneration; the
+     * `invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.
+     */
+  id: string;
+  token: InvitationLinkToken;
+  role: InvitationLinkRole;
+  /**
+     * `1`, `7` or `30` today (`x-extensible-enum`).
+     * @minimum 1
+     */
+  validityDays: number;
+  /**
+     * The domain the link is kept to, or `null` for anybody holding it.
+     * @nullable
+     */
+  allowedEmailDomain: string | null;
+  /**
+     * `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
+     * "Régénérer" makes it work again). Later versions may add statuses
+     * (`x-extensible-enum`).
+     */
+  status: string;
+  createdBy: InvitationLinkCreator;
+  /** When the link was created or last regenerated. */
+  createdAt: string;
+  /** `createdAt` plus `validityDays` days. */
+  expiresAt: string;
+}
+
+/**
+ * Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+ * `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
+ * chosen lists that a link cannot name. Later versions may accept more values.
+ */
+export type InvitationLinkRoleRequest = typeof InvitationLinkRoleRequest[keyof typeof InvitationLinkRoleRequest];
+
+
+export const InvitationLinkRoleRequest = {
+  member: 'member',
+} as const;
+
+/**
+ * How many days the link works after its creation or its last regeneration: `1`, `7` (the
+ * default, "valable 7 jours") or `30`.
+ */
+export type InvitationLinkValidityDays = typeof InvitationLinkValidityDays[keyof typeof InvitationLinkValidityDays];
+
+
+export const InvitationLinkValidityDays = {
+  NUMBER_1: 1,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+} as const;
+
+/**
+ * An address domain without `@`, in lowercase ASCII (an internationalized domain in its
+ * `xn--` form), such as `ateliernord.fr`.
+ * @minLength 3
+ * @maxLength 253
+ * @pattern ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$
+ */
+export type EmailDomain = string;
+
+/**
+ * The settings of a new link. A member left out takes its default: `role` `member`,
+ * `validityDays` `7`, `allowedEmailDomain` `null`.
+ */
+export interface InvitationLinkCreation {
+  role?: InvitationLinkRoleRequest;
+  validityDays?: InvitationLinkValidityDays;
+  /**
+     * Keeps the link to the people whose verified address is at this domain ("Réservé aux
+     * adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+     * link joins. The web application proposes the domain of the caller's address. Any
+     * domain is accepted in this version: verified domains do not exist yet.
+     */
+  allowedEmailDomain?: EmailDomain | null;
+}
+
+export interface InvitationLinkTokenRequest {
+  /**
+     * The token read from the fragment of the link, sent as it is. Any string is accepted
+     * here: an empty, over-long or otherwise malformed token is not refused by the schema
+     * but answers like an unknown one, `404 invitation-link.not-found`, so that the shape
+     * of a token tells nothing. organization-service compares only a well-formed token
+     * (`InvitationLinkToken`) and answers `404` for any other without looking it up. The
+     * 1 MB limit of a JSON body bounds its size.
+     */
+  token: string;
+}
+
+/**
+ * The organization of a link, as the person sees it before joining.
+ */
+export interface InvitationLinkOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  /**
+     * The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+     * @nullable
+     */
+  description: string | null;
+  /**
+     * Members that take a seat; guests are not counted.
+     * @minimum 1
+     */
+  memberCount: number;
+}
+
+/**
+ * What the join page shows of a working link.
+ */
+export interface InvitationLinkPreview {
+  organization: InvitationLinkOrganization;
+  role: InvitationLinkRole;
+  /**
+     * The domain the link is kept to, so that the page tells a person signed in with another
+     * address before they try; `null` for anybody.
+     * @nullable
+     */
+  allowedEmailDomain: string | null;
+  expiresAt: string;
+}
+
+/**
+ * A person of a transfer, as the organization knows them.
+ */
+export interface OwnershipTransferParty {
+  userId: string;
+  memberId: string;
+  /**
+     * Full name of the account; `null` once the account is deleted.
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * A request to transfer the ownership of an organization ("Demande de transfert envoyée",
+ * "{name} doit l’accepter sous 7 jours.").
+ */
+export interface OwnershipTransfer {
+  /** Id of the transfer, a UUID v7, the `transferId` of the routes and events. */
+  id: string;
+  /**
+     * `pending` until the proposed owner answers, `expired` once `expiresAt` has passed
+     * without an answer, `accepted` (the ownership moved), `declined` by the proposed owner,
+     * or `cancelled` by the owner, by a newer request or because the proposed owner stopped
+     * being an admin or a member. Later versions may add statuses (`x-extensible-enum`).
+     */
+  status: string;
+  from: OwnershipTransferParty;
+  to: OwnershipTransferParty;
+  requestedAt: string;
+  /** `requestedAt` plus 7 days. */
+  expiresAt: string;
+  /**
+     * When it was accepted, declined or cancelled; `null` while pending or expired.
+     * @nullable
+     */
+  answeredAt: string | null;
+}
+
+export interface OwnershipTransferRequest {
+  /**
+     * The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+     * the organization, never a guest nor the owner.
+     */
+  memberId: string;
+}
+
+export type ReceivedOwnershipTransferOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+/**
+ * The owner who asked.
+ */
+export type ReceivedOwnershipTransferRequestedBy = {
+  userId: string;
+  /** @nullable */
+  name: string | null;
+};
+
+/**
+ * A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
+ * propriétaire d’Atelier Nord").
+ */
+export interface ReceivedOwnershipTransfer {
+  id: string;
+  organization: ReceivedOwnershipTransferOrganization;
+  /** The owner who asked. */
+  requestedBy: ReceivedOwnershipTransferRequestedBy;
+  expiresAt: string;
+}
+
+export interface ReceivedOwnershipTransferPage {
+  items: ReceivedOwnershipTransfer[];
+  nextCursor: NextCursor | null;
+}
+
+/**
  * Members specific to the code, for example the fields that failed validation.
  */
 export type ProblemDetails = { [key: string]: unknown };
@@ -742,6 +1161,19 @@ export interface BillingSubscription {
   guestCount: number;
   storage: BillingStorage;
 }
+
+/**
+ * A category to keep, one of the values of `AuditCategory`.
+ */
+export type AuditCategoryRequest = typeof AuditCategoryRequest[keyof typeof AuditCategoryRequest];
+
+
+export const AuditCategoryRequest = {
+  organization: 'organization',
+  members: 'members',
+  invitations: 'invitations',
+  billing: 'billing',
+} as const;
 
 /**
  * One page of members.
@@ -1099,6 +1531,83 @@ export type SlugInvalidResponse = Problem;
 export type SlugReservedResponse = Problem;
 
 /**
+ * - `ownership-transfer.not-found`: no transfer of the organization of the token is pending
+ *   or expired;
+ * - `organization.not-found`: the actor does not belong to the organization of the token.
+ */
+export type OwnershipTransferNotFoundResponse = Problem;
+
+/**
+ * - `ownership-transfer.not-found`: no transfer with this id proposes the actor as owner;
+ * - `user.not-found`: the `userId` of the path is not the actor.
+ */
+export type OwnershipTransferOrUserNotFoundResponse = Problem;
+
+/**
+ * `ownership-transfer.not-pending`: the transfer is no longer pending, with `details.status`
+ * (`expired`, `accepted`, `declined` or `cancelled`).
+ */
+export type OwnershipTransferNotPendingResponse = Problem;
+
+/**
+ * - `ownership-transfer.replay-superseded`: the key replays a request whose transfer is no
+ *   longer the pending one, with `details.transferId`; nothing changed;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
+ */
+export type OwnershipTransferIdempotencyConflictResponse = Problem;
+
+/**
+ * - `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner,
+ *   with `details.role`;
+ * - `idempotency.key-reused`: this key was already used with another body.
+ */
+export type OwnershipTransferRequestUnprocessableResponse = Problem;
+
+/**
+ * `invitation-link.not-found`: the organization has no invitation link, or the token is not
+ * that of a working link (unknown, malformed, replaced or disabled).
+ */
+export type InvitationLinkNotFoundResponse = Problem;
+
+/**
+ * `invitation-link.expired`: the link expired, with `details.expiresAt`.
+ */
+export type InvitationLinkExpiredResponse = Problem;
+
+/**
+ * - `invitation-link.replay-superseded`: the key replays an answer whose link was replaced
+ *   since, with `details.invitationLinkId`; nothing changed;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
+ */
+export type InvitationLinkIdempotencyConflictResponse = Problem;
+
+/**
+ * - `invitation-link.not-found`: the token is not that of a working link;
+ * - `user.not-synchronized`: the actor is not in the user directory yet;
+ * - `user.not-found`: the `userId` of the path is not the actor.
+ */
+export type InvitationLinkOrUserNotFoundResponse = Problem;
+
+/**
+ * - `invitation-link.expired`: the link expired, with `details.expiresAt`;
+ * - `organization.seat-quota-exceeded`: joining would add a seat beyond the plan limit.
+ */
+export type InvitationLinkAcceptanceConflictResponse = Problem;
+
+/**
+ * - `invitation-link.email-domain-mismatch`: the verified address of the actor is not at the
+ *   domain the link is kept to, or there is none, with `details.allowedEmailDomain`;
+ * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+ */
+export type InvitationLinkForbiddenResponse = Problem;
+
+/**
+ * `audit-log.export-row-limit-reached` when more than 10,000 entries match, with
+ * `details.maxRows`; no CSV byte was sent.
+ */
+export type AuditExportRowLimitReachedResponse = Problem;
+
+/**
  * `request.version-mismatch`: `If-Match` is not the current version, with `details.version`.
  */
 export type VersionMismatchResponse = Problem;
@@ -1113,6 +1622,26 @@ export type IdentityMembershipCursorParameter = string & string;
  */
 export type IfMatchParameter = string;
 
+/**
+ * Categories to keep, separated by commas; every category when absent.
+ */
+export type AuditCategoryFilterParameter = AuditCategoryRequest[];
+
+/**
+ * Keep the entries whose `actor.id` is this one.
+ */
+export type AuditActorFilterParameter = string;
+
+/**
+ * Keep the entries that occurred at or after this UTC instant.
+ */
+export type AuditOccurredFromParameter = string;
+
+/**
+ * Keep the entries that occurred strictly before this UTC instant.
+ */
+export type AuditOccurredToParameter = string;
+
 export type ListMyOrganizationsInternalParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
@@ -1122,6 +1651,63 @@ export type ListMyOrganizationsInternalParams = {
    * @maximum 100
    */
   limit?: number;
+};
+
+export type ListReceivedOwnershipTransfersInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListAuditLogInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Categories to keep, separated by commas; every category when absent.
+   * @minItems 1
+   * @maxItems 10
+   */
+  category?: AuditCategoryFilterParameter;
+  /**
+   * Keep the entries whose `actor.id` is this one.
+   * @minLength 1
+   * @maxLength 100
+   */
+  actorId?: AuditActorFilterParameter;
+  /** Keep the entries that occurred at or after this UTC instant. */
+  occurredFrom?: AuditOccurredFromParameter;
+  /** Keep the entries that occurred strictly before this UTC instant. */
+  occurredTo?: AuditOccurredToParameter;
+};
+
+export type ExportAuditLogInternalParams = {
+  /**
+   * Categories to keep, separated by commas; every category when absent.
+   * @minItems 1
+   * @maxItems 10
+   */
+  category?: AuditCategoryFilterParameter;
+  /**
+   * Keep the entries whose `actor.id` is this one.
+   * @minLength 1
+   * @maxLength 100
+   */
+  actorId?: AuditActorFilterParameter;
+  /** Keep the entries that occurred at or after this UTC instant. */
+  occurredFrom?: AuditOccurredFromParameter;
+  /** Keep the entries that occurred strictly before this UTC instant. */
+  occurredTo?: AuditOccurredToParameter;
 };
 
 export type ListMembersInternalParams = {

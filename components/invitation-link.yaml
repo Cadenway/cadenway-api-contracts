@@ -1,0 +1,200 @@
+# Components of the reusable invitation link of an organization, shared by the public and internal
+# member contracts.
+openapi: 3.1.0
+info:
+  title: Cadenway shared invitation link components
+  version: 1.0.0
+  description: |
+    The reusable invitation link that `openapi/public/members.yaml` and
+    `openapi/internal/organization-service.yaml` both describe. organization-service owns it: see
+    "Invitation link" in both documents.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  parameters:
+    InvitationLinkIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required key of one creation or regeneration of the invitation link, chosen by the client
+        (a UUID for example) and sent again, unchanged, when the same request is retried. See
+        "Invitation link retries" in `openapi/public/members.yaml`: the same key with an equivalent
+        body replays the original answer, its token included, for 24 hours without giving the
+        link another token, while that link is still the current one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+        examples: [9b2c4f1e-6a7d-4e3b-8c5f-2d1a0e9b7c64]
+  schemas:
+    InvitationLinkToken:
+      type: string
+      minLength: 22
+      maxLength: 64
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: |
+        The secret of an invitation link, as organization-service issues it: at least 128 random
+        bits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is
+        `<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the
+        API, and never logged.
+      examples: [ExampleOnlyInvitationLinkToken0000]
+    InvitationLinkTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: |
+            The token read from the fragment of the link, sent as it is. Any string is accepted
+            here: an empty, over-long or otherwise malformed token is not refused by the schema
+            but answers like an unknown one, `404 invitation-link.not-found`, so that the shape
+            of a token tells nothing. organization-service compares only a well-formed token
+            (`InvitationLinkToken`) and answers `404` for any other without looking it up. The
+            1 MB limit of a JSON body bounds its size.
+          examples: [ExampleOnlyInvitationLinkToken0000]
+    InvitationLinkRoleRequest:
+      type: string
+      description: |
+        Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+        `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
+        chosen lists that a link cannot name. Later versions may accept more values.
+      enum: [member]
+    InvitationLinkRole:
+      type: string
+      description: Role the link grants, `member` today (`x-extensible-enum`).
+      x-extensible-enum: [member]
+    InvitationLinkValidityDays:
+      type: integer
+      description: |
+        How many days the link works after its creation or its last regeneration: `1`, `7` (the
+        default, "valable 7 jours") or `30`.
+      enum: [1, 7, 30]
+    EmailDomain:
+      type: string
+      minLength: 3
+      maxLength: 253
+      pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$'
+      description: |
+        An address domain without `@`, in lowercase ASCII (an internationalized domain in its
+        `xn--` form), such as `ateliernord.fr`.
+      examples: [ateliernord.fr]
+    InvitationLinkCreation:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          $ref: '#/components/schemas/InvitationLinkRoleRequest'
+        validityDays:
+          $ref: '#/components/schemas/InvitationLinkValidityDays'
+        allowedEmailDomain:
+          description: |
+            Keeps the link to the people whose verified address is at this domain ("Réservé aux
+            adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+            link joins. The web application proposes the domain of the caller's address. Any
+            domain is accepted in this version: verified domains do not exist yet.
+          oneOf:
+            - $ref: '#/components/schemas/EmailDomain'
+            - type: 'null'
+      description: |
+        The settings of a new link. A member left out takes its default: `role` `member`,
+        `validityDays` `7`, `allowedEmailDomain` `null`.
+    InvitationLinkCreator:
+      type: object
+      required: [userId, name]
+      description: Who created or last regenerated the link.
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+          description: Full name of the account; `null` once the account is deleted.
+          examples: [Camille Martin]
+    InvitationLink:
+      type: object
+      required:
+        [id, token, role, validityDays, allowedEmailDomain, status, createdBy, createdAt, expiresAt]
+      description: The reusable invitation link of an organization, as its owner and admins see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Id of the link, a UUID v7, new at each creation and regeneration; the
+            `invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.
+        token:
+          $ref: '#/components/schemas/InvitationLinkToken'
+        role:
+          $ref: '#/components/schemas/InvitationLinkRole'
+        validityDays:
+          type: integer
+          minimum: 1
+          description: '`1`, `7` or `30` today (`x-extensible-enum`).'
+          x-extensible-enum: [1, 7, 30]
+        allowedEmailDomain:
+          type: [string, 'null']
+          description: The domain the link is kept to, or `null` for anybody holding it.
+          examples: [ateliernord.fr]
+        status:
+          type: string
+          description: |
+            `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
+            "Régénérer" makes it work again). Later versions may add statuses
+            (`x-extensible-enum`).
+          x-extensible-enum: [active, expired]
+        createdBy:
+          $ref: '#/components/schemas/InvitationLinkCreator'
+        createdAt:
+          type: string
+          format: date-time
+          description: When the link was created or last regenerated.
+        expiresAt:
+          type: string
+          format: date-time
+          description: '`createdAt` plus `validityDays` days.'
+    InvitationLinkOrganization:
+      type: object
+      required: [id, name, slug, description, memberCount]
+      description: The organization of a link, as the person sees it before joining.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples: [Atelier Nord]
+        slug:
+          type: string
+          examples: [atelier-nord]
+        description:
+          type: [string, 'null']
+          description: The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+        memberCount:
+          type: integer
+          minimum: 1
+          description: Members that take a seat; guests are not counted.
+    InvitationLinkPreview:
+      type: object
+      required: [organization, role, allowedEmailDomain, expiresAt]
+      description: What the join page shows of a working link.
+      properties:
+        organization:
+          $ref: '#/components/schemas/InvitationLinkOrganization'
+        role:
+          $ref: '#/components/schemas/InvitationLinkRole'
+        allowedEmailDomain:
+          type: [string, 'null']
+          description: |
+            The domain the link is kept to, so that the page tells a person signed in with another
+            address before they try; `null` for anybody.
+          examples: [ateliernord.fr]
+        expiresAt:
+          type: string
+          format: date-time
