@@ -3,9 +3,41 @@ info:
   title: billing-service internal routes
   version: 1.0.0
   description: |
-    Serves the plan catalog, organization subscriptions with their seats and scheduled plan
-    changes, measured usage, hosted
-    Checkout, Billing Portal sessions, invoices and verified Stripe event deliveries. Billing uses verified internal token claims for the request scope.
+    Serves the plan catalog, organization subscriptions with their seats and scheduled changes,
+    measured usage, hosted Checkout, Billing Portal sessions, invoices and verified Stripe event
+    deliveries. Billing uses verified internal token claims for the request scope.
+
+    **Subscription mutations.** `updateBillingSeatsInternal`, `cancelBillingSeatChangeInternal`,
+    `scheduleBillingPlanChangeInternal`, `cancelBillingPlanChangeInternal`, the settlement of a
+    Checkout and the reconciliation of a Stripe subscription event change the same Stripe
+    subscription and the same subscription record. Billing serializes them per organization:
+
+    1. In one tenant transaction, Billing locks the subscription record row, checks `If-Match`
+       against its version, checks that no unexpired mutation reservation exists, and commits a
+       reservation on the record: the operation, the actor, a digest of the request key and
+       body, the target Stripe parameters, the provider idempotency key and a lease expiry. The
+       version check and the reservation happen under the same lock, so two writes from the
+       same version cannot both pass it.
+    2. Billing calls Stripe outside any database transaction. The provider idempotency key is
+       derived from the organization, the operation and the digest of the request's
+       `Idempotency-Key`, so a retry of the same request sends the same Stripe request and
+       Stripe applies it at most once.
+    3. Billing reads the subscription back from Stripe and, in one tenant transaction that
+       locks the record and checks it still holds the reservation, commits the outcome (record
+       version, entitlement snapshot and outbox events when they change) and releases the
+       reservation. A definite Stripe refusal releases it without change.
+
+    While a reservation is unexpired, another write answers `409
+    billing.subscription-change-in-progress` before any Stripe call, and the same request
+    answers `409 idempotency.request-in-progress`. A Stripe subscription event for a reserved
+    organization stays in the webhook inbox (or answers `503` on the synchronous path) and is
+    reconciled after the reservation is released. When the Stripe outcome is uncertain
+    (timeout, connection loss, server error), the reservation stays: the original request
+    answers `503 billing.unavailable`; a retry with the same `Idempotency-Key`, or Billing's
+    recovery worker once the lease expires, sends the same Stripe request with the same
+    provider idempotency key while Stripe still accepts it, reads the subscription back and
+    commits or releases as above. Billing never releases an uncertain reservation without a
+    Stripe read showing whether the change applied.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -179,7 +211,9 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call, including retries.
 
-        Billing compares `If-Match` with the version of the subscription record, then reads the
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record, then reads the
         active seat count from Organization through the signed `getBillingActiveSeatCountInternal`
         operation and refuses a quantity below it or below one. It compares the quantity with the
         billed quantity of the current period:
@@ -249,7 +283,9 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call, including retries.
 
-        Billing compares `If-Match` with the version of the subscription record, removes the
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record, removes the
         Stripe subscription schedule phase of the decrease, reads the subscription back and
         commits the record with a new version. Without a scheduled decrease it answers `204` with
         the current version and changes nothing. The entitlement is unchanged. Billing replays
@@ -289,7 +325,9 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call, including retries.
 
-        Billing compares `If-Match` with the version of the subscription record. It refuses the
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record. It refuses the
         change unless the organization has an `active` or `trialing` Team subscription and the
         return to Free is enabled (`409 billing.plan-change-unavailable`). It reads the active
         seat count from Organization through `getBillingActiveSeatCountInternal` and the
@@ -347,7 +385,9 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call.
 
-        Billing compares `If-Match` with the version of the subscription record, removes the
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record, removes the
         scheduled end of the bound Stripe subscription, reads it back and commits the record with
         a new version. Without a scheduled change it answers `204` with the current version and
         changes nothing. The entitlement is unchanged. Billing replays the original response for
@@ -555,7 +595,9 @@ paths:
 
         Resolve the organization through Billing's provider records. Record the supported
         verified event durably before acknowledging it and deduplicate by Stripe event ID.
-        Reconcile with current provider state on retries and reordered events. A verified event
+        Reconcile with current provider state on retries and reordered events. A subscription
+        event for an organization whose subscription mutation reservation is unexpired is
+        reconciled after the reservation is released. A verified event
         of an unsupported type is acknowledged without changing state.
       tags: [billing]
       parameters:

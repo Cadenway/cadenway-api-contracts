@@ -38,7 +38,9 @@ components:
       description: |
         Client-chosen key for this change. Send the same key with an equivalent request to retry
         it: Billing replays the original response for 24 hours while the caller remains
-        authorized, without checking `If-Match` again.
+        authorized, without checking `If-Match` again. After a `503` whose Stripe outcome was
+        uncertain, the same key resumes that change instead of starting another one, so a retry
+        never applies it twice.
       schema:
         type: string
         minLength: 1
@@ -72,6 +74,8 @@ components:
           `details` gives `seatsInUse`, `seatLimit`, `storageBytesUsed` and `storageByteLimit`
           so that the web application can say what to remove first ("D'abord, retirez 13
           membres et libérez 8,4 Go").
+        - `billing.subscription-change-in-progress`: another change of the subscription is still
+          being applied; read the details again, then retry with a new key.
         - `idempotency.request-in-progress`: an equivalent request with this key is still running.
       headers:
         Cache-Control:
@@ -95,7 +99,9 @@ components:
                   storageByteLimit: 2000000000
     BillingScheduledChangeCancelConflict:
       description: |
-        `idempotency.request-in-progress`: an equivalent request with this key is still running.
+        - `billing.subscription-change-in-progress`: another change of the subscription is still
+          being applied; read the details again, then retry with a new key.
+        - `idempotency.request-in-progress`: an equivalent request with this key is still running.
       headers:
         Cache-Control:
           $ref: './billing.yaml#/components/headers/PrivateNoStore'
@@ -123,6 +129,8 @@ components:
           at the renewal then).
         - `billing.seats-below-usage`: the quantity is below the seats in use; `details.seatsInUse`
           gives the count Billing read from Organization.
+        - `billing.subscription-change-in-progress`: another change of the subscription is still
+          being applied; read the details again, then retry with a new key.
         - `idempotency.request-in-progress`: an equivalent request with this key is still running.
       headers:
         Cache-Control:

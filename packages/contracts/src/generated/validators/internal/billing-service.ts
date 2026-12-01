@@ -256,7 +256,9 @@ export const GetBillingSubscriptionDetailsInternalResponse = zod.object({
  * `billing-service` audience. The gateway confirms the current owner role before relaying
  * every call, including retries.
  *
- * Billing compares `If-Match` with the version of the subscription record, then reads the
+ * Billing takes the subscription mutation reservation described above (`409`
+ * `billing.subscription-change-in-progress` while another change holds it) and compares
+ * `If-Match` with the version of the subscription record, then reads the
  * active seat count from Organization through the signed `getBillingActiveSeatCountInternal`
  * operation and refuses a quantity below it or below one. It compares the quantity with the
  * billed quantity of the current period:
@@ -295,7 +297,7 @@ export const updateBillingSeatsInternalHeaderIdempotencyKeyRegExp = new RegExp('
 
 export const UpdateBillingSeatsInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().min(updateBillingSeatsInternalHeaderIfMatchMin).max(updateBillingSeatsInternalHeaderIfMatchMax).regex(updateBillingSeatsInternalHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
-  "Idempotency-Key": zod.string().min(1).max(updateBillingSeatsInternalHeaderIdempotencyKeyMax).regex(updateBillingSeatsInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+  "Idempotency-Key": zod.string().min(1).max(updateBillingSeatsInternalHeaderIdempotencyKeyMax).regex(updateBillingSeatsInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again. After a `503` whose Stripe outcome was\nuncertain, the same key resumes that change instead of starting another one, so a retry\nnever applies it twice.\n')
 }))
 
 export const updateBillingSeatsInternalBodyQuantityMax = 10000;
@@ -342,7 +344,9 @@ export const UpdateBillingSeatsInternalResponse = zod.object({
  * `billing-service` audience. The gateway confirms the current owner role before relaying
  * every call, including retries.
  *
- * Billing compares `If-Match` with the version of the subscription record, removes the
+ * Billing takes the subscription mutation reservation described above (`409`
+ * `billing.subscription-change-in-progress` while another change holds it) and compares
+ * `If-Match` with the version of the subscription record, removes the
  * Stripe subscription schedule phase of the decrease, reads the subscription back and
  * commits the record with a new version. Without a scheduled decrease it answers `204` with
  * the current version and changes nothing. The entitlement is unchanged. Billing replays
@@ -362,7 +366,7 @@ export const cancelBillingSeatChangeInternalHeaderIdempotencyKeyRegExp = new Reg
 
 export const CancelBillingSeatChangeInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().min(cancelBillingSeatChangeInternalHeaderIfMatchMin).max(cancelBillingSeatChangeInternalHeaderIfMatchMax).regex(cancelBillingSeatChangeInternalHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
-  "Idempotency-Key": zod.string().min(1).max(cancelBillingSeatChangeInternalHeaderIdempotencyKeyMax).regex(cancelBillingSeatChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+  "Idempotency-Key": zod.string().min(1).max(cancelBillingSeatChangeInternalHeaderIdempotencyKeyMax).regex(cancelBillingSeatChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again. After a `503` whose Stripe outcome was\nuncertain, the same key resumes that change instead of starting another one, so a retry\nnever applies it twice.\n')
 }))
 
 export const CancelBillingSeatChangeInternalResponse = zod.void()
@@ -373,7 +377,9 @@ export const CancelBillingSeatChangeInternalResponse = zod.void()
  * `billing-service` audience. The gateway confirms the current owner role before relaying
  * every call, including retries.
  *
- * Billing compares `If-Match` with the version of the subscription record. It refuses the
+ * Billing takes the subscription mutation reservation described above (`409`
+ * `billing.subscription-change-in-progress` while another change holds it) and compares
+ * `If-Match` with the version of the subscription record. It refuses the
  * change unless the organization has an `active` or `trialing` Team subscription and the
  * return to Free is enabled (`409 billing.plan-change-unavailable`). It reads the active
  * seat count from Organization through `getBillingActiveSeatCountInternal` and the
@@ -401,7 +407,7 @@ export const scheduleBillingPlanChangeInternalHeaderIdempotencyKeyRegExp = new R
 
 export const ScheduleBillingPlanChangeInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().min(scheduleBillingPlanChangeInternalHeaderIfMatchMin).max(scheduleBillingPlanChangeInternalHeaderIfMatchMax).regex(scheduleBillingPlanChangeInternalHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
-  "Idempotency-Key": zod.string().min(1).max(scheduleBillingPlanChangeInternalHeaderIdempotencyKeyMax).regex(scheduleBillingPlanChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+  "Idempotency-Key": zod.string().min(1).max(scheduleBillingPlanChangeInternalHeaderIdempotencyKeyMax).regex(scheduleBillingPlanChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again. After a `503` whose Stripe outcome was\nuncertain, the same key resumes that change instead of starting another one, so a retry\nnever applies it twice.\n')
 }))
 
 export const ScheduleBillingPlanChangeInternalBody = zod.strictObject({
@@ -427,7 +433,9 @@ export const ScheduleBillingPlanChangeInternalResponse = zod.object({
  * `billing-service` audience. The gateway confirms the current owner role before relaying
  * every call.
  *
- * Billing compares `If-Match` with the version of the subscription record, removes the
+ * Billing takes the subscription mutation reservation described above (`409`
+ * `billing.subscription-change-in-progress` while another change holds it) and compares
+ * `If-Match` with the version of the subscription record, removes the
  * scheduled end of the bound Stripe subscription, reads it back and commits the record with
  * a new version. Without a scheduled change it answers `204` with the current version and
  * changes nothing. The entitlement is unchanged. Billing replays the original response for
@@ -447,7 +455,7 @@ export const cancelBillingPlanChangeInternalHeaderIdempotencyKeyRegExp = new Reg
 
 export const CancelBillingPlanChangeInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().min(cancelBillingPlanChangeInternalHeaderIfMatchMin).max(cancelBillingPlanChangeInternalHeaderIfMatchMax).regex(cancelBillingPlanChangeInternalHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
-  "Idempotency-Key": zod.string().min(1).max(cancelBillingPlanChangeInternalHeaderIdempotencyKeyMax).regex(cancelBillingPlanChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+  "Idempotency-Key": zod.string().min(1).max(cancelBillingPlanChangeInternalHeaderIdempotencyKeyMax).regex(cancelBillingPlanChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again. After a `503` whose Stripe outcome was\nuncertain, the same key resumes that change instead of starting another one, so a retry\nnever applies it twice.\n')
 }))
 
 export const CancelBillingPlanChangeInternalResponse = zod.void()
@@ -644,7 +652,9 @@ export const ListBillingInvoicesInternalResponse = zod.object({
  *
  * Resolve the organization through Billing's provider records. Record the supported
  * verified event durably before acknowledging it and deduplicate by Stripe event ID.
- * Reconcile with current provider state on retries and reordered events. A verified event
+ * Reconcile with current provider state on retries and reordered events. A subscription
+ * event for an organization whose subscription mutation reservation is unexpired is
+ * reconciled after the reservation is released. A verified event
  * of an unsupported type is acknowledged without changing state.
  * @summary Verify and accept a Stripe billing delivery
  */
