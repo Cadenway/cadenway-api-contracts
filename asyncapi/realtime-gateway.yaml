@@ -16,7 +16,7 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-webapp
-      uses: The Socket.IO protocol for invalidation of open tasks, lists and Git links, organization presence and its snapshot, and personal inbox and reminder notices.
+      uses: The Socket.IO protocol for invalidation of open tasks, lists and Git links, organization presence and its snapshot, personal inbox and reminder notices, and the status message notice of the person's own account.
 servers:
   nats:
     host: nats:4222
@@ -35,6 +35,12 @@ channels:
     messages:
       sessionOrganizationChangedV1:
         $ref: './identity-service.yaml#/components/messages/sessionOrganizationChangedV1'
+  userStatusMessageChangedV1:
+    address: evt.user.status-message-changed.v1
+    description: Produced by identity-service. Consumed by realtime-gateway.
+    messages:
+      userStatusMessageChangedV1:
+        $ref: './identity-service.yaml#/components/messages/userStatusMessageChangedV1'
   memberRoleChangedV1:
     address: evt.member.role-changed.v1
     description: Produced by organization-service. Consumed by realtime-gateway.
@@ -202,6 +208,11 @@ operations:
     summary: Record the session version and close sockets bound to an older context.
     channel:
       $ref: '#/channels/sessionOrganizationChangedV1'
+  receiveUserStatusMessageChangedV1:
+    action: receive
+    summary: Relay a status message invalidation to the personal rooms of every ready connection of the account.
+    channel:
+      $ref: '#/channels/userStatusMessageChangedV1'
   receiveMemberRoleChangedV1:
     action: receive
     summary: Invalidate the affected membership and close its sockets in the organization.
@@ -364,8 +375,13 @@ x-cadenway-socket-io:
     descriptionOfRooms: |
       The gateway joins the verified organization and personal rooms at handshake. All room
       indexes and recipient checks are scoped by the authenticated organization, including
-      personal deliveries from facts that identify a user instead of a membership. Connections
-      never request an organization ID or a personal room ID. Session or membership invalidation
+      personal deliveries from facts that identify a user instead of a membership. The one
+      exception is a fact about the account itself that belongs to no organization,
+      `user.status-message-changed.v1`: it reaches the ready connections authenticated as that
+      account in each of its organizations, through their own personal rooms, and nobody else
+      (see `audience`). The gateway finds them through the account ID that the redeemed ticket
+      established at handshake, never through an ID the connection sends. Connections never
+      request an organization ID or a personal room ID. Session or membership invalidation
       removes every room registration of the affected socket across instances.
   clientEvents:
     'room:join':
@@ -589,6 +605,31 @@ x-cadenway-socket-io:
               taskId:
                 type: string
                 format: uuid
+        user.status-message-changed.v1:
+          description: |
+            The status message of the receiver's own account changed, from another tab, another
+            device or this connection. Answers identity-service's
+            evt.user.status-message-changed.v1. Preserve the producer event ID and time; `version`
+            is the producer's, the version of the status message of the account
+            (`CurrentStatusMessage.version`, also the `ETag` of `/v1/me/status-message`). The data
+            is empty: no account ID, pictogram, text or expiry. The notice is an invalidation, as
+            every `change` is, because the text is personal data that the gateway does not
+            forward, and because only `GET /v1/me/status-message` applies the expiry computed
+            from `clearsAt` with identity-service's clock, while a late fact can carry an instant
+            already passed.
+
+            The client keeps the `version` of its latest read or save of the message. It ignores
+            a notice whose `version` is not greater, which covers a repeated delivery and the
+            tab that made the change and already holds that version from its `PUT` or `DELETE`
+            answer. For a greater `version`, it reads `GET /v1/me/status-message` and adopts the
+            answer. identity-service publishes the fact after its commit, so the read answers
+            that version or a later one. When a notice arrives while a read is in flight and that
+            read answers a lower version, the client reads again. Notices are not replayed: the
+            client reads the message through HTTP on load and after every reconnect, and hides
+            it at `clearsAt` without waiting for a notice, since an expiry emits nothing.
+          rooms: ['member:<memberId>']
+          data:
+            $ref: '#/x-cadenway-socket-io/schemas/emptyPayload'
       audience: |
         A room is a delivery index. Each delivery uses the receiver's still-valid session and
         organization and current permission to see the resource. Resolve the task's UUID and
@@ -643,6 +684,24 @@ x-cadenway-socket-io:
         Require the fences to remain current through delivery. Personal notices are not
         replayed: the client reads its badge and reminders through HTTP on load and after
         every reconnect.
+
+        `user.status-message-changed.v1` answers an Identity fact about an account that belongs
+        to no organization (`organizationId: null`), whose message only that account reads
+        (`GET /v1/me/status-message`). Look up the ready connections authenticated as its
+        `userId` in every organization, with the account ID that the redeemed ticket recorded
+        for each connection at handshake, through the same index of ready connections by
+        account as the other personal notices, without their organization filter. Deliver one
+        notice to each of them through the personal room of its verified membership, after
+        capturing its current session and membership fences and requiring them to remain
+        current through delivery. No Task or Organization check applies: the message belongs to
+        the account and every receiver is that account. The notice never enters an organization
+        room or the personal room of another account, and it carries no data, so delivering it
+        in several organizations of the same person discloses nothing about one organization to
+        another. Other members do not receive it, and the presence snapshot and its notices do
+        not carry status messages: no screen shows another person's message and no HTTP route
+        lets a member read one. When the account has no ready connection, the fact is done. An
+        unavailable lookup or fence check leaves the fact for broker redelivery, as for the
+        other personal notices; the client tolerates a repeated notice by its `version`.
   schemas:
     emptyPayload:
       type: object
@@ -837,6 +896,15 @@ x-cadenway-socket-io:
       type: notification.created.v1
       at: '2026-11-08T10:40:00Z'
       version: 1
+      data: {}
+    # The notice that the `set` example of asyncapi/identity-service.yaml
+    # (evt.user.status-message-changed.v1 019a7a10-3b4c-7d5e-8f6a-1b2c3d4e5f60) sends to each ready
+    # connection of the account.
+    statusMessageChanged:
+      id: 019a7a10-3b4c-7d5e-8f6a-1b2c3d4e5f60
+      type: user.status-message-changed.v1
+      at: '2026-11-24T09:00:00Z'
+      version: 4
       data: {}
     reminderDue:
       id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d11

@@ -1761,8 +1761,97 @@ export const taskUpdatedV1Schema = zod.object({
   recurrence: zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional(),
 }) satisfies zod.ZodType<TaskUpdatedV1>;
 
+/** Name of the event `user.status-message-changed.v1`. The status message of an account was set, replaced or cleared. */
+export const USER_STATUS_MESSAGE_CHANGED_V1 = 'user.status-message-changed.v1';
+
+/** Payload of the event `user.status-message-changed.v1`. */
+export interface UserStatusMessageChangedV1 {
+  /** Id of the event, the deduplication key. */
+  id: string;
+  /** When the change was committed. */
+  occurredAt: string;
+  /** Always `null`, a status message belongs to the account outside any organization. */
+  organizationId: null;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /**
+   * Version of the status message of the account after this change, separate from the
+   * version of the account: each set or clear that changes the current message moves it
+   * to the next one, and the routes of the message answer it as `version`.
+   */
+  version: number;
+  /** Account whose status message changed. */
+  userId: string;
+  /** The status message after the change; `null` when it was cleared. */
+  statusMessage: {
+    /**
+     * A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add
+     * pictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.
+     */
+    icon: string;
+    /**
+     * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+     * (the counter "n / 80" of the dialog counts them, as the input of the web application
+     * does). That is the authoritative limit: identity-service and the generated request
+     * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
+     * JSON Schema does, so for a generic JSON Schema validator, and for the generated response
+     * and event validators, it is only an upper bound: a text of 80 code points or fewer that
+     * takes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,
+     * such as an emoji, takes two) is valid for this schema and still answers
+     * `400 request.invalid`. The pattern refuses a control character (U+0000 to
+     * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
+     * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
+     * U+2069), and requires one visible character: white space and the invisible characters
+     * U+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches
+     * only those, so it runs in linear time on any input. identity-service removes the
+     * surrounding white space before it stores the text, and the responses and events return
+     * the stored text.
+     */
+    text: string;
+    /**
+     * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
+     * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+     * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
+     */
+    clearAfter: string;
+    /**
+     * UTC instant, written with `Z`, from which the message no longer exists, computed by
+     * identity-service from `clearAfter` when the message was saved; `null` for `never`. A
+     * response carries it only while it is later than the moment identity-service answered;
+     * an event delivered late may carry an instant already passed, and its consumer then
+     * treats the message as cleared. A client that keeps a copy hides it at this instant
+     * without waiting for an event.
+     */
+    clearsAt: string | null;
+  } | null;
+}
+
+/** Validator of the payload of the event `user.status-message-changed.v1`. */
+export const userStatusMessageChangedV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.null(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(1).max(9007199254740991),
+  userId: zod.uuid(),
+  statusMessage: zod.union([zod.object({
+    icon: zod.string(),
+    text: zod.string().min(1).max(80).regex(new RegExp('^(?:[^\\S\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]|[\\u200B-\\u200D\\u2060\\u3164\\u2800])*[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200D\\u2060\\u3164\\u2800][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$')),
+    clearAfter: zod.string(),
+    clearsAt: zod.iso.datetime().nullable(),
+  }), zod.null()]),
+}) satisfies zod.ZodType<UserStatusMessageChangedV1>;
+
 /** Names of the events of this document. */
-export const EVENT_NAMES = [COMMENT_CREATED_V1, GIT_BRANCH_CREATED_V1, GIT_CHECKS_COMPLETED_V1, GIT_LINK_UPDATED_V1, GIT_PR_CLOSED_V1, GIT_PR_MERGED_V1, GIT_PR_OPENED_V1, GIT_PR_REOPENED_V1, LIST_ACCESS_CHANGED_V1, LIST_DELETED_V1, MEMBER_REMOVED_V1, MEMBER_ROLE_CHANGED_V1, NOTIFICATION_CREATED_V1, REMINDER_DUE_V1, SESSION_ORGANIZATION_CHANGED_V1, SESSION_REVOKED_V1, SPACE_ACCESS_CHANGED_V1, SPACE_ACCESS_REPUBLISHED_V1, SPACE_DELETED_V1, SPACE_UPDATED_V1, TASK_ARCHIVED_V1, TASK_CREATED_V1, TASK_PURGED_V1, TASK_RESTORED_V1, TASK_STATUS_CHANGED_V1, TASK_TRASHED_V1, TASK_UNARCHIVED_V1, TASK_UPDATED_V1] as const;
+export const EVENT_NAMES = [COMMENT_CREATED_V1, GIT_BRANCH_CREATED_V1, GIT_CHECKS_COMPLETED_V1, GIT_LINK_UPDATED_V1, GIT_PR_CLOSED_V1, GIT_PR_MERGED_V1, GIT_PR_OPENED_V1, GIT_PR_REOPENED_V1, LIST_ACCESS_CHANGED_V1, LIST_DELETED_V1, MEMBER_REMOVED_V1, MEMBER_ROLE_CHANGED_V1, NOTIFICATION_CREATED_V1, REMINDER_DUE_V1, SESSION_ORGANIZATION_CHANGED_V1, SESSION_REVOKED_V1, SPACE_ACCESS_CHANGED_V1, SPACE_ACCESS_REPUBLISHED_V1, SPACE_DELETED_V1, SPACE_UPDATED_V1, TASK_ARCHIVED_V1, TASK_CREATED_V1, TASK_PURGED_V1, TASK_RESTORED_V1, TASK_STATUS_CHANGED_V1, TASK_TRASHED_V1, TASK_UNARCHIVED_V1, TASK_UPDATED_V1, USER_STATUS_MESSAGE_CHANGED_V1] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -1807,6 +1896,7 @@ export interface EventPayloads {
   'task.trashed.v1': TaskTrashedV1;
   'task.unarchived.v1': TaskUnarchivedV1;
   'task.updated.v1': TaskUpdatedV1;
+  'user.status-message-changed.v1': UserStatusMessageChangedV1;
 }
 
 /** Payload validator of each event of this document, by event name. */
@@ -1839,4 +1929,5 @@ export const eventSchemas = {
   'task.trashed.v1': taskTrashedV1Schema,
   'task.unarchived.v1': taskUnarchivedV1Schema,
   'task.updated.v1': taskUpdatedV1Schema,
+  'user.status-message-changed.v1': userStatusMessageChangedV1Schema,
 } as const satisfies { readonly [Name in EventName]: zod.ZodType<EventPayloads[Name]> };
