@@ -9,7 +9,8 @@ import {
 
 // Pins what organization-service, the gateway, notification-service and the web application rely on
 // in the transfer of ownership: what a request names, the transfer the owner and the proposed owner
-// read, and the events that end it, including the role changes that move the role `owner`.
+// read, and the events that end it; the role `owner` moves in organization.ownership-transferred.v1,
+// never in member.role-changed.v1.
 
 /**
  * Constant ORGANIZATION_ID
@@ -86,48 +87,55 @@ describe('transfer of ownership of an organization', () => {
     ).toBe(true);
   });
 
-  it('moves the role owner with two role changes and one transfer event', () => {
-    const base: Record<string, unknown> = {
+  it('moves the role owner in one transfer event that carries both membership changes', () => {
+    const transferred: Record<string, unknown> = {
+      id: '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c62',
       occurredAt: '2026-11-09T08:45:00Z',
       organizationId: ORGANIZATION_ID,
       actor: { type: 'user', id: INES_ID },
-    };
-    const newOwner: Record<string, unknown> = {
-      ...base,
-      id: '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c63',
-      version: 3,
-      memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41',
-      userId: INES_ID,
-      role: 'owner',
-      previousRole: 'admin',
-    };
-    const previousOwner: Record<string, unknown> = {
-      ...base,
-      id: '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c64',
-      version: 2,
-      memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40',
-      userId: CAMILLE_ID,
-      role: 'admin',
-      previousRole: 'owner',
-    };
-    const transferred: Record<string, unknown> = {
-      ...base,
-      id: '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c62',
       version: 4,
       transferId: TRANSFER_ID,
-      ownerUserId: INES_ID,
-      ownerMemberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41',
-      previousOwnerUserId: CAMILLE_ID,
-      previousOwnerMemberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40',
+      newOwner: {
+        memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41',
+        userId: INES_ID,
+        role: 'owner',
+        previousRole: 'admin',
+        membershipVersion: 3,
+      },
+      previousOwner: {
+        memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40',
+        userId: CAMILLE_ID,
+        role: 'admin',
+        previousRole: 'owner',
+        membershipVersion: 2,
+      },
     };
+    const schema: (typeof eventSchemas)['organization.ownership-transferred.v1'] =
+      eventSchemas['organization.ownership-transferred.v1'];
 
-    expect(eventSchemas['member.role-changed.v1'].safeParse(newOwner).success).toBe(true);
-    expect(eventSchemas['member.role-changed.v1'].safeParse(previousOwner).success).toBe(true);
-    expect(eventSchemas['organization.ownership-transferred.v1'].parse(transferred)).toEqual(
-      transferred,
-    );
+    expect(schema.parse(transferred)).toEqual(transferred);
+    expect(
+      schema.safeParse({
+        ...transferred,
+        newOwner: { ...(transferred['newOwner'] as object), previousRole: 'guest' },
+      }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({
+        ...transferred,
+        previousOwner: { ...(transferred['previousOwner'] as object), role: 'member' },
+      }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({
+        ...transferred,
+        previousOwner: {
+          ...(transferred['previousOwner'] as object),
+          membershipVersion: undefined,
+        },
+      }).success,
+    ).toBe(false);
   });
-
   it('ends a transfer at version 2 with an open reason', () => {
     const declined: Record<string, unknown> = {
       id: '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c61',

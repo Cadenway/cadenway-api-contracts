@@ -495,12 +495,28 @@ export interface OrganizationOwnershipTransferredV1 {
   /** Version of the organization after the transfer. */
   version: number;
   transferId: string;
-  /** Account of the new owner. */
-  ownerUserId: string;
-  ownerMemberId: string;
-  /** Account of the previous owner, now an admin. */
-  previousOwnerUserId: string;
-  previousOwnerMemberId: string;
+  /** The membership that became the owner. */
+  newOwner: {
+    memberId: string;
+    userId: string;
+    /** The role after the transfer. */
+    role: 'owner';
+    /** The role before the transfer. */
+    previousRole: 'admin' | 'member';
+    /** Version of this membership after the transfer. */
+    membershipVersion: number;
+  };
+  /** The membership that was the owner. */
+  previousOwner: {
+    memberId: string;
+    userId: string;
+    /** The role after the transfer. */
+    role: 'admin';
+    /** The role before the transfer. */
+    previousRole: 'owner';
+    /** Version of this membership after the transfer. */
+    membershipVersion: number;
+  };
 }
 
 /** Validator of the payload of the event `organization.ownership-transferred.v1`. */
@@ -514,10 +530,20 @@ export const organizationOwnershipTransferredV1Schema = zod.object({
   }),
   version: zod.int().min(2),
   transferId: zod.uuid(),
-  ownerUserId: zod.uuid(),
-  ownerMemberId: zod.uuid(),
-  previousOwnerUserId: zod.uuid(),
-  previousOwnerMemberId: zod.uuid(),
+  newOwner: zod.object({
+    memberId: zod.uuid(),
+    userId: zod.uuid(),
+    role: zod.literal('owner'),
+    previousRole: zod.enum(['admin', 'member']),
+    membershipVersion: zod.int().min(2),
+  }),
+  previousOwner: zod.object({
+    memberId: zod.uuid(),
+    userId: zod.uuid(),
+    role: zod.literal('admin'),
+    previousRole: zod.literal('owner'),
+    membershipVersion: zod.int().min(2),
+  }),
 }) satisfies zod.ZodType<OrganizationOwnershipTransferredV1>;
 
 /** Name of the event `organization.updated.v1`. The profile of an organization changed. */

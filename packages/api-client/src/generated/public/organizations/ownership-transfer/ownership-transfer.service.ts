@@ -191,21 +191,28 @@ export class OwnershipTransferService {
  * Asks an admin or a member to become the owner ("Transférer la propriété d'Atelier Nord ?",
  * "Transférer la propriété"). Nothing changes until they accept, within 7 days ("Demande de
  * transfert envoyée", "Inès Robert doit l’accepter sous 7 jours."); the owner stays the owner
- * meanwhile. Owner only (`403 organization.role-forbidden`).
+ * meanwhile.
  *
- * - `memberId` names an admin or a member ("Administrateurs", "Membres" of the list), never
- *   a guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise;
- *   `404 member.not-found` for a membership of no member of the organization.
- * - A pending transfer is replaced: it is cancelled in the same transaction
- *   (`organization.ownership-transfer-cancelled.v1` with `reason: replaced`).
- * - `If-Match` is optional: the version of the organization the owner saw, as
- *   `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
- * - Checked once the role is: a recent authentication of this session (the sign-in, a
- *   password or a code of the app in the last 10 minutes, see "Recent authentication" in
- *   `openapi/public/auth.yaml`), else `403 auth.reauthentication-required` with
- *   `details.methods`, as for the authentication policy: a stolen session cannot hand the
- *   organization over. The gateway asks identity-service before it calls
- *   organization-service.
+ * The checks run in this order, after the session, the cross-site check and the current
+ * organization (`403 organization.not-selected`, `403 organization.mfa-required`):
+ *
+ * 1. The caller is the owner: `403 organization.role-forbidden` otherwise, before any
+ *    question of recent authentication. The gateway checks it from the role of the
+ *    introspection, which identity-service confirms with organization-service on every
+ *    request, and organization-service checks it again from its members.
+ * 2. A recent authentication of this session (the sign-in, a password or a code of the app
+ *    in the last 10 minutes, see "Recent authentication" in `openapi/public/auth.yaml`),
+ *    which the gateway asks identity-service for before it calls organization-service:
+ *    `403 auth.reauthentication-required` with `details.methods` otherwise, as for the
+ *    authentication policy, so that a stolen session cannot hand the organization over.
+ * 3. `If-Match`, optional: the version of the organization the owner saw, as
+ *    `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
+ * 4. `memberId` names a member of the organization: `404 member.not-found` otherwise.
+ * 5. That member is an admin or a member ("Administrateurs", "Membres" of the list), never a
+ *    guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise.
+ *
+ * A pending transfer is replaced: it is cancelled in the same transaction
+ * (`organization.ownership-transfer-cancelled.v1` with `reason: replaced`).
  *
  * Emits `organization.ownership-transfer-requested.v1`, from which notification-service tells
  * the proposed owner. Answers `201` with `Location`. Session only: a personal API token
@@ -338,11 +345,11 @@ export class OwnershipTransferService {
  * owner and the admins and the caller has none, the organization is then withheld from them
  * until they set it up (`403 organization.mfa-required`), as for any admin.
  *
- * An action: answers `200` with the accepted transfer. Emits two `member.role-changed.v1`,
- * the caller to `owner` and the previous owner to `admin`, and
- * `organization.ownership-transferred.v1`, in the same transaction. The sessions of both
- * act with their new role from their next request, once identity-service has applied the
- * role changes, within seconds. Session only.
+ * An action: answers `200` with the accepted transfer. Emits
+ * `organization.ownership-transferred.v1` alone, with both membership changes; it emits no
+ * `member.role-changed.v1`, whose roles never become nor stop being `owner`. The sessions of
+ * both act with their new role from their next request, once identity-service has applied
+ * the event, within seconds. Session only.
  * @summary Become the owner of an organization
  */
  acceptOwnershipTransfer<TData = OwnershipTransfer>(transferId: string,

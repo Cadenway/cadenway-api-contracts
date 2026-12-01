@@ -45,8 +45,13 @@ export interface AuditDetails {
      */
   reason?: string;
   /**
+     * Account of the previous owner of a transfer of ownership, by which organization-service
+     * finds the entry when that account is deleted.
+     */
+  previousOwnerUserId?: string;
+  /**
      * Name of the previous owner of a transfer of ownership when it was recorded; `null`
-     * once the account is deleted.
+     * once the account of `previousOwnerUserId` is deleted.
      * @maxLength 120
      * @nullable
      */

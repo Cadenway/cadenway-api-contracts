@@ -37,7 +37,8 @@ components:
           the profile that moved), `organization.logo-changed`;
         - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
           the proposed owner as target, and `organization.ownership-transferred`, with the new
-          owner as target and the previous owner in `details.previousOwnerName`; the two role
+          owner as target and the previous owner in `details.previousOwnerUserId` and
+          `details.previousOwnerName`; the two role
           changes of a transfer are part of its entry, not entries of their own;
         - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
           `details.previousRole`), `member.removed` (`details.role`, the role the member had);
@@ -176,12 +177,18 @@ components:
             Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
             `declined` or `recipient-ineligible` today (`x-extensible-enum`).
           x-extensible-enum: [cancelled, replaced, declined, recipient-ineligible]
+        previousOwnerUserId:
+          type: string
+          format: uuid
+          description: |
+            Account of the previous owner of a transfer of ownership, by which organization-service
+            finds the entry when that account is deleted.
         previousOwnerName:
           type: [string, 'null']
           maxLength: 120
           description: |
             Name of the previous owner of a transfer of ownership when it was recorded; `null`
-            once the account is deleted.
+            once the account of `previousOwnerUserId` is deleted.
     AuditEntry:
       type: object
       required: [id, occurredAt, category, action, actor, target, ipAddress, details]

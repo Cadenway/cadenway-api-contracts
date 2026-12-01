@@ -347,11 +347,11 @@ export const GetOwnershipTransferInternalResponse = zod.object({
 
 /**
  * Creates a pending transfer of the organization of the token to the admin or member of
- * `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says. Owner only
- * (`403 organization.role-forbidden`); `404 member.not-found`;
- * `422 ownership-transfer.recipient-ineligible` with `details.role` for a guest or the
- * owner; `If-Match` optional on the version of the organization
- * (`412 request.version-mismatch`). A pending transfer is cancelled in the same
+ * `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says, with its
+ * checks in this order: owner only (`403 organization.role-forbidden`); `If-Match`
+ * optional on the version of the organization (`412 request.version-mismatch`);
+ * `404 member.not-found`; `422 ownership-transfer.recipient-ineligible` with `details.role`
+ * for a guest or the owner. A pending transfer is cancelled in the same
  * transaction (`organization.ownership-transfer-cancelled.v1`, `reason: replaced`). Emits
  * `organization.ownership-transfer-requested.v1`. The gateway has checked the recent
  * authentication of the session with identity-service before the call; this route does not
@@ -440,9 +440,9 @@ export const ListReceivedOwnershipTransfersInternalResponse = zod.object({
  * exists and proposes the actor (`404 ownership-transfer.not-found`), then that it is
  * pending (`409 ownership-transfer.not-pending` with `details.status`). Then, in the same
  * transaction: the actor's role becomes `owner`, the previous owner's `admin`, the version
- * of the organization moves by one, and the transfer is `accepted`. Emits
- * `member.role-changed.v1` for the actor, then for the previous owner, then
- * `organization.ownership-transferred.v1`. A `userId` other than the actor answers
+ * of the organization and of both memberships moves by one, and the transfer is
+ * `accepted`. Emits `organization.ownership-transferred.v1` with both membership changes and
+ * their membership versions, and no `member.role-changed.v1`. A `userId` other than the actor answers
  * `404 user.not-found`. Internal token: actor `user`, no organization.
  * @summary Make the actor the owner of an organization
  */
@@ -550,7 +550,7 @@ export const ListAuditLogInternalResponse = zod.object({
   "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
   "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
   "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
-  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
   "actor": zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogInternalResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
@@ -572,7 +572,8 @@ export const ListAuditLogInternalResponse = zod.object({
   "validityDays": zod.int().min(1).optional().describe('How many days an invitation link works.'),
   "allowedEmailDomain": zod.string().max(listAuditLogInternalResponseItemsItemDetailsAllowedEmailDomainMax).nullish().describe('The domain an invitation link is kept to, or `null` for anybody.'),
   "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined` or `recipient-ineligible` today (`x-extensible-enum`).\n'),
-  "previousOwnerName": zod.string().max(listAuditLogInternalResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account is deleted.\n')
+  "previousOwnerUserId": zod.uuid().optional().describe('Account of the previous owner of a transfer of ownership, by which organization-service\nfinds the entry when that account is deleted.\n'),
+  "previousOwnerName": zod.string().max(listAuditLogInternalResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account of `previousOwnerUserId` is deleted.\n')
 }).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
 }).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),

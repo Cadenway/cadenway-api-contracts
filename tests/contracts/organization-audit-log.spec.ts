@@ -88,4 +88,28 @@ describe('audit log of an organization', () => {
       }).success,
     ).toBe(false);
   });
+  it('keeps the account of the previous owner beside its name in a transfer entry', () => {
+    const transfer: Record<string, unknown> = {
+      ...ROLE_CHANGE_ENTRY,
+      category: 'organization',
+      action: 'organization.ownership-transferred',
+      actor: { type: 'user', id: '019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31', name: 'Inès Robert' },
+      details: {
+        previousOwnerUserId: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30',
+        previousOwnerName: null,
+      },
+    };
+    const page: (entry: Record<string, unknown>) => Record<string, unknown> = (entry) => ({
+      items: [entry],
+      nextCursor: null,
+      retentionDays: 90,
+    });
+
+    expect(ListAuditLogResponse.safeParse(page(transfer)).success).toBe(true);
+    expect(
+      ListAuditLogResponse.safeParse(
+        page({ ...transfer, details: { previousOwnerUserId: 'Camille Martin' } }),
+      ).success,
+    ).toBe(false);
+  });
 });

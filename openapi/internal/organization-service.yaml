@@ -92,8 +92,12 @@ info:
     removes its proposed owner or changes their role to `guest`, it cancels it
     (`organization.ownership-transfer-cancelled.v1`, `reason: recipient-ineligible`). Its
     acceptance is the only change that gives or takes the role `owner`: both role changes, the
-    new version of the organization and the end of the transfer commit together, so that an
-    organization always has exactly one owner. An expired transfer emits nothing.
+    new versions of the two memberships and of the organization, the end of the transfer and
+    `organization.ownership-transferred.v1` commit together, so that an organization always has
+    exactly one owner; no `member.role-changed.v1` is emitted for them. An expired transfer emits
+    nothing. Rollout: organization-service enables the transfer routes only once
+    identity-service, task-service and realtime-gateway consume
+    `organization.ownership-transferred.v1`; until then it does not serve them.
 
     **Invitation link.** organization-service keeps at most one invitation link per organization
     (`openapi/public/members.yaml`). It keeps the token so that the owner and the admins can copy
@@ -131,8 +135,9 @@ info:
     `organization.ownership-transferred.v1`, `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
     It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
     (`asyncapi/billing-service.yaml`) and records one entry per event `id`, so that a redelivery
-    records nothing more. On `user.deleted.v1` it clears the name of the account from the actor
-    and the target of the entries, keeping the ids.
+    records nothing more. On `user.deleted.v1` it clears the name of the account from the actor,
+    the target and `details.previousOwnerName` of the entries (found by `actor.id`, by the
+    account of the target membership and by `details.previousOwnerUserId`), keeping the ids.
 
     **Client address.** On every call it relays from a browser or an API client, the gateway sends
     `X-Forwarded-For` with the one client address it trusts. organization-service reads it only
@@ -606,11 +611,11 @@ paths:
       summary: Ask a member to become the owner of the organization of the token
       description: |
         Creates a pending transfer of the organization of the token to the admin or member of
-        `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says. Owner only
-        (`403 organization.role-forbidden`); `404 member.not-found`;
-        `422 ownership-transfer.recipient-ineligible` with `details.role` for a guest or the
-        owner; `If-Match` optional on the version of the organization
-        (`412 request.version-mismatch`). A pending transfer is cancelled in the same
+        `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says, with its
+        checks in this order: owner only (`403 organization.role-forbidden`); `If-Match`
+        optional on the version of the organization (`412 request.version-mismatch`);
+        `404 member.not-found`; `422 ownership-transfer.recipient-ineligible` with `details.role`
+        for a guest or the owner. A pending transfer is cancelled in the same
         transaction (`organization.ownership-transfer-cancelled.v1`, `reason: replaced`). Emits
         `organization.ownership-transfer-requested.v1`. The gateway has checked the recent
         authentication of the session with identity-service before the call; this route does not
@@ -728,9 +733,9 @@ paths:
         exists and proposes the actor (`404 ownership-transfer.not-found`), then that it is
         pending (`409 ownership-transfer.not-pending` with `details.status`). Then, in the same
         transaction: the actor's role becomes `owner`, the previous owner's `admin`, the version
-        of the organization moves by one, and the transfer is `accepted`. Emits
-        `member.role-changed.v1` for the actor, then for the previous owner, then
-        `organization.ownership-transferred.v1`. A `userId` other than the actor answers
+        of the organization and of both memberships moves by one, and the transfer is
+        `accepted`. Emits `organization.ownership-transferred.v1` with both membership changes and
+        their membership versions, and no `member.role-changed.v1`. A `userId` other than the actor answers
         `404 user.not-found`. Internal token: actor `user`, no organization.
       tags: [ownership-transfer]
       requestBody:
