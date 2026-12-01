@@ -12,6 +12,7 @@ import {
   OpenBillingPortalBody,
   ScheduleBillingPlanChangeBody,
   ScheduleBillingPlanChangeResponse,
+  StartBillingCheckoutBody,
   UpdateBillingSeatsBody,
   UpdateBillingSeatsHeader,
   UpdateBillingSeatsResponse,
@@ -85,7 +86,7 @@ describe('Billing plan catalog and subscription management', () => {
           },
           features: ['on-demand-seats', 'a-later-feature'],
           prices: [atelierNordTeamPrice, { ...atelierNordTeamPrice, interval: 'quarter' }],
-          checkoutInterval: 'year',
+          defaultCheckoutInterval: 'year',
         },
         {
           plan: 'enterprise',
@@ -99,7 +100,7 @@ describe('Billing plan catalog and subscription management', () => {
           },
           features: ['saml-sso'],
           prices: [],
-          checkoutInterval: null,
+          defaultCheckoutInterval: null,
         },
       ],
     });
@@ -123,7 +124,7 @@ describe('Billing plan catalog and subscription management', () => {
           },
           features: [],
           prices: [price],
-          checkoutInterval: 'year',
+          defaultCheckoutInterval: 'year',
         },
       ],
     });
@@ -286,6 +287,22 @@ describe('Billing plan catalog and subscription management', () => {
         ...decrease,
         scheduledSeatChange: { requestedQuantity: 16, quantity: 18 },
       }).success,
+    ).toBe(false);
+  });
+
+  it('lets the owner pick a monthly or annual Checkout and keeps the default without one', () => {
+    expect(StartBillingCheckoutBody.safeParse({ plan: 'team' }).success).toBe(true);
+    expect(StartBillingCheckoutBody.safeParse({ plan: 'team', interval: 'month' }).success).toBe(
+      true,
+    );
+    expect(StartBillingCheckoutBody.safeParse({ plan: 'team', interval: 'year' }).success).toBe(
+      true,
+    );
+    expect(StartBillingCheckoutBody.safeParse({ plan: 'team', interval: 'week' }).success).toBe(
+      false,
+    );
+    expect(
+      StartBillingCheckoutBody.safeParse({ plan: 'team', priceId: 'price_annual' }).success,
     ).toBe(false);
   });
 });

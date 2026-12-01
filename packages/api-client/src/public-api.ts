@@ -557,6 +557,7 @@ export {
 } from './generated/public/billing/billing/billing.service';
 export type { BillingAddress } from './generated/public/billing/model/billingAddress';
 export type { BillingCheckoutRequest } from './generated/public/billing/model/billingCheckoutRequest';
+export { BillingCheckoutRequestInterval } from './generated/public/billing/model/billingCheckoutRequestInterval';
 export { BillingCheckoutRequestPlan } from './generated/public/billing/model/billingCheckoutRequestPlan';
 export type { BillingCheckoutSession } from './generated/public/billing/model/billingCheckoutSession';
 export type { BillingContact } from './generated/public/billing/model/billingContact';

@@ -45,7 +45,8 @@ components:
     BillingCheckoutConflict:
       description: |
         `billing.subscription-active` when a paid subscription already exists,
-        `billing.checkout-in-progress` when a different Checkout is pending, or
+        `billing.checkout-in-progress` when a different Checkout is pending,
+        `billing.price-unavailable` when Billing has no active price for the requested interval, or
         `idempotency.request-in-progress` when the same request is still running.
       headers:
         Cache-Control:
@@ -96,6 +97,13 @@ components:
           type: string
           description: The Team plan is available through self-service checkout.
           enum: [team]
+        interval:
+          type: string
+          enum: [month, year]
+          description: |
+            Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+            `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
+            `defaultCheckoutInterval`, the interval of its configured Checkout price.
     BillingCheckoutSession:
       type: object
       additionalProperties: false

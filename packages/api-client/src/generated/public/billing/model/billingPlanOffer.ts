@@ -26,8 +26,9 @@ export interface BillingPlanOffer {
      */
   prices: BillingPrice[];
   /**
-     * Interval of the price `startBillingCheckout` subscribes the organization to, one of
-     * `prices`; `null` when the plan is not available through Checkout.
+     * Interval `startBillingCheckout` uses when the request names none, the interval of
+     * Billing's configured Checkout price and one of `prices`; `null` when the plan is not
+     * available through Checkout. Checkout accepts the `interval` of any listed price.
      */
-  checkoutInterval: BillingInterval | null;
+  defaultCheckoutInterval: BillingInterval | null;
 }

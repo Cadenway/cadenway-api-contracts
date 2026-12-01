@@ -505,7 +505,7 @@ export class BillingService {
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
  * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
- * price. `checkoutInterval` names the price that `startBillingCheckout` uses.
+ * price. `startBillingCheckout` accepts the `interval` of any listed price and uses`n        `defaultCheckoutInterval` when the request names none.
  *
  * Any signed-in session can read the catalog: it holds no organization data, so the route
  * needs no selected organization and no role. Compare `plan` with the subscription of the
@@ -546,7 +546,10 @@ export class BillingService {
 /**
  * The gateway takes the organization from the browser session and verifies an active owner
  * membership with Organization on every request, including retries. The Team plan is
- * available through self-service checkout. Billing supplies the price, seat quantity and
+ * available through self-service checkout. The owner picks the monthly or annual price with
+ * `interval`, or gets the plan's `defaultCheckoutInterval` (`listBillingPlans`) without it;
+ * `409 billing.price-unavailable` when Billing has no active price for that interval.
+ * Billing supplies the price, the seat quantity (the active seats, at least one) and the
  * return destinations from its configuration and the organization's current state.
  *
  * This action returns a Stripe Checkout URL. Billing confirms the payment and subscription

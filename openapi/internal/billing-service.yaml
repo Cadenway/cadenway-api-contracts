@@ -475,7 +475,7 @@ paths:
         Billing returns its plans from the smallest to the largest with their published limits
         and feature keys. It reads the amount, currency, interval and tax behavior of each active
         Stripe Price configured for a plan and never returns the Stripe Price identifier.
-        `checkoutInterval` is the interval of the price Checkout uses. Billing may serve recently
+        `defaultCheckoutInterval` is the interval of the configured Checkout price. Billing may serve recently
         read prices and returns `503 billing.unavailable` when it cannot establish them.
       tags: [billing]
       responses:
@@ -506,8 +506,12 @@ paths:
       description: |
         Requires an api-gateway token with a user actor, an organization and the billing-service
         audience. The gateway confirms the current owner role before relaying every call.
-        Billing looks up the Team price and return destinations from its own configuration and
-        determines the seat quantity from current organization state.
+        Billing looks up the Team price of the requested `interval` (the configured Checkout
+        price when absent) among its allowed Team prices, and the return destinations, from its
+        own configuration; without an active price for that interval it returns
+        `409 billing.price-unavailable`. It determines the seat quantity from current
+        organization state: the active seats, at least one. The interval is part of the
+        immutable Checkout request, so a replay with another interval is another request.
 
         The action returns a Stripe Checkout URL. Billing reconciles with the current Checkout
         Session and subscription through authenticated reads from Stripe, either after a

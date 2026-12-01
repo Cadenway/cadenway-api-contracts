@@ -546,10 +546,11 @@ export interface BillingPlanOffer {
      */
   prices: BillingPrice[];
   /**
-     * Interval of the price `startBillingCheckout` subscribes the organization to, one of
-     * `prices`; `null` when the plan is not available through Checkout.
+     * Interval `startBillingCheckout` uses when the request names none, the interval of
+     * Billing's configured Checkout price and one of `prices`; `null` when the plan is not
+     * available through Checkout. Checkout accepts the `interval` of any listed price.
      */
-  checkoutInterval: BillingInterval | null;
+  defaultCheckoutInterval: BillingInterval | null;
 }
 
 export interface BillingPlanCatalog {
@@ -570,9 +571,28 @@ export const BillingCheckoutRequestPlan = {
   team: 'team',
 } as const;
 
+/**
+ * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+ * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
+ * `defaultCheckoutInterval`, the interval of its configured Checkout price.
+ */
+export type BillingCheckoutRequestInterval = typeof BillingCheckoutRequestInterval[keyof typeof BillingCheckoutRequestInterval];
+
+
+export const BillingCheckoutRequestInterval = {
+  month: 'month',
+  year: 'year',
+} as const;
+
 export interface BillingCheckoutRequest {
   /** The Team plan is available through self-service checkout. */
   plan: BillingCheckoutRequestPlan;
+  /**
+     * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+     * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
+     * `defaultCheckoutInterval`, the interval of its configured Checkout price.
+     */
+  interval?: BillingCheckoutRequestInterval;
 }
 
 export interface BillingCheckoutSession {

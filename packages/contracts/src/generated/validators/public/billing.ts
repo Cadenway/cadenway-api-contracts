@@ -491,7 +491,7 @@ export const OpenBillingPortalResponse = zod.object({
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
  * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
- * price. `checkoutInterval` names the price that `startBillingCheckout` uses.
+ * price. `startBillingCheckout` accepts the `interval` of any listed price and uses`n        `defaultCheckoutInterval` when the request names none.
  *
  * Any signed-in session can read the catalog: it holds no organization data, so the route
  * needs no selected organization and no role. Compare `plan` with the subscription of the
@@ -543,7 +543,7 @@ export const ListBillingPlansResponse = zod.object({
   "currency": zod.string().regex(listBillingPlansResponsePlansItemPricesItemCurrencyRegExp).describe('ISO 4217 currency code.'),
   "taxBehavior": zod.string().describe('Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),\n`inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle\nlater values.\n')
 }).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
-  "checkoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval of the price `startBillingCheckout` subscribes the organization to, one of\n`prices`; `null` when the plan is not available through Checkout.\n')
+  "defaultCheckoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval `startBillingCheckout` uses when the request names none, the interval of\nBilling\'s configured Checkout price and one of `prices`; `null` when the plan is not\navailable through Checkout. Checkout accepts the `interval` of any listed price.\n')
 })).max(listBillingPlansResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organisation › Facturation lists them.')
 })
 
@@ -551,7 +551,10 @@ export const ListBillingPlansResponse = zod.object({
 /**
  * The gateway takes the organization from the browser session and verifies an active owner
  * membership with Organization on every request, including retries. The Team plan is
- * available through self-service checkout. Billing supplies the price, seat quantity and
+ * available through self-service checkout. The owner picks the monthly or annual price with
+ * `interval`, or gets the plan's `defaultCheckoutInterval` (`listBillingPlans`) without it;
+ * `409 billing.price-unavailable` when Billing has no active price for that interval.
+ * Billing supplies the price, the seat quantity (the active seats, at least one) and the
  * return destinations from its configuration and the organization's current state.
  *
  * This action returns a Stripe Checkout URL. Billing confirms the payment and subscription
@@ -578,7 +581,8 @@ export const StartBillingCheckoutHeader = caseInsensitiveHeaders(zod.object({
 }))
 
 export const StartBillingCheckoutBody = zod.strictObject({
-  "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.')
+  "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.'),
+  "interval": zod.enum(['month', 'year']).optional().describe('Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the\n`prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan\'s\n`defaultCheckoutInterval`, the interval of its configured Checkout price.\n')
 })
 
 export const startBillingCheckoutResponseUrlRegExp = new RegExp('^https:[/][/]');

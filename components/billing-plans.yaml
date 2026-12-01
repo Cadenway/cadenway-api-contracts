@@ -143,7 +143,7 @@ components:
     BillingPlanOffer:
       type: object
       additionalProperties: false
-      required: [plan, availability, limits, features, prices, checkoutInterval]
+      required: [plan, availability, limits, features, prices, defaultCheckoutInterval]
       properties:
         plan:
           $ref: './billing.yaml#/components/schemas/BillingPlan'
@@ -167,13 +167,14 @@ components:
             active Stripe Price configured for the plan.
           items:
             $ref: '#/components/schemas/BillingPrice'
-        checkoutInterval:
+        defaultCheckoutInterval:
           oneOf:
             - $ref: '#/components/schemas/BillingInterval'
             - type: 'null'
           description: |
-            Interval of the price `startBillingCheckout` subscribes the organization to, one of
-            `prices`; `null` when the plan is not available through Checkout.
+            Interval `startBillingCheckout` uses when the request names none, the interval of
+            Billing's configured Checkout price and one of `prices`; `null` when the plan is not
+            available through Checkout. Checkout accepts the `interval` of any listed price.
     BillingPlanCatalog:
       type: object
       additionalProperties: false
@@ -200,7 +201,7 @@ components:
               auditLogRetentionDays: 90
             features: [social-sign-in]
             prices: []
-            checkoutInterval: null
+            defaultCheckoutInterval: null
           - plan: team
             availability: self-service
             limits:
@@ -221,7 +222,7 @@ components:
                 monthlyUnitAmountMinorUnits: 500
                 currency: EUR
                 taxBehavior: exclusive
-            checkoutInterval: year
+            defaultCheckoutInterval: year
           - plan: enterprise
             availability: contact-sales
             limits:
@@ -232,4 +233,4 @@ components:
               auditLogRetentionDays: 730
             features: [saml-sso, scim-provisioning, priority-support]
             prices: []
-            checkoutInterval: null
+            defaultCheckoutInterval: null

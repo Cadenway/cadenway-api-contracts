@@ -507,7 +507,7 @@ export const OpenBillingPortalInternalResponse = zod.object({
  * Billing returns its plans from the smallest to the largest with their published limits
  * and feature keys. It reads the amount, currency, interval and tax behavior of each active
  * Stripe Price configured for a plan and never returns the Stripe Price identifier.
- * `checkoutInterval` is the interval of the price Checkout uses. Billing may serve recently
+ * `defaultCheckoutInterval` is the interval of the configured Checkout price. Billing may serve recently
  * read prices and returns `503 billing.unavailable` when it cannot establish them.
  * @summary List the plans with their limits, features and prices
  */
@@ -555,7 +555,7 @@ export const ListBillingPlansInternalResponse = zod.object({
   "currency": zod.string().regex(listBillingPlansInternalResponsePlansItemPricesItemCurrencyRegExp).describe('ISO 4217 currency code.'),
   "taxBehavior": zod.string().describe('Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),\n`inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle\nlater values.\n')
 }).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansInternalResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
-  "checkoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval of the price `startBillingCheckout` subscribes the organization to, one of\n`prices`; `null` when the plan is not available through Checkout.\n')
+  "defaultCheckoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval `startBillingCheckout` uses when the request names none, the interval of\nBilling\'s configured Checkout price and one of `prices`; `null` when the plan is not\navailable through Checkout. Checkout accepts the `interval` of any listed price.\n')
 })).max(listBillingPlansInternalResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organisation › Facturation lists them.')
 })
 
@@ -563,8 +563,12 @@ export const ListBillingPlansInternalResponse = zod.object({
 /**
  * Requires an api-gateway token with a user actor, an organization and the billing-service
  * audience. The gateway confirms the current owner role before relaying every call.
- * Billing looks up the Team price and return destinations from its own configuration and
- * determines the seat quantity from current organization state.
+ * Billing looks up the Team price of the requested `interval` (the configured Checkout
+ * price when absent) among its allowed Team prices, and the return destinations, from its
+ * own configuration; without an active price for that interval it returns
+ * `409 billing.price-unavailable`. It determines the seat quantity from current
+ * organization state: the active seats, at least one. The interval is part of the
+ * immutable Checkout request, so a replay with another interval is another request.
  *
  * The action returns a Stripe Checkout URL. Billing reconciles with the current Checkout
  * Session and subscription through authenticated reads from Stripe, either after a
@@ -590,7 +594,8 @@ export const StartBillingCheckoutInternalHeader = caseInsensitiveHeaders(zod.obj
 }))
 
 export const StartBillingCheckoutInternalBody = zod.strictObject({
-  "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.')
+  "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.'),
+  "interval": zod.enum(['month', 'year']).optional().describe('Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the\n`prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan\'s\n`defaultCheckoutInterval`, the interval of its configured Checkout price.\n')
 })
 
 export const startBillingCheckoutInternalResponseUrlRegExp = new RegExp('^https:[/][/]');

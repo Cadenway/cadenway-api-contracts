@@ -6,6 +6,7 @@
 export * from './badRequestResponse';
 export * from './billingAddress';
 export * from './billingCheckoutRequest';
+export * from './billingCheckoutRequestInterval';
 export * from './billingCheckoutRequestPlan';
 export * from './billingCheckoutSession';
 export * from './billingContact';
