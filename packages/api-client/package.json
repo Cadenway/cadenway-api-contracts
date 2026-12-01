@@ -1,6 +1,6 @@
 {
   "name": "@cadenway/api-client",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Angular HttpClient services for the Cadenway public API, generated from the OpenAPI specs.",
   "license": "UNLICENSED",
   "repository": {
