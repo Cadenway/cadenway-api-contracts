@@ -23,8 +23,11 @@ info:
     of the link they are sent, whatever the current organization.
 
     **Roles.** `owner` ("Propriétaire"), `admin` ("Administrateur"), `member` ("Membre"), `guest`
-    ("Invité"). The owner, the creator of the organization, is the only one; nobody changes the
-    role of the owner or removes them, and nobody becomes owner by a change of role. The owner and
+    ("Invité"). The owner, the creator of the organization or the person its ownership was
+    transferred to, is the only one; nobody changes the role of the owner or removes them, and
+    nobody becomes owner by a change of role: only the transfer of ownership of
+    `openapi/public/organizations.yaml` moves the role `owner`, which the previous owner leaves
+    for `admin`. The owner and
     the admins invite, change roles and remove members; owner, admins and members read the member
     list; guests do not. Pending invitations are visible to the owner and the admins only. A
     refusal answers `403 organization.role-forbidden`. organization-service decides all of this
@@ -117,8 +120,9 @@ info:
     a seat and nothing from the invitation email allowances, since no email is sent.
 
     **Later versions** add, without changing what is here: presence and last activity (realtime),
-    verified domains (to which a link could then be restricted), auto-join, roles other than
-    `member` for the invitation link, and the transfer of ownership.
+    verified domains (to which a link could then be restricted), auto-join, and roles other than
+    `member` for the invitation link. The transfer of ownership is in
+    `openapi/public/organizations.yaml`.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -351,9 +355,10 @@ paths:
       summary: Change the role of a member
       description: |
         Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
-        Owner and admins only. The role of the owner never changes and
-        nobody becomes owner: `422 member.owner-protected` for the owner, `400 request.invalid`
-        for `role: owner`. `If-Match` is optional (`412 request.version-mismatch`).
+        Owner and admins only. The role of the owner never changes here and
+        nobody becomes owner here: `422 member.owner-protected` for the owner,
+        `400 request.invalid` for `role: owner`; the transfer of ownership
+        (`openapi/public/organizations.yaml`) is the way. `If-Match` is optional (`412 request.version-mismatch`).
 
         Giving a guest the admin or member role consumes one seat. If that increase would exceed
         the organization's plan limit, this answers `409 organization.seat-quota-exceeded`

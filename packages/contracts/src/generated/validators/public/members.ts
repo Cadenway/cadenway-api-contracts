@@ -178,9 +178,10 @@ export const GetMemberResponse = zod.object({
 
 /**
  * Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
- * Owner and admins only. The role of the owner never changes and
- * nobody becomes owner: `422 member.owner-protected` for the owner, `400 request.invalid`
- * for `role: owner`. `If-Match` is optional (`412 request.version-mismatch`).
+ * Owner and admins only. The role of the owner never changes here and
+ * nobody becomes owner here: `422 member.owner-protected` for the owner,
+ * `400 request.invalid` for `role: owner`; the transfer of ownership
+ * (`openapi/public/organizations.yaml`) is the way. `If-Match` is optional (`412 request.version-mismatch`).
  *
  * Giving a guest the admin or member role consumes one seat. If that increase would exceed
  * the organization's plan limit, this answers `409 organization.seat-quota-exceeded`

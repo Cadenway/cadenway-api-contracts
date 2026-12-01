@@ -19,7 +19,7 @@ components:
     AuditCategory:
       type: string
       description: |
-        Group of an audit action, for the filter of the log: `organization` (profile, logo),
+        Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
         `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
         revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
         categories (`x-extensible-enum`); a client shows an unknown one without a label.
@@ -35,6 +35,10 @@ components:
 
         - `organization.created`, `organization.updated` (`details.changed` names the members of
           the profile that moved), `organization.logo-changed`;
+        - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
+          the proposed owner as target, and `organization.ownership-transferred`, with the new
+          owner as target and the previous owner in `details.previousOwnerName`; the two role
+          changes of a transfer are part of its entry, not entries of their own;
         - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
           `details.previousRole`), `member.removed` (`details.role`, the role the member had);
         - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
@@ -51,6 +55,9 @@ components:
           organization.created,
           organization.updated,
           organization.logo-changed,
+          ownership-transfer.requested,
+          ownership-transfer.cancelled,
+          organization.ownership-transferred,
           member.joined,
           member.role-changed,
           member.removed,
@@ -163,6 +170,18 @@ components:
           type: [string, 'null']
           maxLength: 253
           description: The domain an invitation link is kept to, or `null` for anybody.
+        reason:
+          type: string
+          description: |
+            Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
+            `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+          x-extensible-enum: [cancelled, replaced, declined, recipient-ineligible]
+        previousOwnerName:
+          type: [string, 'null']
+          maxLength: 120
+          description: |
+            Name of the previous owner of a transfer of ownership when it was recorded; `null`
+            once the account is deleted.
     AuditEntry:
       type: object
       required: [id, occurredAt, category, action, actor, target, ipAddress, details]

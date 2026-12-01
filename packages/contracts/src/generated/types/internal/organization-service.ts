@@ -525,7 +525,7 @@ export interface ReceivedInvitationPage {
 }
 
 /**
- * Group of an audit action, for the filter of the log: `organization` (profile, logo),
+ * Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
  * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
  * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
  * categories (`x-extensible-enum`); a client shows an unknown one without a label.
@@ -537,6 +537,10 @@ export type AuditCategory = string;
  *
  * - `organization.created`, `organization.updated` (`details.changed` names the members of
  *   the profile that moved), `organization.logo-changed`;
+ * - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
+ *   the proposed owner as target, and `organization.ownership-transferred`, with the new
+ *   owner as target and the previous owner in `details.previousOwnerName`; the two role
+ *   changes of a transfer are part of its entry, not entries of their own;
  * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
  *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
  * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
@@ -646,6 +650,18 @@ export interface AuditDetails {
      * @nullable
      */
   allowedEmailDomain?: string | null;
+  /**
+     * Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
+     * `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+     */
+  reason?: string;
+  /**
+     * Name of the previous owner of a transfer of ownership when it was recorded; `null`
+     * once the account is deleted.
+     * @maxLength 120
+     * @nullable
+     */
+  previousOwnerName?: string | null;
 }
 
 /**
@@ -833,6 +849,85 @@ export interface InvitationLinkPreview {
      */
   allowedEmailDomain: string | null;
   expiresAt: string;
+}
+
+/**
+ * A person of a transfer, as the organization knows them.
+ */
+export interface OwnershipTransferParty {
+  userId: string;
+  memberId: string;
+  /**
+     * Full name of the account; `null` once the account is deleted.
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * A request to transfer the ownership of an organization ("Demande de transfert envoyée",
+ * "{name} doit l’accepter sous 7 jours.").
+ */
+export interface OwnershipTransfer {
+  /** Id of the transfer, a UUID v7, the `transferId` of the routes and events. */
+  id: string;
+  /**
+     * `pending` until the proposed owner answers, `expired` once `expiresAt` has passed
+     * without an answer, `accepted` (the ownership moved), `declined` by the proposed owner,
+     * or `cancelled` by the owner, by a newer request or because the proposed owner stopped
+     * being an admin or a member. Later versions may add statuses (`x-extensible-enum`).
+     */
+  status: string;
+  from: OwnershipTransferParty;
+  to: OwnershipTransferParty;
+  requestedAt: string;
+  /** `requestedAt` plus 7 days. */
+  expiresAt: string;
+  /**
+     * When it was accepted, declined or cancelled; `null` while pending or expired.
+     * @nullable
+     */
+  answeredAt: string | null;
+}
+
+export interface OwnershipTransferRequest {
+  /**
+     * The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+     * the organization, never a guest nor the owner.
+     */
+  memberId: string;
+}
+
+export type ReceivedOwnershipTransferOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+/**
+ * The owner who asked.
+ */
+export type ReceivedOwnershipTransferRequestedBy = {
+  userId: string;
+  /** @nullable */
+  name: string | null;
+};
+
+/**
+ * A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
+ * propriétaire d’Atelier Nord").
+ */
+export interface ReceivedOwnershipTransfer {
+  id: string;
+  organization: ReceivedOwnershipTransferOrganization;
+  /** The owner who asked. */
+  requestedBy: ReceivedOwnershipTransferRequestedBy;
+  expiresAt: string;
+}
+
+export interface ReceivedOwnershipTransferPage {
+  items: ReceivedOwnershipTransfer[];
+  nextCursor: NextCursor | null;
 }
 
 /**
@@ -1423,6 +1518,31 @@ export type SlugInvalidResponse = Problem;
 export type SlugReservedResponse = Problem;
 
 /**
+ * - `ownership-transfer.not-found`: no transfer of the organization of the token is pending
+ *   or expired;
+ * - `organization.not-found`: the actor does not belong to the organization of the token.
+ */
+export type OwnershipTransferNotFoundResponse = Problem;
+
+/**
+ * - `ownership-transfer.not-found`: no transfer with this id proposes the actor as owner;
+ * - `user.not-found`: the `userId` of the path is not the actor.
+ */
+export type OwnershipTransferOrUserNotFoundResponse = Problem;
+
+/**
+ * `ownership-transfer.not-pending`: the transfer is no longer pending, with `details.status`
+ * (`expired`, `accepted`, `declined` or `cancelled`).
+ */
+export type OwnershipTransferNotPendingResponse = Problem;
+
+/**
+ * `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner, with
+ * `details.role`.
+ */
+export type OwnershipTransferRecipientIneligibleResponse = Problem;
+
+/**
  * `invitation-link.not-found`: the organization has no invitation link, or the token is not
  * that of a working link (unknown, malformed, replaced or disabled).
  */
@@ -1495,6 +1615,17 @@ export type AuditOccurredFromParameter = string;
 export type AuditOccurredToParameter = string;
 
 export type ListMyOrganizationsInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListReceivedOwnershipTransfersInternalParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
   /**

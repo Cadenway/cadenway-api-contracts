@@ -39,4 +39,16 @@ export interface AuditDetails {
      * @nullable
      */
   allowedEmailDomain?: string | null;
+  /**
+     * Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
+     * `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+     */
+  reason?: string;
+  /**
+     * Name of the previous owner of a transfer of ownership when it was recorded; `null`
+     * once the account is deleted.
+     * @maxLength 120
+     * @nullable
+     */
+  previousOwnerName?: string | null;
 }

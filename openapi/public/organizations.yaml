@@ -1,16 +1,17 @@
 # Public routes of organizations: create one, list those of the caller (the picker), read and update
-# the current organization and its authentication policy, read its audit log, and choose the
-# current organization of the session. Served by cadenway-api-gateway, which calls openapi/internal/organization-service.yaml,
-# and openapi/internal/identity-service.yaml for the choice of the current organization and the
-# authentication policy.
+# the current organization and its authentication policy, transfer its ownership, read its audit
+# log, and choose the current organization of the session. Served by cadenway-api-gateway, which
+# calls openapi/internal/organization-service.yaml, and openapi/internal/identity-service.yaml for
+# the choice of the current organization, the authentication policy and the recent authentication
+# a transfer of ownership needs.
 openapi: 3.1.0
 info:
   title: Cadenway organizations
   version: 1.0.0
   description: |
     How a signed-in person creates an organization, finds the organizations they belong to, reads
-    and changes the current one and its authentication policy, and moves the session from one
-    organization to another. The API gateway serves these routes: organization-service answers the
+    and changes the current one and its authentication policy, transfers its ownership, reads its
+    audit log, and moves the session from one organization to another. The API gateway serves these routes: organization-service answers the
     organizations, identity-service keeps the current organization of the session and the
     authentication policy of each organization, which it applies (decision D5).
 
@@ -40,10 +41,24 @@ info:
     new organization answers `404 organization.not-found`: the web application retries for a few
     seconds before it shows the error.
 
-    **Roles.** `owner` ("Propriétaire", the creator, one per organization), `admin`
-    ("Administrateur"), `member` ("Membre") and `guest` ("Invité"). The owner and the admins update
-    the organization; the others get `403 organization.role-forbidden`. organization-service decides
-    from its own members, never from the token.
+    **Roles.** `owner` ("Propriétaire", the creator or the person the ownership was transferred
+    to, one per organization), `admin` ("Administrateur"), `member` ("Membre") and `guest`
+    ("Invité"). The owner and the admins update the organization; the others get
+    `403 organization.role-forbidden`. organization-service decides from its own members, never
+    from the token.
+
+    **Transfer of ownership.** The owner, and nobody else, asks an admin or a member to become the
+    owner ("Zone sensible", "Transférer la propriété", "Vous deviendrez Administratrice. Le
+    nouveau propriétaire gère la facturation."): `POST /v1/organization/ownership-transfer`, which
+    needs a recent authentication of the session. The proposed owner has 7 days to accept or
+    decline it under `/v1/me/ownership-transfers`, whatever their current organization
+    ("{name} doit l’accepter sous 7 jours."). On acceptance, in one transaction, they become the
+    owner and the previous owner becomes an admin; until then nothing changes, and the owner may
+    cancel it or replace it with a request to someone else. An organization has at most one
+    pending transfer. organization-service cancels it (`reason: recipient-ineligible`) when the
+    proposed owner is removed or becomes a guest. The proposed owner learns of it from
+    notification-service, which reads `organization.ownership-transfer-requested.v1`; the page
+    of the web application where they answer is not in the mockup yet.
 
     **Isolation.** An organization the caller does not belong to answers `404`, never `403`.
 
@@ -78,7 +93,10 @@ info:
     - its own actions, in the transaction that commits them, with the client address the gateway
       forwards, including those that publish no event: the creation, profile and logo of the
       organization (`organization.created.v1`, `organization.updated.v1`,
-      `organization.logo-changed.v1`), the members (`member.joined.v1`, `member.role-changed.v1`,
+      `organization.logo-changed.v1`), its transfers of ownership
+      (`organization.ownership-transfer-requested.v1`,
+      `organization.ownership-transfer-cancelled.v1`, `organization.ownership-transferred.v1`), the
+      members (`member.joined.v1`, `member.role-changed.v1`,
       `member.removed.v1`, including the removals that follow `user.deleted.v1` of
       identity-service, recorded with the `system` actor) and the invitations
       (`invitation.issued.v1` for each sending and resending, and the revocation, which publishes
@@ -98,9 +116,8 @@ info:
 
     **Later versions** add, without changing what is here: the plan,
     seats and quotas (billing; `plan` is `free` until then), verified domains and auto-join (the
-    reusable invitation link is in `openapi/public/members.yaml`), the transfer of ownership,
-    the deletion of an organization,
-    more audit actions as their producers publish them, filters of the audit log in the web
+    reusable invitation link is in `openapi/public/members.yaml`), the deletion of an
+    organization, more audit actions as their producers publish them, filters of the audit log in the web
     application, and, in the authentication policy, single sign-on and the allowed sign-in
     methods.
   contact:
@@ -111,9 +128,9 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-api-gateway
-      uses: Serves every route, through openapi/internal/organization-service.yaml and, for the current organization of the session and the authentication policy, openapi/internal/identity-service.yaml.
+      uses: Serves every route, through openapi/internal/organization-service.yaml and, for the current organization of the session, the authentication policy and the recent authentication of a transfer of ownership, openapi/internal/identity-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (picker, creation form, organization switcher, settings "Général", "Sécurité et SSO" and "Journal d'audit" with its CSV export).
+      uses: Calls every route through @cadenway/api-client (picker, creation form, organization switcher, settings "Général" with its transfer of ownership, "Sécurité et SSO" and "Journal d'audit" with its CSV export, and the answer of a proposed owner).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -124,6 +141,8 @@ tags:
     description: Organizations of the caller and the current organization of the session.
   - name: authentication-policy
     description: The authentication policy of the current organization, which identity-service applies.
+  - name: ownership-transfer
+    description: The transfer of ownership of the current organization, and the answer of the proposed owner.
   - name: audit-log
     description: The audit log of the current organization, kept by organization-service.
 paths:
@@ -565,6 +584,289 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/organization/ownership-transfer:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getOwnershipTransfer
+      summary: Read the pending transfer of ownership of the current organization
+      description: |
+        Returns the latest transfer of ownership of the current organization while it is pending
+        or expired, so that "Zone sensible" can say who must accept it and until when. Without
+        one, or once it was accepted, declined or cancelled, `404 ownership-transfer.not-found`.
+        Owner only (`403 organization.role-forbidden`): the proposed owner reads it under
+        `/v1/me/ownership-transfers`. Session only.
+      tags: [ownership-transfer]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The pending or expired transfer.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationReadForbidden'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferOrOrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: requestOwnershipTransfer
+      summary: Ask a member to become the owner of the current organization
+      description: |
+        Asks an admin or a member to become the owner ("Transférer la propriété d'Atelier Nord ?",
+        "Transférer la propriété"). Nothing changes until they accept, within 7 days ("Demande de
+        transfert envoyée", "Inès Robert doit l’accepter sous 7 jours."); the owner stays the owner
+        meanwhile. Owner only (`403 organization.role-forbidden`).
+
+        - `memberId` names an admin or a member ("Administrateurs", "Membres" of the list), never
+          a guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise;
+          `404 member.not-found` for a membership of no member of the organization.
+        - A pending transfer is replaced: it is cancelled in the same transaction
+          (`organization.ownership-transfer-cancelled.v1` with `reason: replaced`).
+        - `If-Match` is optional: the version of the organization the owner saw, as
+          `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
+        - Checked once the role is: a recent authentication of this session (the sign-in, a
+          password or a code of the app in the last 10 minutes, see "Recent authentication" in
+          `openapi/public/auth.yaml`), else `403 auth.reauthentication-required` with
+          `details.methods`, as for the authentication policy: a stolen session cannot hand the
+          organization over. The gateway asks identity-service before it calls
+          organization-service.
+
+        Emits `organization.ownership-transfer-requested.v1`, from which notification-service tells
+        the proposed owner. Answers `201` with `Location`. Session only: a personal API token
+        cannot call it.
+      tags: [ownership-transfer]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipTransferRequest'
+            example:
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+      responses:
+        '201':
+          description: The transfer is pending until the proposed owner answers.
+          headers:
+            Location:
+              description: '`/v1/organization/ownership-transfer`, where the owner reads it.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PolicyWriteForbidden'
+        '404':
+          $ref: '#/components/responses/MemberOrOrganizationNotFound'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/OwnershipTransferRecipientIneligible'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: cancelOwnershipTransfer
+      summary: Cancel the pending transfer of ownership of the current organization
+      description: |
+        Cancels the pending transfer: the proposed owner can no longer accept it. Without a
+        pending transfer, answers `204` all the same. Owner only
+        (`403 organization.role-forbidden`). Emits `organization.ownership-transfer-cancelled.v1`
+        with `reason: cancelled` when a transfer was pending. Session only.
+      tags: [ownership-transfer]
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: No transfer is pending any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/ownership-transfers:
+    get:
+      operationId: listReceivedOwnershipTransfers
+      summary: List the transfers of ownership proposed to the caller
+      description: |
+        Lists the pending transfers, not expired, that propose to the caller to become the owner
+        of an organization, from every organization, the most recent first. Works without a
+        current organization, like `GET /v1/me/invitations`. Session only.
+      tags: [ownership-transfer]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of transfers proposed to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedOwnershipTransferPage'
+              example:
+                items:
+                  - id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+                    organization:
+                      id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                      name: Atelier Nord
+                      slug: atelier-nord
+                    requestedBy:
+                      userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                      name: Camille Martin
+                    expiresAt: '2026-11-15T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionReadForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/ownership-transfers/{transferId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: acceptOwnershipTransfer
+      summary: Become the owner of an organization
+      description: |
+        Accepts a transfer proposed to the caller. In one transaction, the caller becomes the
+        owner ("Le nouveau propriétaire reçoit la facturation et pourra supprimer
+        l'organisation.") and the previous owner becomes an admin ("Vous resterez
+        Administratrice."); the number of seats does not change. The version of the organization
+        moves by one.
+
+        The checks run in this order:
+
+        1. The transfer exists and proposes the caller as owner: `404 ownership-transfer.not-found`
+           otherwise, also for a transfer of another person.
+        2. It is still pending: `409 ownership-transfer.not-pending` with `details.status`
+           (`expired`, `accepted`, `declined` or `cancelled`).
+
+        If the authentication policy of the organization requires two-step verification of the
+        owner and the admins and the caller has none, the organization is then withheld from them
+        until they set it up (`403 organization.mfa-required`), as for any admin.
+
+        An action: answers `200` with the accepted transfer. Emits two `member.role-changed.v1`,
+        the caller to `owner` and the previous owner to `admin`, and
+        `organization.ownership-transferred.v1`, in the same transaction. The sessions of both
+        act with their new role from their next request, once identity-service has applied the
+        role changes, within seconds. Session only.
+      tags: [ownership-transfer]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: The caller is the owner of the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                accepted:
+                  $ref: '#/components/examples/AcceptedOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferNotPending'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/ownership-transfers/{transferId}/decline:
+    parameters:
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: declineOwnershipTransfer
+      summary: Decline the ownership of an organization
+      description: |
+        Declines a transfer proposed to the caller, with the checks of the acceptance: nothing
+        changes in the organization, and the owner can ask again. Emits
+        `organization.ownership-transfer-cancelled.v1` with `reason: declined`. Session only.
+      tags: [ownership-transfer]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '204':
+          description: The transfer is declined.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferNotPending'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/organization/audit-log:
     parameters:
       - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
@@ -708,6 +1010,15 @@ components:
       schema:
         type: string
         examples: ['"3"']
+    TransferId:
+      name: transferId
+      in: path
+      required: true
+      description: Id of the transfer of ownership, as `GET /v1/me/ownership-transfers` gives it.
+      schema:
+        type: string
+        format: uuid
+        examples: [019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51]
     AuditCategoryFilter:
       name: category
       in: query
@@ -841,6 +1152,45 @@ components:
         title: 'Trop de requêtes : réessayez dans un instant.'
         status: 429
         code: rate-limit.exceeded
+    PendingOwnershipTransfer:
+      summary: Camille Martin asks Inès Robert to become the owner of Atelier Nord
+      value:
+        id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+        status: pending
+        from:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+          name: Camille Martin
+        to:
+          userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+          name: Inès Robert
+        requestedAt: '2026-11-08T10:00:00Z'
+        expiresAt: '2026-11-15T10:00:00Z'
+        answeredAt: null
+    AcceptedOwnershipTransfer:
+      summary: Inès Robert accepted to become the owner of Atelier Nord
+      value:
+        id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+        status: accepted
+        from:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+          name: Camille Martin
+        to:
+          userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+          name: Inès Robert
+        requestedAt: '2026-11-08T10:00:00Z'
+        expiresAt: '2026-11-15T10:00:00Z'
+        answeredAt: '2026-11-09T08:45:00Z'
+    OwnershipTransferNotFound:
+      summary: No such transfer for the caller
+      value:
+        type: about:blank
+        title: Demande de transfert introuvable.
+        status: 404
+        code: ownership-transfer.not-found
     AtelierNordAuditLog:
       summary: The first entries of the audit log of Atelier Nord in the mockup
       value:
@@ -988,7 +1338,7 @@ components:
           `details.organizationId` names it, and the web application offers to set it up from the
           account;
         - `organization.role-forbidden`: only the owner and the admins read the authentication
-          policy and the audit log;
+          policy and the audit log, and only the owner reads the pending transfer of ownership;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
         application/problem+json:
@@ -1008,7 +1358,7 @@ components:
         - `organization.not-selected`: the session has no current organization;
         - `organization.mfa-required`: see `OrganizationReadForbidden`;
         - `organization.role-forbidden`: only the owner and the admins change the organization and
-          its authentication policy;
+          its authentication policy, and only the owner transfers its ownership;
         - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
       content:
         application/problem+json:
@@ -1032,7 +1382,8 @@ components:
         - `auth.reauthentication-required`: the person of this session has not proved who they are
           in the last 10 minutes; `details.methods` lists the ways they can
           (`POST /v1/auth/reauthentication`), and the web application asks, confirms, then repeats
-          the request;
+          the request. A change of the authentication policy and a request of transfer of
+          ownership need it;
         - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
       content:
         application/problem+json:
@@ -1180,6 +1531,105 @@ components:
                 code: request.version-mismatch
                 details:
                   version: 4
+    OwnershipTransferNotFound:
+      description: |
+        `ownership-transfer.not-found`: no transfer with this id proposes the caller as owner.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ownershipTransferNotFound:
+              $ref: '#/components/examples/OwnershipTransferNotFound'
+    OwnershipTransferOrOrganizationNotFound:
+      description: |
+        - `ownership-transfer.not-found`: no transfer of the current organization is pending or
+          expired;
+        - `organization.not-found`: the caller no longer belongs to the current organization.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ownershipTransferNotFound:
+              summary: No pending transfer
+              value:
+                type: about:blank
+                title: Aucun transfert de propriété en attente.
+                status: 404
+                code: ownership-transfer.not-found
+            organizationNotFound:
+              summary: Organization not found
+              value:
+                type: about:blank
+                title: Organisation introuvable.
+                status: 404
+                code: organization.not-found
+    MemberOrOrganizationNotFound:
+      description: |
+        - `member.not-found`: no member of the current organization has this `memberId`;
+        - `organization.not-found`: the caller no longer belongs to the current organization.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            memberNotFound:
+              summary: Member not found
+              value:
+                type: about:blank
+                title: Membre introuvable.
+                status: 404
+                code: member.not-found
+            organizationNotFound:
+              summary: Organization not found
+              value:
+                type: about:blank
+                title: Organisation introuvable.
+                status: 404
+                code: organization.not-found
+    OwnershipTransferRecipientIneligible:
+      description: |
+        `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner;
+        only an admin or a member can become the owner. `details.role` is their role.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Seuls un administrateur ou un membre peuvent devenir propriétaire.
+            status: 422
+            code: ownership-transfer.recipient-ineligible
+            details:
+              role: guest
+    OwnershipTransferNotPending:
+      description: |
+        `ownership-transfer.not-pending`: the transfer is no longer pending; `details.status` is
+        `expired`, `accepted`, `declined` or `cancelled`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            expired:
+              summary: Seven days passed
+              value:
+                type: about:blank
+                title: 'Cette demande de transfert a expiré : demandez au propriétaire de la renouveler.'
+                status: 409
+                code: ownership-transfer.not-pending
+                details:
+                  status: expired
+            cancelled:
+              summary: Cancelled by the owner or by a newer request
+              value:
+                type: about:blank
+                title: Cette demande de transfert a été annulée.
+                status: 409
+                code: ownership-transfer.not-pending
+                details:
+                  status: cancelled
     AuditExportRowLimitReached:
       description: |
         `audit-log.export-row-limit-reached` when more than 10,000 entries match. `details.maxRows`
@@ -1571,3 +2021,13 @@ components:
       $ref: '../../components/audit-log.yaml#/components/schemas/AuditCategoryRequest'
     AuditEntryPage:
       $ref: '../../components/audit-log.yaml#/components/schemas/AuditEntryPage'
+    EmptyRequest:
+      type: object
+      additionalProperties: false
+      description: 'Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.'
+    OwnershipTransfer:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransfer'
+    OwnershipTransferRequest:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransferRequest'
+    ReceivedOwnershipTransferPage:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/ReceivedOwnershipTransferPage'

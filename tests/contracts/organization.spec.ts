@@ -163,6 +163,9 @@ describe('events of organization-service', () => {
       'organization.created.v1',
       'organization.logo-changed.v1',
       'organization.logo-upload-abandoned.v1',
+      'organization.ownership-transfer-cancelled.v1',
+      'organization.ownership-transfer-requested.v1',
+      'organization.ownership-transferred.v1',
       'organization.updated.v1',
     ]);
     expect(RESTRICTED_EVENT_NAMES).toEqual([]);

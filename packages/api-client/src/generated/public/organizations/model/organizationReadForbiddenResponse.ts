@@ -12,7 +12,7 @@ import type { Problem } from './problem';
  *   `details.organizationId` names it, and the web application offers to set it up from the
  *   account;
  * - `organization.role-forbidden`: only the owner and the admins read the authentication
- *   policy and the audit log;
+ *   policy and the audit log, and only the owner reads the pending transfer of ownership;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type OrganizationReadForbiddenResponse = Problem;

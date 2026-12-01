@@ -360,6 +360,166 @@ export const organizationLogoUploadAbandonedV1Schema = zod.strictObject({
   uploadId: zod.uuid(),
 }) satisfies zod.ZodType<OrganizationLogoUploadAbandonedV1>;
 
+/** Name of the event `organization.ownership-transfer-cancelled.v1`. A pending transfer of ownership ended without moving the ownership. */
+export const ORGANIZATION_OWNERSHIP_TRANSFER_CANCELLED_V1 = 'organization.ownership-transfer-cancelled.v1';
+
+/** Payload of the event `organization.ownership-transfer-cancelled.v1`. */
+export interface OrganizationOwnershipTransferCancelledV1 {
+  /** Id of the event, the deduplication key. */
+  id: string;
+  /** When the end was committed. */
+  occurredAt: string;
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the transfer at its end, 2. */
+  version: 2;
+  transferId: string;
+  /** The account of the proposed owner. */
+  recipientUserId: string;
+  /**
+   * `cancelled`, `replaced`, `declined` or `recipient-ineligible` today; a consumer
+   * treats an unknown reason as a cancellation.
+   */
+  reason: string;
+}
+
+/** Validator of the payload of the event `organization.ownership-transfer-cancelled.v1`. */
+export const organizationOwnershipTransferCancelledV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.literal(2),
+  transferId: zod.uuid(),
+  recipientUserId: zod.uuid(),
+  reason: zod.string(),
+}) satisfies zod.ZodType<OrganizationOwnershipTransferCancelledV1>;
+
+/** Name of the event `organization.ownership-transfer-requested.v1`. The owner asked an admin or a member to become the owner. */
+export const ORGANIZATION_OWNERSHIP_TRANSFER_REQUESTED_V1 = 'organization.ownership-transfer-requested.v1';
+
+/** Payload of the event `organization.ownership-transfer-requested.v1`. */
+export interface OrganizationOwnershipTransferRequestedV1 {
+  /** Id of the event, the deduplication key. */
+  id: string;
+  /** When the request was committed. */
+  occurredAt: string;
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the transfer at its request, 1. */
+  version: 1;
+  /** Id of the transfer. */
+  transferId: string;
+  /** The owner who asked. */
+  requester: {
+    userId: string;
+    memberId: string;
+    name: string;
+  };
+  /** The proposed owner, with their role at the request. */
+  recipient: {
+    userId: string;
+    memberId: string;
+    /**
+     * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
+     * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+     */
+    role: 'owner' | 'admin' | 'member' | 'guest';
+  };
+  organization: {
+    name: string;
+  };
+  /** When the request stops being acceptable, 7 days after it. */
+  expiresAt: string;
+}
+
+/** Validator of the payload of the event `organization.ownership-transfer-requested.v1`. */
+export const organizationOwnershipTransferRequestedV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.literal(1),
+  transferId: zod.uuid(),
+  requester: zod.object({
+    userId: zod.uuid(),
+    memberId: zod.uuid(),
+    name: zod.string().min(1).max(120),
+  }),
+  recipient: zod.object({
+    userId: zod.uuid(),
+    memberId: zod.uuid(),
+    role: zod.enum(['owner', 'admin', 'member', 'guest']),
+  }),
+  organization: zod.object({
+    name: zod.string().min(1).max(120),
+  }),
+  expiresAt: zod.iso.datetime(),
+}) satisfies zod.ZodType<OrganizationOwnershipTransferRequestedV1>;
+
+/** Name of the event `organization.ownership-transferred.v1`. The ownership of an organization moved to another member. */
+export const ORGANIZATION_OWNERSHIP_TRANSFERRED_V1 = 'organization.ownership-transferred.v1';
+
+/** Payload of the event `organization.ownership-transferred.v1`. */
+export interface OrganizationOwnershipTransferredV1 {
+  /** Id of the event, the deduplication key. */
+  id: string;
+  /** When the transfer was committed. */
+  occurredAt: string;
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the organization after the transfer. */
+  version: number;
+  transferId: string;
+  /** Account of the new owner. */
+  ownerUserId: string;
+  ownerMemberId: string;
+  /** Account of the previous owner, now an admin. */
+  previousOwnerUserId: string;
+  previousOwnerMemberId: string;
+}
+
+/** Validator of the payload of the event `organization.ownership-transferred.v1`. */
+export const organizationOwnershipTransferredV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(2),
+  transferId: zod.uuid(),
+  ownerUserId: zod.uuid(),
+  ownerMemberId: zod.uuid(),
+  previousOwnerUserId: zod.uuid(),
+  previousOwnerMemberId: zod.uuid(),
+}) satisfies zod.ZodType<OrganizationOwnershipTransferredV1>;
+
 /** Name of the event `organization.updated.v1`. The profile of an organization changed. */
 export const ORGANIZATION_UPDATED_V1 = 'organization.updated.v1';
 
@@ -411,7 +571,7 @@ export const organizationUpdatedV1Schema = zod.object({
 }) satisfies zod.ZodType<OrganizationUpdatedV1>;
 
 /** Names of the events of this document. */
-export const EVENT_NAMES = [INVITATION_ISSUED_V1, MEMBER_JOINED_V1, MEMBER_REMOVED_V1, MEMBER_ROLE_CHANGED_V1, ORGANIZATION_CREATED_V1, ORGANIZATION_LOGO_CHANGED_V1, ORGANIZATION_LOGO_UPLOAD_ABANDONED_V1, ORGANIZATION_UPDATED_V1] as const;
+export const EVENT_NAMES = [INVITATION_ISSUED_V1, MEMBER_JOINED_V1, MEMBER_REMOVED_V1, MEMBER_ROLE_CHANGED_V1, ORGANIZATION_CREATED_V1, ORGANIZATION_LOGO_CHANGED_V1, ORGANIZATION_LOGO_UPLOAD_ABANDONED_V1, ORGANIZATION_OWNERSHIP_TRANSFER_CANCELLED_V1, ORGANIZATION_OWNERSHIP_TRANSFER_REQUESTED_V1, ORGANIZATION_OWNERSHIP_TRANSFERRED_V1, ORGANIZATION_UPDATED_V1] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -435,6 +595,9 @@ export interface EventPayloads {
   'organization.created.v1': OrganizationCreatedV1;
   'organization.logo-changed.v1': OrganizationLogoChangedV1;
   'organization.logo-upload-abandoned.v1': OrganizationLogoUploadAbandonedV1;
+  'organization.ownership-transfer-cancelled.v1': OrganizationOwnershipTransferCancelledV1;
+  'organization.ownership-transfer-requested.v1': OrganizationOwnershipTransferRequestedV1;
+  'organization.ownership-transferred.v1': OrganizationOwnershipTransferredV1;
   'organization.updated.v1': OrganizationUpdatedV1;
 }
 
@@ -447,5 +610,8 @@ export const eventSchemas = {
   'organization.created.v1': organizationCreatedV1Schema,
   'organization.logo-changed.v1': organizationLogoChangedV1Schema,
   'organization.logo-upload-abandoned.v1': organizationLogoUploadAbandonedV1Schema,
+  'organization.ownership-transfer-cancelled.v1': organizationOwnershipTransferCancelledV1Schema,
+  'organization.ownership-transfer-requested.v1': organizationOwnershipTransferRequestedV1Schema,
+  'organization.ownership-transferred.v1': organizationOwnershipTransferredV1Schema,
   'organization.updated.v1': organizationUpdatedV1Schema,
 } as const satisfies { readonly [Name in EventName]: zod.ZodType<EventPayloads[Name]> };

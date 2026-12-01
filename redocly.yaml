@@ -94,6 +94,11 @@ apis:
     rules:
       no-empty-servers: off
       no-unused-components: off
+  shared-ownership-transfer:
+    root: components/ownership-transfer.yaml
+    rules:
+      no-empty-servers: off
+      no-unused-components: off
   shared-organization:
     root: components/organization.yaml
     rules:

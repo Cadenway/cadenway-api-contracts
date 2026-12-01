@@ -960,6 +960,15 @@ export {
   type SwitchOrganizationClientResult,
   type UpdateCurrentOrganizationClientResult,
 } from './generated/public/organizations/organizations/organizations.service';
+export {
+  OwnershipTransferService,
+  type AcceptOwnershipTransferClientResult,
+  type CancelOwnershipTransferClientResult,
+  type DeclineOwnershipTransferClientResult,
+  type GetOwnershipTransferClientResult,
+  type ListReceivedOwnershipTransfersClientResult,
+  type RequestOwnershipTransferClientResult,
+} from './generated/public/organizations/ownership-transfer/ownership-transfer.service';
 export type { AuditAction } from './generated/public/organizations/model/auditAction';
 export type { AuditActor } from './generated/public/organizations/model/auditActor';
 export type { AuditActorFilterParameter } from './generated/public/organizations/model/auditActorFilterParameter';
@@ -984,6 +993,8 @@ export { DefaultLanguage } from './generated/public/organizations/model/defaultL
 export type { ExportAuditLogParams } from './generated/public/organizations/model/exportAuditLogParams';
 export type { ListAuditLogParams } from './generated/public/organizations/model/listAuditLogParams';
 export type { ListMyOrganizationsParams } from './generated/public/organizations/model/listMyOrganizationsParams';
+export type { ListReceivedOwnershipTransfersParams } from './generated/public/organizations/model/listReceivedOwnershipTransfersParams';
+export type { MemberOrOrganizationNotFoundResponse } from './generated/public/organizations/model/memberOrOrganizationNotFoundResponse';
 export type { MyOrganization } from './generated/public/organizations/model/myOrganization';
 export type { MyOrganizationPage } from './generated/public/organizations/model/myOrganizationPage';
 export type { Organization } from './generated/public/organizations/model/organization';
@@ -996,7 +1007,18 @@ export { OrganizationCreationPrimaryUse } from './generated/public/organizations
 export { OrganizationCreationTeamSize } from './generated/public/organizations/model/organizationCreationTeamSize';
 export type { OrganizationName } from './generated/public/organizations/model/organizationName';
 export type { OrganizationPatch } from './generated/public/organizations/model/organizationPatch';
+export type { OwnershipTransfer } from './generated/public/organizations/model/ownershipTransfer';
+export type { OwnershipTransferNotFoundResponse } from './generated/public/organizations/model/ownershipTransferNotFoundResponse';
+export type { OwnershipTransferNotPendingResponse } from './generated/public/organizations/model/ownershipTransferNotPendingResponse';
+export type { OwnershipTransferOrOrganizationNotFoundResponse } from './generated/public/organizations/model/ownershipTransferOrOrganizationNotFoundResponse';
+export type { OwnershipTransferParty } from './generated/public/organizations/model/ownershipTransferParty';
+export type { OwnershipTransferRecipientIneligibleResponse } from './generated/public/organizations/model/ownershipTransferRecipientIneligibleResponse';
+export type { OwnershipTransferRequest } from './generated/public/organizations/model/ownershipTransferRequest';
 export type { PolicyWriteForbiddenResponse } from './generated/public/organizations/model/policyWriteForbiddenResponse';
+export type { ReceivedOwnershipTransfer } from './generated/public/organizations/model/receivedOwnershipTransfer';
+export type { ReceivedOwnershipTransferOrganization } from './generated/public/organizations/model/receivedOwnershipTransferOrganization';
+export type { ReceivedOwnershipTransferPage } from './generated/public/organizations/model/receivedOwnershipTransferPage';
+export type { ReceivedOwnershipTransferRequestedBy } from './generated/public/organizations/model/receivedOwnershipTransferRequestedBy';
 export type { SessionOrganization } from './generated/public/organizations/model/sessionOrganization';
 export type { Slug } from './generated/public/organizations/model/slug';
 export type { SlugInvalidResponse } from './generated/public/organizations/model/slugInvalidResponse';

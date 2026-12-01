@@ -5,7 +5,7 @@ info:
   version: 1.0.0
   description: |
     What organization-service exposes to the API gateway for organizations, members,
-    invitations and the audit log, and the member name lookup it uses for CSV export and notifications. The service has no
+    invitations, the transfer of ownership and the audit log, and the member name lookup it uses for CSV export and notifications. The service has no
     public route: the gateway serves `openapi/public/organizations.yaml` and
     `openapi/public/members.yaml` and calls the corresponding internal routes.
     Notification-service resolves eligible quota alert recipients through its own internal calls.
@@ -40,6 +40,12 @@ info:
     | `POST /v1/organization/invitation-link/regenerate` | `POST /internal/v1/organization/invitation-link/regenerate` |
     | `POST /v1/invitation-links/inspection` | `POST /internal/v1/invitation-links/inspection` with the actor `anonymous`, or `user` when a session came along |
     | `POST /v1/invitation-links/acceptance` | `POST /internal/v1/users/{userId}/invitation-links/acceptance` with the user the introspection returned |
+    | `GET /v1/organization/ownership-transfer` | `GET /internal/v1/organization/ownership-transfer` |
+    | `POST /v1/organization/ownership-transfer` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` of identity-service with the session the introspection returned, then `POST /internal/v1/organization/ownership-transfer` |
+    | `DELETE /v1/organization/ownership-transfer` | `DELETE /internal/v1/organization/ownership-transfer` |
+    | `GET /v1/me/ownership-transfers` | `GET /internal/v1/users/{userId}/ownership-transfers` with the user the introspection returned |
+    | `POST /v1/me/ownership-transfers/{transferId}/accept` | `POST /internal/v1/users/{userId}/ownership-transfers/{transferId}/accept` |
+    | `POST /v1/me/ownership-transfers/{transferId}/decline` | `POST /internal/v1/users/{userId}/ownership-transfers/{transferId}/decline` |
     | `GET /v1/organization/audit-log` | `GET /internal/v1/audit-log` |
     | `GET /v1/organization/audit-log/export` | `GET /internal/v1/audit-log/export` |
 
@@ -81,6 +87,14 @@ info:
     across organizations by a keyed digest of its token, outside a tenant transaction; the
     acceptance then joins in the tenant transaction of the organization of the link.
 
+    **Transfer of ownership.** organization-service keeps at most one pending transfer per
+    organization (`openapi/public/organizations.yaml`), valid 7 days. In the transaction that
+    removes its proposed owner or changes their role to `guest`, it cancels it
+    (`organization.ownership-transfer-cancelled.v1`, `reason: recipient-ineligible`). Its
+    acceptance is the only change that gives or takes the role `owner`: both role changes, the
+    new version of the organization and the end of the transfer commit together, so that an
+    organization always has exactly one owner. An expired transfer emits nothing.
+
     **Invitation link.** organization-service keeps at most one invitation link per organization
     (`openapi/public/members.yaml`). It keeps the token so that the owner and the admins can copy
     it again, encrypted at rest, and never writes it in a log, an event or the audit log; the
@@ -113,7 +127,8 @@ info:
     revocation of an invitation and the creation, regeneration and disabling of the invitation
     link included, with the event it publishes when there is one
     (`organization.created.v1`, `organization.updated.v1`, `organization.logo-changed.v1`,
-    `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
+    `organization.ownership-transfer-requested.v1`, `organization.ownership-transfer-cancelled.v1`,
+    `organization.ownership-transferred.v1`, `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
     It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
     (`asyncapi/billing-service.yaml`) and records one entry per event `id`, so that a redelivery
     records nothing more. On `user.deleted.v1` it clears the name of the account from the actor
@@ -175,6 +190,8 @@ tags:
     description: Invitations of the organization of the token, and those addressed to the actor.
   - name: invitation-link
     description: The invitation link of the organization of the token, and joining with a link.
+  - name: ownership-transfer
+    description: The transfer of ownership of the organization of the token, and the answer of the proposed owner.
   - name: audit-log
     description: The audit log of the organization of the token.
   - name: search
@@ -557,6 +574,225 @@ paths:
           $ref: '#/components/responses/OrganizationNotFound'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+  /internal/v1/organization/ownership-transfer:
+    get:
+      operationId: getOwnershipTransferInternal
+      summary: Read the pending transfer of ownership of the organization of the token
+      description: |
+        Returns the latest transfer of the organization of the token while it is pending or
+        expired; `404 ownership-transfer.not-found` otherwise. Owner only
+        (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
+      tags: [ownership-transfer]
+      responses:
+        '200':
+          description: The pending or expired transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferNotFound'
+    post:
+      operationId: requestOwnershipTransferInternal
+      summary: Ask a member to become the owner of the organization of the token
+      description: |
+        Creates a pending transfer of the organization of the token to the admin or member of
+        `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says. Owner only
+        (`403 organization.role-forbidden`); `404 member.not-found`;
+        `422 ownership-transfer.recipient-ineligible` with `details.role` for a guest or the
+        owner; `If-Match` optional on the version of the organization
+        (`412 request.version-mismatch`). A pending transfer is cancelled in the same
+        transaction (`organization.ownership-transfer-cancelled.v1`, `reason: replaced`). Emits
+        `organization.ownership-transfer-requested.v1`. The gateway has checked the recent
+        authentication of the session with identity-service before the call; this route does not
+        check it again. Internal token: actor `user`, organization required.
+      tags: [ownership-transfer]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipTransferRequest'
+            example:
+              memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+      responses:
+        '201':
+          description: The transfer is pending.
+          headers:
+            Location:
+              description: '`/internal/v1/organization/ownership-transfer`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                pending:
+                  $ref: '#/components/examples/PendingOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/MemberNotFound'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/OwnershipTransferRecipientIneligible'
+    delete:
+      operationId: cancelOwnershipTransferInternal
+      summary: Cancel the pending transfer of ownership of the organization of the token
+      description: |
+        Cancels the pending transfer of the organization of the token; again answers `204`. Emits
+        `organization.ownership-transfer-cancelled.v1` with `reason: cancelled` when one was
+        pending. Owner only (`403 organization.role-forbidden`). Internal token: actor `user`,
+        organization required.
+      tags: [ownership-transfer]
+      responses:
+        '204':
+          description: No transfer is pending any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/users/{userId}/ownership-transfers:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: listReceivedOwnershipTransfersInternal
+      summary: List the transfers of ownership proposed to the actor
+      description: |
+        Lists the pending transfers, not expired, whose proposed owner is the actor, from every
+        organization, the most recent first. Reads across organizations with an explicit filter
+        on the actor, outside a tenant transaction. A `userId` other than the actor answers
+        `404 user.not-found`. Internal token: actor `user`, no organization.
+      tags: [ownership-transfer]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of transfers proposed to the actor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedOwnershipTransferPage'
+              example:
+                items:
+                  - id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+                    organization:
+                      id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                      name: Atelier Nord
+                      slug: atelier-nord
+                    requestedBy:
+                      userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                      name: Camille Martin
+                    expiresAt: '2026-11-15T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+  /internal/v1/users/{userId}/ownership-transfers/{transferId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: acceptOwnershipTransferInternal
+      summary: Make the actor the owner of an organization
+      description: |
+        Accepts a transfer whose proposed owner is the actor, in the tenant transaction of its
+        organization, serialized with the role changes and removals of its members. Checks that it
+        exists and proposes the actor (`404 ownership-transfer.not-found`), then that it is
+        pending (`409 ownership-transfer.not-pending` with `details.status`). Then, in the same
+        transaction: the actor's role becomes `owner`, the previous owner's `admin`, the version
+        of the organization moves by one, and the transfer is `accepted`. Emits
+        `member.role-changed.v1` for the actor, then for the previous owner, then
+        `organization.ownership-transferred.v1`. A `userId` other than the actor answers
+        `404 user.not-found`. Internal token: actor `user`, no organization.
+      tags: [ownership-transfer]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: The actor is the owner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipTransfer'
+              examples:
+                accepted:
+                  $ref: '#/components/examples/AcceptedOwnershipTransfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferNotPending'
+  /internal/v1/users/{userId}/ownership-transfers/{transferId}/decline:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: declineOwnershipTransferInternal
+      summary: Decline the ownership of an organization
+      description: |
+        Declines a transfer whose proposed owner is the actor, with the checks of the acceptance.
+        Emits `organization.ownership-transfer-cancelled.v1` with `reason: declined`. A `userId`
+        other than the actor answers `404 user.not-found`. Internal token: actor `user`, no
+        organization.
+      tags: [ownership-transfer]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '204':
+          description: The transfer is declined.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OwnershipTransferOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferNotPending'
   /internal/v1/audit-log:
     get:
       operationId: listAuditLogInternal
@@ -2231,6 +2467,15 @@ components:
       description: '`"<version>"` the change was made from.'
       schema:
         type: string
+    TransferId:
+      name: transferId
+      in: path
+      required: true
+      description: Id of the transfer of ownership.
+      schema:
+        type: string
+        format: uuid
+        examples: [019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51]
     AuditCategoryFilter:
       name: category
       in: query
@@ -2337,6 +2582,45 @@ components:
         type: integer
         minimum: 1
   examples:
+    PendingOwnershipTransfer:
+      summary: Camille Martin asks Inès Robert to become the owner of Atelier Nord
+      value:
+        id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+        status: pending
+        from:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+          name: Camille Martin
+        to:
+          userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+          name: Inès Robert
+        requestedAt: '2026-11-08T10:00:00Z'
+        expiresAt: '2026-11-15T10:00:00Z'
+        answeredAt: null
+    AcceptedOwnershipTransfer:
+      summary: Inès Robert accepted to become the owner of Atelier Nord
+      value:
+        id: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+        status: accepted
+        from:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+          name: Camille Martin
+        to:
+          userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+          memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+          name: Inès Robert
+        requestedAt: '2026-11-08T10:00:00Z'
+        expiresAt: '2026-11-15T10:00:00Z'
+        answeredAt: '2026-11-09T08:45:00Z'
+    OwnershipTransferNotFound:
+      summary: No such transfer
+      value:
+        type: about:blank
+        title: Not Found
+        status: 404
+        code: ownership-transfer.not-found
     AtelierNordInvitationLink:
       summary: The invitation link of Atelier Nord in the mockup
       value:
@@ -3206,6 +3490,59 @@ components:
             code: organization.slug-reserved
             details:
               slug: home
+    OwnershipTransferNotFound:
+      description: |
+        - `ownership-transfer.not-found`: no transfer of the organization of the token is pending
+          or expired;
+        - `organization.not-found`: the actor does not belong to the organization of the token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ownershipTransferNotFound:
+              $ref: '#/components/examples/OwnershipTransferNotFound'
+    OwnershipTransferOrUserNotFound:
+      description: |
+        - `ownership-transfer.not-found`: no transfer with this id proposes the actor as owner;
+        - `user.not-found`: the `userId` of the path is not the actor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ownershipTransferNotFound:
+              $ref: '#/components/examples/OwnershipTransferNotFound'
+    OwnershipTransferNotPending:
+      description: |
+        `ownership-transfer.not-pending`: the transfer is no longer pending, with `details.status`
+        (`expired`, `accepted`, `declined` or `cancelled`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: ownership-transfer.not-pending
+            details:
+              status: expired
+    OwnershipTransferRecipientIneligible:
+      description: |
+        `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner, with
+        `details.role`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: ownership-transfer.recipient-ineligible
+            details:
+              role: guest
     InvitationLinkNotFound:
       description: |
         `invitation-link.not-found`: the organization has no invitation link, or the token is not
@@ -3991,3 +4328,9 @@ components:
       $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkTokenRequest'
     InvitationLinkPreview:
       $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkPreview'
+    OwnershipTransfer:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransfer'
+    OwnershipTransferRequest:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransferRequest'
+    ReceivedOwnershipTransferPage:
+      $ref: '../../components/ownership-transfer.yaml#/components/schemas/ReceivedOwnershipTransferPage'

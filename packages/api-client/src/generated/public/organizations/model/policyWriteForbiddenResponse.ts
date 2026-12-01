@@ -10,7 +10,8 @@ import type { Problem } from './problem';
  * - `auth.reauthentication-required`: the person of this session has not proved who they are
  *   in the last 10 minutes; `details.methods` lists the ways they can
  *   (`POST /v1/auth/reauthentication`), and the web application asks, confirms, then repeats
- *   the request;
+ *   the request. A change of the authentication policy and a request of transfer of
+ *   ownership need it;
  * - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
  */
 export type PolicyWriteForbiddenResponse = Problem;

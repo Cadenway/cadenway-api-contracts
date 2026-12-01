@@ -355,7 +355,7 @@ export const AuditCategoryRequest = {
 } as const;
 
 /**
- * Group of an audit action, for the filter of the log: `organization` (profile, logo),
+ * Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
  * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
  * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
  * categories (`x-extensible-enum`); a client shows an unknown one without a label.
@@ -367,6 +367,10 @@ export type AuditCategory = string;
  *
  * - `organization.created`, `organization.updated` (`details.changed` names the members of
  *   the profile that moved), `organization.logo-changed`;
+ * - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
+ *   the proposed owner as target, and `organization.ownership-transferred`, with the new
+ *   owner as target and the previous owner in `details.previousOwnerName`; the two role
+ *   changes of a transfer are part of its entry, not entries of their own;
  * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
  *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
  * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
@@ -476,6 +480,18 @@ export interface AuditDetails {
      * @nullable
      */
   allowedEmailDomain?: string | null;
+  /**
+     * Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
+     * `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+     */
+  reason?: string;
+  /**
+     * Name of the previous owner of a transfer of ownership when it was recorded; `null`
+     * once the account is deleted.
+     * @maxLength 120
+     * @nullable
+     */
+  previousOwnerName?: string | null;
 }
 
 /**
@@ -512,6 +528,90 @@ export interface AuditEntryPage {
      * @minimum 1
      */
   retentionDays: number;
+}
+
+/**
+ * Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.
+ */
+export interface EmptyRequest { [key: string]: never }
+
+/**
+ * A person of a transfer, as the organization knows them.
+ */
+export interface OwnershipTransferParty {
+  userId: string;
+  memberId: string;
+  /**
+     * Full name of the account; `null` once the account is deleted.
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * A request to transfer the ownership of an organization ("Demande de transfert envoyée",
+ * "{name} doit l’accepter sous 7 jours.").
+ */
+export interface OwnershipTransfer {
+  /** Id of the transfer, a UUID v7, the `transferId` of the routes and events. */
+  id: string;
+  /**
+     * `pending` until the proposed owner answers, `expired` once `expiresAt` has passed
+     * without an answer, `accepted` (the ownership moved), `declined` by the proposed owner,
+     * or `cancelled` by the owner, by a newer request or because the proposed owner stopped
+     * being an admin or a member. Later versions may add statuses (`x-extensible-enum`).
+     */
+  status: string;
+  from: OwnershipTransferParty;
+  to: OwnershipTransferParty;
+  requestedAt: string;
+  /** `requestedAt` plus 7 days. */
+  expiresAt: string;
+  /**
+     * When it was accepted, declined or cancelled; `null` while pending or expired.
+     * @nullable
+     */
+  answeredAt: string | null;
+}
+
+export interface OwnershipTransferRequest {
+  /**
+     * The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+     * the organization, never a guest nor the owner.
+     */
+  memberId: string;
+}
+
+export type ReceivedOwnershipTransferOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+/**
+ * The owner who asked.
+ */
+export type ReceivedOwnershipTransferRequestedBy = {
+  userId: string;
+  /** @nullable */
+  name: string | null;
+};
+
+/**
+ * A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
+ * propriétaire d’Atelier Nord").
+ */
+export interface ReceivedOwnershipTransfer {
+  id: string;
+  organization: ReceivedOwnershipTransferOrganization;
+  /** The owner who asked. */
+  requestedBy: ReceivedOwnershipTransferRequestedBy;
+  expiresAt: string;
+}
+
+export interface ReceivedOwnershipTransferPage {
+  items: ReceivedOwnershipTransfer[];
+  nextCursor: NextCursor | null;
 }
 
 /**
@@ -574,7 +674,7 @@ export type SessionWriteForbiddenResponse = Problem;
  *   `details.organizationId` names it, and the web application offers to set it up from the
  *   account;
  * - `organization.role-forbidden`: only the owner and the admins read the authentication
- *   policy and the audit log;
+ *   policy and the audit log, and only the owner reads the pending transfer of ownership;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type OrganizationReadForbiddenResponse = Problem;
@@ -583,7 +683,7 @@ export type OrganizationReadForbiddenResponse = Problem;
  * - `organization.not-selected`: the session has no current organization;
  * - `organization.mfa-required`: see `OrganizationReadForbidden`;
  * - `organization.role-forbidden`: only the owner and the admins change the organization and
- *   its authentication policy;
+ *   its authentication policy, and only the owner transfers its ownership;
  * - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
  */
 export type OrganizationWriteForbiddenResponse = Problem;
@@ -594,7 +694,8 @@ export type OrganizationWriteForbiddenResponse = Problem;
  * - `auth.reauthentication-required`: the person of this session has not proved who they are
  *   in the last 10 minutes; `details.methods` lists the ways they can
  *   (`POST /v1/auth/reauthentication`), and the web application asks, confirms, then repeats
- *   the request;
+ *   the request. A change of the authentication policy and a request of transfer of
+ *   ownership need it;
  * - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
  */
 export type PolicyWriteForbiddenResponse = Problem;
@@ -655,6 +756,36 @@ export type SlugReservedResponse = Problem;
 export type VersionMismatchResponse = Problem;
 
 /**
+ * `ownership-transfer.not-found`: no transfer with this id proposes the caller as owner.
+ */
+export type OwnershipTransferNotFoundResponse = Problem;
+
+/**
+ * - `ownership-transfer.not-found`: no transfer of the current organization is pending or
+ *   expired;
+ * - `organization.not-found`: the caller no longer belongs to the current organization.
+ */
+export type OwnershipTransferOrOrganizationNotFoundResponse = Problem;
+
+/**
+ * - `member.not-found`: no member of the current organization has this `memberId`;
+ * - `organization.not-found`: the caller no longer belongs to the current organization.
+ */
+export type MemberOrOrganizationNotFoundResponse = Problem;
+
+/**
+ * `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner;
+ * only an admin or a member can become the owner. `details.role` is their role.
+ */
+export type OwnershipTransferRecipientIneligibleResponse = Problem;
+
+/**
+ * `ownership-transfer.not-pending`: the transfer is no longer pending; `details.status` is
+ * `expired`, `accepted`, `declined` or `cancelled`.
+ */
+export type OwnershipTransferNotPendingResponse = Problem;
+
+/**
  * `audit-log.export-row-limit-reached` when more than 10,000 entries match. `details.maxRows`
  * is the limit and the response carries no CSV byte: a narrower period or category fits.
  */
@@ -708,6 +839,17 @@ export type AuditOccurredFromParameter = string;
 export type AuditOccurredToParameter = string;
 
 export type ListMyOrganizationsParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListReceivedOwnershipTransfersParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
   /**

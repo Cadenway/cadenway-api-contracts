@@ -4,7 +4,7 @@
  */
 
 /**
- * Group of an audit action, for the filter of the log: `organization` (profile, logo),
+ * Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
  * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
  * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
  * categories (`x-extensible-enum`); a client shows an unknown one without a label.

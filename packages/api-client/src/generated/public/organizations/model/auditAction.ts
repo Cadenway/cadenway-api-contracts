@@ -8,6 +8,10 @@
  *
  * - `organization.created`, `organization.updated` (`details.changed` names the members of
  *   the profile that moved), `organization.logo-changed`;
+ * - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
+ *   the proposed owner as target, and `organization.ownership-transferred`, with the new
+ *   owner as target and the previous owner in `details.previousOwnerName`; the two role
+ *   changes of a transfer are part of its entry, not entries of their own;
  * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
  *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
  * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
