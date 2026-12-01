@@ -36,7 +36,7 @@ export type OrganizationName = string;
  *
  * The first path segments of the web application are reserved and answer
  * `422 organization.slug-reserved`: its pages `login`, `signup`, `forgot`, `reset`, `invite`,
- * `auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`
+ * `join`, `auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`
  * and `media` that its web server may answer itself, and the language tags `en`, `fr` and
  * `de`. Its page `f` is reserved too, but already shorter than an address can be. Later
  * versions may reserve more; an organization keeps an address that became reserved after it
@@ -357,7 +357,7 @@ export const AuditCategoryRequest = {
 /**
  * Group of an audit action, for the filter of the log: `organization` (profile, logo),
  * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
- * revoked) or `billing` (plan and quota facts of billing-service). Later versions add
+ * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
  * categories (`x-extensible-enum`); a client shows an unknown one without a label.
  */
 export type AuditCategory = string;
@@ -370,6 +370,9 @@ export type AuditCategory = string;
  * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
  *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
  * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
+ * - `invitation-link.created` (`details.role`, `details.validityDays`,
+ *   `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,
+ *   each with the link as target and never its token;
  * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
  *   (`details.metric`, `details.thresholdPercent`).
  *
@@ -409,22 +412,23 @@ export interface AuditActor {
  */
 export interface AuditTarget {
   /**
-     * `organization`, `member`, `invitation` or `quota`. Later versions add types
-     * (`x-extensible-enum`).
+     * `organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions
+     * add types (`x-extensible-enum`).
      */
   type: string;
   /**
-     * Id of the organization, the membership or the invitation, or the metric of a quota
-     * (`seats`, `storage`); `null` when the target has none.
+     * Id of the organization, the membership, the invitation or the invitation link (never
+     * its token), or the metric of a quota (`seats`, `storage`); `null` when the target has
+     * none.
      * @maxLength 100
      * @nullable
      */
   id: string | null;
   /**
      * What the web application shows of the target when the entry was recorded: the name of
-     * the organization or of the member, the invited address. `null` for a quota, whose label
-     * the web application derives from `details`, and once the account of a member is
-     * deleted.
+     * the organization or of the member, the invited address. `null` for a quota or an
+     * invitation link, whose label the web application derives from `details`, and once the
+     * account of a member is deleted.
      * @maxLength 254
      * @nullable
      */
@@ -461,6 +465,17 @@ export interface AuditDetails {
      * @maximum 100
      */
   thresholdPercent?: number;
+  /**
+     * How many days an invitation link works.
+     * @minimum 1
+     */
+  validityDays?: number;
+  /**
+     * The domain an invitation link is kept to, or `null` for anybody.
+     * @maxLength 253
+     * @nullable
+     */
+  allowedEmailDomain?: string | null;
 }
 
 /**

@@ -34,12 +34,19 @@ info:
     | `GET /v1/me/invitations` | `GET /internal/v1/users/{userId}/invitations` with the user the introspection returned |
     | `POST /v1/me/invitations/{invitationId}/accept` | `POST /internal/v1/users/{userId}/invitations/{invitationId}/accept` |
     | `POST /v1/me/invitations/{invitationId}/refuse` | `POST /internal/v1/users/{userId}/invitations/{invitationId}/refuse` |
+    | `GET /v1/organization/invitation-link` | `GET /internal/v1/organization/invitation-link` |
+    | `POST /v1/organization/invitation-link` | `POST /internal/v1/organization/invitation-link` |
+    | `DELETE /v1/organization/invitation-link` | `DELETE /internal/v1/organization/invitation-link` |
+    | `POST /v1/organization/invitation-link/regenerate` | `POST /internal/v1/organization/invitation-link/regenerate` |
+    | `POST /v1/invitation-links/inspection` | `POST /internal/v1/invitation-links/inspection` with the actor `anonymous`, or `user` when a session came along |
+    | `POST /v1/invitation-links/acceptance` | `POST /internal/v1/users/{userId}/invitation-links/acceptance` with the user the introspection returned |
     | `GET /v1/organization/audit-log` | `GET /internal/v1/audit-log` |
     | `GET /v1/organization/audit-log/export` | `GET /internal/v1/audit-log/export` |
 
     **Internal token.** Every call carries the internal token of `@cadenway/nest-common`
     (`Authorization: Bearer`, Ed25519, 60 seconds, `aud` = `organization-service`). Gateway routes
-    accept the issuer `api-gateway` and the actor `user` only. The isolated Search routes accept
+    accept the issuer `api-gateway` and the actor `user` only, except the inspection of an
+    invitation link, which also accepts the actor `anonymous`. The isolated Search routes accept
     `search-service` with the actor and scope declared by each operation. The isolated Billing usage
     routes accept the issuer `billing-service` and the system identity declared by each operation.
     Identity membership proofs, rebuild and account deletion reservations accept `identity-service`
@@ -70,7 +77,15 @@ info:
 
     **Cross-organization reads.** Listing the organizations of the actor and the invitations
     addressed to them read across organizations, with an explicit filter on the actor, outside a
-    tenant transaction.
+    tenant transaction. The inspection and the acceptance of an invitation link find the link
+    across organizations by a keyed digest of its token, outside a tenant transaction; the
+    acceptance then joins in the tenant transaction of the organization of the link.
+
+    **Invitation link.** organization-service keeps at most one invitation link per organization
+    (`openapi/public/members.yaml`). It keeps the token so that the owner and the admins can copy
+    it again, encrypted at rest, and never writes it in a log, an event or the audit log; the
+    audit log records the link by its `id`. A creation or a regeneration gives a new `id` and a
+    new token and ends the previous ones in the same transaction.
 
     **User directory.** organization-service keeps the id, name, address and verification of
     every account from `user.signed-up.v1`, `user.email-verified.v1`, `user.profile-updated.v1`
@@ -95,7 +110,8 @@ info:
     organization, never changes one, and deletes those older than the retention, 90 days, or 730
     days while the latest entitlement applied from `subscription.changed.v1` is the plan
     `enterprise`. It records its own actions in the transaction that commits them, the
-    revocation of an invitation included, with the event it publishes when there is one
+    revocation of an invitation and the creation, regeneration and disabling of the invitation
+    link included, with the event it publishes when there is one
     (`organization.created.v1`, `organization.updated.v1`, `organization.logo-changed.v1`,
     `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
     It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
@@ -157,6 +173,8 @@ tags:
     description: Members of the organization of the token.
   - name: invitations
     description: Invitations of the organization of the token, and those addressed to the actor.
+  - name: invitation-link
+    description: The invitation link of the organization of the token, and joining with a link.
   - name: audit-log
     description: The audit log of the organization of the token.
   - name: search
@@ -1406,6 +1424,242 @@ paths:
           $ref: '#/components/responses/InvitationNotPending'
         '503':
           $ref: '#/components/responses/InvitationAuthorityUnavailable'
+  /internal/v1/organization/invitation-link:
+    get:
+      operationId: getInvitationLinkInternal
+      summary: Read the invitation link of the organization of the token
+      description: |
+        Returns the invitation link of the organization of the token, expired or not, with its
+        token; `404 invitation-link.not-found` without one. Owner and admins only. Internal token:
+        actor `user`, organization required.
+      tags: [invitation-link]
+      responses:
+        '200':
+          description: The invitation link.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/InvitationLinkPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+    post:
+      operationId: createInvitationLinkInternal
+      summary: Create the invitation link of the organization of the token
+      description: |
+        Creates the invitation link of the organization of the token with a new random token and
+        a new id, replacing any previous link, whose token stops working in the same transaction,
+        as `POST /v1/organization/invitation-link` says. Records `invitation-link.created` in the
+        audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+        organization required.
+      tags: [invitation-link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkCreation'
+            example:
+              role: member
+              validityDays: 7
+              allowedEmailDomain: ateliernord.fr
+      responses:
+        '201':
+          description: The new link.
+          headers:
+            Location:
+              description: '`/internal/v1/organization/invitation-link`.'
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/InvitationLinkPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+    delete:
+      operationId: disableInvitationLinkInternal
+      summary: Disable the invitation link of the organization of the token
+      description: |
+        Removes the invitation link of the organization of the token, whose token stops working;
+        again answers `204`. Records `invitation-link.disabled` in the audit log when there was a
+        link; emits nothing. Owner and admins only. Internal token: actor `user`, organization
+        required.
+      tags: [invitation-link]
+      responses:
+        '204':
+          description: There is no invitation link any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/organization/invitation-link/regenerate:
+    post:
+      operationId: regenerateInvitationLinkInternal
+      summary: Give the invitation link of the organization of the token a new token
+      description: |
+        Gives the link a new token and a new id, keeps its role, domain and number of days, which
+        start again now, and stops the previous token in the same transaction;
+        `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
+        the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+        organization required.
+      tags: [invitation-link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: The link with its new token and expiry.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/InvitationLinkPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordInvitationLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+  /internal/v1/invitation-links/inspection:
+    post:
+      operationId: inspectInvitationLinkInternal
+      summary: Read the organization of an invitation link
+      description: |
+        Finds the working link of a token across organizations, outside a tenant transaction, by a
+        keyed digest of the token rather than the token itself, and returns its organization,
+        role, domain and expiry without using it. An unknown, malformed, replaced or disabled
+        token answers `404 invitation-link.not-found`, an expired one
+        `409 invitation-link.expired` with `details.expiresAt`. Internal token: actor `anonymous`
+        or `user`, no organization; a session the request may carry plays no part.
+      tags: [invitation-link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkTokenRequest'
+            example:
+              token: ExampleOnlyInvitationLinkToken0000
+      responses:
+        '200':
+          description: The link works; the organization it is for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLinkPreview'
+              example:
+                organization:
+                  id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                  name: Atelier Nord
+                  slug: atelier-nord
+                  description: null
+                  memberCount: 18
+                role: member
+                allowedEmailDomain: ateliernord.fr
+                expiresAt: '2026-11-15T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkExpired'
+  /internal/v1/users/{userId}/invitation-links/acceptance:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: acceptInvitationLinkInternal
+      summary: Join an organization with its invitation link
+      description: |
+        Makes the actor a member of the organization of the link, with its role, in the tenant
+        transaction of that organization, with the checks and their order of
+        `POST /v1/invitation-links/acceptance`: the working link (`404 invitation-link.not-found`,
+        `409 invitation-link.expired`); for a link kept to a domain, the actor's current verified
+        address resolved from Identity (`403 invitation-link.email-domain-mismatch`,
+        `503 upstream.unavailable` when Identity cannot answer); an actor already a member answers
+        `200` with that membership and changes nothing; the actor in the user directory
+        (`404 user.not-synchronized`); the seat limit under the seat admission lock
+        (`409 organization.seat-quota-exceeded`). Emits `member.joined.v1` with
+        `invitationId: null` and the `invitationLinkId`, and records `member.joined` in the audit
+        log. A `userId` other than the actor answers `404 user.not-found`. Internal token: actor
+        `user`, no organization.
+      tags: [invitation-link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkTokenRequest'
+            example:
+              token: ExampleOnlyInvitationLinkToken0000
+      responses:
+        '200':
+          description: The actor is a member of the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyOrganization'
+              example:
+                id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                name: Atelier Nord
+                slug: atelier-nord
+                role: member
+                memberCount: 19
+                plan: team
+                joinedAt: '2026-11-09T10:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InvitationLinkForbidden'
+        '404':
+          $ref: '#/components/responses/InvitationLinkOrUserNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkAcceptanceConflict'
+        '503':
+          $ref: '#/components/responses/InvitationAuthorityUnavailable'
   /internal/v1/search-organizations:
     get:
       operationId: listSearchOrganizationsInternal
@@ -2017,6 +2271,12 @@ components:
         type: string
         format: date-time
   headers:
+    InvitationLinkPrivateNoStore:
+      required: true
+      description: Keeps the invitation link and its token out of HTTP caches.
+      schema:
+        type: string
+        const: 'private, no-store'
     AuditLogPrivateNoStore:
       required: true
       description: Keeps audit entries out of HTTP caches.
@@ -2077,6 +2337,36 @@ components:
         type: integer
         minimum: 1
   examples:
+    AtelierNordInvitationLink:
+      summary: The invitation link of Atelier Nord in the mockup
+      value:
+        id: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+        token: ExampleOnlyInvitationLinkToken0000
+        role: member
+        validityDays: 7
+        allowedEmailDomain: ateliernord.fr
+        status: active
+        createdBy:
+          userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+          name: Camille Martin
+        createdAt: '2026-11-08T09:30:00Z'
+        expiresAt: '2026-11-15T09:30:00Z'
+    InvitationLinkNotFound:
+      summary: No working link with this token, or no link at all
+      value:
+        type: about:blank
+        title: Not Found
+        status: 404
+        code: invitation-link.not-found
+    InvitationLinkExpired:
+      summary: Link expired
+      value:
+        type: about:blank
+        title: Conflict
+        status: 409
+        code: invitation-link.expired
+        details:
+          expiresAt: '2026-11-15T09:30:00Z'
     SeatQuotaExceeded:
       summary: No seat available under the organization's plan
       value:
@@ -2916,6 +3206,79 @@ components:
             code: organization.slug-reserved
             details:
               slug: home
+    InvitationLinkNotFound:
+      description: |
+        `invitation-link.not-found`: the organization has no invitation link, or the token is not
+        that of a working link (unknown, malformed, replaced or disabled).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkNotFound:
+              $ref: '#/components/examples/InvitationLinkNotFound'
+    InvitationLinkExpired:
+      description: '`invitation-link.expired`: the link expired, with `details.expiresAt`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkExpired:
+              $ref: '#/components/examples/InvitationLinkExpired'
+    InvitationLinkOrUserNotFound:
+      description: |
+        - `invitation-link.not-found`: the token is not that of a working link;
+        - `user.not-synchronized`: the actor is not in the user directory yet;
+        - `user.not-found`: the `userId` of the path is not the actor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkNotFound:
+              $ref: '#/components/examples/InvitationLinkNotFound'
+            userNotSynchronized:
+              summary: Actor not in the user directory yet
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: user.not-synchronized
+    InvitationLinkAcceptanceConflict:
+      description: |
+        - `invitation-link.expired`: the link expired, with `details.expiresAt`;
+        - `organization.seat-quota-exceeded`: joining would add a seat beyond the plan limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            invitationLinkExpired:
+              $ref: '#/components/examples/InvitationLinkExpired'
+            seatQuotaExceeded:
+              $ref: '#/components/examples/SeatQuotaExceeded'
+    InvitationLinkForbidden:
+      description: |
+        - `invitation-link.email-domain-mismatch`: the verified address of the actor is not at the
+          domain the link is kept to, or there is none, with `details.allowedEmailDomain`;
+        - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            emailDomainMismatch:
+              summary: Verified address at another domain
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: invitation-link.email-domain-mismatch
+                details:
+                  allowedEmailDomain: ateliernord.fr
+            actorNotAllowed:
+              $ref: '#/components/examples/ActorNotAllowed'
     AuditExportRowLimitReached:
       description: |
         `audit-log.export-row-limit-reached` when more than 10,000 entries match, with
@@ -3620,3 +3983,11 @@ components:
           $ref: '../../components/http.yaml#/components/schemas/NextCursor'
     AuditEntryPage:
       $ref: '../../components/audit-log.yaml#/components/schemas/AuditEntryPage'
+    InvitationLink:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLink'
+    InvitationLinkCreation:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkCreation'
+    InvitationLinkTokenRequest:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkTokenRequest'
+    InvitationLinkPreview:
+      $ref: '../../components/invitation-link.yaml#/components/schemas/InvitationLinkPreview'

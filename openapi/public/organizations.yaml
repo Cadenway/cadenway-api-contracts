@@ -82,7 +82,9 @@ info:
       `member.removed.v1`, including the removals that follow `user.deleted.v1` of
       identity-service, recorded with the `system` actor) and the invitations
       (`invitation.issued.v1` for each sending and resending, and the revocation, which publishes
-      nothing);
+      nothing), and the invitation link of `openapi/public/members.yaml` (its creation,
+      regeneration and disabling, which publish nothing, and the joins with it,
+      `member.joined.v1`);
     - the facts of billing-service, from its events in `asyncapi/billing-service.yaml`:
       `subscription.changed.v1` and `quota.threshold-reached.v1`, without client address.
 
@@ -95,8 +97,9 @@ info:
     from the entries, as actor and as target, and keeps its ids.
 
     **Later versions** add, without changing what is here: the plan,
-    seats and quotas (billing; `plan` is `free` until then), verified domains, the reusable
-    invitation link and auto-join, the transfer of ownership, the deletion of an organization,
+    seats and quotas (billing; `plan` is `free` until then), verified domains and auto-join (the
+    reusable invitation link is in `openapi/public/members.yaml`), the transfer of ownership,
+    the deletion of an organization,
     more audit actions as their producers publish them, filters of the audit log in the web
     application, and, in the authentication policy, single sign-on and the allowed sign-in
     methods.
@@ -1273,7 +1276,7 @@ components:
 
         The first path segments of the web application are reserved and answer
         `422 organization.slug-reserved`: its pages `login`, `signup`, `forgot`, `reset`, `invite`,
-        `auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`
+        `join`, `auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`
         and `media` that its web server may answer itself, and the language tags `en`, `fr` and
         `de`. Its page `f` is reserved too, but already shorter than an address can be. Later
         versions may reserve more; an organization keeps an address that became reserved after it

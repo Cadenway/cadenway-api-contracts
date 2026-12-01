@@ -527,7 +527,7 @@ export interface ReceivedInvitationPage {
 /**
  * Group of an audit action, for the filter of the log: `organization` (profile, logo),
  * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
- * revoked) or `billing` (plan and quota facts of billing-service). Later versions add
+ * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
  * categories (`x-extensible-enum`); a client shows an unknown one without a label.
  */
 export type AuditCategory = string;
@@ -540,6 +540,9 @@ export type AuditCategory = string;
  * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
  *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
  * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
+ * - `invitation-link.created` (`details.role`, `details.validityDays`,
+ *   `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,
+ *   each with the link as target and never its token;
  * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
  *   (`details.metric`, `details.thresholdPercent`).
  *
@@ -579,22 +582,23 @@ export interface AuditActor {
  */
 export interface AuditTarget {
   /**
-     * `organization`, `member`, `invitation` or `quota`. Later versions add types
-     * (`x-extensible-enum`).
+     * `organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions
+     * add types (`x-extensible-enum`).
      */
   type: string;
   /**
-     * Id of the organization, the membership or the invitation, or the metric of a quota
-     * (`seats`, `storage`); `null` when the target has none.
+     * Id of the organization, the membership, the invitation or the invitation link (never
+     * its token), or the metric of a quota (`seats`, `storage`); `null` when the target has
+     * none.
      * @maxLength 100
      * @nullable
      */
   id: string | null;
   /**
      * What the web application shows of the target when the entry was recorded: the name of
-     * the organization or of the member, the invited address. `null` for a quota, whose label
-     * the web application derives from `details`, and once the account of a member is
-     * deleted.
+     * the organization or of the member, the invited address. `null` for a quota or an
+     * invitation link, whose label the web application derives from `details`, and once the
+     * account of a member is deleted.
      * @maxLength 254
      * @nullable
      */
@@ -631,6 +635,17 @@ export interface AuditDetails {
      * @maximum 100
      */
   thresholdPercent?: number;
+  /**
+     * How many days an invitation link works.
+     * @minimum 1
+     */
+  validityDays?: number;
+  /**
+     * The domain an invitation link is kept to, or `null` for anybody.
+     * @maxLength 253
+     * @nullable
+     */
+  allowedEmailDomain?: string | null;
 }
 
 /**
@@ -667,6 +682,157 @@ export interface AuditEntryPage {
      * @minimum 1
      */
   retentionDays: number;
+}
+
+/**
+ * The secret of an invitation link, read from the fragment of
+ * `<web application>/join#token=<token>`. organization-service draws at least 128 random bits
+ * and writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body
+ * only, never in a URL of the API, and never logged. A malformed token answers like an
+ * unknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells
+ * nothing.
+ * @minLength 1
+ * @maxLength 256
+ */
+export type InvitationLinkToken = string;
+
+/**
+ * Role the link grants, `member` today (`x-extensible-enum`).
+ */
+export type InvitationLinkRole = string;
+
+/**
+ * Who created or last regenerated the link.
+ */
+export interface InvitationLinkCreator {
+  userId: string;
+  /**
+     * Full name of the account; `null` once the account is deleted.
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * The reusable invitation link of an organization, as its owner and admins see it.
+ */
+export interface InvitationLink {
+  /**
+     * Id of the link, a UUID v7, new at each creation and regeneration; the
+     * `invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.
+     */
+  id: string;
+  token: InvitationLinkToken;
+  role: InvitationLinkRole;
+  /**
+     * `1`, `7` or `30` today (`x-extensible-enum`).
+     * @minimum 1
+     */
+  validityDays: number;
+  /**
+     * The domain the link is kept to, or `null` for anybody holding it.
+     * @nullable
+     */
+  allowedEmailDomain: string | null;
+  /**
+     * `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
+     * "Régénérer" makes it work again). Later versions may add statuses
+     * (`x-extensible-enum`).
+     */
+  status: string;
+  createdBy: InvitationLinkCreator;
+  /** When the link was created or last regenerated. */
+  createdAt: string;
+  /** `createdAt` plus `validityDays` days. */
+  expiresAt: string;
+}
+
+/**
+ * Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+ * `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
+ * chosen lists that a link cannot name. Later versions may accept more values.
+ */
+export type InvitationLinkRoleRequest = typeof InvitationLinkRoleRequest[keyof typeof InvitationLinkRoleRequest];
+
+
+export const InvitationLinkRoleRequest = {
+  member: 'member',
+} as const;
+
+/**
+ * How many days the link works after its creation or its last regeneration: `1`, `7` (the
+ * default, "valable 7 jours") or `30`.
+ */
+export type InvitationLinkValidityDays = typeof InvitationLinkValidityDays[keyof typeof InvitationLinkValidityDays];
+
+
+export const InvitationLinkValidityDays = {
+  NUMBER_1: 1,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+} as const;
+
+/**
+ * An address domain without `@`, in lowercase ASCII (an internationalized domain in its
+ * `xn--` form), such as `ateliernord.fr`.
+ * @minLength 3
+ * @maxLength 253
+ * @pattern ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$
+ */
+export type EmailDomain = string;
+
+/**
+ * The settings of a new link. A member left out takes its default: `role` `member`,
+ * `validityDays` `7`, `allowedEmailDomain` `null`.
+ */
+export interface InvitationLinkCreation {
+  role?: InvitationLinkRoleRequest;
+  validityDays?: InvitationLinkValidityDays;
+  /**
+     * Keeps the link to the people whose verified address is at this domain ("Réservé aux
+     * adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+     * link joins. The web application proposes the domain of the caller's address. Any
+     * domain is accepted in this version: verified domains do not exist yet.
+     */
+  allowedEmailDomain?: EmailDomain | null;
+}
+
+export interface InvitationLinkTokenRequest {
+  token: InvitationLinkToken;
+}
+
+/**
+ * The organization of a link, as the person sees it before joining.
+ */
+export interface InvitationLinkOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  /**
+     * The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+     * @nullable
+     */
+  description: string | null;
+  /**
+     * Members that take a seat; guests are not counted.
+     * @minimum 1
+     */
+  memberCount: number;
+}
+
+/**
+ * What the join page shows of a working link.
+ */
+export interface InvitationLinkPreview {
+  organization: InvitationLinkOrganization;
+  role: InvitationLinkRole;
+  /**
+     * The domain the link is kept to, so that the page tells a person signed in with another
+     * address before they try; `null` for anybody.
+     * @nullable
+     */
+  allowedEmailDomain: string | null;
+  expiresAt: string;
 }
 
 /**
@@ -1255,6 +1421,37 @@ export type SlugInvalidResponse = Problem;
  * `openapi/public/organizations.yaml`, with `details.slug`.
  */
 export type SlugReservedResponse = Problem;
+
+/**
+ * `invitation-link.not-found`: the organization has no invitation link, or the token is not
+ * that of a working link (unknown, malformed, replaced or disabled).
+ */
+export type InvitationLinkNotFoundResponse = Problem;
+
+/**
+ * `invitation-link.expired`: the link expired, with `details.expiresAt`.
+ */
+export type InvitationLinkExpiredResponse = Problem;
+
+/**
+ * - `invitation-link.not-found`: the token is not that of a working link;
+ * - `user.not-synchronized`: the actor is not in the user directory yet;
+ * - `user.not-found`: the `userId` of the path is not the actor.
+ */
+export type InvitationLinkOrUserNotFoundResponse = Problem;
+
+/**
+ * - `invitation-link.expired`: the link expired, with `details.expiresAt`;
+ * - `organization.seat-quota-exceeded`: joining would add a seat beyond the plan limit.
+ */
+export type InvitationLinkAcceptanceConflictResponse = Problem;
+
+/**
+ * - `invitation-link.email-domain-mismatch`: the verified address of the actor is not at the
+ *   domain the link is kept to, or there is none, with `details.allowedEmailDomain`;
+ * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+ */
+export type InvitationLinkForbiddenResponse = Problem;
 
 /**
  * `audit-log.export-row-limit-reached` when more than 10,000 entries match, with

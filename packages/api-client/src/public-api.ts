@@ -860,6 +860,15 @@ export type { WorkLogMinutes } from './generated/public/lists/model/workLogMinut
 
 // openapi/public/members.yaml
 export {
+  InvitationLinkService,
+  type AcceptInvitationLinkClientResult,
+  type CreateInvitationLinkClientResult,
+  type DisableInvitationLinkClientResult,
+  type GetInvitationLinkClientResult,
+  type InspectInvitationLinkClientResult,
+  type RegenerateInvitationLinkClientResult,
+} from './generated/public/members/invitation-link/invitation-link.service';
+export {
   InvitationsService,
   type AcceptInvitationClientResult,
   type GetInvitationClientResult,
@@ -879,6 +888,7 @@ export {
   type RemoveMemberClientResult,
 } from './generated/public/members/members/members.service';
 export { AssignableRole } from './generated/public/members/model/assignableRole';
+export type { EmailDomain } from './generated/public/members/model/emailDomain';
 export type { Invitation } from './generated/public/members/model/invitation';
 export type { InvitationAcceptanceConflictResponse } from './generated/public/members/model/invitationAcceptanceConflictResponse';
 export type { InvitationAnsweredResponse } from './generated/public/members/model/invitationAnsweredResponse';
@@ -888,6 +898,21 @@ export type { InvitationBatchResult } from './generated/public/members/model/inv
 export type { InvitationBatchUnavailableResponse } from './generated/public/members/model/invitationBatchUnavailableResponse';
 export type { InvitationClosedResponse } from './generated/public/members/model/invitationClosedResponse';
 export type { InvitationForbiddenResponse } from './generated/public/members/model/invitationForbiddenResponse';
+export type { InvitationLink } from './generated/public/members/model/invitationLink';
+export type { InvitationLinkAcceptanceConflictResponse } from './generated/public/members/model/invitationLinkAcceptanceConflictResponse';
+export type { InvitationLinkCreation } from './generated/public/members/model/invitationLinkCreation';
+export type { InvitationLinkCreator } from './generated/public/members/model/invitationLinkCreator';
+export type { InvitationLinkExpiredResponse } from './generated/public/members/model/invitationLinkExpiredResponse';
+export type { InvitationLinkForbiddenResponse } from './generated/public/members/model/invitationLinkForbiddenResponse';
+export type { InvitationLinkNotFoundResponse } from './generated/public/members/model/invitationLinkNotFoundResponse';
+export type { InvitationLinkOrganization } from './generated/public/members/model/invitationLinkOrganization';
+export type { InvitationLinkOrUserNotFoundResponse } from './generated/public/members/model/invitationLinkOrUserNotFoundResponse';
+export type { InvitationLinkPreview } from './generated/public/members/model/invitationLinkPreview';
+export type { InvitationLinkRole } from './generated/public/members/model/invitationLinkRole';
+export { InvitationLinkRoleRequest } from './generated/public/members/model/invitationLinkRoleRequest';
+export type { InvitationLinkToken } from './generated/public/members/model/invitationLinkToken';
+export type { InvitationLinkTokenRequest } from './generated/public/members/model/invitationLinkTokenRequest';
+export { InvitationLinkValidityDays } from './generated/public/members/model/invitationLinkValidityDays';
 export type { InvitationNotFoundResponse } from './generated/public/members/model/invitationNotFoundResponse';
 export type { InvitationNotPendingResponse } from './generated/public/members/model/invitationNotPendingResponse';
 export type { InvitationPage } from './generated/public/members/model/invitationPage';

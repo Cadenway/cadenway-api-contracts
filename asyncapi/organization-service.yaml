@@ -505,8 +505,11 @@ components:
       summary: A person became a member of an organization.
       description: |
         Emitted when a membership is created: the owner at the creation of the organization
-        (`invitationId` is `null`), or the account that accepted an invitation. `actor` is the
-        account that joined, `{ type: 'user', id: userId }`.
+        (`invitationId` is `null`), the account that accepted an invitation, or the account that
+        joined with the invitation link of the organization (`invitationId` is `null` and
+        `invitationLinkId` names the link). `actor` is the account that joined,
+        `{ type: 'user', id: userId }`. A consumer that does not read `invitationLinkId` handles a
+        join by link as it handles any membership whose `invitationId` is `null`.
 
         Personal data: none beyond the ids. A consumer that needs the name or the address reads
         them from `user.signed-up.v1`, `user.profile-updated.v1` and `user.email-changed.v1` of
@@ -548,7 +551,27 @@ components:
           invitationId:
             type: [string, 'null']
             format: uuid
-            description: Invitation accepted; `null` for the owner at the creation.
+            description: Invitation accepted; `null` for the owner at the creation and for a join by link.
+          invitationLinkId:
+            type: string
+            format: uuid
+            description: |
+              Id of the invitation link used to join, present only for a join by link (the `id` of
+              `InvitationLink` in `components/invitation-link.yaml`), never its token. Absent from
+              the events published before this member existed.
+      examples:
+        - name: joinedWithInvitationLink
+          payload:
+            id: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a40
+            occurredAt: '2026-11-09T10:30:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-c4d5-7e6f-8a7b-9c0d1e2f3a45 }
+            version: 1
+            memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e52
+            userId: 019a5f3c-c4d5-7e6f-8a7b-9c0d1e2f3a45
+            role: member
+            invitationId: null
+            invitationLinkId: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
     memberRoleChangedV1:
       name: member.role-changed.v1
       title: Member role changed

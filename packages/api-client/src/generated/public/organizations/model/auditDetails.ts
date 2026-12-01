@@ -28,4 +28,15 @@ export interface AuditDetails {
      * @maximum 100
      */
   thresholdPercent?: number;
+  /**
+     * How many days an invitation link works.
+     * @minimum 1
+     */
+  validityDays?: number;
+  /**
+     * The domain an invitation link is kept to, or `null` for anybody.
+     * @maxLength 253
+     * @nullable
+     */
+  allowedEmailDomain?: string | null;
 }

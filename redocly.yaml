@@ -89,6 +89,11 @@ apis:
     rules:
       no-empty-servers: off
       no-unused-components: off
+  shared-invitation-link:
+    root: components/invitation-link.yaml
+    rules:
+      no-empty-servers: off
+      no-unused-components: off
   shared-organization:
     root: components/organization.yaml
     rules:

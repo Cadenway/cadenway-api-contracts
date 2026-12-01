@@ -365,23 +365,26 @@ export const listAuditLogInternalResponseItemsItemDetailsChangedMax = 20;
 export const listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax = 100;
 
 
+export const listAuditLogInternalResponseItemsItemDetailsAllowedEmailDomainMax = 253;
+
+
 
 
 export const ListAuditLogInternalResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
   "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
-  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
-  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
   "actor": zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogInternalResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
   "name": zod.string().max(listAuditLogInternalResponseItemsItemActorNameMax).nullable().describe('Name of the person when the entry was recorded; `null` for any other type (the web\napplication shows "Cadenway" for `system`) and once the account is deleted.\n')
 }).describe('Who did it (column "Auteur"). An action made with a personal API token is recorded as its\nuser.\n'),
   "target": zod.union([zod.object({
-  "type": zod.string().describe('`organization`, `member`, `invitation` or `quota`. Later versions add types\n(`x-extensible-enum`).\n'),
-  "id": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership or the invitation, or the metric of a quota\n(`seats`, `storage`); `null` when the target has none.\n'),
-  "label": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota, whose label\nthe web application derives from `details`, and once the account of a member is\ndeleted.\n')
+  "type": zod.string().describe('`organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions\nadd types (`x-extensible-enum`).\n'),
+  "id": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership, the invitation or the invitation link (never\nits token), or the metric of a quota (`seats`, `storage`); `null` when the target has\nnone.\n'),
+  "label": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota or an\ninvitation link, whose label the web application derives from `details`, and once the\naccount of a member is deleted.\n')
 }).describe('What the action was on (the muted text after the action).'),zod.null()]).describe('What the action was on; `null` when it has no target.'),
   "ipAddress": zod.string().max(listAuditLogInternalResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
   "details": zod.object({
@@ -390,7 +393,9 @@ export const ListAuditLogInternalResponse = zod.object({
   "changed": zod.array(zod.string().max(listAuditLogInternalResponseItemsItemDetailsChangedItemMax)).max(listAuditLogInternalResponseItemsItemDetailsChangedMax).optional().describe('The members of the organization profile that changed.'),
   "plan": zod.string().optional().describe('The plan after the change, `free`, `team` or `enterprise` today.'),
   "metric": zod.string().optional().describe('The metric of a quota, `seats` or `storage` today.'),
-  "thresholdPercent": zod.int().min(1).max(listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax).optional().describe('The threshold crossed, `80` today.')
+  "thresholdPercent": zod.int().min(1).max(listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax).optional().describe('The threshold crossed, `80` today.'),
+  "validityDays": zod.int().min(1).optional().describe('How many days an invitation link works.'),
+  "allowedEmailDomain": zod.string().max(listAuditLogInternalResponseItemsItemDetailsAllowedEmailDomainMax).nullish().describe('The domain an invitation link is kept to, or `null` for anybody.')
 }).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
 }).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
@@ -1017,6 +1022,193 @@ export const RefuseInvitationInternalBody = zod.object({
 }).describe('Empty object `{}`, the body the public route carried.')
 
 export const RefuseInvitationInternalResponse = zod.void()
+
+
+/**
+ * Returns the invitation link of the organization of the token, expired or not, with its
+ * token; `404 invitation-link.not-found` without one. Owner and admins only. Internal token:
+ * actor `user`, organization required.
+ * @summary Read the invitation link of the organization of the token
+ */
+export const getInvitationLinkInternalResponseTokenMax = 256;
+
+
+
+
+export const GetInvitationLinkInternalResponse = zod.object({
+  "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
+  "token": zod.string().min(1).max(getInvitationLinkInternalResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "createdBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('Who created or last regenerated the link.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When the link was created or last regenerated.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`createdAt` plus `validityDays` days.')
+}).describe('The reusable invitation link of an organization, as its owner and admins see it.')
+
+
+/**
+ * Creates the invitation link of the organization of the token with a new random token and
+ * a new id, replacing any previous link, whose token stops working in the same transaction,
+ * as `POST /v1/organization/invitation-link` says. Records `invitation-link.created` in the
+ * audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+ * organization required.
+ * @summary Create the invitation link of the organization of the token
+ */
+export const createInvitationLinkInternalBodyAllowedEmailDomainOneMin = 3;
+export const createInvitationLinkInternalBodyAllowedEmailDomainOneMax = 253;
+
+
+export const createInvitationLinkInternalBodyAllowedEmailDomainOneRegExp = new RegExp('^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$');
+
+
+export const CreateInvitationLinkInternalBody = zod.object({
+  "role": zod.enum(['member']).optional().describe('Role the link grants ("rôle Membre"): `member` only in this version. A link never grants\n`owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to\nchosen lists that a link cannot name. Later versions may accept more values.\n'),
+  "validityDays": zod.union([zod.literal(1),zod.literal(7),zod.literal(30)]).optional().describe('How many days the link works after its creation or its last regeneration: `1`, `7` (the\ndefault, "valable 7 jours") or `30`.\n'),
+  "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkInternalBodyAllowedEmailDomainOneMin).max(createInvitationLinkInternalBodyAllowedEmailDomainOneMax).regex(createInvitationLinkInternalBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Réservé aux\nadresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
+}).describe('The settings of a new link. A member left out takes its default: `role` `member`,\n`validityDays` `7`, `allowedEmailDomain` `null`.\n')
+
+export const createInvitationLinkInternalResponseTokenMax = 256;
+
+
+
+
+export const CreateInvitationLinkInternalResponse = zod.object({
+  "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
+  "token": zod.string().min(1).max(createInvitationLinkInternalResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "createdBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('Who created or last regenerated the link.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When the link was created or last regenerated.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`createdAt` plus `validityDays` days.')
+}).describe('The reusable invitation link of an organization, as its owner and admins see it.')
+
+
+/**
+ * Removes the invitation link of the organization of the token, whose token stops working;
+ * again answers `204`. Records `invitation-link.disabled` in the audit log when there was a
+ * link; emits nothing. Owner and admins only. Internal token: actor `user`, organization
+ * required.
+ * @summary Disable the invitation link of the organization of the token
+ */
+export const DisableInvitationLinkInternalResponse = zod.void()
+
+
+/**
+ * Gives the link a new token and a new id, keeps its role, domain and number of days, which
+ * start again now, and stops the previous token in the same transaction;
+ * `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
+ * the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+ * organization required.
+ * @summary Give the invitation link of the organization of the token a new token
+ */
+export const RegenerateInvitationLinkInternalBody = zod.object({
+
+}).describe('Empty object `{}`, the body the public route carried.')
+
+export const regenerateInvitationLinkInternalResponseTokenMax = 256;
+
+
+
+
+export const RegenerateInvitationLinkInternalResponse = zod.object({
+  "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
+  "token": zod.string().min(1).max(regenerateInvitationLinkInternalResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "createdBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('Who created or last regenerated the link.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When the link was created or last regenerated.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`createdAt` plus `validityDays` days.')
+}).describe('The reusable invitation link of an organization, as its owner and admins see it.')
+
+
+/**
+ * Finds the working link of a token across organizations, outside a tenant transaction, by a
+ * keyed digest of the token rather than the token itself, and returns its organization,
+ * role, domain and expiry without using it. An unknown, malformed, replaced or disabled
+ * token answers `404 invitation-link.not-found`, an expired one
+ * `409 invitation-link.expired` with `details.expiresAt`. Internal token: actor `anonymous`
+ * or `user`, no organization; a session the request may carry plays no part.
+ * @summary Read the organization of an invitation link
+ */
+export const inspectInvitationLinkInternalBodyTokenMax = 256;
+
+
+
+export const InspectInvitationLinkInternalBody = zod.object({
+  "token": zod.string().min(1).max(inspectInvitationLinkInternalBodyTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n')
+})
+
+
+
+
+export const InspectInvitationLinkInternalResponse = zod.object({
+  "organization": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable().describe('The description of the organization ("Affichée sur la page d\'invitation."), `null` when there is none.'),
+  "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.')
+}).describe('The organization of a link, as the person sees it before joining.'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, so that the page tells a person signed in with another\naddress before they try; `null` for anybody.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true})
+}).describe('What the join page shows of a working link.')
+
+
+/**
+ * Makes the actor a member of the organization of the link, with its role, in the tenant
+ * transaction of that organization, with the checks and their order of
+ * `POST /v1/invitation-links/acceptance`: the working link (`404 invitation-link.not-found`,
+ * `409 invitation-link.expired`); for a link kept to a domain, the actor's current verified
+ * address resolved from Identity (`403 invitation-link.email-domain-mismatch`,
+ * `503 upstream.unavailable` when Identity cannot answer); an actor already a member answers
+ * `200` with that membership and changes nothing; the actor in the user directory
+ * (`404 user.not-synchronized`); the seat limit under the seat admission lock
+ * (`409 organization.seat-quota-exceeded`). Emits `member.joined.v1` with
+ * `invitationId: null` and the `invitationLinkId`, and records `member.joined` in the audit
+ * log. A `userId` other than the actor answers `404 user.not-found`. Internal token: actor
+ * `user`, no organization.
+ * @summary Join an organization with its invitation link
+ */
+export const AcceptInvitationLinkInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account of the actor, as the introspection returned it.')
+})
+
+export const acceptInvitationLinkInternalBodyTokenMax = 256;
+
+
+
+export const AcceptInvitationLinkInternalBody = zod.object({
+  "token": zod.string().min(1).max(acceptInvitationLinkInternalBodyTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n')
+})
+
+
+
+
+export const AcceptInvitationLinkInternalResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "memberCount": zod.int().min(1),
+  "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
+  "joinedAt": zod.iso.datetime({"offset":true})
+})
 
 
 /**

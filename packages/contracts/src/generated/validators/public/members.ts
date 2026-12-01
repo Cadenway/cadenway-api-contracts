@@ -615,7 +615,7 @@ export const AcceptInvitationResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in it, the role of the invitation.'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in it: the role of the invitation or of the link, or the role a\nmember already had when they open a link again.\n'),
   "memberCount": zod.int().min(1).describe('Members that take a seat, the caller included unless a guest.'),
   "plan": zod.string().describe('`free`, `team` or `enterprise`; always `free` until billing exists.'),
   "joinedAt": zod.iso.datetime({"offset":true})
@@ -638,6 +638,243 @@ export const RefuseInvitationBody = zod.object({
 }).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
 
 export const RefuseInvitationResponse = zod.void()
+
+
+/**
+ * Returns the reusable invitation link of the current organization ("Lien d'invitation"),
+ * expired or not, with its token, so that the web application shows and copies
+ * `<web application>/join#token=<token>` ("Copier", "Lien copié"). Without a link, never
+ * created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
+ * only. Session only. The answer carries `Cache-Control: private, no-store`.
+ * @summary Read the invitation link of the current organization
+ */
+export const getInvitationLinkHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const GetInvitationLinkHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(getInvitationLinkHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const getInvitationLinkResponseTokenMax = 256;
+
+
+
+
+export const GetInvitationLinkResponse = zod.object({
+  "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
+  "token": zod.string().min(1).max(getInvitationLinkResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "createdBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('Who created or last regenerated the link.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When the link was created or last regenerated.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`createdAt` plus `validityDays` days.')
+}).describe('The reusable invitation link of an organization, as its owner and admins see it.')
+
+
+/**
+ * Turns the invitation link on (the switch "Lien d'invitation") with a new token, the role it
+ * grants, how many days it works and the address domain it is kept to ("Réservé aux adresses
+ * @ateliernord.fr, rôle Membre, valable 7 jours."). An organization has at most one link: an
+ * existing one, expired or not, is replaced, and its token stops working at once. The link
+ * works for `validityDays` from now; afterwards it answers `409 invitation-link.expired`
+ * until it is created again or regenerated. Creating it sends nothing and takes nothing from
+ * the invitation email allowances.
+ *
+ * Owner and admins only. Session only. Emits nothing: organization-service records it in the
+ * audit log (`invitation-link.created`). Answers `201` with `Location`.
+ * @summary Create the invitation link of the current organization
+ */
+export const createInvitationLinkHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const CreateInvitationLinkHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(createInvitationLinkHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const createInvitationLinkBodyAllowedEmailDomainOneMin = 3;
+export const createInvitationLinkBodyAllowedEmailDomainOneMax = 253;
+
+
+export const createInvitationLinkBodyAllowedEmailDomainOneRegExp = new RegExp('^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$');
+
+
+export const CreateInvitationLinkBody = zod.object({
+  "role": zod.enum(['member']).optional().describe('Role the link grants ("rôle Membre"): `member` only in this version. A link never grants\n`owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to\nchosen lists that a link cannot name. Later versions may accept more values.\n'),
+  "validityDays": zod.union([zod.literal(1),zod.literal(7),zod.literal(30)]).optional().describe('How many days the link works after its creation or its last regeneration: `1`, `7` (the\ndefault, "valable 7 jours") or `30`.\n'),
+  "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkBodyAllowedEmailDomainOneMin).max(createInvitationLinkBodyAllowedEmailDomainOneMax).regex(createInvitationLinkBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Réservé aux\nadresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
+}).describe('The settings of a new link. A member left out takes its default: `role` `member`,\n`validityDays` `7`, `allowedEmailDomain` `null`.\n')
+
+export const createInvitationLinkResponseTokenMax = 256;
+
+
+
+
+export const CreateInvitationLinkResponse = zod.object({
+  "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
+  "token": zod.string().min(1).max(createInvitationLinkResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "createdBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('Who created or last regenerated the link.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When the link was created or last regenerated.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`createdAt` plus `validityDays` days.')
+}).describe('The reusable invitation link of an organization, as its owner and admins see it.')
+
+
+/**
+ * Turns the invitation link off (the switch "Lien d'invitation"): its token stops working at
+ * once (`404 invitation-link.not-found` for whoever opens it). Disabling it again answers
+ * `204`. People who already joined with it stay members. Owner and admins only. Session
+ * only. Emits nothing: organization-service records it in the audit log
+ * (`invitation-link.disabled`) when there was a link.
+ * @summary Disable the invitation link of the current organization
+ */
+export const disableInvitationLinkHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const DisableInvitationLinkHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(disableInvitationLinkHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const DisableInvitationLinkResponse = zod.void()
+
+
+/**
+ * Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
+ * lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
+ * days, which start again from now. The previous token stops working at once. Without a
+ * link, `404 invitation-link.not-found`. Owner and admins only. Session only. An action:
+ * answers `200` with the link. Emits nothing: organization-service records it in the audit
+ * log (`invitation-link.regenerated`).
+ * @summary Give the invitation link a new token
+ */
+export const regenerateInvitationLinkHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const RegenerateInvitationLinkHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(regenerateInvitationLinkHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const RegenerateInvitationLinkBody = zod.object({
+
+}).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
+
+export const regenerateInvitationLinkResponseTokenMax = 256;
+
+
+
+
+export const RegenerateInvitationLinkResponse = zod.object({
+  "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
+  "token": zod.string().min(1).max(regenerateInvitationLinkResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "createdBy": zod.object({
+  "userId": zod.uuid(),
+  "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
+}).describe('Who created or last regenerated the link.'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When the link was created or last regenerated.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('`createdAt` plus `validityDays` days.')
+}).describe('The reusable invitation link of an organization, as its owner and admins see it.')
+
+
+/**
+ * Tells the join page (`<web application>/join#token=<token>`) which organization a link
+ * is for, with the role it grants, the domain it is kept to and its expiry, before the person
+ * signs in or signs up. The web application reads the token from the fragment of the link and
+ * sends it in the body, never in a URL of the API. Reading a link does not use it.
+ *
+ * An unknown, malformed, replaced or disabled token answers `404 invitation-link.not-found`;
+ * an expired one `409 invitation-link.expired` with `details.expiresAt` and nothing about the
+ * organization. No session needed, and a session sent is ignored. The gateway counts these
+ * requests per client address, like the other routes without a session, so that tokens
+ * cannot be guessed (`429 rate-limit.exceeded`). Scopes: none.
+ * @summary Read the organization of an invitation link
+ */
+export const inspectInvitationLinkBodyTokenMax = 256;
+
+
+
+export const InspectInvitationLinkBody = zod.object({
+  "token": zod.string().min(1).max(inspectInvitationLinkBodyTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n')
+})
+
+
+
+
+export const InspectInvitationLinkResponse = zod.object({
+  "organization": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable().describe('The description of the organization ("Affichée sur la page d\'invitation."), `null` when there is none.'),
+  "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.')
+}).describe('The organization of a link, as the person sees it before joining.'),
+  "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
+  "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, so that the page tells a person signed in with another\naddress before they try; `null` for anybody.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true})
+}).describe('What the join page shows of a working link.')
+
+
+/**
+ * Makes the caller a member of the organization of the link, with the role of the link
+ * ("Rejoindre"). The session does not move to it: the web application then calls
+ * `PUT /v1/session/organization`, retrying for a few seconds, as after the acceptance of an
+ * invitation. The token travels in the body, never in a URL of the API.
+ *
+ * The checks run in this order:
+ *
+ * 1. The token is that of a link that exists and is enabled: `404 invitation-link.not-found`
+ *    otherwise (unknown, malformed, replaced or disabled).
+ * 2. It has not expired: `409 invitation-link.expired` with `details.expiresAt`.
+ * 3. When the link is kept to a domain, the current verified address of the caller, which
+ *    organization-service reads from identity-service, is at that domain, compared without
+ *    regard to case, subdomains excluded: `403 invitation-link.email-domain-mismatch` with
+ *    `details.allowedEmailDomain` otherwise, also when the caller has no verified address.
+ * 4. A caller who is already a member answers `200` with their membership as it is: nothing
+ *    changes and nothing is emitted.
+ * 5. organization-service knows the caller (`404 user.not-synchronized` for a few seconds
+ *    after a sign-up: the web application retries).
+ * 6. If joining would add a seat beyond the plan limit, `409 organization.seat-quota-exceeded`
+ *    and nothing changes.
+ *
+ * An action: answers `200` with the organization as the picker lists it. Emits
+ * `member.joined.v1` with `invitationId: null` and `invitationLinkId`. A person removed
+ * earlier joins again with a new membership. Session only: a personal API token cannot call
+ * it.
+ * @summary Join an organization with its invitation link
+ */
+export const acceptInvitationLinkBodyTokenMax = 256;
+
+
+
+export const AcceptInvitationLinkBody = zod.object({
+  "token": zod.string().min(1).max(acceptInvitationLinkBodyTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n')
+})
+
+
+
+
+export const AcceptInvitationLinkResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in it: the role of the invitation or of the link, or the role a\nmember already had when they open a link again.\n'),
+  "memberCount": zod.int().min(1).describe('Members that take a seat, the caller included unless a guest.'),
+  "plan": zod.string().describe('`free`, `team` or `enterprise`; always `free` until billing exists.'),
+  "joinedAt": zod.iso.datetime({"offset":true})
+}).describe('The organization just joined, with the members of `MyOrganization` of\n`openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").\n')
 
 
 /**

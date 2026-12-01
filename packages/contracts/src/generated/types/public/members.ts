@@ -351,6 +351,157 @@ export interface ReceivedInvitationPage {
 }
 
 /**
+ * The secret of an invitation link, read from the fragment of
+ * `<web application>/join#token=<token>`. organization-service draws at least 128 random bits
+ * and writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body
+ * only, never in a URL of the API, and never logged. A malformed token answers like an
+ * unknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells
+ * nothing.
+ * @minLength 1
+ * @maxLength 256
+ */
+export type InvitationLinkToken = string;
+
+/**
+ * Role the link grants, `member` today (`x-extensible-enum`).
+ */
+export type InvitationLinkRole = string;
+
+/**
+ * Who created or last regenerated the link.
+ */
+export interface InvitationLinkCreator {
+  userId: string;
+  /**
+     * Full name of the account; `null` once the account is deleted.
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * The reusable invitation link of an organization, as its owner and admins see it.
+ */
+export interface InvitationLink {
+  /**
+     * Id of the link, a UUID v7, new at each creation and regeneration; the
+     * `invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.
+     */
+  id: string;
+  token: InvitationLinkToken;
+  role: InvitationLinkRole;
+  /**
+     * `1`, `7` or `30` today (`x-extensible-enum`).
+     * @minimum 1
+     */
+  validityDays: number;
+  /**
+     * The domain the link is kept to, or `null` for anybody holding it.
+     * @nullable
+     */
+  allowedEmailDomain: string | null;
+  /**
+     * `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
+     * "Régénérer" makes it work again). Later versions may add statuses
+     * (`x-extensible-enum`).
+     */
+  status: string;
+  createdBy: InvitationLinkCreator;
+  /** When the link was created or last regenerated. */
+  createdAt: string;
+  /** `createdAt` plus `validityDays` days. */
+  expiresAt: string;
+}
+
+/**
+ * Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+ * `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
+ * chosen lists that a link cannot name. Later versions may accept more values.
+ */
+export type InvitationLinkRoleRequest = typeof InvitationLinkRoleRequest[keyof typeof InvitationLinkRoleRequest];
+
+
+export const InvitationLinkRoleRequest = {
+  member: 'member',
+} as const;
+
+/**
+ * How many days the link works after its creation or its last regeneration: `1`, `7` (the
+ * default, "valable 7 jours") or `30`.
+ */
+export type InvitationLinkValidityDays = typeof InvitationLinkValidityDays[keyof typeof InvitationLinkValidityDays];
+
+
+export const InvitationLinkValidityDays = {
+  NUMBER_1: 1,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+} as const;
+
+/**
+ * An address domain without `@`, in lowercase ASCII (an internationalized domain in its
+ * `xn--` form), such as `ateliernord.fr`.
+ * @minLength 3
+ * @maxLength 253
+ * @pattern ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$
+ */
+export type EmailDomain = string;
+
+/**
+ * The settings of a new link. A member left out takes its default: `role` `member`,
+ * `validityDays` `7`, `allowedEmailDomain` `null`.
+ */
+export interface InvitationLinkCreation {
+  role?: InvitationLinkRoleRequest;
+  validityDays?: InvitationLinkValidityDays;
+  /**
+     * Keeps the link to the people whose verified address is at this domain ("Réservé aux
+     * adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+     * link joins. The web application proposes the domain of the caller's address. Any
+     * domain is accepted in this version: verified domains do not exist yet.
+     */
+  allowedEmailDomain?: EmailDomain | null;
+}
+
+export interface InvitationLinkTokenRequest {
+  token: InvitationLinkToken;
+}
+
+/**
+ * The organization of a link, as the person sees it before joining.
+ */
+export interface InvitationLinkOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  /**
+     * The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+     * @nullable
+     */
+  description: string | null;
+  /**
+     * Members that take a seat; guests are not counted.
+     * @minimum 1
+     */
+  memberCount: number;
+}
+
+/**
+ * What the join page shows of a working link.
+ */
+export interface InvitationLinkPreview {
+  organization: InvitationLinkOrganization;
+  role: InvitationLinkRole;
+  /**
+     * The domain the link is kept to, so that the page tells a person signed in with another
+     * address before they try; `null` for anybody.
+     * @nullable
+     */
+  allowedEmailDomain: string | null;
+  expiresAt: string;
+}
+
+/**
  * The organization just joined, with the members of `MyOrganization` of
  * `openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").
  */
@@ -358,7 +509,10 @@ export interface JoinedOrganization {
   id: string;
   name: string;
   slug: string;
-  /** Role of the caller in it, the role of the invitation. */
+  /**
+     * Role of the caller in it: the role of the invitation or of the link, or the role a
+     * member already had when they open a link again.
+     */
   role: Role;
   /**
      * Members that take a seat, the caller included unless a guest.
@@ -510,7 +664,8 @@ export type MembersReadForbiddenResponse = Problem;
  * - `organization.mfa-required`: the authentication policy of the organization requires
  *   two-step verification for the role of the caller, who has none; `details.organizationId`
  *   names it;
- * - `organization.role-forbidden`: only the owner and the admins see pending invitations;
+ * - `organization.role-forbidden`: only the owner and the admins see pending invitations and
+ *   the invitation link;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type OrganizationReadForbiddenResponse = Problem;
@@ -520,8 +675,8 @@ export type OrganizationReadForbiddenResponse = Problem;
  * - `organization.mfa-required`: the authentication policy of the organization requires
  *   two-step verification for the role of the caller, who has none; `details.organizationId`
  *   names it;
- * - `organization.role-forbidden`: only the owner and the admins invite, change roles and
- *   remove members;
+ * - `organization.role-forbidden`: only the owner and the admins invite, manage the
+ *   invitation link, change roles and remove members;
  * - `auth.csrf-rejected`: the `Origin` or the `Content-Type` of the request is refused;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
@@ -573,6 +728,44 @@ export type InvitationClosedResponse = Problem;
  * - `invitation.expired`: its 7 days are over, `details.expiresAt` says when they ended.
  */
 export type InvitationNotPendingResponse = Problem;
+
+/**
+ * `invitation-link.not-found`: the organization has no invitation link, or the token is not
+ * that of its current link (unknown, malformed, replaced by a regeneration or disabled).
+ */
+export type InvitationLinkNotFoundResponse = Problem;
+
+/**
+ * - `invitation-link.not-found`: the token is not that of a working link;
+ * - `user.not-synchronized`: organization-service has not applied the sign-up of the caller
+ *   yet; it does within seconds, and the web application retries.
+ */
+export type InvitationLinkOrUserNotFoundResponse = Problem;
+
+/**
+ * `invitation-link.expired`: the link expired; `details.expiresAt` says when.
+ */
+export type InvitationLinkExpiredResponse = Problem;
+
+/**
+ * - `invitation-link.expired`: the link expired; `details.expiresAt` says when;
+ * - `organization.seat-quota-exceeded`: joining would add a seat beyond the plan limit.
+ */
+export type InvitationLinkAcceptanceConflictResponse = Problem;
+
+/**
+ * - `invitation-link.email-domain-mismatch`: the link is kept to a domain and the verified
+ *   address of the caller is not at it, or the caller has no verified address;
+ *   `details.allowedEmailDomain` names the domain;
+ * - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `OrganizationWriteForbidden`.
+ */
+export type InvitationLinkForbiddenResponse = Problem;
+
+/**
+ * `auth.csrf-rejected`: the `Origin` of the request is not an allowed origin, or its
+ * `Content-Type` is not `application/json`.
+ */
+export type CrossSiteRefusedResponse = Problem;
 
 /**
  * - `invitation.revoked`: the invitation was revoked;

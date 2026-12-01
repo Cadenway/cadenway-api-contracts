@@ -8,22 +8,23 @@
  */
 export interface AuditTarget {
   /**
-     * `organization`, `member`, `invitation` or `quota`. Later versions add types
-     * (`x-extensible-enum`).
+     * `organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions
+     * add types (`x-extensible-enum`).
      */
   type: string;
   /**
-     * Id of the organization, the membership or the invitation, or the metric of a quota
-     * (`seats`, `storage`); `null` when the target has none.
+     * Id of the organization, the membership, the invitation or the invitation link (never
+     * its token), or the metric of a quota (`seats`, `storage`); `null` when the target has
+     * none.
      * @maxLength 100
      * @nullable
      */
   id: string | null;
   /**
      * What the web application shows of the target when the entry was recorded: the name of
-     * the organization or of the member, the invited address. `null` for a quota, whose label
-     * the web application derives from `details`, and once the account of a member is
-     * deleted.
+     * the organization or of the member, the invited address. `null` for a quota or an
+     * invitation link, whose label the web application derives from `details`, and once the
+     * account of a member is deleted.
      * @maxLength 254
      * @nullable
      */

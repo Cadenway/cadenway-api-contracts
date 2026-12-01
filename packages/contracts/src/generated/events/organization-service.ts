@@ -101,8 +101,14 @@ export interface MemberJoinedV1 {
    * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
    */
   role: 'owner' | 'admin' | 'member' | 'guest';
-  /** Invitation accepted; `null` for the owner at the creation. */
+  /** Invitation accepted; `null` for the owner at the creation and for a join by link. */
   invitationId: string | null;
+  /**
+   * Id of the invitation link used to join, present only for a join by link (the `id` of
+   * `InvitationLink` in `components/invitation-link.yaml`), never its token. Absent from
+   * the events published before this member existed.
+   */
+  invitationLinkId?: string;
 }
 
 /** Validator of the payload of the event `member.joined.v1`. */
@@ -119,6 +125,7 @@ export const memberJoinedV1Schema = zod.object({
   userId: zod.uuid(),
   role: zod.enum(['owner', 'admin', 'member', 'guest']),
   invitationId: zod.uuid().nullable(),
+  invitationLinkId: zod.uuid().optional(),
 }) satisfies zod.ZodType<MemberJoinedV1>;
 
 /** Name of the event `member.removed.v1`. A member was removed from an organization. */

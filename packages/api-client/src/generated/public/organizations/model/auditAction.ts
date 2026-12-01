@@ -11,6 +11,9 @@
  * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
  *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
  * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
+ * - `invitation-link.created` (`details.role`, `details.validityDays`,
+ *   `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,
+ *   each with the link as target and never its token;
  * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
  *   (`details.metric`, `details.thresholdPercent`).
  *

@@ -9,8 +9,8 @@ import type { Problem } from './problem';
  * - `organization.mfa-required`: the authentication policy of the organization requires
  *   two-step verification for the role of the caller, who has none; `details.organizationId`
  *   names it;
- * - `organization.role-forbidden`: only the owner and the admins invite, change roles and
- *   remove members;
+ * - `organization.role-forbidden`: only the owner and the admins invite, manage the
+ *   invitation link, change roles and remove members;
  * - `auth.csrf-rejected`: the `Origin` or the `Content-Type` of the request is refused;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
