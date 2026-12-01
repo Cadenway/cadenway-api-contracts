@@ -53,6 +53,9 @@ import {
 } from '../../packages/contracts/src/generated/types/public/tasks';
 import {
   CountTaskGroupsInternalQueryParams,
+  DeleteChecklistItemInternalHeader,
+  DeleteChecklistItemInternalParams,
+  DeleteChecklistItemInternalResponse,
   ExecuteBulkTaskActionInternalBody,
   DuplicateTaskInternalBody,
   DuplicateListInternalBody,
@@ -93,6 +96,9 @@ import {
   AssignTaskParams,
   CreateSubtaskBody,
   CountTaskGroupsQueryParams,
+  DeleteChecklistItemHeader,
+  DeleteChecklistItemParams,
+  DeleteChecklistItemResponse,
   ExecuteBulkTaskActionBody,
   DuplicateTaskBody,
   CreateTaskDependencyBody,
@@ -389,6 +395,30 @@ describe('changes', () => {
     expect(AssignTaskParams.safeParse({ taskKey: 'CAD-482', userId: 'me' }).success).toBe(false);
     expect(AddTaskLabelBody.parse({ name: 'Sécurité' })).toEqual({ name: 'Sécurité' });
     expect(AddTaskLabelBody.safeParse({ name: 'x'.repeat(33) }).success).toBe(false);
+  });
+
+  it('removes a checklist item by its id, against the version of the task, without a body', () => {
+    const params: Record<string, string> = {
+      taskKey: 'CAD-482',
+      checklistItemId: '019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b02',
+    };
+
+    for (const [paramsValidator, headerValidator, response] of [
+      [DeleteChecklistItemParams, DeleteChecklistItemHeader, DeleteChecklistItemResponse],
+      [
+        DeleteChecklistItemInternalParams,
+        DeleteChecklistItemInternalHeader,
+        DeleteChecklistItemInternalResponse,
+      ],
+    ] as const) {
+      expect(paramsValidator.parse(params)).toEqual(params);
+      expect(
+        paramsValidator.safeParse({ ...params, checklistItemId: 'Textes relus' }).success,
+      ).toBe(false);
+      expect(headerValidator.parse({ 'if-match': '"7"' })).toEqual({ 'If-Match': '"7"' });
+      expect(headerValidator.parse({})).toEqual({});
+      expect(response.safeParse(undefined).success).toBe(true);
+    }
   });
 
   it('makes a sprint a list again with null, and changes its dates only together', () => {

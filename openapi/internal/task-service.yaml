@@ -48,6 +48,7 @@ info:
     | `POST /v1/tasks/{taskKey}/subtasks` | `POST /internal/v1/tasks/{taskKey}/subtasks` |
     | `POST /v1/tasks/{taskKey}/checklist-items` | `POST /internal/v1/tasks/{taskKey}/checklist-items` |
     | `PATCH /v1/tasks/{taskKey}/checklist-items/{checklistItemId}` | `PATCH /internal/v1/tasks/{taskKey}/checklist-items/{checklistItemId}` |
+    | `DELETE /v1/tasks/{taskKey}/checklist-items/{checklistItemId}` | `DELETE /internal/v1/tasks/{taskKey}/checklist-items/{checklistItemId}` |
     | `GET /v1/tasks/{taskKey}/activity` | `GET /internal/v1/tasks/{taskKey}/activity` |
     | `GET /v1/tasks/{taskKey}/time-entries` | `GET /internal/v1/tasks/{taskKey}/time-entries` |
     | `POST /v1/tasks/{taskKey}/time-entries` | `POST /internal/v1/tasks/{taskKey}/time-entries` |
@@ -3464,6 +3465,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/ChecklistItemNotFound'
+        '409':
+          $ref: '#/components/responses/TaskArchived'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+    delete:
+      operationId: deleteChecklistItemInternal
+      summary: Remove a checklist item
+      description: |
+        Removes an item of the checklist of a task the actor sees, as
+        `DELETE /v1/tasks/{taskKey}/checklist-items/{checklistItemId}` says: the other items keep
+        their order and ids; `404 checklist-item.not-found` for an id the task does not have,
+        including one already removed; `412` on a stale `If-Match`. `ETag` gives the version
+        after the change. Emits `task.updated.v1` with `changed: [checklist]`. Internal token:
+        actor `user`, organization required.
+      tags: [tasks]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: The item is no longer in the checklist.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

@@ -1554,6 +1554,52 @@ export class TasksService {
     );
   }
 /**
+ * Removes an item, ticked or not, from the checklist of a task the caller sees, with `edit`
+ * on its list. The other items keep their order and their ids; `checklistCounts` follows. An
+ * id the task does not have, including one already removed, answers
+ * `404 checklist-item.not-found`, so that a retried removal is told apart from a removal
+ * that changed the task. `If-Match` is optional (`412 request.version-mismatch`), with the
+ * version of the task; `ETag` gives the version after the change.
+ *
+ * Not recorded in the activity log. Emits `task.updated.v1` with `changed: [checklist]`.
+ * Scope `tasks:write` for a personal API token.
+ * @summary Remove a checklist item
+ */
+ deleteChecklistItem<TData = void>(taskKey: string,
+    checklistItemId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ deleteChecklistItem<TData = void>(taskKey: string,
+    checklistItemId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ deleteChecklistItem<TData = void>(taskKey: string,
+    checklistItemId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  deleteChecklistItem<TData = void>(
+    taskKey: string,
+    checklistItemId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/tasks/${taskKey}/checklist-items/${checklistItemId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/tasks/${taskKey}/checklist-items/${checklistItemId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/tasks/${taskKey}/checklist-items/${checklistItemId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * Adds a person to the assignees of a task the caller sees, after the others ("Assignés",
  * "Inès Robert assigné"). The person is a current member of the organization, guests
  * excepted (`422 task.assignee-invalid`); a task has 20 assignees at most
@@ -1817,6 +1863,7 @@ export type ListSubtasksClientResult = NonNullable<TaskSummaryPage>
 export type CreateSubtaskClientResult = NonNullable<Task>
 export type AddChecklistItemClientResult = NonNullable<Task>
 export type UpdateChecklistItemClientResult = NonNullable<Task>
+export type DeleteChecklistItemClientResult = NonNullable<void>
 export type AssignTaskClientResult = NonNullable<Task>
 export type UnassignTaskClientResult = NonNullable<void>
 export type AddTaskLabelClientResult = NonNullable<Task>

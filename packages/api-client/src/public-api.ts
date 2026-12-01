@@ -1140,6 +1140,7 @@ export {
   type CreateTaskClientResult,
   type CreateTaskCommentClientResult,
   type CreateTaskDependencyClientResult,
+  type DeleteChecklistItemClientResult,
   type DeleteTaskCommentClientResult,
   type DeleteTaskDependencyClientResult,
   type DuplicateTaskClientResult,

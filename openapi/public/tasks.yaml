@@ -61,8 +61,8 @@ info:
     stays among the assignees they had.
 
     **Checklist.** A task holds at most 100 items ("Une checklist sert aux petites étapes sans
-    statut ni assigné."), added and ticked or unticked; this version neither edits, reorders nor
-    removes them. The checklist is not in the activity log.
+    statut ni assigné."), added, ticked or unticked and removed; this version neither edits nor
+    reorders them. The checklist is not in the activity log.
 
     **Activity log.** task-service records the creation of a task and the changes of its status,
     priority, due date, assignees and comments, with who made them. Changes of the due date or the priority
@@ -2404,6 +2404,47 @@ paths:
               examples:
                 cad482:
                   $ref: '#/components/examples/Cad482'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/TasksWriteForbidden'
+        '404':
+          $ref: '#/components/responses/ChecklistItemNotFound'
+        '409':
+          $ref: '#/components/responses/TaskArchived'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: deleteChecklistItem
+      summary: Remove a checklist item
+      description: |
+        Removes an item, ticked or not, from the checklist of a task the caller sees, with `edit`
+        on its list. The other items keep their order and their ids; `checklistCounts` follows. An
+        id the task does not have, including one already removed, answers
+        `404 checklist-item.not-found`, so that a retried removal is told apart from a removal
+        that changed the task. `If-Match` is optional (`412 request.version-mismatch`), with the
+        version of the task; `ETag` gives the version after the change.
+
+        Not recorded in the activity log. Emits `task.updated.v1` with `changed: [checklist]`.
+        Scope `tasks:write` for a personal API token.
+      tags: [tasks]
+      security:
+        - sessionCookie: []
+        - apiToken: [tasks:write]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: The item is no longer in the checklist.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
