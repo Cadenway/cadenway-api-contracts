@@ -483,9 +483,14 @@ components:
         - `seat-decrease-adjusted`, `renewed`, `status-changed`, `price-changed`, `reconciled`
           and later values: no entry.
 
-        From then on it stops recording `subscription.changed` entries from v1. Around the switch
-        a plan change can reach it through both versions, so it skips the `subscription.changed`
-        entry of a v2 event, and only that entry, when all of these hold: `changes` contains
+        The cutover is per organization: its cutover point is the `entitlementVersion` of the
+        first v2 event organization-service records for that organization, kept with the
+        organization. Until that first v2 event, it keeps recording `subscription.changed`
+        entries from v1 as today. After it, it still records an entry from a v1 event whose
+        `version` is lower than the cutover point (a delayed v1 delivery that v2 will never
+        cover), and records none from a v1 event at or above it. Around the cutover a plan change
+        can still reach it through both versions, so it skips the `subscription.changed` entry of
+        a v2 event, and only that entry, when all of these hold: `changes` contains
         `subscribed` or `plan-changed`, and an entry recorded from `subscription.changed.v1` has
         the same entitlement version (the v1 `version`) and the same `plan`. Every other entry is
         recorded, whatever its entitlement version: seat changes, scheduled and cancelled

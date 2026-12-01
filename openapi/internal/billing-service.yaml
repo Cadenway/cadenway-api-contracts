@@ -27,7 +27,8 @@ info:
        transfer of ownership, another operation, or the same key reused after the 24-hour
        replay window has another record, hence another provider key, so it never collides with
        nor replays a Stripe result of an earlier request.
-    3. Billing reads the subscription back from Stripe and, in one tenant transaction that
+    3. Billing reads the subscription back from Stripe, with its schedule when the change
+       touches a schedule phase, and, in one tenant transaction that
        locks the record and checks that the reservation and its generation are still the ones
        it holds, commits the outcome (record version, entitlement snapshot and outbox events
        when they change) and resolves the reservation. A definite Stripe refusal resolves it
@@ -40,18 +41,29 @@ info:
     webhook inbox (or answers `503` on the synchronous path) and is reconciled after the
     reservation is resolved.
 
-    The lease only says when the holder may be presumed gone. When the Stripe outcome is
-    uncertain (timeout, connection loss, server error), the reservation stays and the request
-    answers `503 billing.unavailable`. Only the recovery path resolves an expired reservation,
-    and one recoverer at a time: under the record lock it claims the reservation by
-    incrementing its generation and renewing its lease, which fences out the former holder
-    and any other recoverer. The recoverer is a retry with the same `Idempotency-Key` or
+    The lease only says when the holder may be presumed gone. Stripe calls cannot be fenced by
+    the database generation, so they are bounded in time instead: every Stripe call made under a
+    reservation uses a client timeout strictly shorter than the lease (for example a 30-second
+    timeout under a lease of at least 2 minutes), a holder never starts a Stripe call once its
+    lease has expired, and a recoverer claims a reservation only after its lease has expired.
+    No Stripe call of an earlier holder can then still be in flight when a recoverer acts, and
+    since the recoverer resends with the same provider idempotency key inside Stripe's 24-hour
+    window, a delayed duplicate can never apply twice.
+
+    When the Stripe outcome is uncertain (timeout, connection loss, server error), the
+    reservation stays and the request answers `503 billing.unavailable`. Only the recovery path
+    resolves an expired reservation, and one recoverer at a time: under the record lock it
+    claims the reservation by incrementing its generation and renewing its lease, which fences
+    out the former holder and any other recoverer in the database. The recoverer is a retry with the same `Idempotency-Key` or
     Billing's recovery worker, which claims an expired reservation within one hour of its
     creation so that recovery normally happens well inside Stripe's 24-hour idempotency window.
     Inside that window the recoverer sends the same Stripe request with the same provider
     idempotency key, reads the subscription back, then commits or resolves as in step 3 under
-    its generation. Past the window it never resends: it reads the subscription back from
-    Stripe and compares it with the change the reservation intended. If the intended state is
+    its generation. Past the window it never resends: it reads the Stripe state the change
+    targets and compares it with the change the reservation intended. That state is the
+    subscription for a quantity or end-of-period change, and the subscription schedule with
+    its phases for a scheduled seat decrease, its adjustment or its cancellation (the phase
+    starting at the renewal and its quantity). If the intended state is
     present, it commits it as in step 3. If it is absent, it resolves the reservation without
     change and records the request as failed: a replay of that `Idempotency-Key` answers
     `503 billing.unavailable` again, and the owner retries with a new key. Billing never
