@@ -43,7 +43,7 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * Return the current subscription and the initialized usage counters. The seat count
  * consists of active owners, admins and members. Count active guests separately. The
  * attachment usage counter sums verified sizes for ready attachments. The Free plan
- * includes five seats and 2,000,000,000 bytes of storage. Return 503 if the subscription or
+ * includes ten seats and 5,000,000,000 bytes of storage. Return 503 if the subscription or
  * a required source usage baseline is unavailable. A committed source change can still
  * be in delivery when the initialized usage is read.
  * @summary Read the subscription for the signed organization
@@ -67,12 +67,12 @@ export const GetBillingSubscriptionInternalResponse = zod.object({
   "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
   "seats": zod.object({
   "used": zod.int().min(getBillingSubscriptionInternalResponseSeatsUsedMin).max(getBillingSubscriptionInternalResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat.'),
-  "limit": zod.int().min(1).max(getBillingSubscriptionInternalResponseSeatsLimitMax).describe('Number of seats included in the current plan. The Free plan includes five.')
+  "limit": zod.int().min(1).max(getBillingSubscriptionInternalResponseSeatsLimitMax).describe('Number of seats included in the current plan. The Free plan includes ten.')
 }),
   "guestCount": zod.int().min(getBillingSubscriptionInternalResponseGuestCountMin).max(getBillingSubscriptionInternalResponseGuestCountMax).describe('Active guests recorded separately from occupied seats.'),
   "storage": zod.object({
   "attachmentBytesUsed": zod.int().min(getBillingSubscriptionInternalResponseStorageAttachmentBytesUsedMin).max(getBillingSubscriptionInternalResponseStorageAttachmentBytesUsedMax).describe('Sum in bytes of verified attachments that are ready for the organization.'),
-  "limitBytes": zod.int().min(1).max(getBillingSubscriptionInternalResponseStorageLimitBytesMax).describe('Current storage quota in bytes. The Free plan includes 2,000,000,000 bytes.')
+  "limitBytes": zod.int().min(1).max(getBillingSubscriptionInternalResponseStorageLimitBytesMax).describe('Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.')
 })
 })
 
@@ -88,6 +88,12 @@ export const GetBillingSubscriptionInternalResponse = zod.object({
  * only when Billing can establish that the organization has no committed versioned
  * entitlement. If Billing cannot establish the current state, it returns
  * `503 billing.unavailable`.
+ *
+ * The version-zero snapshot keeps the former Free allowance of five seats and
+ * 2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes: once
+ * Organization and Storage accept a Free snapshot with those limits, Billing commits a
+ * version-one Free snapshot with them for every organization still at version zero, and
+ * for every later return to Free, and publishes `subscription.changed.v1` for each.
  *
  * Organization and Storage use this snapshot to recover from missing
  * `subscription.changed.v1` deliveries. Each consumer applies a newer version under its
@@ -541,13 +547,13 @@ export const ListBillingPlansInternalResponse = zod.object({
   "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
   "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later\nvalues.\n'),
   "limits": zod.object({
-  "seatLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members ("5 membres" on Free).'),
-  "storageByteLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments.'),
+  "seatLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10\nmembres").\n'),
+  "storageByteLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 Go de stockage").\n'),
   "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per calendar month.'),
   "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per calendar month.'),
   "auditLogRetentionDays": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsAuditLogRetentionDaysMax).nullable().describe('Days the organization\'s audit log keeps an entry.')
-}).describe('Published allowances of the plan. `null` means the plan has no fixed published value:\nTeam seats are bought per seat and Enterprise allowances are set by contract. Billing\nenforces seats and storage through the entitlement it publishes; the other values are\nthe published allowances of the plan card.\n'),
-  "features": zod.array(zod.string().describe('A capability the plan card lists. The web application turns each key into its copy:\n`social-sign-in` ("Connexion Google, GitHub, e-mail"), `on-demand-seats` ("Sièges à la\ndemande"), `enforceable-two-step-verification` ("Vérification en deux étapes\nimposable"), `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM") and\n`priority-support` ("Assistance prioritaire"). Consumers must ignore keys they do not\nknow.\n')).max(listBillingPlansInternalResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
+}).describe('Published allowances of the plan. Where Organisation › Facturation and the Tarifs\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card.\n'),
+  "features": zod.array(zod.string().describe('A capability the plan card lists, the union of Organisation › Facturation and the\nTarifs section of the public site. The web application turns each key into its copy:\n\n- Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),\n  `all-views-and-documents` ("Les huit vues et les documents").\n- Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres\n  illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en\n  deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`\n  ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").\n- Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),\n  `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),\n  `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`\n  ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").\n\nA plan includes the features of the smaller plans; each plan lists only its own.\nConsumers must ignore keys they do not know.\n')).max(listBillingPlansInternalResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
   "prices": zod.array(zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
   "unitAmountMinorUnits": zod.int().min(listBillingPlansInternalResponsePlansItemPricesItemUnitAmountMinorUnitsMin).max(listBillingPlansInternalResponsePlansItemPricesItemUnitAmountMinorUnitsMax).describe('Amount charged per seat for one interval, in the currency\'s smallest unit.'),

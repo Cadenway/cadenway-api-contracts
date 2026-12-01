@@ -146,7 +146,7 @@ components:
             description: Exact committed quota limit at confirmation, in seats or bytes according to the metric.
       examples:
         - name: atelierNordFreeSeats
-          summary: Atelier Nord reaches four of the five seats on the Free plan.
+          summary: Atelier Nord reaches eight of the ten seats on the Free plan.
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d40
             occurredAt: '2026-11-20T14:08:00Z'
@@ -157,10 +157,10 @@ components:
             version: 4
             metric: seats
             thresholdPercent: 80
-            used: 4
-            limit: 5
+            used: 8
+            limit: 10
         - name: atelierNordFreeStorage
-          summary: Atelier Nord reaches 1.6 of the 2 GB of attachment storage on the Free plan.
+          summary: Atelier Nord reaches 4 of the 5 GB of attachment storage on the Free plan.
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d41
             occurredAt: '2026-11-20T14:10:00Z'
@@ -171,8 +171,8 @@ components:
             version: 2
             metric: storage
             thresholdPercent: 80
-            used: 1600000000
-            limit: 2000000000
+            used: 4000000000
+            limit: 5000000000
     subscriptionChangedV1:
       name: subscription.changed.v1
       title: Subscription changed
@@ -193,9 +193,11 @@ components:
         `scheduleBillingPlanChangeInternal`, keeps the Team entitlement in effect until the end of
         the billing period. When the return
         to Free is enabled, Billing may emit a newer Free snapshot after an authenticated
-        Stripe read confirms cancellation of the bound subscription. The Free limits are
-        five seats and 2,000,000,000 bytes. Enable this path after both admission owners
-        support the Free return.
+        Stripe read confirms cancellation of the bound subscription. The Free limits are ten
+        seats and 5,000,000,000 bytes ("Jusqu’à 10 membres", "5 Go de stockage"). Billing also
+        commits a Free snapshot with them for every organization still on the version-zero
+        baseline of five seats and 2,000,000,000 bytes. Enable these paths after both admission
+        owners accept a Free snapshot with the current Free limits.
 
         Organization and Storage compare the tenant's persisted entitlement version and apply only
         a newer snapshot under their respective admission locks. They persist the applied version
@@ -271,5 +273,5 @@ components:
               id: billing-service
             version: 2
             plan: free
-            seatLimit: 5
-            storageByteLimit: 2000000000
+            seatLimit: 10
+            storageByteLimit: 5000000000

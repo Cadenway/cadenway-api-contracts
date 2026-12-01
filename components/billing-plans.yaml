@@ -77,19 +77,38 @@ components:
     BillingPlanFeature:
       type: string
       description: |
-        A capability the plan card lists. The web application turns each key into its copy:
-        `social-sign-in` ("Connexion Google, GitHub, e-mail"), `on-demand-seats` ("Sièges à la
-        demande"), `enforceable-two-step-verification` ("Vérification en deux étapes
-        imposable"), `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM") and
-        `priority-support` ("Assistance prioritaire"). Consumers must ignore keys they do not
-        know.
+        A capability the plan card lists, the union of Organisation › Facturation and the
+        Tarifs section of the public site. The web application turns each key into its copy:
+
+        - Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),
+          `all-views-and-documents` ("Les huit vues et les documents").
+        - Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres
+          illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en
+          deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`
+          ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").
+        - Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),
+          `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),
+          `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`
+          ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").
+
+        A plan includes the features of the smaller plans; each plan lists only its own.
+        Consumers must ignore keys they do not know.
       x-extensible-enum:
         [
           social-sign-in,
+          all-views-and-documents,
           on-demand-seats,
+          unlimited-members,
           enforceable-two-step-verification,
+          oidc-sso,
+          space-roles,
+          email-support,
           saml-sso,
           scim-provisioning,
+          unlimited-audit-log,
+          siem-export,
+          uptime-sla,
+          migration-assistance,
           priority-support,
         ]
       examples: [on-demand-seats]
@@ -105,23 +124,30 @@ components:
           auditLogRetentionDays,
         ]
       description: |
-        Published allowances of the plan. `null` means the plan has no fixed published value:
-        Team seats are bought per seat and Enterprise allowances are set by contract. Billing
-        enforces seats and storage through the entitlement it publishes; the other values are
-        the published allowances of the plan card.
+        Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+        section of the public site differ, the catalog keeps the value more favorable to the
+        organization. `null` means the plan publishes no number: Team seats are bought on demand
+        (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
+        allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
+        storage through the entitlement it publishes; the other values are the published
+        allowances of the plan card.
       properties:
         seatLimit:
           type: [integer, 'null']
           minimum: 1
           maximum: 9007199254740991
-          description: Seats for active owners, administrators and members ("5 membres" on Free).
-          example: 5
+          description: |
+            Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
+            membres").
+          example: 10
         storageByteLimit:
           type: [integer, 'null']
           minimum: 1
           maximum: 9007199254740991
-          description: Storage allowance in decimal bytes for verified ready attachments.
-          example: 2000000000
+          description: |
+            Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
+            Free ("5 Go de stockage").
+          example: 5000000000
         apiCallsPerMonth:
           type: [integer, 'null']
           minimum: 1
@@ -188,18 +214,18 @@ components:
             $ref: '#/components/schemas/BillingPlanOffer'
   examples:
     AtelierNordCatalog:
-      summary: Plans shown to Atelier Nord in Organisation › Facturation
+      summary: Plans shown to Atelier Nord, with the more favorable value of the two mockup screens
       value:
         plans:
           - plan: free
             availability: included
             limits:
-              seatLimit: 5
-              storageByteLimit: 2000000000
+              seatLimit: 10
+              storageByteLimit: 5000000000
               apiCallsPerMonth: 10000
               automationRunsPerMonth: null
               auditLogRetentionDays: 90
-            features: [social-sign-in]
+            features: [social-sign-in, all-views-and-documents]
             prices: []
             defaultCheckoutInterval: null
           - plan: team
@@ -209,8 +235,16 @@ components:
               storageByteLimit: 100000000000
               apiCallsPerMonth: 500000
               automationRunsPerMonth: 10000
-              auditLogRetentionDays: 90
-            features: [on-demand-seats, enforceable-two-step-verification]
+              auditLogRetentionDays: 365
+            features:
+              [
+                on-demand-seats,
+                unlimited-members,
+                enforceable-two-step-verification,
+                oidc-sso,
+                space-roles,
+                email-support,
+              ]
             prices:
               - interval: month
                 unitAmountMinorUnits: 600
@@ -230,7 +264,16 @@ components:
               storageByteLimit: 1000000000000
               apiCallsPerMonth: null
               automationRunsPerMonth: null
-              auditLogRetentionDays: 730
-            features: [saml-sso, scim-provisioning, priority-support]
+              auditLogRetentionDays: null
+            features:
+              [
+                saml-sso,
+                scim-provisioning,
+                unlimited-audit-log,
+                siem-export,
+                uptime-sla,
+                migration-assistance,
+                priority-support,
+              ]
             prices: []
             defaultCheckoutInterval: null

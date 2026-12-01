@@ -49,8 +49,8 @@ components:
           type: integer
           minimum: 1
           maximum: 9007199254740991
-          description: Number of seats included in the current plan. The Free plan includes five.
-          example: 5
+          description: Number of seats included in the current plan. The Free plan includes ten.
+          example: 10
     BillingStorage:
       type: object
       additionalProperties: false
@@ -66,8 +66,8 @@ components:
           type: integer
           minimum: 1
           maximum: 9007199254740991
-          description: Current storage quota in bytes. The Free plan includes 2,000,000,000 bytes.
-          example: 2000000000
+          description: Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.
+          example: 5000000000
     BillingSubscription:
       type: object
       additionalProperties: false

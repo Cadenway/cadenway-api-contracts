@@ -81,7 +81,7 @@ export interface BillingSeats {
      */
   used: number;
   /**
-     * Number of seats included in the current plan. The Free plan includes five.
+     * Number of seats included in the current plan. The Free plan includes ten.
      * @minimum 1
      * @maximum 9007199254740991
      */
@@ -96,7 +96,7 @@ export interface BillingStorage {
      */
   attachmentBytesUsed: number;
   /**
-     * Current storage quota in bytes. The Free plan includes 2,000,000,000 bytes.
+     * Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.
      * @minimum 1
      * @maximum 9007199254740991
      */
@@ -511,31 +511,46 @@ export interface BillingSeatChange {
 export type BillingPlanAvailability = string;
 
 /**
- * A capability the plan card lists. The web application turns each key into its copy:
- * `social-sign-in` ("Connexion Google, GitHub, e-mail"), `on-demand-seats` ("Sièges à la
- * demande"), `enforceable-two-step-verification` ("Vérification en deux étapes
- * imposable"), `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM") and
- * `priority-support` ("Assistance prioritaire"). Consumers must ignore keys they do not
- * know.
+ * A capability the plan card lists, the union of Organisation › Facturation and the
+ * Tarifs section of the public site. The web application turns each key into its copy:
+ *
+ * - Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),
+ *   `all-views-and-documents` ("Les huit vues et les documents").
+ * - Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres
+ *   illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en
+ *   deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`
+ *   ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").
+ * - Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),
+ *   `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),
+ *   `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`
+ *   ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").
+ *
+ * A plan includes the features of the smaller plans; each plan lists only its own.
+ * Consumers must ignore keys they do not know.
  */
 export type BillingPlanFeature = string;
 
 /**
- * Published allowances of the plan. `null` means the plan has no fixed published value:
- * Team seats are bought per seat and Enterprise allowances are set by contract. Billing
- * enforces seats and storage through the entitlement it publishes; the other values are
- * the published allowances of the plan card.
+ * Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+ * section of the public site differ, the catalog keeps the value more favorable to the
+ * organization. `null` means the plan publishes no number: Team seats are bought on demand
+ * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
+ * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
+ * storage through the entitlement it publishes; the other values are the published
+ * allowances of the plan card.
  */
 export interface BillingPlanLimits {
   /**
-     * Seats for active owners, administrators and members ("5 membres" on Free).
+     * Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
+     * membres").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
      */
   seatLimit: number | null;
   /**
-     * Storage allowance in decimal bytes for verified ready attachments.
+     * Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
+     * Free ("5 Go de stockage").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable

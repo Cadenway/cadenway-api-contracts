@@ -4,21 +4,26 @@
  */
 
 /**
- * Published allowances of the plan. `null` means the plan has no fixed published value:
- * Team seats are bought per seat and Enterprise allowances are set by contract. Billing
- * enforces seats and storage through the entitlement it publishes; the other values are
- * the published allowances of the plan card.
+ * Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+ * section of the public site differ, the catalog keeps the value more favorable to the
+ * organization. `null` means the plan publishes no number: Team seats are bought on demand
+ * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
+ * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
+ * storage through the entitlement it publishes; the other values are the published
+ * allowances of the plan card.
  */
 export interface BillingPlanLimits {
   /**
-     * Seats for active owners, administrators and members ("5 membres" on Free).
+     * Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
+     * membres").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
      */
   seatLimit: number | null;
   /**
-     * Storage allowance in decimal bytes for verified ready attachments.
+     * Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
+     * Free ("5 Go de stockage").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable

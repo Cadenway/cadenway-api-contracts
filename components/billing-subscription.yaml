@@ -72,8 +72,8 @@ components:
           yet.
         - `billing.usage-exceeds-plan`: the organization uses more than the target plan allows.
           `details` gives `seatsInUse`, `seatLimit`, `storageBytesUsed` and `storageByteLimit`
-          so that the web application can say what to remove first ("D'abord, retirez 13
-          membres et libérez 8,4 Go").
+          so that the web application can say what to remove first ("D'abord, retirez 8
+          membres et libérez 5,4 Go").
         - `billing.subscription-change-in-progress`: another change of the subscription is still
           being applied; read the details again, then retry with a new key.
         - `idempotency.request-in-progress`: an equivalent request with this key is still running.
@@ -94,9 +94,9 @@ components:
                 code: billing.usage-exceeds-plan
                 details:
                   seatsInUse: 18
-                  seatLimit: 5
+                  seatLimit: 10
                   storageBytesUsed: 10400000000
-                  storageByteLimit: 2000000000
+                  storageByteLimit: 5000000000
     BillingScheduledChangeCancelConflict:
       description: |
         - `billing.subscription-change-in-progress`: another change of the subscription is still
@@ -616,7 +616,7 @@ components:
         version: 0
         seats:
           used: 3
-          limit: 5
+          limit: 10
           quantity: null
         price: null
         billingPeriod: null

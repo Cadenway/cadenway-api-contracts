@@ -11,7 +11,7 @@ export interface BillingSeats {
      */
   used: number;
   /**
-     * Number of seats included in the current plan. The Free plan includes five.
+     * Number of seats included in the current plan. The Free plan includes ten.
      * @minimum 1
      * @maximum 9007199254740991
      */

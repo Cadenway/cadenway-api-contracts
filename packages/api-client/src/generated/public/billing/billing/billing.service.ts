@@ -163,7 +163,7 @@ export class BillingService {
  * read the subscription and usage. Billing returns its current plan and available usage
  * counters. When a required source baseline is unavailable, the route returns 503.
  *
- * The Free plan includes five seats and 2,000,000,000 bytes of storage. Active owners,
+ * The Free plan includes ten seats and 5,000,000,000 bytes of storage. Active owners,
  * admins and members consume seats. Active guests are counted separately. The storage usage
  * field measures verified ready attachment bytes. Its limit is the organization's storage
  * allowance.

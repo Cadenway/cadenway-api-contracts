@@ -73,7 +73,7 @@ paths:
         Return the current subscription and the initialized usage counters. The seat count
         consists of active owners, admins and members. Count active guests separately. The
         attachment usage counter sums verified sizes for ready attachments. The Free plan
-        includes five seats and 2,000,000,000 bytes of storage. Return 503 if the subscription or
+        includes ten seats and 5,000,000,000 bytes of storage. Return 503 if the subscription or
         a required source usage baseline is unavailable. A committed source change can still
         be in delivery when the initialized usage is read.
       tags: [billing]
@@ -94,11 +94,11 @@ paths:
                     plan: free
                     seats:
                       used: 3
-                      limit: 5
+                      limit: 10
                     guestCount: 1
                     storage:
                       attachmentBytesUsed: 120000000
-                      limitBytes: 2000000000
+                      limitBytes: 5000000000
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -123,6 +123,12 @@ paths:
         entitlement. If Billing cannot establish the current state, it returns
         `503 billing.unavailable`.
 
+        The version-zero snapshot keeps the former Free allowance of five seats and
+        2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes: once
+        Organization and Storage accept a Free snapshot with those limits, Billing commits a
+        version-one Free snapshot with them for every organization still at version zero, and
+        for every later return to Free, and publishes `subscription.changed.v1` for each.
+
         Organization and Storage use this snapshot to recover from missing
         `subscription.changed.v1` deliveries. Each consumer applies a newer version under its
         own quota admission lock and keeps the current projection for an older or repeated
@@ -146,6 +152,13 @@ paths:
                     seatLimit: 5
                     storageByteLimit: 2000000000
                     version: 0
+                committedFree:
+                  summary: Atelier Nord after Billing committed the current Free allowance
+                  value:
+                    plan: free
+                    seatLimit: 10
+                    storageByteLimit: 5000000000
+                    version: 1
                 committedTeam:
                   summary: Atelier Nord after a committed Team upgrade
                   value:
