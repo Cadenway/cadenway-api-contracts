@@ -4,8 +4,8 @@ info:
   title: organization-service internal routes
   version: 1.0.0
   description: |
-    What organization-service exposes to the API gateway for organizations, members and
-    invitations, and the member name lookup it uses for CSV export and notifications. The service has no
+    What organization-service exposes to the API gateway for organizations, members,
+    invitations and the audit log, and the member name lookup it uses for CSV export and notifications. The service has no
     public route: the gateway serves `openapi/public/organizations.yaml` and
     `openapi/public/members.yaml` and calls the corresponding internal routes.
     Notification-service resolves eligible quota alert recipients through its own internal calls.
@@ -34,6 +34,8 @@ info:
     | `GET /v1/me/invitations` | `GET /internal/v1/users/{userId}/invitations` with the user the introspection returned |
     | `POST /v1/me/invitations/{invitationId}/accept` | `POST /internal/v1/users/{userId}/invitations/{invitationId}/accept` |
     | `POST /v1/me/invitations/{invitationId}/refuse` | `POST /internal/v1/users/{userId}/invitations/{invitationId}/refuse` |
+    | `GET /v1/organization/audit-log` | `GET /internal/v1/audit-log` |
+    | `GET /v1/organization/audit-log/export` | `GET /internal/v1/audit-log/export` |
 
     **Internal token.** Every call carries the internal token of `@cadenway/nest-common`
     (`Authorization: Bearer`, Ed25519, 60 seconds, `aud` = `organization-service`). Gateway routes
@@ -88,6 +90,24 @@ info:
     deliveries. Member image reads still check live membership and resolve Identity's current
     reference before accessing Storage.
 
+    **Audit log.** organization-service owns the audit log of each organization ("Journal
+    d'audit", `openapi/public/organizations.yaml`): it stores the entries in the tenant of the
+    organization, never changes one, and deletes those older than the retention, 90 days, or 730
+    days while the latest entitlement applied from `subscription.changed.v1` is the plan
+    `enterprise`. It records its own actions in the transaction that commits them, the
+    revocation of an invitation included, with the event it publishes when there is one
+    (`organization.created.v1`, `organization.updated.v1`, `organization.logo-changed.v1`,
+    `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
+    It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
+    (`asyncapi/billing-service.yaml`) and records one entry per event `id`, so that a redelivery
+    records nothing more. On `user.deleted.v1` it clears the name of the account from the actor
+    and the target of the entries, keeping the ids.
+
+    **Client address.** On every call it relays from a browser or an API client, the gateway sends
+    `X-Forwarded-For` with the one client address it trusts. organization-service reads it only
+    from a token of the issuer `api-gateway` and keeps it in the `ipAddress` of the audit entries
+    of the action; any other caller's header is ignored. A call without it records `null`.
+
     **Errors.** The gateway forwards the `code` and the `details` and answers the French `title`
     of the public spec; the titles here are English. The internal client does not carry the
     headers of a problem: on a `429` the gateway derives `Retry-After` from `details`
@@ -105,7 +125,8 @@ info:
   x-consumers:
     - repository: cadenway-api-gateway
       uses: >-
-        Relays the organization, member and logo routes exposed in the public specs, and looks
+        Relays the organization, member, logo and audit log routes exposed in the public specs,
+        with the client address in `X-Forwarded-For`, and looks
         up names for list CSV export and authorized notification actors. Checks current membership
         before signing a recipient proof for an automation rule.
     - repository: cadenway-search-service
@@ -136,6 +157,8 @@ tags:
     description: Members of the organization of the token.
   - name: invitations
     description: Invitations of the organization of the token, and those addressed to the actor.
+  - name: audit-log
+    description: The audit log of the organization of the token.
   - name: search
     description: Organization IDs for search rebuilds and current membership proofs.
   - name: identity-authority
@@ -516,6 +539,110 @@ paths:
           $ref: '#/components/responses/OrganizationNotFound'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+  /internal/v1/audit-log:
+    get:
+      operationId: listAuditLogInternal
+      summary: List the audit log of the organization of the token
+      description: |
+        Lists the audit entries of the organization of the token that its retention still keeps,
+        `occurredAt` descending then `id` descending, with the filters of
+        `GET /v1/organization/audit-log`; `occurredFrom` later than `occurredTo`, or a cursor sent
+        with other filters than those it was made with, answers `400 request.invalid`. Owner and
+        admins only (`403 organization.role-forbidden`), decided from the members of the service.
+        See "Audit log" above for what feeds it. Internal token: actor `user`, organization
+        required.
+      tags: [audit-log]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AuditCategoryFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditOccurredFrom'
+        - $ref: '#/components/parameters/AuditOccurredTo'
+      responses:
+        '200':
+          description: One page of entries, the most recent first.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuditLogPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryPage'
+              example:
+                items:
+                  - id: 019a6f20-7a1b-7c2d-8e3f-4a5b6c7d8e01
+                    occurredAt: '2026-11-07T18:03:00Z'
+                    category: members
+                    action: member.role-changed
+                    actor:
+                      type: user
+                      id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                      name: Camille Martin
+                    target:
+                      type: member
+                      id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+                      label: Inès Robert
+                    ipAddress: 192.0.2.14
+                    details:
+                      role: admin
+                      previousRole: member
+                nextCursor: null
+                retentionDays: 90
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/audit-log/export:
+    get:
+      operationId: exportAuditLogInternal
+      summary: Export the audit log of the organization of the token as CSV
+      description: |
+        Streams, as `GET /v1/organization/audit-log/export` describes, every entry
+        `GET /internal/v1/audit-log` would list with the same filters, in the same order. Checks the
+        10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
+        `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
+        `Content-Disposition`, which the gateway forwards. Owner and admins only
+        (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
+      tags: [audit-log]
+      parameters:
+        - $ref: '#/components/parameters/AuditCategoryFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditOccurredFrom'
+        - $ref: '#/components/parameters/AuditOccurredTo'
+      responses:
+        '200':
+          description: The complete CSV file, with the header row even when no entry matches.
+          headers:
+            Content-Disposition:
+              required: true
+              description: Safe attachment basename with the .csv extension, without path segments or control characters.
+              schema:
+                type: string
+                examples: ['attachment; filename="atelier-nord-audit-log-2026-11-08.csv"']
+            Cache-Control:
+              $ref: '#/components/headers/AuditLogPrivateNoStore'
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                "Date";"Auteur";"Action";"Cible";"Adresse IP"
+                "2026-11-07T18:03:00Z";"Camille Martin";"a changé le rôle de Inès Robert";"Membre → Administratrice";"192.0.2.14"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '#/components/responses/AuditExportRowLimitReached'
   /internal/v1/members:
     get:
       operationId: listMembersInternal
@@ -1850,7 +1977,52 @@ components:
       description: '`"<version>"` the change was made from.'
       schema:
         type: string
+    AuditCategoryFilter:
+      name: category
+      in: query
+      required: false
+      description: Categories to keep, separated by commas; every category when absent.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 10
+        uniqueItems: true
+        items:
+          $ref: '../../components/audit-log.yaml#/components/schemas/AuditCategoryRequest'
+    AuditActorFilter:
+      name: actorId
+      in: query
+      required: false
+      description: Keep the entries whose `actor.id` is this one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    AuditOccurredFrom:
+      name: occurredFrom
+      in: query
+      required: false
+      description: Keep the entries that occurred at or after this UTC instant.
+      schema:
+        type: string
+        format: date-time
+    AuditOccurredTo:
+      name: occurredTo
+      in: query
+      required: false
+      description: Keep the entries that occurred strictly before this UTC instant.
+      schema:
+        type: string
+        format: date-time
   headers:
+    AuditLogPrivateNoStore:
+      required: true
+      description: Keeps audit entries out of HTTP caches.
+      schema:
+        type: string
+        const: 'private, no-store'
     IdentityAuthorityPrivateNoStore:
       required: true
       description: Keeps Identity authority responses out of HTTP caches.
@@ -2744,6 +2916,20 @@ components:
             code: organization.slug-reserved
             details:
               slug: home
+    AuditExportRowLimitReached:
+      description: |
+        `audit-log.export-row-limit-reached` when more than 10,000 entries match, with
+        `details.maxRows`; no CSV byte was sent.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: audit-log.export-row-limit-reached
+            details: { maxRows: 10000 }
     VersionMismatch:
       description: '`request.version-mismatch`: `If-Match` is not the current version, with `details.version`.'
       content:
@@ -3432,3 +3618,5 @@ components:
             $ref: '#/components/schemas/ReceivedInvitation'
         nextCursor:
           $ref: '../../components/http.yaml#/components/schemas/NextCursor'
+    AuditEntryPage:
+      $ref: '../../components/audit-log.yaml#/components/schemas/AuditEntryPage'

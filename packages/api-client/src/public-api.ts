@@ -918,6 +918,11 @@ export type { SessionReadForbiddenResponse } from './generated/public/members/mo
 
 // openapi/public/organizations.yaml
 export {
+  AuditLogService,
+  type ExportAuditLogClientResult,
+  type ListAuditLogClientResult,
+} from './generated/public/organizations/audit-log/audit-log.service';
+export {
   AuthenticationPolicyService,
   type GetAuthenticationPolicyClientResult,
   type UpdateAuthenticationPolicyClientResult,
@@ -930,6 +935,20 @@ export {
   type SwitchOrganizationClientResult,
   type UpdateCurrentOrganizationClientResult,
 } from './generated/public/organizations/organizations/organizations.service';
+export type { AuditAction } from './generated/public/organizations/model/auditAction';
+export type { AuditActor } from './generated/public/organizations/model/auditActor';
+export type { AuditActorFilterParameter } from './generated/public/organizations/model/auditActorFilterParameter';
+export type { AuditCategory } from './generated/public/organizations/model/auditCategory';
+export type { AuditCategoryFilterParameter } from './generated/public/organizations/model/auditCategoryFilterParameter';
+export { AuditCategoryRequest } from './generated/public/organizations/model/auditCategoryRequest';
+export type { AuditDetails } from './generated/public/organizations/model/auditDetails';
+export type { AuditEntry } from './generated/public/organizations/model/auditEntry';
+export type { AuditEntryPage } from './generated/public/organizations/model/auditEntryPage';
+export type { AuditExportRowLimitReachedResponse } from './generated/public/organizations/model/auditExportRowLimitReachedResponse';
+export type { AuditOccurredFromParameter } from './generated/public/organizations/model/auditOccurredFromParameter';
+export type { AuditOccurredToParameter } from './generated/public/organizations/model/auditOccurredToParameter';
+export type { AuditRole } from './generated/public/organizations/model/auditRole';
+export type { AuditTarget } from './generated/public/organizations/model/auditTarget';
 export type { AuthenticationPolicy } from './generated/public/organizations/model/authenticationPolicy';
 export type { AuthenticationPolicyMembersWithoutTwoStepVerification } from './generated/public/organizations/model/authenticationPolicyMembersWithoutTwoStepVerification';
 export type { AuthenticationPolicyPatch } from './generated/public/organizations/model/authenticationPolicyPatch';
@@ -937,6 +956,8 @@ export { AuthenticationPolicyPatchSessionInactivityTimeoutMinutes } from './gene
 export { AuthenticationPolicyPatchTwoStepVerificationRequiredFor } from './generated/public/organizations/model/authenticationPolicyPatchTwoStepVerificationRequiredFor';
 export type { CreatorUnknownResponse } from './generated/public/organizations/model/creatorUnknownResponse';
 export { DefaultLanguage } from './generated/public/organizations/model/defaultLanguage';
+export type { ExportAuditLogParams } from './generated/public/organizations/model/exportAuditLogParams';
+export type { ListAuditLogParams } from './generated/public/organizations/model/listAuditLogParams';
 export type { ListMyOrganizationsParams } from './generated/public/organizations/model/listMyOrganizationsParams';
 export type { MyOrganization } from './generated/public/organizations/model/myOrganization';
 export type { MyOrganizationPage } from './generated/public/organizations/model/myOrganizationPage';

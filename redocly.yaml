@@ -84,6 +84,11 @@ apis:
     rules:
       no-empty-servers: off
       no-unused-components: off
+  shared-audit-log:
+    root: components/audit-log.yaml
+    rules:
+      no-empty-servers: off
+      no-unused-components: off
   shared-organization:
     root: components/organization.yaml
     rules:

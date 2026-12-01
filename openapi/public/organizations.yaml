@@ -1,6 +1,6 @@
 # Public routes of organizations: create one, list those of the caller (the picker), read and update
-# the current organization and its authentication policy, and choose the current organization of
-# the session. Served by cadenway-api-gateway, which calls openapi/internal/organization-service.yaml,
+# the current organization and its authentication policy, read its audit log, and choose the
+# current organization of the session. Served by cadenway-api-gateway, which calls openapi/internal/organization-service.yaml,
 # and openapi/internal/identity-service.yaml for the choice of the current organization and the
 # authentication policy.
 openapi: 3.1.0
@@ -68,10 +68,38 @@ info:
 
     The logo is managed through `/v1/organization/logo` in `profile-media.yaml`.
 
+    **Audit log.** The "Journal d'audit" lists the sensitive actions of the current organization:
+    `GET /v1/organization/audit-log` and its CSV export, for the owner and the admins only.
+    organization-service owns it: it stores the entries and applies their retention, 90 days
+    ("Actions sensibles des 90 derniers jours"), or 2 years on the plan `enterprise` ("Journal
+    d’audit sur 2 ans"); an entry older than that is deleted, and a change of plan applies to the
+    entries already kept. It records:
+
+    - its own actions, in the transaction that commits them, with the client address the gateway
+      forwards, including those that publish no event: the creation, profile and logo of the
+      organization (`organization.created.v1`, `organization.updated.v1`,
+      `organization.logo-changed.v1`), the members (`member.joined.v1`, `member.role-changed.v1`,
+      `member.removed.v1`, including the removals that follow `user.deleted.v1` of
+      identity-service, recorded with the `system` actor) and the invitations
+      (`invitation.issued.v1` for each sending and resending, and the revocation, which publishes
+      nothing);
+    - the facts of billing-service, from its events in `asyncapi/billing-service.yaml`:
+      `subscription.changed.v1` and `quota.threshold-reached.v1`, without client address.
+
+    Entries start with the release of organization-service that records them; the log holds
+    nothing from before. The other rows of the mockup (personal API tokens, sign-ins refused,
+    the authentication policy, the SAML certificate, invoices) appear once their producers
+    publish organization-scoped facts: identity-service publishes none today
+    (`asyncapi/identity-service.yaml`), and billing-service no invoice fact. When identity-service
+    deletes an account (`user.deleted.v1`), organization-service clears the name of that account
+    from the entries, as actor and as target, and keeps its ids.
+
     **Later versions** add, without changing what is here: the plan,
     seats and quotas (billing; `plan` is `free` until then), verified domains, the reusable
-    invitation link and auto-join, the transfer of ownership, the deletion of an organization, and,
-    in the authentication policy, single sign-on and the allowed sign-in methods.
+    invitation link and auto-join, the transfer of ownership, the deletion of an organization,
+    more audit actions as their producers publish them, filters of the audit log in the web
+    application, and, in the authentication policy, single sign-on and the allowed sign-in
+    methods.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -82,7 +110,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/organization-service.yaml and, for the current organization of the session and the authentication policy, openapi/internal/identity-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (picker, creation form, organization switcher, settings "Général" and "Sécurité et SSO").
+      uses: Calls every route through @cadenway/api-client (picker, creation form, organization switcher, settings "Général", "Sécurité et SSO" and "Journal d'audit" with its CSV export).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -93,6 +121,8 @@ tags:
     description: Organizations of the caller and the current organization of the session.
   - name: authentication-policy
     description: The authentication policy of the current organization, which identity-service applies.
+  - name: audit-log
+    description: The audit log of the current organization, kept by organization-service.
 paths:
   /v1/organizations:
     post:
@@ -532,6 +562,131 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/organization/audit-log:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: listAuditLog
+      summary: List the audit log of the current organization
+      description: |
+        Lists the entries of the "Journal d'audit" of the current organization ("Actions sensibles
+        des 90 derniers jours"), the most recent first: `occurredAt` descending, then `id`
+        descending. Each entry says when (column "Date"), who (column "Auteur"), what and on what
+        (column "Action") and from which address (column "Adresse IP"); see "Audit log" above for
+        what is recorded and for how long. The filters are optional and combine: the mockup shows
+        none, so the web application sends none until it gains them. An unknown parameter answers
+        `400 request.invalid`, as does `occurredFrom` later than `occurredTo`. A cursor carries the
+        filters it was made with; sent with others, it answers `400 request.invalid`.
+
+        Owner and admins only (`403 organization.role-forbidden`). Session only: a personal API
+        token cannot call it. The answer carries `Cache-Control: private, no-store`.
+      tags: [audit-log]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AuditCategoryFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditOccurredFrom'
+        - $ref: '#/components/parameters/AuditOccurredTo'
+      responses:
+        '200':
+          description: One page of entries, the most recent first.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryPage'
+              examples:
+                atelierNord:
+                  $ref: '#/components/examples/AtelierNordAuditLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationReadForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/organization/audit-log/export:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: exportAuditLog
+      summary: Download the audit log of the current organization as CSV
+      description: |
+        Downloads the entries `GET /v1/organization/audit-log` would list with the same filters,
+        every page at once, in the same order ("Exporter (CSV)"). Without a filter, it is the whole
+        log the retention keeps.
+
+        The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled, and the
+        headers of the mockup: "Date", "Auteur", "Action", "Cible" and "Adresse IP". "Date" is the
+        UTC instant in ISO 8601 with `Z`; "Auteur" the recorded name of the actor, "Cadenway" for
+        `system`; "Action" the French label of the action ("a changé le rôle de Inès Robert");
+        "Cible" the label of the target ("Membre → Administratrice"); "Adresse IP" the address or
+        "—" when none was recorded. Formula-like text (a name, an address, a label starting with
+        `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
+
+        organization-service checks the 10,000-row limit before sending any byte:
+        `422 audit-log.export-row-limit-reached` with `details.maxRows`; a narrower period or
+        category fits. The gateway serves the file with the producer's safe filename,
+        `<slug>-audit-log-<YYYY-MM-DD>.csv` with the day of the export in UTC. Owner and admins
+        only (`403 organization.role-forbidden`). Session only: a personal API token cannot call
+        it.
+      tags: [audit-log]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/AuditCategoryFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditOccurredFrom'
+        - $ref: '#/components/parameters/AuditOccurredTo'
+      responses:
+        '200':
+          description: The complete CSV file, with the header row even when no entry matches.
+          headers:
+            Content-Disposition:
+              required: true
+              description: Safe attachment basename with the .csv extension, without path segments or control characters.
+              schema:
+                type: string
+                examples: ['attachment; filename="atelier-nord-audit-log-2026-11-08.csv"']
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                "Date";"Auteur";"Action";"Cible";"Adresse IP"
+                "2026-11-07T18:03:00Z";"Camille Martin";"a changé le rôle de Inès Robert";"Membre → Administratrice";"192.0.2.14"
+                "2026-11-07T11:47:00Z";"Cadenway";"a envoyé une alerte de quota";"Stockage à 80 %";"—"
+                "2026-11-06T16:20:00Z";"Inès Robert";"a invité";"marc.roux@ateliernord.fr";"198.51.100.23"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationReadForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '422':
+          $ref: '#/components/responses/AuditExportRowLimitReached'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -550,6 +705,51 @@ components:
       schema:
         type: string
         examples: ['"3"']
+    AuditCategoryFilter:
+      name: category
+      in: query
+      required: false
+      description: Categories to keep, separated by commas; every category when absent.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 10
+        uniqueItems: true
+        items:
+          $ref: '#/components/schemas/AuditCategoryRequest'
+        examples: [[members, invitations]]
+    AuditActorFilter:
+      name: actorId
+      in: query
+      required: false
+      description: |
+        Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or
+        `organization-service` and `billing-service` for the system.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+        examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
+    AuditOccurredFrom:
+      name: occurredFrom
+      in: query
+      required: false
+      description: Keep the entries that occurred at or after this UTC instant.
+      schema:
+        type: string
+        format: date-time
+        examples: ['2026-11-01T00:00:00Z']
+    AuditOccurredTo:
+      name: occurredTo
+      in: query
+      required: false
+      description: Keep the entries that occurred strictly before this UTC instant.
+      schema:
+        type: string
+        format: date-time
+        examples: ['2026-11-09T00:00:00Z']
   headers:
     ETag:
       description: Version of the organization, `"<version>"`.
@@ -638,6 +838,59 @@ components:
         title: 'Trop de requêtes : réessayez dans un instant.'
         status: 429
         code: rate-limit.exceeded
+    AtelierNordAuditLog:
+      summary: The first entries of the audit log of Atelier Nord in the mockup
+      value:
+        items:
+          - id: 019a6f20-7a1b-7c2d-8e3f-4a5b6c7d8e01
+            occurredAt: '2026-11-07T18:03:00Z'
+            category: members
+            action: member.role-changed
+            actor:
+              type: user
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+              name: Camille Martin
+            target:
+              type: member
+              id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+              label: Inès Robert
+            ipAddress: 192.0.2.14
+            details:
+              role: admin
+              previousRole: member
+          - id: 019a6f20-7a1b-7c2d-8e3f-4a5b6c7d8e02
+            occurredAt: '2026-11-07T11:47:00Z'
+            category: billing
+            action: quota.threshold-reached
+            actor:
+              type: system
+              id: billing-service
+              name: null
+            target:
+              type: quota
+              id: storage
+              label: null
+            ipAddress: null
+            details:
+              metric: storage
+              thresholdPercent: 80
+          - id: 019a6f20-7a1b-7c2d-8e3f-4a5b6c7d8e03
+            occurredAt: '2026-11-06T16:20:00Z'
+            category: invitations
+            action: invitation.issued
+            actor:
+              type: user
+              id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+              name: Inès Robert
+            target:
+              type: invitation
+              id: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a70
+              label: marc.roux@ateliernord.fr
+            ipAddress: 198.51.100.23
+            details:
+              role: member
+        nextCursor: eyJvIjoiMjAyNi0xMS0wNlQxNjoyMDowMFoifQ
+        retentionDays: 90
     SlugReserved:
       summary: Address kept for a page of the web application
       value:
@@ -731,8 +984,8 @@ components:
           requires two-step verification for the role of the caller, who has none;
           `details.organizationId` names it, and the web application offers to set it up from the
           account;
-        - `organization.role-forbidden`: on the authentication policy, only the owner and the
-          admins read it;
+        - `organization.role-forbidden`: only the owner and the admins read the authentication
+          policy and the audit log;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
         application/problem+json:
@@ -924,6 +1177,20 @@ components:
                 code: request.version-mismatch
                 details:
                   version: 4
+    AuditExportRowLimitReached:
+      description: |
+        `audit-log.export-row-limit-reached` when more than 10,000 entries match. `details.maxRows`
+        is the limit and the response carries no CSV byte: a narrower period or category fits.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: 'Le journal dépasse la limite d’export : réduisez la période.'
+            status: 422
+            code: audit-log.export-row-limit-reached
+            details: { maxRows: 10000 }
     OrganizationCreationLimited:
       description: |
         `invitation.daily-limit-reached` when the caller cannot send all requested invitation
@@ -1297,3 +1564,7 @@ components:
           type: integer
           description: '`60`, `720`, `10080` or `43200` minutes.'
           enum: [60, 720, 10080, 43200]
+    AuditCategoryRequest:
+      $ref: '../../components/audit-log.yaml#/components/schemas/AuditCategoryRequest'
+    AuditEntryPage:
+      $ref: '../../components/audit-log.yaml#/components/schemas/AuditEntryPage'

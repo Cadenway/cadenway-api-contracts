@@ -321,6 +321,109 @@ export const DeleteOrganizationLogoInternalResponse = zod.void()
 
 
 /**
+ * Lists the audit entries of the organization of the token that its retention still keeps,
+ * `occurredAt` descending then `id` descending, with the filters of
+ * `GET /v1/organization/audit-log`; `occurredFrom` later than `occurredTo`, or a cursor sent
+ * with other filters than those it was made with, answers `400 request.invalid`. Owner and
+ * admins only (`403 organization.role-forbidden`), decided from the members of the service.
+ * See "Audit log" above for what feeds it. Internal token: actor `user`, organization
+ * required.
+ * @summary List the audit log of the organization of the token
+ */
+export const listAuditLogInternalQueryLimitDefault = 50;
+export const listAuditLogInternalQueryLimitMax = 100;
+
+export const listAuditLogInternalQueryCategoryMax = 10;
+
+export const listAuditLogInternalQueryActorIdMax = 100;
+
+
+
+export const ListAuditLogInternalQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listAuditLogInternalQueryLimitMax).default(listAuditLogInternalQueryLimitDefault).describe('Page size.'),
+  "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(listAuditLogInternalQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
+  "actorId": zod.string().min(1).max(listAuditLogInternalQueryActorIdMax).optional().describe('Keep the entries whose `actor.id` is this one.'),
+  "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+})
+
+export const listAuditLogInternalResponseItemsItemActorIdMax = 100;
+
+export const listAuditLogInternalResponseItemsItemActorNameMax = 120;
+
+export const listAuditLogInternalResponseItemsItemTargetOneIdMax = 100;
+
+export const listAuditLogInternalResponseItemsItemTargetOneLabelMax = 254;
+
+export const listAuditLogInternalResponseItemsItemIpAddressMax = 45;
+
+export const listAuditLogInternalResponseItemsItemDetailsChangedItemMax = 50;
+
+export const listAuditLogInternalResponseItemsItemDetailsChangedMax = 20;
+
+export const listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax = 100;
+
+
+
+
+export const ListAuditLogInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
+  "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
+  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "actor": zod.object({
+  "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
+  "id": zod.string().min(1).max(listAuditLogInternalResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
+  "name": zod.string().max(listAuditLogInternalResponseItemsItemActorNameMax).nullable().describe('Name of the person when the entry was recorded; `null` for any other type (the web\napplication shows "Cadenway" for `system`) and once the account is deleted.\n')
+}).describe('Who did it (column "Auteur"). An action made with a personal API token is recorded as its\nuser.\n'),
+  "target": zod.union([zod.object({
+  "type": zod.string().describe('`organization`, `member`, `invitation` or `quota`. Later versions add types\n(`x-extensible-enum`).\n'),
+  "id": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership or the invitation, or the metric of a quota\n(`seats`, `storage`); `null` when the target has none.\n'),
+  "label": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota, whose label\nthe web application derives from `details`, and once the account of a member is\ndeleted.\n')
+}).describe('What the action was on (the muted text after the action).'),zod.null()]).describe('What the action was on; `null` when it has no target.'),
+  "ipAddress": zod.string().max(listAuditLogInternalResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
+  "details": zod.object({
+  "role": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
+  "previousRole": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
+  "changed": zod.array(zod.string().max(listAuditLogInternalResponseItemsItemDetailsChangedItemMax)).max(listAuditLogInternalResponseItemsItemDetailsChangedMax).optional().describe('The members of the organization profile that changed.'),
+  "plan": zod.string().optional().describe('The plan after the change, `free`, `team` or `enterprise` today.'),
+  "metric": zod.string().optional().describe('The metric of a quota, `seats` or `storage` today.'),
+  "thresholdPercent": zod.int().min(1).max(listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax).optional().describe('The threshold crossed, `80` today.')
+}).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
+}).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
+  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Actions sensibles\ndes 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2\nans"). Later plans may keep another duration (`x-extensible-enum`).\n')
+})
+
+
+/**
+ * Streams, as `GET /v1/organization/audit-log/export` describes, every entry
+ * `GET /internal/v1/audit-log` would list with the same filters, in the same order. Checks the
+ * 10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
+ * `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
+ * `Content-Disposition`, which the gateway forwards. Owner and admins only
+ * (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
+ * @summary Export the audit log of the organization of the token as CSV
+ */
+export const exportAuditLogInternalQueryCategoryMax = 10;
+
+export const exportAuditLogInternalQueryActorIdMax = 100;
+
+
+
+export const ExportAuditLogInternalQueryParams = zod.object({
+  "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(exportAuditLogInternalQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
+  "actorId": zod.string().min(1).max(exportAuditLogInternalQueryActorIdMax).optional().describe('Keep the entries whose `actor.id` is this one.'),
+  "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+})
+
+export const ExportAuditLogInternalResponse = zod.string()
+
+
+/**
  * Lists the members of the organization of the token, with `total` and `counts` as
  * `GET /v1/members` says. A guest gets `403 organization.role-forbidden`. For an actor who
  * is the owner or an admin, each member carries `twoStepVerificationEnabled` from the user

@@ -390,3 +390,136 @@ export const UpdateAuthenticationPolicyResponse = zod.object({
 }).describe('Members whose account has no two-step verification, for the hints of the switches ("7\npersonnes ne l’ont pas configurée : elles devront le faire à leur prochaine\nconnexion.").\n'),
   "version": zod.int().min(1).describe('Version of the policy, also sent as `ETag`; 1 for the default policy.')
 }).describe('"Politique d\'authentification" of the organization, kept and applied by identity-service.\nA new organization has the default policy: `nobody`, `720`.\n')
+
+
+/**
+ * Lists the entries of the "Journal d'audit" of the current organization ("Actions sensibles
+ * des 90 derniers jours"), the most recent first: `occurredAt` descending, then `id`
+ * descending. Each entry says when (column "Date"), who (column "Auteur"), what and on what
+ * (column "Action") and from which address (column "Adresse IP"); see "Audit log" above for
+ * what is recorded and for how long. The filters are optional and combine: the mockup shows
+ * none, so the web application sends none until it gains them. An unknown parameter answers
+ * `400 request.invalid`, as does `occurredFrom` later than `occurredTo`. A cursor carries the
+ * filters it was made with; sent with others, it answers `400 request.invalid`.
+ *
+ * Owner and admins only (`403 organization.role-forbidden`). Session only: a personal API
+ * token cannot call it. The answer carries `Cache-Control: private, no-store`.
+ * @summary List the audit log of the current organization
+ */
+export const listAuditLogQueryLimitDefault = 50;
+export const listAuditLogQueryLimitMax = 100;
+
+export const listAuditLogQueryCategoryMax = 10;
+
+export const listAuditLogQueryActorIdMax = 100;
+
+
+
+export const ListAuditLogQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listAuditLogQueryLimitMax).default(listAuditLogQueryLimitDefault).describe('Page size.'),
+  "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(listAuditLogQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
+  "actorId": zod.string().min(1).max(listAuditLogQueryActorIdMax).optional().describe('Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or\n`organization-service` and `billing-service` for the system.\n'),
+  "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+})
+
+export const listAuditLogHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ListAuditLogHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(listAuditLogHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const listAuditLogResponseItemsItemActorIdMax = 100;
+
+export const listAuditLogResponseItemsItemActorNameMax = 120;
+
+export const listAuditLogResponseItemsItemTargetOneIdMax = 100;
+
+export const listAuditLogResponseItemsItemTargetOneLabelMax = 254;
+
+export const listAuditLogResponseItemsItemIpAddressMax = 45;
+
+export const listAuditLogResponseItemsItemDetailsChangedItemMax = 50;
+
+export const listAuditLogResponseItemsItemDetailsChangedMax = 20;
+
+export const listAuditLogResponseItemsItemDetailsThresholdPercentMax = 100;
+
+
+
+
+export const ListAuditLogResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
+  "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
+  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "actor": zod.object({
+  "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
+  "id": zod.string().min(1).max(listAuditLogResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
+  "name": zod.string().max(listAuditLogResponseItemsItemActorNameMax).nullable().describe('Name of the person when the entry was recorded; `null` for any other type (the web\napplication shows "Cadenway" for `system`) and once the account is deleted.\n')
+}).describe('Who did it (column "Auteur"). An action made with a personal API token is recorded as its\nuser.\n'),
+  "target": zod.union([zod.object({
+  "type": zod.string().describe('`organization`, `member`, `invitation` or `quota`. Later versions add types\n(`x-extensible-enum`).\n'),
+  "id": zod.string().max(listAuditLogResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership or the invitation, or the metric of a quota\n(`seats`, `storage`); `null` when the target has none.\n'),
+  "label": zod.string().max(listAuditLogResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota, whose label\nthe web application derives from `details`, and once the account of a member is\ndeleted.\n')
+}).describe('What the action was on (the muted text after the action).'),zod.null()]).describe('What the action was on; `null` when it has no target.'),
+  "ipAddress": zod.string().max(listAuditLogResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
+  "details": zod.object({
+  "role": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
+  "previousRole": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
+  "changed": zod.array(zod.string().max(listAuditLogResponseItemsItemDetailsChangedItemMax)).max(listAuditLogResponseItemsItemDetailsChangedMax).optional().describe('The members of the organization profile that changed.'),
+  "plan": zod.string().optional().describe('The plan after the change, `free`, `team` or `enterprise` today.'),
+  "metric": zod.string().optional().describe('The metric of a quota, `seats` or `storage` today.'),
+  "thresholdPercent": zod.int().min(1).max(listAuditLogResponseItemsItemDetailsThresholdPercentMax).optional().describe('The threshold crossed, `80` today.')
+}).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
+}).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
+  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Actions sensibles\ndes 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2\nans"). Later plans may keep another duration (`x-extensible-enum`).\n')
+})
+
+
+/**
+ * Downloads the entries `GET /v1/organization/audit-log` would list with the same filters,
+ * every page at once, in the same order ("Exporter (CSV)"). Without a filter, it is the whole
+ * log the retention keeps.
+ *
+ * The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled, and the
+ * headers of the mockup: "Date", "Auteur", "Action", "Cible" and "Adresse IP". "Date" is the
+ * UTC instant in ISO 8601 with `Z`; "Auteur" the recorded name of the actor, "Cadenway" for
+ * `system`; "Action" the French label of the action ("a changé le rôle de Inès Robert");
+ * "Cible" the label of the target ("Membre → Administratrice"); "Adresse IP" the address or
+ * "—" when none was recorded. Formula-like text (a name, an address, a label starting with
+ * `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
+ *
+ * organization-service checks the 10,000-row limit before sending any byte:
+ * `422 audit-log.export-row-limit-reached` with `details.maxRows`; a narrower period or
+ * category fits. The gateway serves the file with the producer's safe filename,
+ * `<slug>-audit-log-<YYYY-MM-DD>.csv` with the day of the export in UTC. Owner and admins
+ * only (`403 organization.role-forbidden`). Session only: a personal API token cannot call
+ * it.
+ * @summary Download the audit log of the current organization as CSV
+ */
+export const exportAuditLogQueryCategoryMax = 10;
+
+export const exportAuditLogQueryActorIdMax = 100;
+
+
+
+export const ExportAuditLogQueryParams = zod.object({
+  "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(exportAuditLogQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
+  "actorId": zod.string().min(1).max(exportAuditLogQueryActorIdMax).optional().describe('Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or\n`organization-service` and `billing-service` for the system.\n'),
+  "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+})
+
+export const exportAuditLogHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ExportAuditLogHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(exportAuditLogHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const ExportAuditLogResponse = zod.string()

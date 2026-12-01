@@ -1,0 +1,202 @@
+# Components of the audit log of an organization, shared by the public and internal organization
+# contracts.
+openapi: 3.1.0
+info:
+  title: Cadenway shared audit log components
+  version: 1.0.0
+  description: |
+    The audit log entries that `openapi/public/organizations.yaml` and
+    `openapi/internal/organization-service.yaml` both answer, and the category of their filter.
+    organization-service owns the log: see "Audit log" in both documents.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  schemas:
+    AuditCategory:
+      type: string
+      description: |
+        Group of an audit action, for the filter of the log: `organization` (profile, logo),
+        `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
+        revoked) or `billing` (plan and quota facts of billing-service). Later versions add
+        categories (`x-extensible-enum`); a client shows an unknown one without a label.
+      x-extensible-enum: [organization, members, invitations, billing]
+    AuditCategoryRequest:
+      type: string
+      description: A category to keep, one of the values of `AuditCategory`.
+      enum: [organization, members, invitations, billing]
+    AuditAction:
+      type: string
+      description: |
+        What happened, `<entity>.<fact>`, from the event or the action that recorded it:
+
+        - `organization.created`, `organization.updated` (`details.changed` names the members of
+          the profile that moved), `organization.logo-changed`;
+        - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
+          `details.previousRole`), `member.removed` (`details.role`, the role the member had);
+        - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
+        - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
+          (`details.metric`, `details.thresholdPercent`).
+
+        Later versions add actions as their producers publish the facts (`x-extensible-enum`); a
+        client shows an unknown action with a generic label rather than hiding the entry.
+      x-extensible-enum:
+        [
+          organization.created,
+          organization.updated,
+          organization.logo-changed,
+          member.joined,
+          member.role-changed,
+          member.removed,
+          invitation.issued,
+          invitation.revoked,
+          subscription.changed,
+          quota.threshold-reached,
+        ]
+    AuditRole:
+      type: string
+      description: |
+        A role in the organization, `owner`, `admin`, `member` or `guest` today
+        (`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).
+      x-extensible-enum: [owner, admin, member, guest]
+    AuditActor:
+      type: object
+      required: [type, id, name]
+      description: |
+        Who did it (column "Auteur"). An action made with a personal API token is recorded as its
+        user.
+      properties:
+        type:
+          type: string
+          description: |
+            `user`, `automation`, `git` or `system`, as the `actor` of the events
+            (`components/events.yaml`). Later versions may add types (`x-extensible-enum`).
+          x-extensible-enum: [user, automation, git, system]
+        id:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: |
+            Account id for `user`, rule id for `automation`, integration id for `git`, service name
+            for `system` (`organization-service`, `billing-service`).
+          examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
+        name:
+          type: [string, 'null']
+          maxLength: 120
+          description: |
+            Name of the person when the entry was recorded; `null` for any other type (the web
+            application shows "Cadenway" for `system`) and once the account is deleted.
+          examples: [Camille Martin]
+    AuditTarget:
+      type: object
+      required: [type, id, label]
+      description: What the action was on (the muted text after the action).
+      properties:
+        type:
+          type: string
+          description: |
+            `organization`, `member`, `invitation` or `quota`. Later versions add types
+            (`x-extensible-enum`).
+          x-extensible-enum: [organization, member, invitation, quota]
+        id:
+          type: [string, 'null']
+          maxLength: 100
+          description: |
+            Id of the organization, the membership or the invitation, or the metric of a quota
+            (`seats`, `storage`); `null` when the target has none.
+        label:
+          type: [string, 'null']
+          maxLength: 254
+          description: |
+            What the web application shows of the target when the entry was recorded: the name of
+            the organization or of the member, the invited address. `null` for a quota, whose label
+            the web application derives from `details`, and once the account of a member is
+            deleted.
+          examples: [Inès Robert]
+    AuditDetails:
+      type: object
+      description: |
+        The few values an action needs to be read, each present only for the actions that list it
+        in `AuditAction`. Never a secret, a token, a password or the content of a task. Later
+        versions add members; a client ignores those it does not know.
+      properties:
+        role:
+          $ref: '#/components/schemas/AuditRole'
+        previousRole:
+          $ref: '#/components/schemas/AuditRole'
+        changed:
+          type: array
+          maxItems: 20
+          description: The members of the organization profile that changed.
+          items:
+            type: string
+            maxLength: 50
+          examples: [[name, slug]]
+        plan:
+          type: string
+          description: The plan after the change, `free`, `team` or `enterprise` today.
+          x-extensible-enum: [free, team, enterprise]
+        metric:
+          type: string
+          description: The metric of a quota, `seats` or `storage` today.
+          x-extensible-enum: [seats, storage]
+        thresholdPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: The threshold crossed, `80` today.
+    AuditEntry:
+      type: object
+      required: [id, occurredAt, category, action, actor, target, ipAddress, details]
+      description: One line of the "Journal d'audit". Entries never change once recorded.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the entry, a UUID v7.
+        occurredAt:
+          type: string
+          format: date-time
+          description: When the action was committed (column "Date"), a UTC instant.
+        category:
+          $ref: '#/components/schemas/AuditCategory'
+        action:
+          $ref: '#/components/schemas/AuditAction'
+        actor:
+          $ref: '#/components/schemas/AuditActor'
+        target:
+          oneOf:
+            - $ref: '#/components/schemas/AuditTarget'
+            - type: 'null'
+          description: What the action was on; `null` when it has no target.
+        ipAddress:
+          type: [string, 'null']
+          maxLength: 45
+          description: |
+            IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway
+            forwarded it to the recording service; `null` ("—") when none was recorded: always for
+            `system`, and for the facts of other services, whose events carry no address.
+          examples: [192.0.2.14]
+        details:
+          $ref: '#/components/schemas/AuditDetails'
+    AuditEntryPage:
+      type: object
+      required: [items, nextCursor, retentionDays]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        nextCursor:
+          $ref: './http.yaml#/components/schemas/NextCursor'
+        retentionDays:
+          type: integer
+          minimum: 1
+          description: |
+            How many days the log keeps an entry of this organization: `90` ("Actions sensibles
+            des 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2
+            ans"). Later plans may keep another duration (`x-extensible-enum`).
+          x-extensible-enum: [90, 730]

@@ -3,6 +3,20 @@
  * Do not edit: change the spec and run `pnpm generate`.
  */
 
+export * from './auditAction';
+export * from './auditActor';
+export * from './auditActorFilterParameter';
+export * from './auditCategory';
+export * from './auditCategoryFilterParameter';
+export * from './auditCategoryRequest';
+export * from './auditDetails';
+export * from './auditEntry';
+export * from './auditEntryPage';
+export * from './auditExportRowLimitReachedResponse';
+export * from './auditOccurredFromParameter';
+export * from './auditOccurredToParameter';
+export * from './auditRole';
+export * from './auditTarget';
 export * from './authenticationPolicy';
 export * from './authenticationPolicyMembersWithoutTwoStepVerification';
 export * from './authenticationPolicyPatch';
@@ -12,8 +26,10 @@ export * from './badRequestResponse';
 export * from './creatorUnknownResponse';
 export * from './defaultLanguage';
 export * from './email';
+export * from './exportAuditLogParams';
 export * from './ifMatchParameter';
 export * from './invitationResult';
+export * from './listAuditLogParams';
 export * from './listMyOrganizationsParams';
 export * from './myOrganization';
 export * from './myOrganizationPage';

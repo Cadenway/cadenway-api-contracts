@@ -342,6 +342,164 @@ export interface AuthenticationPolicyPatch {
 }
 
 /**
+ * A category to keep, one of the values of `AuditCategory`.
+ */
+export type AuditCategoryRequest = typeof AuditCategoryRequest[keyof typeof AuditCategoryRequest];
+
+
+export const AuditCategoryRequest = {
+  organization: 'organization',
+  members: 'members',
+  invitations: 'invitations',
+  billing: 'billing',
+} as const;
+
+/**
+ * Group of an audit action, for the filter of the log: `organization` (profile, logo),
+ * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
+ * revoked) or `billing` (plan and quota facts of billing-service). Later versions add
+ * categories (`x-extensible-enum`); a client shows an unknown one without a label.
+ */
+export type AuditCategory = string;
+
+/**
+ * What happened, `<entity>.<fact>`, from the event or the action that recorded it:
+ *
+ * - `organization.created`, `organization.updated` (`details.changed` names the members of
+ *   the profile that moved), `organization.logo-changed`;
+ * - `member.joined` (`details.role`), `member.role-changed` (`details.role`,
+ *   `details.previousRole`), `member.removed` (`details.role`, the role the member had);
+ * - `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;
+ * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
+ *   (`details.metric`, `details.thresholdPercent`).
+ *
+ * Later versions add actions as their producers publish the facts (`x-extensible-enum`); a
+ * client shows an unknown action with a generic label rather than hiding the entry.
+ */
+export type AuditAction = string;
+
+/**
+ * Who did it (column "Auteur"). An action made with a personal API token is recorded as its
+ * user.
+ */
+export interface AuditActor {
+  /**
+     * `user`, `automation`, `git` or `system`, as the `actor` of the events
+     * (`components/events.yaml`). Later versions may add types (`x-extensible-enum`).
+     */
+  type: string;
+  /**
+     * Account id for `user`, rule id for `automation`, integration id for `git`, service name
+     * for `system` (`organization-service`, `billing-service`).
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * Name of the person when the entry was recorded; `null` for any other type (the web
+     * application shows "Cadenway" for `system`) and once the account is deleted.
+     * @maxLength 120
+     * @nullable
+     */
+  name: string | null;
+}
+
+/**
+ * What the action was on (the muted text after the action).
+ */
+export interface AuditTarget {
+  /**
+     * `organization`, `member`, `invitation` or `quota`. Later versions add types
+     * (`x-extensible-enum`).
+     */
+  type: string;
+  /**
+     * Id of the organization, the membership or the invitation, or the metric of a quota
+     * (`seats`, `storage`); `null` when the target has none.
+     * @maxLength 100
+     * @nullable
+     */
+  id: string | null;
+  /**
+     * What the web application shows of the target when the entry was recorded: the name of
+     * the organization or of the member, the invited address. `null` for a quota, whose label
+     * the web application derives from `details`, and once the account of a member is
+     * deleted.
+     * @maxLength 254
+     * @nullable
+     */
+  label: string | null;
+}
+
+/**
+ * A role in the organization, `owner`, `admin`, `member` or `guest` today
+ * (`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).
+ */
+export type AuditRole = string;
+
+/**
+ * The few values an action needs to be read, each present only for the actions that list it
+ * in `AuditAction`. Never a secret, a token, a password or the content of a task. Later
+ * versions add members; a client ignores those it does not know.
+ */
+export interface AuditDetails {
+  role?: AuditRole;
+  previousRole?: AuditRole;
+  /**
+     * The members of the organization profile that changed.
+     * @maxItems 20
+     * @items.maxLength 50
+     */
+  changed?: string[];
+  /** The plan after the change, `free`, `team` or `enterprise` today. */
+  plan?: string;
+  /** The metric of a quota, `seats` or `storage` today. */
+  metric?: string;
+  /**
+     * The threshold crossed, `80` today.
+     * @minimum 1
+     * @maximum 100
+     */
+  thresholdPercent?: number;
+}
+
+/**
+ * One line of the "Journal d'audit". Entries never change once recorded.
+ */
+export interface AuditEntry {
+  /** Id of the entry, a UUID v7. */
+  id: string;
+  /** When the action was committed (column "Date"), a UTC instant. */
+  occurredAt: string;
+  category: AuditCategory;
+  action: AuditAction;
+  actor: AuditActor;
+  /** What the action was on; `null` when it has no target. */
+  target: AuditTarget | null;
+  /**
+     * IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway
+     * forwarded it to the recording service; `null` ("—") when none was recorded: always for
+     * `system`, and for the facts of other services, whose events carry no address.
+     * @maxLength 45
+     * @nullable
+     */
+  ipAddress: string | null;
+  details: AuditDetails;
+}
+
+export interface AuditEntryPage {
+  items: AuditEntry[];
+  nextCursor: NextCursor | null;
+  /**
+     * How many days the log keeps an entry of this organization: `90` ("Actions sensibles
+     * des 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2
+     * ans"). Later plans may keep another duration (`x-extensible-enum`).
+     * @minimum 1
+     */
+  retentionDays: number;
+}
+
+/**
  * Members specific to the code, for example the fields that failed validation.
  */
 export type ProblemDetails = { [key: string]: unknown };
@@ -400,8 +558,8 @@ export type SessionWriteForbiddenResponse = Problem;
  *   requires two-step verification for the role of the caller, who has none;
  *   `details.organizationId` names it, and the web application offers to set it up from the
  *   account;
- * - `organization.role-forbidden`: on the authentication policy, only the owner and the
- *   admins read it;
+ * - `organization.role-forbidden`: only the owner and the admins read the authentication
+ *   policy and the audit log;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type OrganizationReadForbiddenResponse = Problem;
@@ -482,6 +640,12 @@ export type SlugReservedResponse = Problem;
 export type VersionMismatchResponse = Problem;
 
 /**
+ * `audit-log.export-row-limit-reached` when more than 10,000 entries match. `details.maxRows`
+ * is the limit and the response carries no CSV byte: a narrower period or category fits.
+ */
+export type AuditExportRowLimitReachedResponse = Problem;
+
+/**
  * `invitation.daily-limit-reached` when the caller cannot send all requested invitation
  * emails within their rolling allowance. `details.remaining` is the number of emails
  * the caller can still send and `details.nextAvailableAt` is when the allowance next grows.
@@ -507,6 +671,27 @@ export type UnavailableResponse = Problem;
  */
 export type IfMatchParameter = string;
 
+/**
+ * Categories to keep, separated by commas; every category when absent.
+ */
+export type AuditCategoryFilterParameter = AuditCategoryRequest[];
+
+/**
+ * Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or
+ * `organization-service` and `billing-service` for the system.
+ */
+export type AuditActorFilterParameter = string;
+
+/**
+ * Keep the entries that occurred at or after this UTC instant.
+ */
+export type AuditOccurredFromParameter = string;
+
+/**
+ * Keep the entries that occurred strictly before this UTC instant.
+ */
+export type AuditOccurredToParameter = string;
+
 export type ListMyOrganizationsParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
@@ -516,5 +701,53 @@ export type ListMyOrganizationsParams = {
    * @maximum 100
    */
   limit?: number;
+};
+
+export type ListAuditLogParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * Categories to keep, separated by commas; every category when absent.
+   * @minItems 1
+   * @maxItems 10
+   */
+  category?: AuditCategoryFilterParameter;
+  /**
+   * Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or
+   * `organization-service` and `billing-service` for the system.
+   * @minLength 1
+   * @maxLength 100
+   */
+  actorId?: AuditActorFilterParameter;
+  /** Keep the entries that occurred at or after this UTC instant. */
+  occurredFrom?: AuditOccurredFromParameter;
+  /** Keep the entries that occurred strictly before this UTC instant. */
+  occurredTo?: AuditOccurredToParameter;
+};
+
+export type ExportAuditLogParams = {
+  /**
+   * Categories to keep, separated by commas; every category when absent.
+   * @minItems 1
+   * @maxItems 10
+   */
+  category?: AuditCategoryFilterParameter;
+  /**
+   * Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or
+   * `organization-service` and `billing-service` for the system.
+   * @minLength 1
+   * @maxLength 100
+   */
+  actorId?: AuditActorFilterParameter;
+  /** Keep the entries that occurred at or after this UTC instant. */
+  occurredFrom?: AuditOccurredFromParameter;
+  /** Keep the entries that occurred strictly before this UTC instant. */
+  occurredTo?: AuditOccurredToParameter;
 };
 
