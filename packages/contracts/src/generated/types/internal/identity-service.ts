@@ -230,6 +230,88 @@ export type Email = string;
  */
 export type Language = string;
 
+export interface StatusMessageLookup {
+  /**
+     * Accounts of the members of one organization-service answer (a page or one member),
+     * 100 at most; empty answers `items: []`.
+     * @minItems 0
+     * @maxItems 100
+     */
+  userIds: string[];
+}
+
+/**
+ * A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add
+ * pictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.
+ */
+export type StatusMessageIconValue = string;
+
+/**
+ * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * (the counter "n / 80" of the dialog counts them, as the input of the web application
+ * does). That is the authoritative limit: identity-service and the generated request
+ * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
+ * JSON Schema does, so for a generic JSON Schema validator, and for the generated response
+ * and event validators, it is only an upper bound: a text of 80 code points or fewer that
+ * takes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,
+ * such as an emoji, takes two) is valid for this schema and still answers
+ * `400 request.invalid`. The pattern refuses a control character (U+0000 to
+ * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
+ * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
+ * U+2069), and requires one visible character: white space and the invisible characters
+ * U+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches
+ * only those, so it runs in linear time on any input. identity-service removes the
+ * surrounding white space before it stores the text, and the responses and events return
+ * the stored text.
+ * @minLength 1
+ * @maxLength 80
+ * @pattern ^(?:[^\S\u0000-\u001F\u007F-\u009F\u2028\u2029]|[\u200B-\u200D\u2060\u3164\u2800])*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069\u200B-\u200D\u2060\u3164\u2800][^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$
+ */
+export type StatusMessageText = string;
+
+/**
+ * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
+ * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
+ */
+export type StatusMessageClearAfterValue = string;
+
+/**
+ * The status message of an account, as identity-service stored it.
+ */
+export interface StatusMessage {
+  icon: StatusMessageIconValue;
+  text: StatusMessageText;
+  clearAfter: StatusMessageClearAfterValue;
+  /**
+     * UTC instant, written with `Z`, from which the message no longer exists, computed by
+     * identity-service from `clearAfter` when the message was saved; `null` for `never`. A
+     * response carries it only while it is later than the moment identity-service answered;
+     * an event delivered late may carry an instant already passed, and its consumer then
+     * treats the message as cleared. A client that keeps a copy hides it at this instant
+     * without waiting for an event.
+     * @nullable
+     */
+  clearsAt: string | null;
+}
+
+export type StatusMessageLookupResultItemsItem = {
+  userId: string;
+  /** The current message, or `null` when there is none or it expired. */
+  statusMessage: StatusMessage | null;
+  /**
+     * Version of the status message of the account, `0` before its first change.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+};
+
+export interface StatusMessageLookupResult {
+  /** @maxItems 100 */
+  items: StatusMessageLookupResultItemsItem[];
+}
+
 export interface VerifiedEmail {
   email: Email;
 }
@@ -1512,35 +1594,6 @@ export const StatusMessageIcon = {
 } as const;
 
 /**
- * A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add
- * pictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.
- */
-export type StatusMessageIconValue = string;
-
-/**
- * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
- * (the counter "n / 80" of the dialog counts them, as the input of the web application
- * does). That is the authoritative limit: identity-service and the generated request
- * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
- * JSON Schema does, so for a generic JSON Schema validator, and for the generated response
- * and event validators, it is only an upper bound: a text of 80 code points or fewer that
- * takes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,
- * such as an emoji, takes two) is valid for this schema and still answers
- * `400 request.invalid`. The pattern refuses a control character (U+0000 to
- * U+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph
- * separators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to
- * U+2069), and requires one visible character: white space and the invisible characters
- * U+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches
- * only those, so it runs in linear time on any input. identity-service removes the
- * surrounding white space before it stores the text, and the responses and events return
- * the stored text.
- * @minLength 1
- * @maxLength 80
- * @pattern ^(?:[^\S\u0000-\u001F\u007F-\u009F\u2028\u2029]|[\u200B-\u200D\u2060\u3164\u2800])*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069\u200B-\u200D\u2060\u3164\u2800][^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$
- */
-export type StatusMessageText = string;
-
-/**
  * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
  * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
  * at the end of the current day in the time zone of the account (`timeZone` of the profile:
@@ -1559,13 +1612,6 @@ export const StatusMessageClearAfter = {
 } as const;
 
 /**
- * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
- * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
- * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
- */
-export type StatusMessageClearAfterValue = string;
-
-/**
  * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
  * required: a save replaces the current message.
  */
@@ -1573,25 +1619,6 @@ export interface StatusMessageInput {
   icon: StatusMessageIcon;
   text: StatusMessageText;
   clearAfter: StatusMessageClearAfter;
-}
-
-/**
- * The status message of an account, as identity-service stored it.
- */
-export interface StatusMessage {
-  icon: StatusMessageIconValue;
-  text: StatusMessageText;
-  clearAfter: StatusMessageClearAfterValue;
-  /**
-     * UTC instant, written with `Z`, from which the message no longer exists, computed by
-     * identity-service from `clearAfter` when the message was saved; `null` for `never`. A
-     * response carries it only while it is later than the moment identity-service answered;
-     * an event delivered late may carry an instant already passed, and its consumer then
-     * treats the message as cleared. A client that keeps a copy hides it at this instant
-     * without waiting for an event.
-     * @nullable
-     */
-  clearsAt: string | null;
 }
 
 /**

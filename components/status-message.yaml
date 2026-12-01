@@ -5,7 +5,8 @@ info:
   description: |
     The personal status message of an account ("Message de statut"): a pictogram, a short text and
     when it is cleared. identity-service owns it; the public and internal routes of
-    `openapi/public/auth.yaml` and `openapi/internal/identity-service.yaml` and the event
+    `openapi/public/auth.yaml` and `openapi/internal/identity-service.yaml`, the member routes of
+    `openapi/public/members.yaml` that show it to the organizations of the account, and the event
     `user.status-message-changed.v1` of `asyncapi/identity-service.yaml` share these schemas.
   contact:
     name: Cadenway

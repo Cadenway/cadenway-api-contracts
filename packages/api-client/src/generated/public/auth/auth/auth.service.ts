@@ -1331,8 +1331,13 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * conditional write made from the representation read before the expiry cannot lose any
  * change, and the version moves only on writes, which keeps the order of
  * `user.status-message-changed.v1` simple. The message belongs to the account, not to an
- * organization; today only the person reads it. Session only: a personal API token
- * gets `403 auth.api-token-not-accepted`.
+ * organization: the person reads it here, and the owner, the admins and the members of
+ * each organization of the account read it next to the person's name on the member routes
+ * (`statusMessage` of `openapi/public/members.yaml`). The other tabs and devices of the
+ * person learn of a change through the realtime notice `user.status-message-changed.v1`
+ * (`asyncapi/realtime-gateway.yaml`), which carries only the new `version`: a client reads
+ * this route again when that version is greater than the one it holds. Session only: a
+ * personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Read the status message of the current user
  */
  getStatusMessage<TData = CurrentStatusMessage>( options?: HttpClientBodyOptions): Observable<TData>;

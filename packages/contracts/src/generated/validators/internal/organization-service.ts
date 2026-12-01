@@ -1261,6 +1261,48 @@ export const ListIdentityMembershipsInternalResponse = zod.object({
 
 
 /**
+ * Returns the active memberships of one account across organizations: for each, the
+ * organization and the membership ID of the account there, in ascending organization ID
+ * order, read in one snapshot per page. A removed membership is not listed; an unknown
+ * account lists nothing. realtime-gateway calls it when identity-service reports that the
+ * status message of the account changed (`user.status-message-changed.v1`), to send
+ * `member.status-message-changed.v1` to the room of each organization, naming only the
+ * membership of that organization (`asyncapi/realtime-gateway.yaml`). It never sends the
+ * list itself, nor any entry outside the room of its organization.
+ *
+ * Internal token: issuer `realtime-gateway` only, actor
+ * `{ type: 'system', id: 'realtime-gateway' }`, no organization, role or scopes. Every
+ * response carries `Cache-Control: private, no-store`. Emits no event.
+ * @summary List the active memberships of an account
+ */
+export const ListAccountMembershipsInternalParams = zod.object({
+  "userId": zod.uuid().describe('Account whose status message changed, the `userId` of the fact.')
+})
+
+export const listAccountMembershipsInternalQueryLimitDefault = 50;
+export const listAccountMembershipsInternalQueryLimitMax = 100;
+
+
+
+export const ListAccountMembershipsInternalQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listAccountMembershipsInternalQueryLimitMax).default(listAccountMembershipsInternalQueryLimitDefault).describe('Page size.')
+})
+
+export const listAccountMembershipsInternalResponseItemsMax = 100;
+
+
+
+export const ListAccountMembershipsInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "organizationId": zod.uuid(),
+  "memberId": zod.uuid().describe('The membership of the account in that organization.')
+})).max(listAccountMembershipsInternalResponseItemsMax),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
  * Requires issuer `identity-service` and actor `{ type: 'system', id: 'identity-service' }`
  * with no organization, delegated role or scopes. Identity calls this operation only after
  * the scheduled deadline and after durably claiming the same deletion attempt. Every
