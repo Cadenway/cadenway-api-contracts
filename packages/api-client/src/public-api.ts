@@ -543,12 +543,14 @@ export type { RuleOrOrganizationNotFoundResponse } from './generated/public/auto
 // openapi/public/billing.yaml
 export {
   BillingService,
+  type CancelBillingPlanChangeClientResult,
   type GetBillingSubscriptionClientResult,
   type GetBillingSubscriptionDetailsClientResult,
   type ListBillingInvoicesClientResult,
   type ListBillingPlansClientResult,
   type OpenBillingPortalClientResult,
   type ReceiveStripeBillingWebhookClientResult,
+  type ScheduleBillingPlanChangeClientResult,
   type StartBillingCheckoutClientResult,
   type UpdateBillingSeatsClientResult,
 } from './generated/public/billing/billing/billing.service';
@@ -565,6 +567,9 @@ export type { BillingPeriod } from './generated/public/billing/model/billingPeri
 export type { BillingPlan } from './generated/public/billing/model/billingPlan';
 export type { BillingPlanAvailability } from './generated/public/billing/model/billingPlanAvailability';
 export type { BillingPlanCatalog } from './generated/public/billing/model/billingPlanCatalog';
+export type { BillingPlanChangeRequest } from './generated/public/billing/model/billingPlanChangeRequest';
+export { BillingPlanChangeRequestPlan } from './generated/public/billing/model/billingPlanChangeRequestPlan';
+export type { BillingPlanChangeResult } from './generated/public/billing/model/billingPlanChangeResult';
 export type { BillingPlanFeature } from './generated/public/billing/model/billingPlanFeature';
 export type { BillingPlanLimits } from './generated/public/billing/model/billingPlanLimits';
 export type { BillingPlanOffer } from './generated/public/billing/model/billingPlanOffer';

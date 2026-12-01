@@ -7,7 +7,10 @@ import {
 import {
   GetBillingSubscriptionDetailsResponse,
   ListBillingPlansResponse,
+  CancelBillingPlanChangeHeader,
   OpenBillingPortalBody,
+  ScheduleBillingPlanChangeBody,
+  ScheduleBillingPlanChangeResponse,
   UpdateBillingSeatsBody,
   UpdateBillingSeatsHeader,
 } from '../../packages/contracts/src/generated/validators/public/billing';
@@ -229,5 +232,26 @@ describe('Billing plan catalog and subscription management', () => {
     expect(OpenBillingPortalBody.safeParse({ returnUrl: 'https://example.com' }).success).toBe(
       false,
     );
+  });
+
+  it('schedules only the self-service return to Free', () => {
+    expect(ScheduleBillingPlanChangeBody.safeParse({ plan: 'free' }).success).toBe(true);
+    expect(ScheduleBillingPlanChangeBody.safeParse({ plan: 'enterprise' }).success).toBe(false);
+    expect(ScheduleBillingPlanChangeBody.safeParse({ plan: 'team' }).success).toBe(false);
+    expect(
+      ScheduleBillingPlanChangeBody.safeParse({ plan: 'free', effectiveAt: '2026-12-01T00:00:00Z' })
+        .success,
+    ).toBe(false);
+    expect(
+      ScheduleBillingPlanChangeResponse.safeParse({
+        version: 8,
+        scheduledPlanChange: { plan: 'free', effectiveAt: '2027-03-01T00:00:00Z' },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('requires a quoted version to cancel the scheduled plan change', () => {
+    expect(CancelBillingPlanChangeHeader.safeParse({ 'If-Match': '"8"' }).success).toBe(true);
+    expect(CancelBillingPlanChangeHeader.safeParse({}).success).toBe(false);
   });
 });

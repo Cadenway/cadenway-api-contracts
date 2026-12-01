@@ -287,6 +287,93 @@ export const UpdateBillingSeatsResponse = zod.object({
 
 
 /**
+ * "Passer au plan Gratuit ?" then "Rétrograder" in Organisation › Facturation. The gateway
+ * verifies an active owner membership with Organization on every request, including
+ * retries.
+ *
+ * The change is scheduled for the end of the current billing period ("Il prendra effet au
+ * renouvellement"): the organization keeps the Team plan, its seats and its limits until
+ * then, and nothing is refunded. Billing marks the Stripe subscription to cancel at the end
+ * of the period; `subscription.changed.v1` is published only when the Free plan takes
+ * effect, with the Free limits.
+ *
+ * Billing refuses the change while the organization uses more than the Free plan allows,
+ * reading the seats in use from Organization and the attachment bytes from its usage
+ * measurement (`409 billing.usage-exceeds-plan`, the disabled "Rétrograder" of the
+ * mockup). Usage can grow again before the renewal: the Free plan then still takes effect,
+ * Organization and Storage keep the existing members and attachments, and refuse new ones
+ * while the organization is above the Free limits.
+ *
+ * Scheduling the same plan again changes nothing and answers `200` with the current
+ * version. `If-Match` is required: another version answers `412 request.version-mismatch`.
+ * The same `Idempotency-Key` with an equivalent body replays the original response for 24
+ * hours.
+ * @summary Schedule the return to the Free plan at the renewal
+ */
+export const scheduleBillingPlanChangeHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const scheduleBillingPlanChangeHeaderIfMatchMin = 3;
+export const scheduleBillingPlanChangeHeaderIfMatchMax = 24;
+
+
+export const scheduleBillingPlanChangeHeaderIfMatchRegExp = new RegExp('^"[0-9]{1,16}"$');
+export const scheduleBillingPlanChangeHeaderIdempotencyKeyMax = 255;
+
+
+export const scheduleBillingPlanChangeHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const ScheduleBillingPlanChangeHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(scheduleBillingPlanChangeHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "If-Match": zod.string().min(scheduleBillingPlanChangeHeaderIfMatchMin).max(scheduleBillingPlanChangeHeaderIfMatchMax).regex(scheduleBillingPlanChangeHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
+  "Idempotency-Key": zod.string().min(1).max(scheduleBillingPlanChangeHeaderIdempotencyKeyMax).regex(scheduleBillingPlanChangeHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+}))
+
+export const ScheduleBillingPlanChangeBody = zod.strictObject({
+  "plan": zod.enum(['free']).describe('Plan to move to at the end of the current billing period. The return to Free\n("Rétrograder") is the self-service downgrade; an upgrade from Free goes through\n`startBillingCheckout` and the Enterprise plan through the sales team.\n')
+})
+
+export const scheduleBillingPlanChangeResponseVersionMin = 0;
+export const scheduleBillingPlanChangeResponseVersionMax = 9007199254740991;
+
+
+
+export const ScheduleBillingPlanChangeResponse = zod.object({
+  "version": zod.int().min(scheduleBillingPlanChangeResponseVersionMin).max(scheduleBillingPlanChangeResponseVersionMax).describe('Version of the subscription record after the change, also returned as `ETag`.'),
+  "scheduledPlanChange": zod.union([zod.object({
+  "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
+  "effectiveAt": zod.iso.datetime({"offset":true}).describe('When the change takes effect, the end of the current billing period.')
+}).describe('A plan change Billing has scheduled for the end of the current billing period.'),zod.null()]).describe('The plan change now scheduled.')
+})
+
+
+/**
+ * "Garder Équipe" after a scheduled downgrade: the subscription renews on its current plan
+ * and seats. The gateway verifies an active owner membership with Organization on every
+ * request. Billing removes the scheduled cancellation of the Stripe subscription before the
+ * end of the period.
+ *
+ * Answers `204` with the `ETag` of the subscription record, also when no plan change is
+ * scheduled, which changes nothing. `If-Match` is required: another version answers
+ * `412 request.version-mismatch`.
+ * @summary Cancel the scheduled return to the Free plan
+ */
+export const cancelBillingPlanChangeHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const cancelBillingPlanChangeHeaderIfMatchMin = 3;
+export const cancelBillingPlanChangeHeaderIfMatchMax = 24;
+
+
+export const cancelBillingPlanChangeHeaderIfMatchRegExp = new RegExp('^"[0-9]{1,16}"$');
+
+
+export const CancelBillingPlanChangeHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(cancelBillingPlanChangeHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "If-Match": zod.string().min(cancelBillingPlanChangeHeaderIfMatchMin).max(cancelBillingPlanChangeHeaderIfMatchMax).regex(cancelBillingPlanChangeHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n')
+}))
+
+export const CancelBillingPlanChangeResponse = zod.void()
+
+
+/**
  * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
  * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
  * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner

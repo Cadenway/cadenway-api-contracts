@@ -62,6 +62,37 @@ components:
         application/problem+json:
           schema:
             $ref: './http.yaml#/components/schemas/Problem'
+    BillingPlanChangeConflict:
+      description: |
+        - `billing.plan-change-unavailable`: the organization has no paid self-service
+          subscription that is `active` or `trialing` (the Free plan has nothing to leave; the
+          Enterprise plan is changed by contract), or Billing does not offer the return to Free
+          yet.
+        - `billing.usage-exceeds-plan`: the organization uses more than the target plan allows.
+          `details` gives `seatsInUse`, `seatLimit`, `storageBytesUsed` and `storageByteLimit`
+          so that the web application can say what to remove first ("D'abord, retirez 13
+          membres et libérez 8,4 Go").
+        - `idempotency.request-in-progress`: an equivalent request with this key is still running.
+      headers:
+        Cache-Control:
+          $ref: './billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './http.yaml#/components/schemas/Problem'
+          examples:
+            usageExceedsPlan:
+              summary: Atelier Nord has 18 members and 10.4 GB of attachments, above the Free plan
+              value:
+                type: about:blank
+                title: L’usage dépasse les limites du plan Gratuit.
+                status: 409
+                code: billing.usage-exceeds-plan
+                details:
+                  seatsInUse: 18
+                  seatLimit: 5
+                  storageBytesUsed: 10400000000
+                  storageByteLimit: 2000000000
     BillingPortalConflict:
       description: |
         `billing.customer-missing` when the organization has no Stripe customer yet: it never
@@ -370,6 +401,34 @@ components:
           description: Parts Billing could not read from Stripe in time; empty when the details are complete.
           items:
             $ref: '#/components/schemas/BillingSubscriptionPart'
+    BillingPlanChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [plan]
+      properties:
+        plan:
+          type: string
+          enum: [free]
+          description: |
+            Plan to move to at the end of the current billing period. The return to Free
+            ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+            `startBillingCheckout` and the Enterprise plan through the sales team.
+    BillingPlanChangeResult:
+      type: object
+      additionalProperties: false
+      required: [version, scheduledPlanChange]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Version of the subscription record after the change, also returned as `ETag`.
+          example: 8
+        scheduledPlanChange:
+          oneOf:
+            - $ref: '#/components/schemas/BillingScheduledPlanChange'
+            - type: 'null'
+          description: The plan change now scheduled.
     BillingPortalRequest:
       type: object
       additionalProperties: false
@@ -496,6 +555,13 @@ components:
         paymentMethod: null
         billingContact: null
         partial: []
+    AtelierNordScheduledDowngrade:
+      summary: Atelier Nord returns to the Free plan at its renewal on 1 March 2027
+      value:
+        version: 8
+        scheduledPlanChange:
+          plan: free
+          effectiveAt: '2027-03-01T00:00:00Z'
     AtelierNordSeatChange:
       summary: Atelier Nord goes from 25 to 27 seats
       value:

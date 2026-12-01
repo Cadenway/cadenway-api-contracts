@@ -311,6 +311,85 @@ export const UpdateBillingSeatsInternalResponse = zod.object({
 /**
  * Requires an `api-gateway` token with a `user` actor, an organization and the
  * `billing-service` audience. The gateway confirms the current owner role before relaying
+ * every call, including retries.
+ *
+ * Billing compares `If-Match` with the version of the subscription record. It refuses the
+ * change unless the organization has an `active` or `trialing` Team subscription and the
+ * return to Free is enabled (`409 billing.plan-change-unavailable`). It reads the active
+ * seat count from Organization through `getBillingActiveSeatCountInternal` and the
+ * attachment bytes from its usage measurement, and refuses usage above the Free limits
+ * (`409 billing.usage-exceeds-plan`). It then sets `cancel_at_period_end` on the bound
+ * Stripe subscription with the saved provider idempotency key, reads the subscription
+ * back and commits the scheduled change with a new record version. The entitlement and
+ * `subscription.changed.v1` do not change until Stripe confirms the cancellation at the
+ * end of the period, when the existing return to Free applies.
+ *
+ * Billing replays the original response for 24 hours for the same actor, organization,
+ * key and equivalent body.
+ * @summary Schedule the return to Free for the signed organization
+ */
+export const scheduleBillingPlanChangeInternalHeaderIfMatchMin = 3;
+export const scheduleBillingPlanChangeInternalHeaderIfMatchMax = 24;
+
+
+export const scheduleBillingPlanChangeInternalHeaderIfMatchRegExp = new RegExp('^"[0-9]{1,16}"$');
+export const scheduleBillingPlanChangeInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const scheduleBillingPlanChangeInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const ScheduleBillingPlanChangeInternalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Match": zod.string().min(scheduleBillingPlanChangeInternalHeaderIfMatchMin).max(scheduleBillingPlanChangeInternalHeaderIfMatchMax).regex(scheduleBillingPlanChangeInternalHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n'),
+  "Idempotency-Key": zod.string().min(1).max(scheduleBillingPlanChangeInternalHeaderIdempotencyKeyMax).regex(scheduleBillingPlanChangeInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this change. Send the same key with an equivalent request to retry\nit: Billing replays the original response for 24 hours while the caller remains\nauthorized, without checking `If-Match` again.\n')
+}))
+
+export const ScheduleBillingPlanChangeInternalBody = zod.strictObject({
+  "plan": zod.enum(['free']).describe('Plan to move to at the end of the current billing period. The return to Free\n("Rétrograder") is the self-service downgrade; an upgrade from Free goes through\n`startBillingCheckout` and the Enterprise plan through the sales team.\n')
+})
+
+export const scheduleBillingPlanChangeInternalResponseVersionMin = 0;
+export const scheduleBillingPlanChangeInternalResponseVersionMax = 9007199254740991;
+
+
+
+export const ScheduleBillingPlanChangeInternalResponse = zod.object({
+  "version": zod.int().min(scheduleBillingPlanChangeInternalResponseVersionMin).max(scheduleBillingPlanChangeInternalResponseVersionMax).describe('Version of the subscription record after the change, also returned as `ETag`.'),
+  "scheduledPlanChange": zod.union([zod.object({
+  "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
+  "effectiveAt": zod.iso.datetime({"offset":true}).describe('When the change takes effect, the end of the current billing period.')
+}).describe('A plan change Billing has scheduled for the end of the current billing period.'),zod.null()]).describe('The plan change now scheduled.')
+})
+
+
+/**
+ * Requires an `api-gateway` token with a `user` actor, an organization and the
+ * `billing-service` audience. The gateway confirms the current owner role before relaying
+ * every call.
+ *
+ * Billing compares `If-Match` with the version of the subscription record, clears
+ * `cancel_at_period_end` on the bound Stripe subscription, reads it back and commits the
+ * record with a new version. Without a scheduled change it answers `204` with the current
+ * version and changes nothing. The entitlement is unchanged.
+ * @summary Cancel the scheduled plan change of the signed organization
+ */
+export const cancelBillingPlanChangeInternalHeaderIfMatchMin = 3;
+export const cancelBillingPlanChangeInternalHeaderIfMatchMax = 24;
+
+
+export const cancelBillingPlanChangeInternalHeaderIfMatchRegExp = new RegExp('^"[0-9]{1,16}"$');
+
+
+export const CancelBillingPlanChangeInternalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Match": zod.string().min(cancelBillingPlanChangeInternalHeaderIfMatchMin).max(cancelBillingPlanChangeInternalHeaderIfMatchMax).regex(cancelBillingPlanChangeInternalHeaderIfMatchRegExp).describe('`"<version>"` of the subscription record the change was made from, as the `ETag` of\n`getBillingSubscriptionDetails` or of a previous change gave it. A missing or malformed\nvalue answers `400 request.invalid`; another version answers\n`412 request.version-mismatch` with `details.version`.\n')
+}))
+
+export const CancelBillingPlanChangeInternalResponse = zod.void()
+
+
+/**
+ * Requires an `api-gateway` token with a `user` actor, an organization and the
+ * `billing-service` audience. The gateway confirms the current owner role before relaying
  * every call.
  *
  * Billing reads the Stripe customer bound to the organization in the token and creates a

@@ -22,6 +22,8 @@ import type {
   BillingCheckoutSession,
   BillingInvoicePage,
   BillingPlanCatalog,
+  BillingPlanChangeRequest,
+  BillingPlanChangeResult,
   BillingPortalRequest,
   BillingPortalSession,
   BillingSeatChange,
@@ -299,6 +301,104 @@ export class BillingService {
     );
   }
 /**
+ * "Passer au plan Gratuit ?" then "Rétrograder" in Organisation › Facturation. The gateway
+ * verifies an active owner membership with Organization on every request, including
+ * retries.
+ *
+ * The change is scheduled for the end of the current billing period ("Il prendra effet au
+ * renouvellement"): the organization keeps the Team plan, its seats and its limits until
+ * then, and nothing is refunded. Billing marks the Stripe subscription to cancel at the end
+ * of the period; `subscription.changed.v1` is published only when the Free plan takes
+ * effect, with the Free limits.
+ *
+ * Billing refuses the change while the organization uses more than the Free plan allows,
+ * reading the seats in use from Organization and the attachment bytes from its usage
+ * measurement (`409 billing.usage-exceeds-plan`, the disabled "Rétrograder" of the
+ * mockup). Usage can grow again before the renewal: the Free plan then still takes effect,
+ * Organization and Storage keep the existing members and attachments, and refuse new ones
+ * while the organization is above the Free limits.
+ *
+ * Scheduling the same plan again changes nothing and answers `200` with the current
+ * version. `If-Match` is required: another version answers `412 request.version-mismatch`.
+ * The same `Idempotency-Key` with an equivalent body replays the original response for 24
+ * hours.
+ * @summary Schedule the return to the Free plan at the renewal
+ */
+ scheduleBillingPlanChange<TData = BillingPlanChangeResult>(billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ scheduleBillingPlanChange<TData = BillingPlanChangeResult>(billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ scheduleBillingPlanChange<TData = BillingPlanChangeResult>(billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  scheduleBillingPlanChange<TData = BillingPlanChangeResult>(
+    billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,
+      billingPlanChangeRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,
+      billingPlanChangeRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,
+      billingPlanChangeRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Garder Équipe" after a scheduled downgrade: the subscription renews on its current plan
+ * and seats. The gateway verifies an active owner membership with Organization on every
+ * request. Billing removes the scheduled cancellation of the Stripe subscription before the
+ * end of the period.
+ *
+ * Answers `204` with the `ETag` of the subscription record, also when no plan change is
+ * scheduled, which changes nothing. `If-Match` is required: another version answers
+ * `412 request.version-mismatch`.
+ * @summary Cancel the scheduled return to the Free plan
+ */
+ cancelBillingPlanChange<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ cancelBillingPlanChange<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ cancelBillingPlanChange<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  cancelBillingPlanChange<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
  * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
  * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
@@ -528,6 +628,8 @@ export class BillingService {
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
 export type GetBillingSubscriptionDetailsClientResult = NonNullable<BillingSubscriptionDetails>
 export type UpdateBillingSeatsClientResult = NonNullable<BillingSeatChange>
+export type ScheduleBillingPlanChangeClientResult = NonNullable<BillingPlanChangeResult>
+export type CancelBillingPlanChangeClientResult = NonNullable<void>
 export type OpenBillingPortalClientResult = NonNullable<BillingPortalSession>
 export type ListBillingPlansClientResult = NonNullable<BillingPlanCatalog>
 export type StartBillingCheckoutClientResult = NonNullable<BillingCheckoutSession>

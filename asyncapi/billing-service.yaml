@@ -186,7 +186,9 @@ components:
         cannot lower the quantity below the seats in use, and a member Organization admits
         meanwhile is kept like on the Free return. Enable seat decreases after Organization
         applies a lower Team seat limit under its seat admission lock.
-        A scheduled Stripe cancellation keeps the Team entitlement in effect. When the return
+        A scheduled Stripe cancellation, which the owner requests with
+        `scheduleBillingPlanChangeInternal`, keeps the Team entitlement in effect until the end of
+        the billing period. When the return
         to Free is enabled, Billing may emit a newer Free snapshot after an authenticated
         Stripe read confirms cancellation of the bound subscription. The Free limits are
         five seats and 2,000,000,000 bytes. Enable this path after both admission owners

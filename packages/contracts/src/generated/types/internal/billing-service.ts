@@ -371,6 +371,38 @@ export interface BillingSubscriptionDetails {
 }
 
 /**
+ * Plan to move to at the end of the current billing period. The return to Free
+ * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+ * `startBillingCheckout` and the Enterprise plan through the sales team.
+ */
+export type BillingPlanChangeRequestPlan = typeof BillingPlanChangeRequestPlan[keyof typeof BillingPlanChangeRequestPlan];
+
+
+export const BillingPlanChangeRequestPlan = {
+  free: 'free',
+} as const;
+
+export interface BillingPlanChangeRequest {
+  /**
+     * Plan to move to at the end of the current billing period. The return to Free
+     * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+     * `startBillingCheckout` and the Enterprise plan through the sales team.
+     */
+  plan: BillingPlanChangeRequestPlan;
+}
+
+export interface BillingPlanChangeResult {
+  /**
+     * Version of the subscription record after the change, also returned as `ETag`.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+  /** The plan change now scheduled. */
+  scheduledPlanChange: BillingScheduledPlanChange | null;
+}
+
+/**
  * `payment-method-update` opens the portal on the change of payment method ("Modifier
  * le moyen de paiement"); `overview` opens its home page.
  */
