@@ -134,6 +134,36 @@ export interface SignOutRequest { [key: string]: never }
  */
 export type TimeZone = string;
 
+/**
+ * "Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`
+ * ("08/11/2026", the default: two-digit day, two-digit month and year, separated by
+ * slashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of
+ * the interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add
+ * formats; a client shows a format it does not know as `numeric`.
+ */
+export type DateFormat = string;
+
+/**
+ * "Début de semaine": the first day of the weeks of calendars, date pickers and week
+ * groupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`
+ * ("Samedi"). Later versions may add days; a client takes a day it does not know as
+ * `monday`.
+ */
+export type WeekStart = string;
+
+/**
+ * "Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`
+ * ("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").
+ * Later versions may add densities; a client shows one it does not know as `standard`.
+ */
+export type ListDensity = string;
+
+/**
+ * The account of the session. The five preferences (`dateFormat`, `weekStart`,
+ * `listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway
+ * and identity-service run this version of the contracts; until then a client reads a
+ * missing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.
+ */
 export interface CurrentUser {
   id: string;
   /** Full name ("Nom complet"); the web application derives the initials from it. */
@@ -162,9 +192,25 @@ export interface CurrentUser {
      * gateway and identity-service run this version of the contracts.
      */
   passwordChangedAt?: string;
+  dateFormat?: DateFormat;
+  weekStart?: WeekStart;
+  listDensity?: ListDensity;
   /**
-     * Version of the account, also sent as `ETag`. A change of the profile, avatar, password,
-     * address, two-step verification or scheduled deletion makes it the next one.
+     * "Réduire les animations": `true` turns off the ripples, fades and slides in every
+     * client of the account, whatever the setting of the system ("quel que soit le réglage du
+     * système"); `false`, the default, follows the setting of the device.
+     */
+  reducedMotion?: boolean;
+  /**
+     * "Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de
+     * réception."): `true`, the default, turns them on; `false` leaves only the shortcuts
+     * with a modifier key.
+     */
+  singleKeyShortcuts?: boolean;
+  /**
+     * Version of the account, also sent as `ETag`. A change of the profile, preferences,
+     * avatar, password, address, two-step verification or scheduled deletion makes it the
+     * next one.
      * @minimum 1
      */
   version: number;
@@ -207,6 +253,42 @@ export const ProfilePatchLanguage = {
 } as const;
 
 /**
+ * "Format de date", as `CurrentUser.dateFormat` describes it.
+ */
+export type ProfilePatchDateFormat = typeof ProfilePatchDateFormat[keyof typeof ProfilePatchDateFormat];
+
+
+export const ProfilePatchDateFormat = {
+  numeric: 'numeric',
+  abbreviated: 'abbreviated',
+  iso: 'iso',
+} as const;
+
+/**
+ * "Début de semaine", as `CurrentUser.weekStart` describes it.
+ */
+export type ProfilePatchWeekStart = typeof ProfilePatchWeekStart[keyof typeof ProfilePatchWeekStart];
+
+
+export const ProfilePatchWeekStart = {
+  monday: 'monday',
+  sunday: 'sunday',
+  saturday: 'saturday',
+} as const;
+
+/**
+ * "Densité des listes", as `CurrentUser.listDensity` describes it.
+ */
+export type ProfilePatchListDensity = typeof ProfilePatchListDensity[keyof typeof ProfilePatchListDensity];
+
+
+export const ProfilePatchListDensity = {
+  compact: 'compact',
+  standard: 'standard',
+  comfortable: 'comfortable',
+} as const;
+
+/**
  * JSON Merge Patch of the profile; an empty object changes nothing.
  */
 export interface ProfilePatch {
@@ -237,6 +319,16 @@ export interface ProfilePatch {
      * `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
      */
   language?: ProfilePatchLanguage;
+  /** "Format de date", as `CurrentUser.dateFormat` describes it. */
+  dateFormat?: ProfilePatchDateFormat;
+  /** "Début de semaine", as `CurrentUser.weekStart` describes it. */
+  weekStart?: ProfilePatchWeekStart;
+  /** "Densité des listes", as `CurrentUser.listDensity` describes it. */
+  listDensity?: ProfilePatchListDensity;
+  /** "Réduire les animations". */
+  reducedMotion?: boolean;
+  /** "Raccourcis à une touche". */
+  singleKeyShortcuts?: boolean;
 }
 
 /**

@@ -367,6 +367,7 @@ export type { CredentialsRefusedResponse } from './generated/public/auth/model/c
 export type { CrossSiteRefusedResponse } from './generated/public/auth/model/crossSiteRefusedResponse';
 export type { CurrentStatusMessage } from './generated/public/auth/model/currentStatusMessage';
 export type { CurrentUser } from './generated/public/auth/model/currentUser';
+export type { DateFormat } from './generated/public/auth/model/dateFormat';
 export type { DeletionScheduled } from './generated/public/auth/model/deletionScheduled';
 export type { Device } from './generated/public/auth/model/device';
 export type { Email } from './generated/public/auth/model/email';
@@ -394,6 +395,7 @@ export type { FederatedSignInStart } from './generated/public/auth/model/federat
 export type { FederatedState } from './generated/public/auth/model/federatedState';
 export type { FederatedUnavailableResponse } from './generated/public/auth/model/federatedUnavailableResponse';
 export type { Language } from './generated/public/auth/model/language';
+export type { ListDensity } from './generated/public/auth/model/listDensity';
 export type { ListSessionsParams } from './generated/public/auth/model/listSessionsParams';
 export type { MfaRequiredByOrganizationResponse } from './generated/public/auth/model/mfaRequiredByOrganizationResponse';
 export type { OAuthAuthorizationCode } from './generated/public/auth/model/oAuthAuthorizationCode';
@@ -417,7 +419,10 @@ export type { PasswordResetToken } from './generated/public/auth/model/passwordR
 export type { PasswordSignIn } from './generated/public/auth/model/passwordSignIn';
 export type { ProfileForbiddenResponse } from './generated/public/auth/model/profileForbiddenResponse';
 export type { ProfilePatch } from './generated/public/auth/model/profilePatch';
+export { ProfilePatchDateFormat } from './generated/public/auth/model/profilePatchDateFormat';
 export { ProfilePatchLanguage } from './generated/public/auth/model/profilePatchLanguage';
+export { ProfilePatchListDensity } from './generated/public/auth/model/profilePatchListDensity';
+export { ProfilePatchWeekStart } from './generated/public/auth/model/profilePatchWeekStart';
 export type { ReauthenticationRequest } from './generated/public/auth/model/reauthenticationRequest';
 export type { RecentAuthentication } from './generated/public/auth/model/recentAuthentication';
 export type { RecentAuthenticationForbiddenResponse } from './generated/public/auth/model/recentAuthenticationForbiddenResponse';
@@ -484,6 +489,7 @@ export type { WebAuthnCreationOptionsRp } from './generated/public/auth/model/we
 export type { WebAuthnCreationOptionsUser } from './generated/public/auth/model/webAuthnCreationOptionsUser';
 export type { WebAuthnCredentialDescriptor } from './generated/public/auth/model/webAuthnCredentialDescriptor';
 export type { WebAuthnRequestOptions } from './generated/public/auth/model/webAuthnRequestOptions';
+export type { WeekStart } from './generated/public/auth/model/weekStart';
 
 // openapi/public/automations.yaml
 export {

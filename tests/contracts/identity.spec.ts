@@ -19,6 +19,7 @@ import {
   ChangePasswordInternalBody,
   CreateApiTokenInternalBody,
   GetUserResponse,
+  UpdateUserBody,
   InspectSignInChallengeInternalResponse,
   IntrospectApiTokenResponse,
   IntrospectTokenResponse,
@@ -36,12 +37,24 @@ import {
   ChangePasswordBody,
   ConfirmAuthenticatorAppSetupResponse,
   ConfirmPasswordResetBody,
+  GetCurrentUserResponse,
   ReauthenticateBody,
   SignInWithCodeBody,
   SignInWithPasswordResponse,
   SignUpBody,
+  UpdateCurrentUserBody,
   VerifySignUpBody,
 } from '../../packages/contracts/src/generated/validators/public/auth';
+import {
+  ProfilePatchDateFormat,
+  ProfilePatchListDensity,
+  ProfilePatchWeekStart,
+} from '../../packages/contracts/src/generated/types/public/auth';
+import {
+  ProfilePatchDateFormat as InternalProfilePatchDateFormat,
+  ProfilePatchListDensity as InternalProfilePatchListDensity,
+  ProfilePatchWeekStart as InternalProfilePatchWeekStart,
+} from '../../packages/contracts/src/generated/types/internal/identity-service';
 import { UpdateAuthenticationPolicyBody } from '../../packages/contracts/src/generated/validators/public/organizations';
 
 // Pins what the consumers of the identity contracts rely on: which event is restricted (a change
@@ -57,6 +70,23 @@ import { UpdateAuthenticationPolicyBody } from '../../packages/contracts/src/gen
  * @type {string}
  */
 const USER_ID: string = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30';
+
+/**
+ * Constant MOCKUP_PREFERENCES
+ *
+ * @description
+ * The preferences Compte › Préférences shows for Camille Martin: "08/11/2026", "Lundi",
+ * "Standard", animations not reduced and single-key shortcuts on, which are also the defaults.
+ *
+ * @type {Readonly<Record<string, string | boolean>>}
+ */
+const MOCKUP_PREFERENCES: Readonly<Record<string, string | boolean>> = {
+  dateFormat: 'numeric',
+  weekStart: 'monday',
+  listDensity: 'standard',
+  reducedMotion: false,
+  singleKeyShortcuts: true,
+};
 
 /**
  * Constant codeIssued
@@ -467,6 +497,79 @@ describe('routes of authentication', () => {
         timeZone: 'Europe/Paris',
       }),
     ).toMatchObject({ displayName: 'camille', timeZone: 'Europe/Paris' });
+  });
+
+  it('reads the preferences of the account, a later value included, and an account without them', () => {
+    const account: Record<string, unknown> = {
+      id: USER_ID,
+      name: 'Camille Martin',
+      email: 'camille.martin@ateliernord.fr',
+      language: 'fr',
+      displayName: 'camille',
+      jobTitle: 'Responsable produit',
+      timeZone: 'Europe/Paris',
+      ...MOCKUP_PREFERENCES,
+      version: 3,
+    };
+
+    expect(GetCurrentUserResponse.parse(account)).toEqual(account);
+    expect(GetUserResponse.parse(account)).toEqual(account);
+    expect(GetCurrentUserResponse.parse({ ...account, listDensity: 'spacious' })).toMatchObject({
+      listDensity: 'spacious',
+    });
+    const withoutPreferences: Record<string, unknown> = Object.fromEntries(
+      Object.entries(account).filter(
+        ([member]: [string, unknown]) => !(member in MOCKUP_PREFERENCES),
+      ),
+    );
+    expect(GetCurrentUserResponse.parse(withoutPreferences)).toEqual(withoutPreferences);
+    expect(GetUserResponse.parse(withoutPreferences)).toEqual(withoutPreferences);
+  });
+
+  it('saves each preference alone with the closed values of the mockup, never null', () => {
+    for (const patch of [UpdateCurrentUserBody, UpdateUserBody]) {
+      for (const [member, value] of Object.entries(MOCKUP_PREFERENCES)) {
+        expect(patch.parse({ [member]: value })).toEqual({ [member]: value });
+        expect(patch.safeParse({ [member]: null }).success).toBe(false);
+      }
+      expect(patch.safeParse({ dateFormat: 'long' }).success).toBe(false);
+      expect(patch.safeParse({ weekStart: 'friday' }).success).toBe(false);
+      expect(patch.safeParse({ listDensity: 'spacious' }).success).toBe(false);
+      expect(patch.safeParse({ reducedMotion: 'true' }).success).toBe(false);
+    }
+    expect(Object.values(ProfilePatchDateFormat)).toEqual(['numeric', 'abbreviated', 'iso']);
+    expect(Object.values(InternalProfilePatchDateFormat)).toEqual(
+      Object.values(ProfilePatchDateFormat),
+    );
+    expect(Object.values(ProfilePatchWeekStart)).toEqual(['monday', 'sunday', 'saturday']);
+    expect(Object.values(InternalProfilePatchWeekStart)).toEqual(
+      Object.values(ProfilePatchWeekStart),
+    );
+    expect(Object.values(ProfilePatchListDensity)).toEqual(['compact', 'standard', 'comfortable']);
+    expect(Object.values(InternalProfilePatchListDensity)).toEqual(
+      Object.values(ProfilePatchListDensity),
+    );
+  });
+
+  it('keeps the preferences out of the profile event', () => {
+    const updated: Record<string, unknown> = {
+      id: '019a7006-7a8b-7c9d-8e0f-1a2b3c4d5e21',
+      occurredAt: '2026-11-08T09:00:00Z',
+      organizationId: null,
+      actor: { type: 'user', id: USER_ID },
+      version: 4,
+      userId: USER_ID,
+      name: 'Camille Martin',
+      displayName: 'camille',
+      jobTitle: 'Responsable produit',
+      timeZone: 'Europe/Paris',
+      language: 'fr',
+      changed: ['jobTitle'],
+    };
+
+    expect(
+      eventSchemas['user.profile-updated.v1'].parse({ ...updated, listDensity: 'compact' }),
+    ).toEqual(updated);
   });
 
   it('introspects to an active session without organization, or to inactive only', () => {

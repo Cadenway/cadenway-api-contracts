@@ -1229,8 +1229,10 @@ paths:
       operationId: getCurrentUser
       summary: Read the current user
       description: |
-        Returns the account of the session and its profile ("Profil"). The organizations of the
-        account are listed by `GET /v1/organizations` and the current one is read by
+        Returns the account of the session, its profile ("Profil") and its preferences
+        ("Préférences": date format, week start, list density, reduced motion and single-key
+        shortcuts), which follow the account on every device. The theme is not one of them: it
+        stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
         `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
         token gets `403 auth.api-token-not-accepted`.
       tags: [auth]
@@ -1266,6 +1268,12 @@ paths:
         `jobTitle`. Colleagues see the change at once ("Vos collègues verront les changements tout
         de suite.").
 
+        The same patch changes the preferences of Compte › Préférences, each saved alone as the
+        person picks it: `dateFormat`, `weekStart`, `listDensity`, `reducedMotion` and
+        `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
+        list answers `400 request.invalid`. A change of a preference makes the version of the
+        account the next one, like a change of the profile.
+
         - `timeZone` is an IANA time zone name; a name identity-service does not know answers
           `400 request.invalid` with an issue on `timeZone`.
         - `If-Match` is optional; a version that is no longer the current one answers
@@ -1273,9 +1281,11 @@ paths:
         - Change the address with `POST /v1/me/email-change`, the password with
           `PUT /v1/me/password` and the photo with the avatar operations in `profile-media.yaml`.
 
-        Emits `user.profile-updated.v1` when something changed; a patch that changes nothing
-        answers `200` with the same version and emits nothing. Session only: a personal API token
-        gets `403 auth.api-token-not-accepted`.
+        Emits `user.profile-updated.v1` when a member of the profile changed, with `changed`
+        naming those members only; the preferences concern the person's own clients and do not
+        travel, so a patch that changes only preferences emits nothing. A patch that changes
+        nothing answers `200` with the same version and emits nothing. Session only: a personal
+        API token gets `403 auth.api-token-not-accepted`.
       tags: [auth]
       security:
         - sessionCookie: []
@@ -1559,6 +1569,11 @@ paths:
                 jobTitle: Responsable produit
                 timeZone: Europe/Paris
                 passwordChangedAt: '2026-11-09T13:16:00Z'
+                dateFormat: numeric
+                weekStart: monday
+                listDensity: standard
+                reducedMotion: false
+                singleKeyShortcuts: true
                 version: 4
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -1687,6 +1702,11 @@ paths:
                 jobTitle: Responsable produit
                 timeZone: Europe/Paris
                 passwordChangedAt: '2026-11-09T13:16:00Z'
+                dateFormat: numeric
+                weekStart: monday
+                listDensity: standard
+                reducedMotion: false
+                singleKeyShortcuts: true
                 version: 5
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -2692,6 +2712,11 @@ components:
               displayName: null
               jobTitle: null
               timeZone: Europe/Paris
+              dateFormat: numeric
+              weekStart: monday
+              listDensity: standard
+              reducedMotion: false
+              singleKeyShortcuts: true
               version: 2
             session:
               id: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60
@@ -2731,6 +2756,11 @@ components:
               jobTitle: Responsable produit
               timeZone: Europe/Paris
               passwordChangedAt: '2026-08-12T09:30:00Z'
+              dateFormat: numeric
+              weekStart: monday
+              listDensity: standard
+              reducedMotion: false
+              singleKeyShortcuts: true
               version: 9
             session:
               id: 019a6914-2f7a-7b3c-9d4e-5f6a7b8c9d01
@@ -3467,6 +3497,11 @@ components:
         jobTitle: Responsable produit
         timeZone: Europe/Paris
         passwordChangedAt: '2026-08-12T09:30:00Z'
+        dateFormat: numeric
+        weekStart: monday
+        listDensity: standard
+        reducedMotion: false
+        singleKeyShortcuts: true
         version: 3
     StatusMessageInAMeeting:
       summary: Camille Martin is in a meeting for 1 hour
@@ -3836,6 +3871,11 @@ components:
     CurrentUser:
       type: object
       required: [id, name, email, language, displayName, jobTitle, timeZone, version]
+      description: |
+        The account of the session. The five preferences (`dateFormat`, `weekStart`,
+        `listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway
+        and identity-service run this version of the contracts; until then a client reads a
+        missing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.
       properties:
         id:
           type: string
@@ -3870,12 +3910,60 @@ components:
             When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.
             The "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the
             gateway and identity-service run this version of the contracts.
+        dateFormat:
+          $ref: '#/components/schemas/DateFormat'
+        weekStart:
+          $ref: '#/components/schemas/WeekStart'
+        listDensity:
+          $ref: '#/components/schemas/ListDensity'
+        reducedMotion:
+          type: boolean
+          description: |
+            "Réduire les animations": `true` turns off the ripples, fades and slides in every
+            client of the account, whatever the setting of the system ("quel que soit le réglage du
+            système"); `false`, the default, follows the setting of the device.
+          examples: [false]
+        singleKeyShortcuts:
+          type: boolean
+          description: |
+            "Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de
+            réception."): `true`, the default, turns them on; `false` leaves only the shortcuts
+            with a modifier key.
+          examples: [true]
         version:
           type: integer
           minimum: 1
           description: |
-            Version of the account, also sent as `ETag`. A change of the profile, avatar, password,
-            address, two-step verification or scheduled deletion makes it the next one.
+            Version of the account, also sent as `ETag`. A change of the profile, preferences,
+            avatar, password, address, two-step verification or scheduled deletion makes it the
+            next one.
+    DateFormat:
+      type: string
+      description: |
+        "Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`
+        ("08/11/2026", the default: two-digit day, two-digit month and year, separated by
+        slashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of
+        the interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add
+        formats; a client shows a format it does not know as `numeric`.
+      x-extensible-enum: [numeric, abbreviated, iso]
+      examples: [numeric]
+    WeekStart:
+      type: string
+      description: |
+        "Début de semaine": the first day of the weeks of calendars, date pickers and week
+        groupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`
+        ("Samedi"). Later versions may add days; a client takes a day it does not know as
+        `monday`.
+      x-extensible-enum: [monday, sunday, saturday]
+      examples: [monday]
+    ListDensity:
+      type: string
+      description: |
+        "Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`
+        ("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").
+        Later versions may add densities; a client shows one it does not know as `standard`.
+      x-extensible-enum: [compact, standard, comfortable]
+      examples: [standard]
     TimeZone:
       type: string
       minLength: 1
@@ -3916,6 +4004,24 @@ components:
             Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),
             `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
           enum: [fr, en, de, es]
+        dateFormat:
+          type: string
+          description: '"Format de date", as `CurrentUser.dateFormat` describes it.'
+          enum: [numeric, abbreviated, iso]
+        weekStart:
+          type: string
+          description: '"Début de semaine", as `CurrentUser.weekStart` describes it.'
+          enum: [monday, sunday, saturday]
+        listDensity:
+          type: string
+          description: '"Densité des listes", as `CurrentUser.listDensity` describes it.'
+          enum: [compact, standard, comfortable]
+        reducedMotion:
+          type: boolean
+          description: '"Réduire les animations".'
+        singleKeyShortcuts:
+          type: boolean
+          description: '"Raccourcis à une touche".'
     EmptyRequest:
       type: object
       additionalProperties: false

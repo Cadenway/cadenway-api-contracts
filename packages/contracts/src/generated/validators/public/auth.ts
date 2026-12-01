@@ -197,8 +197,13 @@ export const VerifySignUpResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(verifySignUpResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -343,8 +348,13 @@ export const FinishFederatedSignInResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(finishFederatedSignInResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -413,8 +423,13 @@ export const SignInWithPasswordResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(signInWithPasswordResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -494,8 +509,13 @@ export const SignInWithCodeResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(signInWithCodeResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -599,8 +619,13 @@ export const AnswerSignInChallengeWithAuthenticatorAppResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(answerSignInChallengeWithAuthenticatorAppResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -649,8 +674,13 @@ export const AnswerSignInChallengeWithBackupCodeResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(answerSignInChallengeWithBackupCodeResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -773,8 +803,13 @@ export const AnswerSignInChallengeWithSecurityKeyResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(answerSignInChallengeWithSecurityKeyResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}),
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
@@ -974,8 +1009,10 @@ export const ReauthenticateResponse = zod.object({
 
 
 /**
- * Returns the account of the session and its profile ("Profil"). The organizations of the
- * account are listed by `GET /v1/organizations` and the current one is read by
+ * Returns the account of the session, its profile ("Profil") and its preferences
+ * ("Préférences": date format, week start, list density, reduced motion and single-key
+ * shortcuts), which follow the account on every device. The theme is not one of them: it
+ * stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
  * `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
  * token gets `403 auth.api-token-not-accepted`.
  * @summary Read the current user
@@ -997,8 +1034,13 @@ export const GetCurrentUserResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(getCurrentUserResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-})
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
 
 
 /**
@@ -1007,6 +1049,12 @@ export const GetCurrentUserResponse = zod.object({
  * `jobTitle`. Colleagues see the change at once ("Vos collègues verront les changements tout
  * de suite.").
  *
+ * The same patch changes the preferences of Compte › Préférences, each saved alone as the
+ * person picks it: `dateFormat`, `weekStart`, `listDensity`, `reducedMotion` and
+ * `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
+ * list answers `400 request.invalid`. A change of a preference makes the version of the
+ * account the next one, like a change of the profile.
+ *
  * - `timeZone` is an IANA time zone name; a name identity-service does not know answers
  *   `400 request.invalid` with an issue on `timeZone`.
  * - `If-Match` is optional; a version that is no longer the current one answers
@@ -1014,9 +1062,11 @@ export const GetCurrentUserResponse = zod.object({
  * - Change the address with `POST /v1/me/email-change`, the password with
  *   `PUT /v1/me/password` and the photo with the avatar operations in `profile-media.yaml`.
  *
- * Emits `user.profile-updated.v1` when something changed; a patch that changes nothing
- * answers `200` with the same version and emits nothing. Session only: a personal API token
- * gets `403 auth.api-token-not-accepted`.
+ * Emits `user.profile-updated.v1` when a member of the profile changed, with `changed`
+ * naming those members only; the preferences concern the person's own clients and do not
+ * travel, so a patch that changes only preferences emits nothing. A patch that changes
+ * nothing answers `200` with the same version and emits nothing. Session only: a personal
+ * API token gets `403 auth.api-token-not-accepted`.
  * @summary Update the profile of the current user
  */
 export const UpdateCurrentUserHeader = caseInsensitiveHeaders(zod.object({
@@ -1038,7 +1088,12 @@ export const UpdateCurrentUserBody = zod.object({
   "displayName": zod.string().min(1).max(updateCurrentUserBodyDisplayNameMax).nullish().describe('"Nom affiché", as typed and trimmed; `null` clears it.'),
   "jobTitle": zod.string().min(1).max(updateCurrentUserBodyJobTitleMax).nullish().describe('"Poste (facultatif)", as typed and trimmed; `null` clears it.'),
   "timeZone": zod.string().min(1).max(updateCurrentUserBodyTimeZoneMax).optional().describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "language": zod.enum(['fr', 'en', 'de', 'es']).optional().describe('Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),\n`en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.\n')
+  "language": zod.enum(['fr', 'en', 'de', 'es']).optional().describe('Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),\n`en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.\n'),
+  "dateFormat": zod.enum(['numeric', 'abbreviated', 'iso']).optional().describe('"Format de date", as `CurrentUser.dateFormat` describes it.'),
+  "weekStart": zod.enum(['monday', 'sunday', 'saturday']).optional().describe('"Début de semaine", as `CurrentUser.weekStart` describes it.'),
+  "listDensity": zod.enum(['compact', 'standard', 'comfortable']).optional().describe('"Densité des listes", as `CurrentUser.listDensity` describes it.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations".'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".')
 }).describe('JSON Merge Patch of the profile; an empty object changes nothing.')
 
 export const updateCurrentUserResponseEmailMax = 254;
@@ -1058,8 +1113,13 @@ export const UpdateCurrentUserResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(updateCurrentUserResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-})
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
 
 
 /**
@@ -1260,8 +1320,13 @@ export const ChangePasswordResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(changePasswordResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-})
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
 
 
 /**
@@ -1352,8 +1417,13 @@ export const ConfirmEmailChangeResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
   "timeZone": zod.string().min(1).max(confirmEmailChangeResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-})
+  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`.\n')
 
 
 /**

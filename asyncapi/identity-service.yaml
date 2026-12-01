@@ -539,7 +539,11 @@ components:
         change that changes nothing emits nothing. Carries the whole profile after the change, so
         that a consumer keeps its copy without calling identity-service, and `changed`, the members
         that moved. The address is not part of the profile: its change has its own event,
-        `user.email-changed.v1`. `actor` is the user.
+        `user.email-changed.v1`. Neither are the preferences of the account (date format, week
+        start, list density, reduced motion, single-key shortcuts): they concern the person's own
+        clients, which read them with `GET /v1/me`, so they do not travel and a change of
+        preferences alone emits nothing, although it moves the version of the account. `actor`
+        is the user.
 
         Personal data: `name`, `displayName` and `jobTitle`, so that a consumer shows who the
         account is; `timeZone` and `language`, so that a consumer writes to the user at the right

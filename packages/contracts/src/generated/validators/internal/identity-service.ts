@@ -265,7 +265,12 @@ export const FinishFederatedSignInInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -414,7 +419,12 @@ export const VerifySignUpInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -493,7 +503,12 @@ export const SignInWithPasswordInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -592,7 +607,12 @@ export const SignInWithCodeInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -712,7 +732,12 @@ export const AnswerSignInChallengeWithAuthenticatorAppInternalResponse = zod.obj
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -779,7 +804,12 @@ export const AnswerSignInChallengeWithBackupCodeInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -910,7 +940,12 @@ export const AnswerSignInChallengeWithSecurityKeyInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
   "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
   "trustedDevice": zod.object({
@@ -1271,7 +1306,12 @@ export const GetUserResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n')
 
 
@@ -1279,8 +1319,11 @@ export const GetUserResponse = zod.object({
  * Applies a JSON Merge Patch to the profile of the account of the actor, as
  * `PATCH /v1/me` says: another id, or an unknown one, answers `404 user.not-found`; a time
  * zone that is not an IANA name answers `400 request.invalid`; `If-Match` is optional
- * (`412 request.version-mismatch`). Emits `user.profile-updated.v1` when something changed.
- * Internal token: actor `user`, no organization.
+ * (`412 request.version-mismatch`). The same patch changes the preferences (`dateFormat`,
+ * `weekStart`, `listDensity`, `reducedMotion`, `singleKeyShortcuts`); a change of one makes
+ * the version of the account the next one. Emits `user.profile-updated.v1` when a member of
+ * the profile changed, with `changed` naming those members only: a patch that changes only
+ * preferences emits nothing. Internal token: actor `user`, no organization.
  * @summary Update the profile of a user
  */
 export const UpdateUserParams = zod.object({
@@ -1306,7 +1349,12 @@ export const UpdateUserBody = zod.object({
   "displayName": zod.string().min(1).max(updateUserBodyDisplayNameMax).nullish(),
   "jobTitle": zod.string().min(1).max(updateUserBodyJobTitleMax).nullish(),
   "timeZone": zod.string().min(1).max(updateUserBodyTimeZoneMax).optional().describe('IANA time zone name, checked here.'),
-  "language": zod.enum(['fr', 'en', 'de', 'es']).optional()
+  "language": zod.enum(['fr', 'en', 'de', 'es']).optional(),
+  "dateFormat": zod.enum(['numeric', 'abbreviated', 'iso']).optional(),
+  "weekStart": zod.enum(['monday', 'sunday', 'saturday']).optional(),
+  "listDensity": zod.enum(['compact', 'standard', 'comfortable']).optional(),
+  "reducedMotion": zod.boolean().optional(),
+  "singleKeyShortcuts": zod.boolean().optional()
 }).describe('JSON Merge Patch of the profile, as the public request carried it.')
 
 export const updateUserResponseEmailMax = 254;
@@ -1324,7 +1372,12 @@ export const UpdateUserResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n')
 
 
@@ -1720,7 +1773,12 @@ export const ChangePasswordInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n')
 
 
@@ -1812,7 +1870,12 @@ export const ConfirmEmailChangeInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
   "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
   "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
-  "version": zod.int().min(1).describe('Version of the account. A change of the profile, avatar, password, address,\ntwo-step verification or scheduled deletion makes it the next one.\n')
+  "dateFormat": zod.string().optional().describe('"Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Début de semaine": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"Densité des listes": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
 }).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n')
 
 
