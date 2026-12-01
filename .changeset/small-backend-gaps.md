@@ -10,9 +10,11 @@ task does not have, and `task.updated.v1` with `changed: [checklist]`.
 
 List the largest attachments of the organization for Organization › Quotas: `GET /v1/attachments/largest`
 (`listLargestAttachments`), session only, for a current owner or admin
-(`403 organization.role-forbidden`), paged like `listLargestAttachmentsInternal` from the largest
-to the smallest, without the attachments of tasks the caller cannot read, which the gateway removes
-through `getTaskVisibilityInternal` before it answers.
+(`403 organization.role-forbidden`), every record of a `listLargestAttachmentsInternal` page from
+the largest to the smallest, in `LargestAttachmentPage`. An attachment of a task the caller cannot
+read, decided through `getTaskVisibilityInternal`, is a `RedactedLargestAttachment`
+(`redacted: true`, its size and upload date only); a readable one is a `VisibleLargestAttachment`
+(`redacted: false` and the attachment metadata). The gateway seals the storage cursor in its own.
 
 Add the account preferences of Account › Preferences to the current user: `dateFormat`
 (`numeric`, `abbreviated`, `iso`), `weekStart` (`monday`, `sunday`, `saturday`), `listDensity`

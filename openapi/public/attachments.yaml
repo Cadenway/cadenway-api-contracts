@@ -11,7 +11,8 @@ info:
     have their own expiration. Send them without application credentials.
 
     The largest attachments of the organization (Organization › Quotas, "Voir les fichiers") are
-    read by its owner and admins, and only for the tasks each of them can read now.
+    read by its owner and admins. An attachment of a task the reader cannot read now is listed
+    redacted: its size and upload date, nothing that identifies it.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -47,18 +48,30 @@ paths:
         The API gateway checks that role through organization-service, then reads one page of
         `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
 
-        The organization role does not open every task. Before it answers, the gateway removes
-        every attachment whose task the caller cannot read now, through one
+        The organization role does not open every task, but an owner or admin manages the storage
+        quota and already sees its total usage: the number, sizes and dates of the files are not
+        secret to them, only what identifies a file of a task they cannot read. So the gateway
+        keeps every record of the storage page, in its order, and redacts the others: through one
         `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
-        page, at most 100 like `limit`. A removed attachment leaves no trace: neither its name,
-        its task key, its size nor a count.
-        A page therefore holds at most `limit` items, possibly none while `nextCursor` is not
-        `null`; only `nextCursor: null` ends the list. When task-service cannot decide, the route
-        answers `503` without any item. A readable archived task keeps its attachments listed.
+        page (at most 100, like `limit`), each attachment of a task the caller cannot read now
+        becomes a `RedactedLargestAttachment` with `redacted: true`, its `sizeBytes` and its
+        `uploadedAt` only: no id, file name, media type, task key or author. A page holds as many
+        items as the storage page, so the pagination tells nothing the quota does not already
+        show. An empty storage page is answered as it is, without the visibility call. When
+        task-service cannot decide, the route answers `503` without any item. A readable archived
+        task keeps its attachments listed in full.
 
-        `authorUserId` names the person who uploaded the file and `uploadedAt` when; the
-        application shows their name from the member directory. The deletion of a listed file is
-        `deleteTaskAttachment`, which keeps its own rules: `edit` on the list of an active task.
+        `nextCursor` is the gateway's own: it seals the cursor of storage-service, which may carry
+        the id of the last record of the page, a redacted one included, with authenticated
+        encryption bound to the organization and to this operation, and opens it on the next
+        request. A cursor the gateway did not seal for this organization and operation answers
+        `400 request.invalid`. The caller never sees the cursor of storage-service.
+
+        A visible item carries `redacted: false` and the metadata of `getTaskAttachment`:
+        `authorUserId` names the person who uploaded the file, whose name the application shows
+        from the member directory, and its deletion is `deleteTaskAttachment`, which keeps its own
+        rules: `edit` on the list of an active task. A redacted item has no id and cannot be
+        deleted from this list; the application shows it as a private file with its size.
       tags: [attachments]
       security:
         - sessionCookie: []
@@ -67,17 +80,20 @@ paths:
         - $ref: '../../components/http.yaml#/components/parameters/Limit'
       responses:
         '200':
-          description: One page of the visible ready attachments, the largest first.
+          description: |
+            One page of the ready attachments, the largest first, as many as the storage page,
+            those of tasks the caller cannot read redacted.
           headers:
             Cache-Control:
               $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
           content:
             application/json:
               schema:
-                $ref: '../../components/attachments.yaml#/components/schemas/AttachmentPage'
+                $ref: '#/components/schemas/LargestAttachmentPage'
               example:
                 items:
-                  - id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f21
+                  - redacted: false
+                    id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f21
                     taskKey: CAD-482
                     fileName: Visite-chantier-Roubaix.mp4
                     contentType: video/mp4
@@ -85,7 +101,11 @@ paths:
                     authorUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
                     uploadedAt: '2026-10-21T14:12:00Z'
                     version: 1
-                  - id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f22
+                  - redacted: true
+                    sizeBytes: 23068672
+                    uploadedAt: '2026-09-03T16:20:00Z'
+                  - redacted: false
+                    id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f22
                     taskKey: CAD-490
                     fileName: Photos-HD-salon-Maison-Objet.zip
                     contentType: application/zip
@@ -93,7 +113,7 @@ paths:
                     authorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                     uploadedAt: '2026-09-12T09:40:00Z'
                     version: 1
-                nextCursor: eyJzIjoxOTkyMjk0NCwiaWQiOiIwMTlhNzAwNCJ9
+                nextCursor: gw1.Q2FkZW53YXlTZWFsZWRDdXJzb3JFeGFtcGxl
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -432,6 +452,57 @@ components:
       type: http
       scheme: bearer
       description: Personal API token with the operation's required task scope.
+  schemas:
+    LargestAttachmentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          description: |
+            The records of one storage page in descending `(sizeBytes,id)` order, each visible or
+            redacted; told apart by `redacted`.
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/VisibleLargestAttachment'
+              - $ref: '#/components/schemas/RedactedLargestAttachment'
+        nextCursor:
+          $ref: '../../components/http.yaml#/components/schemas/NextCursor'
+    VisibleLargestAttachment:
+      type: object
+      description: An attachment of a task the caller can read, with the metadata of `getTaskAttachment`.
+      required:
+        [redacted, id, taskKey, fileName, contentType, sizeBytes, authorUserId, uploadedAt, version]
+      properties:
+        redacted:
+          type: boolean
+          const: false
+        id: { $ref: '../../components/attachments.yaml#/components/schemas/AttachmentId' }
+        taskKey: { $ref: '../../components/task.yaml#/components/schemas/TaskKey' }
+        fileName:
+          { $ref: '../../components/attachments.yaml#/components/schemas/AttachmentFileName' }
+        contentType:
+          $ref: '../../components/attachments.yaml#/components/schemas/AttachmentContentType'
+        sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+        authorUserId:
+          type: [string, 'null']
+          format: uuid
+          description: Account that attached the file. An attachment from a public intake submission has no account author.
+        uploadedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    RedactedLargestAttachment:
+      type: object
+      description: |
+        An attachment of a task the caller cannot read: only what the storage quota already
+        tells an owner or admin. No id, file name, media type, task key or author; it cannot be
+        deleted from this list.
+      required: [redacted, sizeBytes, uploadedAt]
+      properties:
+        redacted:
+          type: boolean
+          const: true
+        sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+        uploadedAt: { type: string, format: date-time }
   parameters:
     TaskKey:
       name: taskKey

@@ -21,6 +21,7 @@ import type {
   AttachmentDownload,
   AttachmentPage,
   AttachmentUpload,
+  LargestAttachmentPage,
   ListLargestAttachmentsParams,
   ListTaskAttachmentsParams,
   StartAttachmentUpload,
@@ -162,24 +163,36 @@ export class AttachmentsService {
  * The API gateway checks that role through organization-service, then reads one page of
  * `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
  *
- * The organization role does not open every task. Before it answers, the gateway removes
- * every attachment whose task the caller cannot read now, through one
+ * The organization role does not open every task, but an owner or admin manages the storage
+ * quota and already sees its total usage: the number, sizes and dates of the files are not
+ * secret to them, only what identifies a file of a task they cannot read. So the gateway
+ * keeps every record of the storage page, in its order, and redacts the others: through one
  * `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
- * page, at most 100 like `limit`. A removed attachment leaves no trace: neither its name,
- * its task key, its size nor a count.
- * A page therefore holds at most `limit` items, possibly none while `nextCursor` is not
- * `null`; only `nextCursor: null` ends the list. When task-service cannot decide, the route
- * answers `503` without any item. A readable archived task keeps its attachments listed.
+ * page (at most 100, like `limit`), each attachment of a task the caller cannot read now
+ * becomes a `RedactedLargestAttachment` with `redacted: true`, its `sizeBytes` and its
+ * `uploadedAt` only: no id, file name, media type, task key or author. A page holds as many
+ * items as the storage page, so the pagination tells nothing the quota does not already
+ * show. An empty storage page is answered as it is, without the visibility call. When
+ * task-service cannot decide, the route answers `503` without any item. A readable archived
+ * task keeps its attachments listed in full.
  *
- * `authorUserId` names the person who uploaded the file and `uploadedAt` when; the
- * application shows their name from the member directory. The deletion of a listed file is
- * `deleteTaskAttachment`, which keeps its own rules: `edit` on the list of an active task.
+ * `nextCursor` is the gateway's own: it seals the cursor of storage-service, which may carry
+ * the id of the last record of the page, a redacted one included, with authenticated
+ * encryption bound to the organization and to this operation, and opens it on the next
+ * request. A cursor the gateway did not seal for this organization and operation answers
+ * `400 request.invalid`. The caller never sees the cursor of storage-service.
+ *
+ * A visible item carries `redacted: false` and the metadata of `getTaskAttachment`:
+ * `authorUserId` names the person who uploaded the file, whose name the application shows
+ * from the member directory, and its deletion is `deleteTaskAttachment`, which keeps its own
+ * rules: `edit` on the list of an active task. A redacted item has no id and cannot be
+ * deleted from this list; the application shows it as a private file with its size.
  * @summary List the organization's largest attachments
  */
- listLargestAttachments<TData = AttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientBodyOptions): Observable<TData>;
- listLargestAttachments<TData = AttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- listLargestAttachments<TData = AttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  listLargestAttachments<TData = AttachmentPage>(
+ listLargestAttachments<TData = LargestAttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ listLargestAttachments<TData = LargestAttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ listLargestAttachments<TData = LargestAttachmentPage>(params?: ListLargestAttachmentsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  listLargestAttachments<TData = LargestAttachmentPage>(
     params?: ListLargestAttachmentsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
 
@@ -483,7 +496,7 @@ export class AttachmentsService {
   }
 };
 
-export type ListLargestAttachmentsClientResult = NonNullable<AttachmentPage>
+export type ListLargestAttachmentsClientResult = NonNullable<LargestAttachmentPage>
 export type ListTaskAttachmentsClientResult = NonNullable<AttachmentPage>
 export type StartTaskAttachmentUploadClientResult = NonNullable<AttachmentUpload>
 export type GetTaskAttachmentClientResult = NonNullable<TaskAttachment>

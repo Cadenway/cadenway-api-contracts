@@ -45,18 +45,30 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * The API gateway checks that role through organization-service, then reads one page of
  * `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
  *
- * The organization role does not open every task. Before it answers, the gateway removes
- * every attachment whose task the caller cannot read now, through one
+ * The organization role does not open every task, but an owner or admin manages the storage
+ * quota and already sees its total usage: the number, sizes and dates of the files are not
+ * secret to them, only what identifies a file of a task they cannot read. So the gateway
+ * keeps every record of the storage page, in its order, and redacts the others: through one
  * `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
- * page, at most 100 like `limit`. A removed attachment leaves no trace: neither its name,
- * its task key, its size nor a count.
- * A page therefore holds at most `limit` items, possibly none while `nextCursor` is not
- * `null`; only `nextCursor: null` ends the list. When task-service cannot decide, the route
- * answers `503` without any item. A readable archived task keeps its attachments listed.
+ * page (at most 100, like `limit`), each attachment of a task the caller cannot read now
+ * becomes a `RedactedLargestAttachment` with `redacted: true`, its `sizeBytes` and its
+ * `uploadedAt` only: no id, file name, media type, task key or author. A page holds as many
+ * items as the storage page, so the pagination tells nothing the quota does not already
+ * show. An empty storage page is answered as it is, without the visibility call. When
+ * task-service cannot decide, the route answers `503` without any item. A readable archived
+ * task keeps its attachments listed in full.
  *
- * `authorUserId` names the person who uploaded the file and `uploadedAt` when; the
- * application shows their name from the member directory. The deletion of a listed file is
- * `deleteTaskAttachment`, which keeps its own rules: `edit` on the list of an active task.
+ * `nextCursor` is the gateway's own: it seals the cursor of storage-service, which may carry
+ * the id of the last record of the page, a redacted one included, with authenticated
+ * encryption bound to the organization and to this operation, and opens it on the next
+ * request. A cursor the gateway did not seal for this organization and operation answers
+ * `400 request.invalid`. The caller never sees the cursor of storage-service.
+ *
+ * A visible item carries `redacted: false` and the metadata of `getTaskAttachment`:
+ * `authorUserId` names the person who uploaded the file, whose name the application shows
+ * from the member directory, and its deletion is `deleteTaskAttachment`, which keeps its own
+ * rules: `edit` on the list of an active task. A redacted item has no id and cannot be
+ * deleted from this list; the application shows it as a private file with its size.
  * @summary List the organization's largest attachments
  */
 export const listLargestAttachmentsQueryLimitDefault = 50;
@@ -76,32 +88,39 @@ export const ListLargestAttachmentsHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(listLargestAttachmentsHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
 }))
 
-export const listLargestAttachmentsResponseItemsItemIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
-export const listLargestAttachmentsResponseItemsItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
-export const listLargestAttachmentsResponseItemsItemFileNameMax = 255;
+export const listLargestAttachmentsResponseItemsItemOneIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
+export const listLargestAttachmentsResponseItemsItemOneTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const listLargestAttachmentsResponseItemsItemOneFileNameMax = 255;
 
 
-export const listLargestAttachmentsResponseItemsItemFileNameRegExp = new RegExp('^(?=[\\s\\S]*\\S)(?!\\s*\\.{1,2}\\s*$)(?:[^/\\\\\\x00-\\x1F\\x7F-\\x9F\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])+$');
-export const listLargestAttachmentsResponseItemsItemContentTypeMax = 127;
+export const listLargestAttachmentsResponseItemsItemOneFileNameRegExp = new RegExp('^(?=[\\s\\S]*\\S)(?!\\s*\\.{1,2}\\s*$)(?:[^/\\\\\\x00-\\x1F\\x7F-\\x9F\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])+$');
+export const listLargestAttachmentsResponseItemsItemOneContentTypeMax = 127;
 
 
-export const listLargestAttachmentsResponseItemsItemContentTypeRegExp = new RegExp('^(?!\\*/)[!#$%&\'*+\\-.^_\\x60|~0-9A-Za-z]+/(?!\\*$)[!#$%&\'*+\\-.^_\\x60|~0-9A-Za-z]+$');
-export const listLargestAttachmentsResponseItemsItemSizeBytesMax = 26214400;
+export const listLargestAttachmentsResponseItemsItemOneContentTypeRegExp = new RegExp('^(?!\\*/)[!#$%&\'*+\\-.^_\\x60|~0-9A-Za-z]+/(?!\\*$)[!#$%&\'*+\\-.^_\\x60|~0-9A-Za-z]+$');
+export const listLargestAttachmentsResponseItemsItemOneSizeBytesMax = 26214400;
 
+
+export const listLargestAttachmentsResponseItemsItemTwoSizeBytesMax = 26214400;
 
 
 
 export const ListLargestAttachmentsResponse = zod.object({
-  "items": zod.array(zod.object({
-  "id": zod.uuid().regex(listLargestAttachmentsResponseItemsItemIdRegExp),
-  "taskKey": zod.string().regex(listLargestAttachmentsResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "fileName": zod.string().min(1).refine((value) => Array.from(value).length <= listLargestAttachmentsResponseItemsItemFileNameMax, { message: 'At most 255 Unicode code points' }).regex(listLargestAttachmentsResponseItemsItemFileNameRegExp).describe('Original Unicode basename without path separators, control characters or whitespace-padded dot segments.'),
-  "contentType": zod.string().min(1).max(listLargestAttachmentsResponseItemsItemContentTypeMax).regex(listLargestAttachmentsResponseItemsItemContentTypeRegExp).describe('Concrete media type and subtype without wildcards or parameters.'),
-  "sizeBytes": zod.int().min(1).max(listLargestAttachmentsResponseItemsItemSizeBytesMax),
+  "items": zod.array(zod.union([zod.object({
+  "redacted": zod.literal(false),
+  "id": zod.uuid().regex(listLargestAttachmentsResponseItemsItemOneIdRegExp),
+  "taskKey": zod.string().regex(listLargestAttachmentsResponseItemsItemOneTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
+  "fileName": zod.string().min(1).refine((value) => Array.from(value).length <= listLargestAttachmentsResponseItemsItemOneFileNameMax, { message: 'At most 255 Unicode code points' }).regex(listLargestAttachmentsResponseItemsItemOneFileNameRegExp).describe('Original Unicode basename without path separators, control characters or whitespace-padded dot segments.'),
+  "contentType": zod.string().min(1).max(listLargestAttachmentsResponseItemsItemOneContentTypeMax).regex(listLargestAttachmentsResponseItemsItemOneContentTypeRegExp).describe('Concrete media type and subtype without wildcards or parameters.'),
+  "sizeBytes": zod.int().min(1).max(listLargestAttachmentsResponseItemsItemOneSizeBytesMax),
   "authorUserId": zod.uuid().nullable().describe('Account that attached the file. An attachment from a public intake submission has no account author.'),
   "uploadedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1)
-})),
+}).describe('An attachment of a task the caller can read, with the metadata of `getTaskAttachment`.'),zod.object({
+  "redacted": zod.literal(true),
+  "sizeBytes": zod.int().min(1).max(listLargestAttachmentsResponseItemsItemTwoSizeBytesMax),
+  "uploadedAt": zod.iso.datetime({"offset":true})
+}).describe('An attachment of a task the caller cannot read: only what the storage quota already\ntells an owner or admin. No id, file name, media type, task key or author; it cannot be\ndeleted from this list.\n')])).describe('The records of one storage page in descending `(sizeBytes,id)` order, each visible or\nredacted; told apart by `redacted`.\n'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 

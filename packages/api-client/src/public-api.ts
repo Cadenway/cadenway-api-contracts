@@ -278,16 +278,19 @@ export type { AttachmentPage } from './generated/public/attachments/model/attach
 export type { AttachmentUpload } from './generated/public/attachments/model/attachmentUpload';
 export type { AttachmentUploadFields } from './generated/public/attachments/model/attachmentUploadFields';
 export type { IdempotencyKeyParameter } from './generated/public/attachments/model/idempotencyKeyParameter';
+export type { LargestAttachmentPage } from './generated/public/attachments/model/largestAttachmentPage';
 export type { LargestAttachmentsForbiddenResponse } from './generated/public/attachments/model/largestAttachmentsForbiddenResponse';
 export type { ListLargestAttachmentsParams } from './generated/public/attachments/model/listLargestAttachmentsParams';
 export type { ListTaskAttachmentsParams } from './generated/public/attachments/model/listTaskAttachmentsParams';
 export type { ReadForbiddenResponse } from './generated/public/attachments/model/readForbiddenResponse';
+export type { RedactedLargestAttachment } from './generated/public/attachments/model/redactedLargestAttachment';
 export type { StartAttachmentUpload } from './generated/public/attachments/model/startAttachmentUpload';
 export type { TaskAttachment } from './generated/public/attachments/model/taskAttachment';
 export type { UploadCompletionConflictResponse } from './generated/public/attachments/model/uploadCompletionConflictResponse';
 export type { UploadContentRefusedResponse } from './generated/public/attachments/model/uploadContentRefusedResponse';
 export type { UploadStartConflictResponse } from './generated/public/attachments/model/uploadStartConflictResponse';
 export type { UploadStartRefusedResponse } from './generated/public/attachments/model/uploadStartRefusedResponse';
+export type { VisibleLargestAttachment } from './generated/public/attachments/model/visibleLargestAttachment';
 export type { WriteForbiddenResponse } from './generated/public/attachments/model/writeForbiddenResponse';
 
 // openapi/public/auth.yaml
