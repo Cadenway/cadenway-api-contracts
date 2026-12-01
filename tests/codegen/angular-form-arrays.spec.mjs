@@ -77,4 +77,25 @@ describe('generated Angular client query arrays', () => {
 
     expect(sentQuery(get)).toBe('category=billing&occurredFrom=2026-11-01T00:00:00Z');
   });
+
+  it('sends no parameter for a cleared filter of the member list and of the audit log', () => {
+    const membersGet = vi.fn();
+    const members = loadService(
+      'packages/api-client/src/generated/public/members/members/members.service.ts',
+      'MembersService',
+      membersGet,
+    );
+    const auditGet = vi.fn();
+    const audit = loadService(
+      'packages/api-client/src/generated/public/organizations/audit-log/audit-log.service.ts',
+      'AuditLogService',
+      auditGet,
+    );
+
+    members.listMembers({ role: [], search: 'ines' });
+    audit.listAuditLog({ category: [] }, { params: { category: [] } });
+
+    expect(sentQuery(membersGet)).toBe('search=ines');
+    expect(sentQuery(auditGet)).toBe('');
+  });
 });

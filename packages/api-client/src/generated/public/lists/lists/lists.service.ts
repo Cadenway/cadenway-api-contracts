@@ -171,7 +171,9 @@ function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: read
   const joined: Record<string, unknown> = { ...params };
   for (const key of keys) {
     const value = joined[key];
-    if (Array.isArray(value)) {
+    if (Array.isArray(value) && value.length === 0) {
+      delete joined[key];
+    } else if (Array.isArray(value)) {
       joined[key] = value.join(',');
     }
   }

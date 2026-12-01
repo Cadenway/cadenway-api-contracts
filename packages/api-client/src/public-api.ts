@@ -1009,12 +1009,13 @@ export { OrganizationCreationTeamSize } from './generated/public/organizations/m
 export type { OrganizationName } from './generated/public/organizations/model/organizationName';
 export type { OrganizationPatch } from './generated/public/organizations/model/organizationPatch';
 export type { OwnershipTransfer } from './generated/public/organizations/model/ownershipTransfer';
+export type { OwnershipTransferIdempotencyConflictResponse } from './generated/public/organizations/model/ownershipTransferIdempotencyConflictResponse';
 export type { OwnershipTransferNotFoundResponse } from './generated/public/organizations/model/ownershipTransferNotFoundResponse';
 export type { OwnershipTransferNotPendingResponse } from './generated/public/organizations/model/ownershipTransferNotPendingResponse';
 export type { OwnershipTransferOrOrganizationNotFoundResponse } from './generated/public/organizations/model/ownershipTransferOrOrganizationNotFoundResponse';
 export type { OwnershipTransferParty } from './generated/public/organizations/model/ownershipTransferParty';
-export type { OwnershipTransferRecipientIneligibleResponse } from './generated/public/organizations/model/ownershipTransferRecipientIneligibleResponse';
 export type { OwnershipTransferRequest } from './generated/public/organizations/model/ownershipTransferRequest';
+export type { OwnershipTransferRequestUnprocessableResponse } from './generated/public/organizations/model/ownershipTransferRequestUnprocessableResponse';
 export type { PolicyWriteForbiddenResponse } from './generated/public/organizations/model/policyWriteForbiddenResponse';
 export type { ReceivedOwnershipTransfer } from './generated/public/organizations/model/receivedOwnershipTransfer';
 export type { ReceivedOwnershipTransferOrganization } from './generated/public/organizations/model/receivedOwnershipTransferOrganization';

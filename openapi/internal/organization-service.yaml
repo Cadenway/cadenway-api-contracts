@@ -129,6 +129,21 @@ info:
     at once: an acceptance that commits after it answers `404 invitation-link.not-found`, and one
     that committed before it is a join that the write could not have prevented.
 
+    **Account deletion reservations.** The acceptance of an invitation link and of a transfer of
+    ownership create a membership or make an owner, so they serialize with
+    `PUT /internal/v1/users/{userId}/account-deletion-reservations/{attemptId}` exactly as the
+    acceptance of an invitation does: in their transaction, before any other lock, they lock the
+    directory entry of the accepting account (`FOR SHARE`, the row the reservation locks
+    `FOR UPDATE`) and refuse an account that has a deletion attempt reserved, with the not-found
+    code of the route (`404 invitation-link.not-found`, `404 ownership-transfer.not-found`), as
+    the invitation answers `404 invitation.not-found`. A reservation therefore either commits
+    before the acceptance, which then refuses, or finds the membership or the ownership the
+    acceptance committed (an owner is refused with `409 account.organization-owner`). Like a
+    pending invitation, a pending transfer to the account does not block its reservation: it
+    can no longer be accepted, and when `user.deleted.v1` removes the memberships of the account,
+    organization-service cancels it with `reason: recipient-ineligible`, as for any removal of
+    the proposed owner.
+
     **User directory.** organization-service keeps the id, name, address and verification of
     every account from `user.signed-up.v1`, `user.email-verified.v1`, `user.profile-updated.v1`
     and `user.email-changed.v1` (`asyncapi/identity-service.yaml`), to show names and addresses.
@@ -636,7 +651,10 @@ paths:
       description: |
         Creates a pending transfer of the organization of the token to the admin or member of
         `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says, with its
-        checks in this order: owner only (`403 organization.role-forbidden`); `If-Match`
+        checks in this order: owner only (`403 organization.role-forbidden`);
+        `Idempotency-Key`, required, with the replay rules of that route ("Retries"): a replay
+        returns the stored `201` while its transfer is still the pending one, else
+        `409 ownership-transfer.replay-superseded`, and changes nothing; `If-Match`
         optional on the version of the organization (`412 request.version-mismatch`);
         `404 member.not-found`; `422 ownership-transfer.recipient-ineligible` with `details.role`
         for a guest or the owner. A pending transfer is cancelled in the same
@@ -646,6 +664,7 @@ paths:
         check it again. Internal token: actor `user`, organization required.
       tags: [ownership-transfer]
       parameters:
+        - $ref: '../../components/ownership-transfer.yaml#/components/parameters/OwnershipTransferIdempotencyKey'
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -678,10 +697,12 @@ paths:
           $ref: '#/components/responses/RoleForbidden'
         '404':
           $ref: '#/components/responses/MemberNotFound'
+        '409':
+          $ref: '#/components/responses/OwnershipTransferIdempotencyConflict'
         '412':
           $ref: '#/components/responses/VersionMismatch'
         '422':
-          $ref: '#/components/responses/OwnershipTransferRecipientIneligible'
+          $ref: '#/components/responses/OwnershipTransferRequestUnprocessable'
     delete:
       operationId: cancelOwnershipTransferInternal
       summary: Cancel the pending transfer of ownership of the organization of the token
@@ -753,8 +774,11 @@ paths:
       summary: Make the actor the owner of an organization
       description: |
         Accepts a transfer whose proposed owner is the actor, in the tenant transaction of its
-        organization, serialized with the role changes and removals of its members. Checks that it
-        exists and proposes the actor (`404 ownership-transfer.not-found`), then that it is
+        organization, serialized with the role changes and removals of its members. First locks
+        the directory entry of the actor and refuses an account reserved for deletion (see
+        "Account deletion reservations" above), with `404 ownership-transfer.not-found`. Checks
+        that the transfer exists and proposes the actor (`404 ownership-transfer.not-found`), then
+        that it is
         pending (`409 ownership-transfer.not-pending` with `details.status`). Then, in the same
         transaction: the actor's role becomes `owner`, the previous owner's `admin`, the version
         of the organization and of both memberships moves by one, and the transfer is
@@ -1900,8 +1924,10 @@ paths:
         invitation-link.not-found` when none), and the actor's current verified address is
         resolved from Identity before the transaction when that link is kept to a domain
         (`503 upstream.unavailable` when Identity cannot answer). Then, in the tenant transaction
-        of the organization, under the lock of its invitation link slot (see "Invitation link"
-        above), the current link is read again and every link check runs on it: enabled and its
+        of the organization, the directory entry of the actor is locked first and an account
+        reserved for deletion is refused with `404 invitation-link.not-found` (see "Account
+        deletion reservations" above); then, under the lock of its invitation link slot (see
+        "Invitation link" above), the current link is read again and every link check runs on it: enabled and its
         current token (`404 invitation-link.not-found`, also when it was disabled, replaced or
         regenerated since the lookup), not expired (`409 invitation-link.expired`), the domain
         (`403 invitation-link.email-domain-mismatch`). Then: an actor already a member answers
@@ -2412,8 +2438,11 @@ paths:
 
         Organization checks current ownership and creates a durable reservation in one
         transaction, serialized with operations that give the account ownership or a new
-        membership. A confirmed owner keeps their account. A reserved account cannot become
-        an owner or gain a new membership. The reservation persists through retry and until
+        membership: the acceptance of an invitation, of an invitation link and of a transfer of
+        ownership (see "Account deletion reservations" above). A confirmed owner keeps their
+        account. A reserved account cannot become an owner or gain a new membership. A pending
+        invitation or transfer of ownership to the account does not prevent the reservation; it
+        can no longer be accepted. The reservation persists through retry and until
         the account deletion event is applied. Expiration or absence of an HTTP response does
         not release it. An equivalent retry of a stored attempt confirms the same reservation.
         A different attempt cannot replace a reservation.
@@ -3579,10 +3608,37 @@ components:
             code: ownership-transfer.not-pending
             details:
               status: expired
-    OwnershipTransferRecipientIneligible:
+    OwnershipTransferIdempotencyConflict:
       description: |
-        `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner, with
-        `details.role`.
+        - `ownership-transfer.replay-superseded`: the key replays a request whose transfer is no
+          longer the pending one, with `details.transferId`; nothing changed;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            replaySuperseded:
+              summary: The requested transfer ended or was replaced since
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: ownership-transfer.replay-superseded
+                details:
+                  transferId: 019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    OwnershipTransferRequestUnprocessable:
+      description: |
+        - `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner,
+          with `details.role`;
+        - `idempotency.key-reused`: this key was already used with another body.
       content:
         application/problem+json:
           schema:

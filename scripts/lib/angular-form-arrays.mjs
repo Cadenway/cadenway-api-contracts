@@ -4,14 +4,17 @@ import ts from 'typescript';
  * Helper written once into a generated service that has comma-separated query arrays.
  * Angular's HttpClient repeats a query parameter for each item of an array (`a=1&a=2`); a
  * parameter declared `style: form, explode: false` travels as one comma-separated value
- * (`a=1,2`), which is what the gateway parses.
+ * (`a=1,2`), which is what the gateway parses. An empty array sends no parameter at all, as a
+ * cleared filter did before.
  */
 const HELPER = `
 function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: readonly string[]): T {
   const joined: Record<string, unknown> = { ...params };
   for (const key of keys) {
     const value = joined[key];
-    if (Array.isArray(value)) {
+    if (Array.isArray(value) && value.length === 0) {
+      delete joined[key];
+    } else if (Array.isArray(value)) {
       joined[key] = value.join(',');
     }
   }

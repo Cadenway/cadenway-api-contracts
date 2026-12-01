@@ -780,10 +780,18 @@ export type OwnershipTransferOrOrganizationNotFoundResponse = Problem;
 export type MemberOrOrganizationNotFoundResponse = Problem;
 
 /**
- * `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner;
- * only an admin or a member can become the owner. `details.role` is their role.
+ * - `ownership-transfer.replay-superseded`: the key replays a request whose transfer is no
+ *   longer the pending one; `details.transferId` is that transfer. Nothing changed;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
  */
-export type OwnershipTransferRecipientIneligibleResponse = Problem;
+export type OwnershipTransferIdempotencyConflictResponse = Problem;
+
+/**
+ * - `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner;
+ *   `details.role` is their role;
+ * - `idempotency.key-reused`: this key was already used with another body.
+ */
+export type OwnershipTransferRequestUnprocessableResponse = Problem;
 
 /**
  * `ownership-transfer.not-pending`: the transfer is no longer pending; `details.status` is

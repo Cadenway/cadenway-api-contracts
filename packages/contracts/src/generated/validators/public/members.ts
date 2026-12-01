@@ -858,7 +858,8 @@ export const InspectInvitationLinkResponse = zod.object({
  * The checks run in this order:
  *
  * 1. The token is that of a link that exists and is enabled: `404 invitation-link.not-found`
- *    otherwise (unknown, malformed, replaced or disabled).
+ *    otherwise (unknown, malformed, replaced or disabled), and also when the caller's
+ *    account is reserved for deletion, as for an invitation.
  * 2. It has not expired: `409 invitation-link.expired` with `details.expiresAt`.
  * 3. When the link is kept to a domain, the current verified address of the caller, which
  *    organization-service reads from identity-service, is at that domain, compared without

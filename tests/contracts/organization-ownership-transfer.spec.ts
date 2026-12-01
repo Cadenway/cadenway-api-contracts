@@ -6,6 +6,7 @@ import {
   RequestOwnershipTransferBody,
   RequestOwnershipTransferHeader,
 } from '../../packages/contracts/src/generated/validators/public/organizations';
+import { RequestOwnershipTransferInternalHeader } from '../../packages/contracts/src/generated/validators/internal/organization-service';
 
 // Pins what organization-service, the gateway, notification-service and the web application rely on
 // in the transfer of ownership: what a request names, the transfer the owner and the proposed owner
@@ -53,13 +54,24 @@ const INES_ID: string = '019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31';
 const TRANSFER_ID: string = '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51';
 
 describe('transfer of ownership of an organization', () => {
-  it('names one membership and takes an optional If-Match on the organization', () => {
+  it('names one membership, requires an idempotency key and takes an optional If-Match', () => {
     expect(
       RequestOwnershipTransferBody.safeParse({ memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41' })
         .success,
     ).toBe(true);
     expect(RequestOwnershipTransferBody.safeParse({}).success).toBe(false);
-    expect(RequestOwnershipTransferHeader.safeParse({ 'If-Match': '"3"' }).success).toBe(true);
+    const key: string = '4f8e2a6c-1b3d-4c5e-9f7a-8b0c2d4e6f10';
+
+    expect(
+      RequestOwnershipTransferHeader.safeParse({ 'Idempotency-Key': key, 'If-Match': '"3"' })
+        .success,
+    ).toBe(true);
+    expect(RequestOwnershipTransferHeader.safeParse({ 'If-Match': '"3"' }).success).toBe(false);
+    expect(RequestOwnershipTransferHeader.safeParse({ 'Idempotency-Key': '' }).success).toBe(false);
+    expect(
+      RequestOwnershipTransferInternalHeader.safeParse({ 'idempotency-key': key }).success,
+    ).toBe(true);
+    expect(RequestOwnershipTransferInternalHeader.safeParse({}).success).toBe(false);
   });
 
   it('answers the accepted transfer with an extensible status', () => {

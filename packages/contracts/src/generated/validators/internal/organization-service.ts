@@ -348,7 +348,10 @@ export const GetOwnershipTransferInternalResponse = zod.object({
 /**
  * Creates a pending transfer of the organization of the token to the admin or member of
  * `memberId`, valid 7 days, as `POST /v1/organization/ownership-transfer` says, with its
- * checks in this order: owner only (`403 organization.role-forbidden`); `If-Match`
+ * checks in this order: owner only (`403 organization.role-forbidden`);
+ * `Idempotency-Key`, required, with the replay rules of that route ("Retries"): a replay
+ * returns the stored `201` while its transfer is still the pending one, else
+ * `409 ownership-transfer.replay-superseded`, and changes nothing; `If-Match`
  * optional on the version of the organization (`412 request.version-mismatch`);
  * `404 member.not-found`; `422 ownership-transfer.recipient-ineligible` with `details.role`
  * for a guest or the owner. A pending transfer is cancelled in the same
@@ -358,7 +361,14 @@ export const GetOwnershipTransferInternalResponse = zod.object({
  * check it again. Internal token: actor `user`, organization required.
  * @summary Ask a member to become the owner of the organization of the token
  */
+export const requestOwnershipTransferInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const requestOwnershipTransferInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
 export const RequestOwnershipTransferInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(requestOwnershipTransferInternalHeaderIdempotencyKeyMax).regex(requestOwnershipTransferInternalHeaderIdempotencyKeyRegExp).describe('Required key of one request of transfer of ownership, chosen by the client (a UUID for\nexample) and sent again, unchanged, when the same request is retried, so that a retry\nnever replaces the transfer it created. See `POST /v1/organization/ownership-transfer`:\nthe same key with an equivalent body replays the original answer for 24 hours while that\ntransfer is still the pending one.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
 }))
 
@@ -436,8 +446,11 @@ export const ListReceivedOwnershipTransfersInternalResponse = zod.object({
 
 /**
  * Accepts a transfer whose proposed owner is the actor, in the tenant transaction of its
- * organization, serialized with the role changes and removals of its members. Checks that it
- * exists and proposes the actor (`404 ownership-transfer.not-found`), then that it is
+ * organization, serialized with the role changes and removals of its members. First locks
+ * the directory entry of the actor and refuses an account reserved for deletion (see
+ * "Account deletion reservations" above), with `404 ownership-transfer.not-found`. Checks
+ * that the transfer exists and proposes the actor (`404 ownership-transfer.not-found`), then
+ * that it is
  * pending (`409 ownership-transfer.not-pending` with `details.status`). Then, in the same
  * transaction: the actor's role becomes `owner`, the previous owner's `admin`, the version
  * of the organization and of both memberships moves by one, and the transfer is
@@ -1385,8 +1398,10 @@ export const InspectInvitationLinkInternalResponse = zod.object({
  * invitation-link.not-found` when none), and the actor's current verified address is
  * resolved from Identity before the transaction when that link is kept to a domain
  * (`503 upstream.unavailable` when Identity cannot answer). Then, in the tenant transaction
- * of the organization, under the lock of its invitation link slot (see "Invitation link"
- * above), the current link is read again and every link check runs on it: enabled and its
+ * of the organization, the directory entry of the actor is locked first and an account
+ * reserved for deletion is refused with `404 invitation-link.not-found` (see "Account
+ * deletion reservations" above); then, under the lock of its invitation link slot (see
+ * "Invitation link" above), the current link is read again and every link check runs on it: enabled and its
  * current token (`404 invitation-link.not-found`, also when it was disabled, replaced or
  * regenerated since the lookup), not expired (`409 invitation-link.expired`), the domain
  * (`403 invitation-link.email-domain-mismatch`). Then: an actor already a member answers
@@ -1814,8 +1829,11 @@ export const ListAccountMembershipsInternalResponse = zod.object({
  *
  * Organization checks current ownership and creates a durable reservation in one
  * transaction, serialized with operations that give the account ownership or a new
- * membership. A confirmed owner keeps their account. A reserved account cannot become
- * an owner or gain a new membership. The reservation persists through retry and until
+ * membership: the acceptance of an invitation, of an invitation link and of a transfer of
+ * ownership (see "Account deletion reservations" above). A confirmed owner keeps their
+ * account. A reserved account cannot become an owner or gain a new membership. A pending
+ * invitation or transfer of ownership to the account does not prevent the reservation; it
+ * can no longer be accepted. The reservation persists through retry and until
  * the account deletion event is applied. Expiration or absence of an HTTP response does
  * not release it. An equivalent retry of a stored attempt confirms the same reservation.
  * A different attempt cannot replace a reservation.

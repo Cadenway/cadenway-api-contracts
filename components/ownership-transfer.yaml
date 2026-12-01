@@ -15,6 +15,23 @@ info:
     name: Proprietary
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
 components:
+  parameters:
+    OwnershipTransferIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required key of one request of transfer of ownership, chosen by the client (a UUID for
+        example) and sent again, unchanged, when the same request is retried, so that a retry
+        never replaces the transfer it created. See `POST /v1/organization/ownership-transfer`:
+        the same key with an equivalent body replays the original answer for 24 hours while that
+        transfer is still the pending one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+        examples: [4f8e2a6c-1b3d-4c5e-9f7a-8b0c2d4e6f10]
   schemas:
     OwnershipTransferRequest:
       type: object

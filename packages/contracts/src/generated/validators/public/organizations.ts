@@ -444,14 +444,33 @@ export const GetOwnershipTransferResponse = zod.object({
  *    which the gateway asks identity-service for before it calls organization-service:
  *    `403 auth.reauthentication-required` with `details.methods` otherwise, as for the
  *    authentication policy, so that a stolen session cannot hand the organization over.
- * 3. `If-Match`, optional: the version of the organization the owner saw, as
+ * 3. `Idempotency-Key`, required (`400 request.invalid` without it): see "Retries" below.
+ * 4. `If-Match`, optional: the version of the organization the owner saw, as
  *    `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
- * 4. `memberId` names a member of the organization: `404 member.not-found` otherwise.
- * 5. That member is an admin or a member ("Administrateurs", "Membres" of the list), never a
+ * 5. `memberId` names a member of the organization: `404 member.not-found` otherwise.
+ * 6. That member is an admin or a member ("Administrateurs", "Membres" of the list), never a
  *    guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise.
  *
  * A pending transfer is replaced: it is cancelled in the same transaction
  * (`organization.ownership-transfer-cancelled.v1` with `reason: replaced`).
+ *
+ * **Retries.** Since a new request replaces the pending one, a retry must not run again.
+ * The key is scoped to the verified organization, the acting user and this operation; the
+ * same key in another organization or from another user never replays. A replay happens
+ * only once steps 1 and 2 pass again, and `If-Organization-Match` too; otherwise the request
+ * answers as a fresh one would. Then, within 24 hours of the original answer:
+ *
+ * - the same key with an equivalent body replays the original `201` and body, and changes
+ *   nothing, as long as that transfer is still the pending transfer of the organization
+ *   (same `id`, still `pending`);
+ * - once that transfer was accepted, declined, cancelled, replaced or has expired, the replay
+ *   answers `409 ownership-transfer.replay-superseded` with `details.transferId` and changes
+ *   nothing: the owner reads `GET /v1/organization/ownership-transfer`;
+ * - the same key with another body answers `422 idempotency.key-reused`;
+ * - while the original request is still running, `409 idempotency.request-in-progress`.
+ *
+ * Only a `201` is stored; an error is not, and the same key may run again. The transfer, its
+ * event in the outbox and the replay record commit in one transaction.
  *
  * Emits `organization.ownership-transfer-requested.v1`, from which notification-service tells
  * the proposed owner. Answers `201` with `Location`. Session only: a personal API token
@@ -459,10 +478,15 @@ export const GetOwnershipTransferResponse = zod.object({
  * @summary Ask a member to become the owner of the current organization
  */
 export const requestOwnershipTransferHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const requestOwnershipTransferHeaderIdempotencyKeyMax = 255;
+
+
+export const requestOwnershipTransferHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
 
 
 export const RequestOwnershipTransferHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(requestOwnershipTransferHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "Idempotency-Key": zod.string().min(1).max(requestOwnershipTransferHeaderIdempotencyKeyMax).regex(requestOwnershipTransferHeaderIdempotencyKeyRegExp).describe('Required key of one request of transfer of ownership, chosen by the client (a UUID for\nexample) and sent again, unchanged, when the same request is retried, so that a retry\nnever replaces the transfer it created. See `POST /v1/organization/ownership-transfer`:\nthe same key with an equivalent body replays the original answer for 24 hours while that\ntransfer is still the pending one.\n'),
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
 }))
 
@@ -550,7 +574,8 @@ export const ListReceivedOwnershipTransfersResponse = zod.object({
  * The checks run in this order:
  *
  * 1. The transfer exists and proposes the caller as owner: `404 ownership-transfer.not-found`
- *    otherwise, also for a transfer of another person.
+ *    otherwise, also for a transfer of another person and when the caller's account is
+ *    reserved for deletion (an account being deleted never becomes an owner).
  * 2. It is still pending: `409 ownership-transfer.not-pending` with `details.status`
  *    (`expired`, `accepted`, `declined` or `cancelled`).
  *

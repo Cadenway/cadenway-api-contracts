@@ -1550,10 +1550,18 @@ export type OwnershipTransferOrUserNotFoundResponse = Problem;
 export type OwnershipTransferNotPendingResponse = Problem;
 
 /**
- * `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner, with
- * `details.role`.
+ * - `ownership-transfer.replay-superseded`: the key replays a request whose transfer is no
+ *   longer the pending one, with `details.transferId`; nothing changed;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
  */
-export type OwnershipTransferRecipientIneligibleResponse = Problem;
+export type OwnershipTransferIdempotencyConflictResponse = Problem;
+
+/**
+ * - `ownership-transfer.recipient-ineligible`: the proposed owner is a guest or the owner,
+ *   with `details.role`;
+ * - `idempotency.key-reused`: this key was already used with another body.
+ */
+export type OwnershipTransferRequestUnprocessableResponse = Problem;
 
 /**
  * `invitation-link.not-found`: the organization has no invitation link, or the token is not
