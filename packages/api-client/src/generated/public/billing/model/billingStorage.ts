@@ -11,7 +11,7 @@ export interface BillingStorage {
      */
   attachmentBytesUsed: number;
   /**
-     * Current storage quota in bytes. The Free plan includes 2,000,000,000 bytes.
+     * Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.
      * @minimum 1
      * @maximum 9007199254740991
      */

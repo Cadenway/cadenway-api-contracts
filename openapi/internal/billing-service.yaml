@@ -3,8 +3,87 @@ info:
   title: billing-service internal routes
   version: 1.0.0
   description: |
-    Serves organization subscriptions, measured usage, hosted Checkout, invoices and verified
-    Stripe event deliveries. Billing uses verified internal token claims for the request scope.
+    Serves the plan catalog, organization subscriptions with their seats and scheduled changes,
+    measured usage, hosted Checkout, Billing Portal sessions, invoices and verified Stripe event
+    deliveries. Billing uses verified internal token claims for the request scope.
+
+    **Subscription mutations.** `updateBillingSeatsInternal`, `cancelBillingSeatChangeInternal`,
+    `scheduleBillingPlanChangeInternal`, `cancelBillingPlanChangeInternal`, the settlement of a
+    Checkout and the reconciliation of a Stripe subscription event change the same Stripe
+    subscription and the same subscription record. Billing serializes them per organization:
+
+    1. In one tenant transaction, Billing locks the subscription record row, checks `If-Match`
+       against its version, checks that the record holds no unresolved mutation reservation,
+       and commits a reservation on the record: the operation, the actor, a digest of the
+       request key and body, the target Stripe parameters, the provider idempotency key, a
+       lease expiry and a fencing generation. The version check and the reservation happen
+       under the same lock, so two writes from the same version cannot both pass it.
+    2. Billing calls Stripe outside any database transaction. The provider idempotency key is
+       derived from the Billing idempotency record of the request, which has the same scope as
+       the response replay: the organization, the acting user, the operation and the digest of
+       the request's `Idempotency-Key`, plus the record's own id. Billing stores it with the
+       reservation. A retry of the same request finds the same record and sends the same
+       Stripe request, which Stripe applies at most once. Another owner, an owner after a
+       transfer of ownership, another operation, or the same key reused after the 24-hour
+       replay window has another record, hence another provider key, so it never collides with
+       nor replays a Stripe result of an earlier request.
+    3. Billing reads the subscription back from Stripe, with its schedule when the change
+       touches a schedule phase, and, in one tenant transaction that
+       locks the record and checks that the reservation and its generation are still the ones
+       it holds, commits the outcome (record version, entitlement snapshot and outbox events
+       when they change) and resolves the reservation. A definite Stripe refusal resolves it
+       without change.
+
+    A reservation blocks every other mutation until it is resolved, whether its lease has
+    expired or not: another write answers `409 billing.subscription-change-in-progress`
+    before any Stripe call, and the same request answers `409 idempotency.request-in-progress`
+    while its holder runs. A Stripe subscription event for a reserved organization stays in the
+    webhook inbox (or answers `503` on the synchronous path) and is reconciled after the
+    reservation is resolved.
+
+    The lease only says when the holder may be presumed gone. Stripe calls cannot be fenced by
+    the database generation, so they are bounded in time instead: every Stripe call made under a
+    reservation uses a client timeout strictly shorter than the lease (for example a 30-second
+    timeout under a lease of at least 2 minutes), a holder never starts a Stripe call once its
+    lease has expired, and a recoverer claims a reservation only after its lease has expired.
+    No Stripe call of an earlier holder can then still be in flight when a recoverer acts, and
+    since the recoverer resends with the same provider idempotency key inside Stripe's 24-hour
+    window, a delayed duplicate can never apply twice.
+
+    When the Stripe outcome is uncertain (timeout, connection loss, server error), the
+    reservation stays and the request answers `503 billing.unavailable`. Only the recovery path
+    resolves an expired reservation, and one recoverer at a time: under the record lock it
+    claims the reservation by incrementing its generation and renewing its lease, which fences
+    out the former holder and any other recoverer in the database. The recoverer is a retry with the same `Idempotency-Key` or
+    Billing's recovery worker, which claims an expired reservation within one hour of its
+    creation so that recovery normally happens well inside Stripe's 24-hour idempotency window.
+    Inside that window the recoverer sends the same Stripe request with the same provider
+    idempotency key, reads the subscription back, then commits or resolves as in step 3 under
+    its generation. Past the window it never resends: it reads the Stripe state the change
+    targets and compares it with the change the reservation intended. That state is the
+    subscription for a quantity or end-of-period change, and the subscription schedule with
+    its phases for a scheduled seat decrease, its adjustment or its cancellation (the phase
+    starting at the renewal and its quantity). If the intended state is
+    present, it commits it as in step 3. If it is absent, it resolves the reservation without
+    change and records the request as failed: a replay of that `Idempotency-Key` answers
+    `503 billing.unavailable` again, and the owner retries with a new key. Billing never
+    resolves an uncertain reservation without a Stripe read showing whether the change
+    applied, and a new mutation can reserve the record only after the reservation is
+    resolved.
+
+    **Seat coverage.** Billing never bills a Team period for fewer seats than are in use. On Team
+    the seat limit equals the billed quantity, and Organization admits members under the limit
+    it has applied, which can be higher than a quantity Billing has just committed until it
+    applies the newer `subscription.changed.v1`: when a Checkout settles (the quantity was fixed
+    when the session was created) and when a scheduled decrease applies at the renewal. At those
+    two points Billing reads the active seats from Organization
+    (`getBillingActiveSeatCountInternal`) and commits at least that quantity. Afterwards, any
+    time the seats in use that Billing measures from Organization's membership facts exceed the
+    billed quantity, which can happen only until Organization has applied the current limit,
+    Billing raises the Stripe quantity to the seats in use, prorated from the start of the
+    current period, commits the higher seat limit and publishes `subscription.changed.v1` and
+    `subscription.changed.v2` (`seats-increased`, system actor). No member is removed. Each
+    raise is a subscription mutation, serialized as above.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -40,7 +119,7 @@ paths:
         Return the current subscription and the initialized usage counters. The seat count
         consists of active owners, admins and members. Count active guests separately. The
         attachment usage counter sums verified sizes for ready attachments. The Free plan
-        includes five seats and 2,000,000,000 bytes of storage. Return 503 if the subscription or
+        includes ten seats and 5,000,000,000 bytes of storage. Return 503 if the subscription or
         a required source usage baseline is unavailable. A committed source change can still
         be in delivery when the initialized usage is read.
       tags: [billing]
@@ -61,11 +140,11 @@ paths:
                     plan: free
                     seats:
                       used: 3
-                      limit: 5
+                      limit: 10
                     guestCount: 1
                     storage:
                       attachmentBytesUsed: 120000000
-                      limitBytes: 2000000000
+                      limitBytes: 5000000000
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -90,6 +169,16 @@ paths:
         entitlement. If Billing cannot establish the current state, it returns
         `503 billing.unavailable`.
 
+        The version-zero snapshot keeps the former Free allowance of five seats and
+        2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes. Once
+        Organization and Storage accept a Free snapshot with those limits, Billing migrates every
+        organization whose current entitlement is Free with the former limits, whether the
+        version-zero baseline or a committed Free snapshot from an earlier return to Free: it
+        commits a Free snapshot with the current limits at the next entitlement version (one
+        more than the current version, so 1 from the baseline) and publishes
+        `subscription.changed.v1`. Every return to Free likewise commits the next version, never
+        a version already used, so consumers never discard it as older or repeated.
+
         Organization and Storage use this snapshot to recover from missing
         `subscription.changed.v1` deliveries. Each consumer applies a newer version under its
         own quota admission lock and keeps the current projection for an older or repeated
@@ -113,6 +202,13 @@ paths:
                     seatLimit: 5
                     storageByteLimit: 2000000000
                     version: 0
+                committedFree:
+                  summary: Atelier Nord after Billing migrated its version-zero baseline to the current Free allowance
+                  value:
+                    plan: free
+                    seatLimit: 10
+                    storageByteLimit: 5000000000
+                    version: 1
                 committedTeam:
                   summary: Atelier Nord after a committed Team upgrade
                   value:
@@ -128,6 +224,410 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/EntitlementUnavailable'
+  /internal/v1/billing/subscription/details:
+    get:
+      operationId: getBillingSubscriptionDetailsInternal
+      summary: Read the subscription details for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway verifies an active owner membership with
+        Organization before calling this operation. Billing reads only the organization in the
+        verified token.
+
+        Billing returns its committed plan, seat limit, seat quantity, scheduled seat decrease,
+        scheduled plan change and subscription record version, with the seats in use from its usage measurement. It reads
+        the price, billing period, upcoming invoice preview, default payment method and customer
+        billing details from Stripe outside any database transaction, within the route budget. A
+        part it cannot read in time is `null` and named in `partial`. It returns `503
+        billing.unavailable` when the committed state or the seat usage baseline is unavailable.
+        Stripe identifiers are never returned.
+      tags: [billing]
+      responses:
+        '200':
+          description: The subscription details of the signed organization.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSubscriptionDetails'
+              examples:
+                team:
+                  $ref: '../../components/billing-subscription.yaml#/components/examples/AtelierNordTeamDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /internal/v1/billing/subscription/seats:
+    put:
+      operationId: updateBillingSeatsInternal
+      summary: Change the seat quantity of the signed organization's subscription
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call, including retries.
+
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record, then reads the
+        active seat count from Organization through the signed `getBillingActiveSeatCountInternal`
+        operation and refuses a quantity below it or below one. It compares the quantity with the
+        billed quantity of the current period:
+
+        - An increase updates the quantity of the bound Stripe subscription with prorations from
+          the change to the end of the period and removes any scheduled decrease. Billing reads
+          the subscription back and, in one tenant transaction, commits the subscription record
+          with a new version, the entitlement snapshot whose seat limit is the new quantity and
+          the `subscription.changed.v1` outbox event.
+        - A decrease leaves the current quantity and entitlement unchanged. Billing records the
+          requested quantity and adds or replaces a Stripe subscription schedule phase that
+          starts at the renewal with that quantity and no proration, then commits the record
+          with a new version. While the decrease is pending, the scheduled quantity is
+          max(requested quantity, seats in use) and follows the seats in use Billing measures in
+          both directions: when they rise above the scheduled quantity or fall back towards the
+          requested one, Billing sets the Stripe phase quantity to the new value, never below
+          the requested quantity, and commits the record with a new version, so
+          `scheduledSeatChange.quantity` of the details is always the current value. When the
+          new period starts, Billing reads the active seats from Organization and sets the
+          quantity of the period to max(requested quantity, active seats at that read), whatever
+          the phase held: it raises a lower renewed quantity, prorated from the start of the
+          period, and lowers a higher one with a credit for the difference over the whole
+          period, so the period is never billed from a stale value. Billing then commits the
+          entitlement snapshot whose seat limit is that quantity and publishes
+          `subscription.changed.v1`. Members Organization admits under the previous limit before
+          applying it are covered by the seat coverage rule above.
+        - The current quantity removes a scheduled decrease and otherwise changes nothing.
+
+        Billing replays the original response for 24 hours for the same actor, organization,
+        key and equivalent body.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSeatQuantityRequest'
+      responses:
+        '200':
+          description: The seats after the change.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingSeatChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingSeatConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/subscription/scheduled-seat-change:
+    delete:
+      operationId: cancelBillingSeatChangeInternal
+      summary: Cancel the scheduled seat decrease of the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call, including retries.
+
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record, removes the
+        Stripe subscription schedule phase of the decrease, reads the subscription back and
+        commits the record with a new version. Without a scheduled decrease it answers `204` with
+        the current version and changes nothing. The entitlement is unchanged. Billing replays
+        the original response for 24 hours for the same actor, organization and key.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      responses:
+        '204':
+          description: No seat decrease is scheduled any more.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingScheduledChangeCancelConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/subscription/scheduled-plan-change:
+    put:
+      operationId: scheduleBillingPlanChangeInternal
+      summary: Schedule the return to Free for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call, including retries.
+
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record. It refuses the
+        change unless the organization has an `active` or `trialing` Team subscription and the
+        return to Free is enabled (`409 billing.plan-change-unavailable`). It reads the active
+        seat count from Organization through `getBillingActiveSeatCountInternal` and the
+        attachment bytes from its usage measurement, and refuses usage above the Free limits
+        (`409 billing.usage-exceeds-plan`). It then makes the bound Stripe subscription end at
+        the end of the period, dropping any scheduled seat decrease, reads the subscription back
+        and commits the scheduled change with a new record version. The entitlement and
+        `subscription.changed.v1` do not change until Stripe confirms the cancellation at the
+        end of the period, when the existing return to Free applies.
+
+        Billing replays the original response for 24 hours for the same actor, organization,
+        key and equivalent body.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPlanChangeRequest'
+      responses:
+        '200':
+          description: The plan change now scheduled.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPlanChangeResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingPlanChangeConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+    delete:
+      operationId: cancelBillingPlanChangeInternal
+      summary: Cancel the scheduled plan change of the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call.
+
+        Billing takes the subscription mutation reservation described above (`409`
+        `billing.subscription-change-in-progress` while another change holds it) and compares
+        `If-Match` with the version of the subscription record, removes the
+        scheduled end of the bound Stripe subscription, reads it back and commits the record with
+        a new version. Without a scheduled change it answers `204` with the current version and
+        changes nothing. The entitlement is unchanged. Billing replays the original response for
+        24 hours for the same actor, organization and key.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      responses:
+        '204':
+          description: No plan change is scheduled any more.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingScheduledChangeCancelConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/portal:
+    post:
+      operationId: openBillingPortalInternal
+      summary: Create a Stripe Billing Portal session for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call.
+
+        Billing reads the Stripe customer bound to the organization in the token and creates a
+        Billing Portal session for it with its configured portal configuration, which allows the
+        payment method, billing details and invoice history and disables cancellation, plan
+        switching and quantity changes. The return URL is the configured web application origin
+        followed by `returnPath`, or the configured Facturation page when it is absent; Billing
+        never accepts an origin from the request. `payment-method-update` starts the portal on
+        that flow. Without a bound customer it returns `409 billing.customer-missing`. The
+        response is never stored or replayed.
+      tags: [billing]
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPortalRequest'
+      responses:
+        '200':
+          description: The Stripe Billing Portal URL to open.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPortalSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingPortalConflict'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/plans:
+    get:
+      operationId: listBillingPlansInternal
+      summary: List the plans with their limits, features and prices
+      description: |
+        Requires an `api-gateway` token with a `user` actor and the `billing-service` audience.
+        An organization claim is accepted and ignored: the catalog holds no organization data.
+        The operation accepts no query parameters.
+
+        Billing returns its plans from the smallest to the largest with their published limits
+        and feature keys. It reads the amount, currency, interval and tax behavior of each active
+        Stripe Price configured for a plan and never returns the Stripe Price identifier.
+        `defaultCheckoutInterval` is the interval of the configured Checkout price. Billing may serve recently
+        read prices and returns `503 billing.unavailable` when it cannot establish them.
+      tags: [billing]
+      responses:
+        '200':
+          description: The plan catalog.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing-plans.yaml#/components/headers/BillingCatalogCache'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-plans.yaml#/components/schemas/BillingPlanCatalog'
+              examples:
+                atelierNord:
+                  $ref: '../../components/billing-plans.yaml#/components/examples/AtelierNordCatalog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/UserTokenForbidden'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/sales-requests:
+    post:
+      operationId: submitBillingSalesRequestInternal
+      summary: Record a sales request for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call.
+
+        Billing first checks the idempotency record of the `Idempotency-Key` for this actor and
+        organization: the same key with an equivalent body replays the original response, with
+        another body it answers `422 idempotency.key-reused`, and while the first request runs
+        `409 idempotency.request-in-progress`. Only a new key goes on: Billing looks for a
+        request of the organization submitted in the last 7 days and returns it when there is
+        one, recording that answer for the key. Otherwise it reads the current verified address of the
+        token's actor from identity-service (`getVerifiedEmailInternal`, issuer
+        `billing-service`), outside any transaction: without one and without `contactEmail` it
+        answers `409 billing.contact-email-required`, and it answers `503 billing.unavailable`
+        when Identity cannot answer. Then, in one tenant transaction that checks the 7-day rule
+        again, it records the request (requester, plan, team size, message, contact address,
+        current plan and billed seats) and the `sales-request.submitted.v1` outbox event with
+        the requester's address, and answers `202`. Billing never erases an unpublished request:
+        it keeps the message and both addresses, in the request and in the outbox, until the
+        relay has published the event, then erases them 30 days after the publication; the
+        request itself stays for the 7-day rule and the history of the organization.
+        notification-service owns the delivery from then on (see `sales-request.submitted.v1`). Billing replays the original
+        response for 24 hours for the same actor, organization, key and equivalent body.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-plans.yaml#/components/parameters/BillingSalesRequestIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-plans.yaml#/components/schemas/BillingSalesRequestSubmission'
+      responses:
+        '202':
+          description: The request is recorded, or the open request of the last 7 days.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-plans.yaml#/components/schemas/BillingSalesRequestReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-plans.yaml#/components/responses/BillingSalesRequestConflict'
+        '422':
+          $ref: '../../components/billing-plans.yaml#/components/responses/BillingSalesRequestKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/checkout:
     post:
       operationId: startBillingCheckoutInternal
@@ -135,8 +635,16 @@ paths:
       description: |
         Requires an api-gateway token with a user actor, an organization and the billing-service
         audience. The gateway confirms the current owner role before relaying every call.
-        Billing looks up the Team price and return destinations from its own configuration and
-        determines the seat quantity from current organization state.
+        Billing looks up the Team price of the requested `interval` (the configured Checkout
+        price when absent) among its allowed Team prices, and the return destinations, from its
+        own configuration; without an active price for that interval it returns
+        `409 billing.price-unavailable`. It determines the seat quantity from current
+        organization state: the active seats, at least one. The interval is part of the
+        immutable Checkout request, so a replay with another interval is another request.
+        Members can join while the owner pays: when the Checkout settles, Billing applies the
+        seat coverage rule of this document before it commits the Team entitlement, raising the
+        Stripe quantity to the active seats it reads then, prorated from the start of the
+        subscription, and keeps covering admissions until Organization applies the new limit.
 
         The action returns a Stripe Checkout URL. Billing reconciles with the current Checkout
         Session and subscription through authenticated reads from Stripe, either after a
@@ -224,7 +732,9 @@ paths:
 
         Resolve the organization through Billing's provider records. Record the supported
         verified event durably before acknowledging it and deduplicate by Stripe event ID.
-        Reconcile with current provider state on retries and reordered events. A verified event
+        Reconcile with current provider state on retries and reordered events. A subscription
+        event for an organization whose subscription mutation reservation is unexpired is
+        reconciled after the reservation is released. A verified event
         of an unsupported type is acknowledged without changing state.
       tags: [billing]
       parameters:
@@ -341,6 +851,24 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     Unauthenticated:
       description: '`auth.token-missing` or `auth.token-invalid`.'
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    VersionMismatch:
+      description: '`request.version-mismatch` when `If-Match` is not the current version of the subscription record; `details.version` is.'
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    UserTokenForbidden:
+      description: '`auth.issuer-not-allowed` or `auth.actor-not-allowed`.'
       headers:
         Cache-Control:
           $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'

@@ -549,7 +549,13 @@ export type AuditCategory = string;
  *   `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,
  *   each with the link as target and never its token;
  * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
- *   (`details.metric`, `details.thresholdPercent`).
+ *   (`details.metric`, `details.thresholdPercent`);
+ * - from `subscription.changed.v2` of billing-service, with the owner as actor when the
+ *   change was made in the application: `subscription.seats-changed`
+ *   (`details.seatQuantity`), `subscription.seat-change-scheduled`
+ *   (`details.seatQuantity`, `details.effectiveAt`), `subscription.seat-change-cancelled`,
+ *   `subscription.plan-change-scheduled` (`details.plan`, `details.effectiveAt`) and
+ *   `subscription.plan-change-cancelled`, without target.
  *
  * Later versions add actions as their producers publish the facts (`x-extensible-enum`); a
  * client shows an unknown action with a generic label rather than hiding the entry.
@@ -640,6 +646,15 @@ export interface AuditDetails {
      * @maximum 100
      */
   thresholdPercent?: number;
+  /**
+     * Seats billed after a seat change, or the quantity the owner asked for when a
+     * decrease is scheduled.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  seatQuantity?: number;
+  /** When a scheduled seat or plan change takes effect, the renewal. */
+  effectiveAt?: string;
   /**
      * How many days an invitation link works.
      * @minimum 1
@@ -1128,7 +1143,7 @@ export interface BillingSeats {
      */
   used: number;
   /**
-     * Number of seats included in the current plan. The Free plan includes five.
+     * Number of seats included in the current plan. The Free plan includes ten.
      * @minimum 1
      * @maximum 9007199254740991
      */
@@ -1143,7 +1158,7 @@ export interface BillingStorage {
      */
   attachmentBytesUsed: number;
   /**
-     * Current storage quota in bytes. The Free plan includes 2,000,000,000 bytes.
+     * Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.
      * @minimum 1
      * @maximum 9007199254740991
      */

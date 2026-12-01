@@ -35,11 +35,13 @@ info:
       description: Committed changes to quota utilization.
     - name: subscriptions
       description: Committed changes to effective subscription entitlements.
+    - name: sales
+      description: Enterprise sales requests, e-mailed to the sales team.
   x-consumers:
     - repository: cadenway-notification-service
-      uses: Planned in P5, quota.threshold-reached.v1 to notify current organization owners and administrators.
+      uses: Planned in P5, quota.threshold-reached.v1 to notify current organization owners and administrators; e-mails each restricted sales-request.submitted.v1 to the sales address of its configuration (SALES_CONTACT_EMAIL), without CRM.
     - repository: cadenway-organization-service
-      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records subscription.changed.v1 and quota.threshold-reached.v1 in the audit log of the organization.
+      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records quota.threshold-reached.v1 and the subscription changes in the audit log of the organization, from subscription.changed.v1 today and from subscription.changed.v2, with the owner as actor, once it consumes it.
     - repository: cadenway-storage-service
       uses: Applies subscription.changed.v1 to the attachment byte limit under the tenant's storage quota lock.
 servers:
@@ -61,6 +63,18 @@ channels:
     messages:
       subscriptionChangedV1:
         $ref: '#/components/messages/subscriptionChangedV1'
+  subscriptionChangedV2:
+    address: evt.subscription.changed.v2
+    description: Emitted by billing-service. Consumer cadenway-organization-service (audit log), once it subscribes.
+    messages:
+      subscriptionChangedV2:
+        $ref: '#/components/messages/subscriptionChangedV2'
+  salesRequestSubmittedV1:
+    address: restricted.sales-request.submitted.v1
+    description: Emitted by billing-service on EVENTS_RESTRICTED. Consumer cadenway-notification-service only.
+    messages:
+      salesRequestSubmittedV1:
+        $ref: '#/components/messages/salesRequestSubmittedV1'
 operations:
   publishQuotaThresholdReachedV1:
     action: send
@@ -81,6 +95,28 @@ operations:
       $ref: '#/channels/subscriptionChangedV1'
     messages:
       - $ref: '#/channels/subscriptionChangedV1/messages/subscriptionChangedV1'
+  publishSubscriptionChangedV2:
+    action: send
+    summary: Publish a committed change of the subscription record, with who made it.
+    description: >
+      Billing writes the new subscription record version and this outbox event in one tenant
+      transaction, together with the entitlement snapshot and `subscription.changed.v1` when the
+      entitlement changes too. The relay publishes the event to EVENTS after commit with
+      at-least-once delivery. Delivery order is unspecified.
+    channel:
+      $ref: '#/channels/subscriptionChangedV2'
+    messages:
+      - $ref: '#/channels/subscriptionChangedV2/messages/subscriptionChangedV2'
+  publishSalesRequestSubmittedV1:
+    action: send
+    summary: Publish a new Enterprise sales request for the sales e-mail.
+    description: >
+      Billing records the request and this outbox event in one tenant transaction. The relay
+      publishes it to EVENTS_RESTRICTED after commit with at-least-once delivery.
+    channel:
+      $ref: '#/channels/salesRequestSubmittedV1'
+    messages:
+      - $ref: '#/channels/salesRequestSubmittedV1/messages/salesRequestSubmittedV1'
 components:
   schemas:
     EventHeaders:
@@ -96,6 +132,130 @@ components:
         `seats` counts active owners, administrators and members in seats. Active guests
         are counted separately. `storage` measures verified ready attachments in bytes.
   messages:
+    salesRequestSubmittedV1:
+      name: sales-request.submitted.v1
+      title: Sales request submitted
+      summary: The owner of an organization asked the sales team about the Enterprise plan.
+      x-cadenway-restricted: true
+      description: |
+        Restricted: published on `restricted.sales-request.submitted.v1`, readable by
+        cadenway-notification-service only, because it carries personal data (the contact
+        address and the free text of the requester). Nobody logs its payload and its dead letter
+        keeps no body. Emitted by `submitBillingSalesRequestInternal` for a new request only: a
+        request within 7 days of the previous one publishes nothing.
+
+        notification-service sends one e-mail per event `id` to the sales address of its
+        configuration (`SALES_CONTACT_EMAIL`) with the members of the payload; the address to
+        answer is `contactEmail`, or `requesterEmail` when it is `null`. Billing reads
+        `requesterEmail`, the requester's current verified address, from identity-service
+        (`getVerifiedEmailInternal`) when it records the request, so notification-service needs
+        no other lookup for it. It sends no confirmation to the requester and no CRM receives
+        the request. It keeps the payload, addresses and message included, until the delivery
+        has succeeded or definitively failed, and erases it 30 days after that outcome, never
+        while the delivery is still pending or retried. Billing erases its own copy 30 days
+        after the relay published the event.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        additionalProperties: false
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            salesRequestId,
+            plan,
+            currentPlan,
+            seatQuantity,
+            seatsInUse,
+            teamSize,
+            message,
+            contactEmail,
+            requesterEmail,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Event deduplication key, stable across deliveries.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When Billing recorded the request.
+          organizationId:
+            type: string
+            format: uuid
+            description: Tenant that asks.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 1
+            maximum: 1
+            description: Version of the sales request, which never changes after it is recorded.
+          salesRequestId:
+            type: string
+            format: uuid
+            description: Id of the request, as `submitBillingSalesRequest` answered it.
+          plan:
+            $ref: '../components/billing.yaml#/components/schemas/BillingPlan'
+          currentPlan:
+            $ref: '../components/billing.yaml#/components/schemas/BillingPlan'
+          seatQuantity:
+            type: [integer, 'null']
+            minimum: 1
+            maximum: 9007199254740991
+            description: Seats billed today; `null` without a paid subscription.
+          seatsInUse:
+            type: integer
+            minimum: 0
+            maximum: 9007199254740991
+            description: Seats in use from Billing's usage measurement.
+          teamSize:
+            type: [integer, 'null']
+            minimum: 1
+            maximum: 1000000
+            description: Expected number of members, `null` when not given.
+          message:
+            type: [string, 'null']
+            minLength: 1
+            maxLength: 2000
+            description: Free text for the sales team, `null` when not given.
+          contactEmail:
+            type: [string, 'null']
+            format: email
+            maxLength: 254
+            description: Address the requester gave to answer; `null` to answer `requesterEmail`.
+          requesterEmail:
+            type: [string, 'null']
+            format: email
+            maxLength: 254
+            description: |
+              Current verified address of the requester's account when Billing recorded the
+              request; `null` only when the account has none and `contactEmail` is given.
+      examples:
+        - name: atelierNordEnterpriseRequest
+          summary: The owner of Atelier Nord asks about the Enterprise plan in one click.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d61
+            occurredAt: '2026-11-24T10:15:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: user
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            version: 1
+            salesRequestId: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d60
+            plan: enterprise
+            currentPlan: team
+            seatQuantity: 25
+            seatsInUse: 18
+            teamSize: null
+            message: null
+            contactEmail: null
+            requesterEmail: camille.martin@ateliernord.fr
     quotaThresholdReachedV1:
       name: quota.threshold-reached.v1
       title: Quota threshold reached
@@ -146,7 +306,7 @@ components:
             description: Exact committed quota limit at confirmation, in seats or bytes according to the metric.
       examples:
         - name: atelierNordFreeSeats
-          summary: Atelier Nord reaches four of the five seats on the Free plan.
+          summary: Atelier Nord reaches eight of the ten seats on the Free plan.
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d40
             occurredAt: '2026-11-20T14:08:00Z'
@@ -157,10 +317,10 @@ components:
             version: 4
             metric: seats
             thresholdPercent: 80
-            used: 4
-            limit: 5
+            used: 8
+            limit: 10
         - name: atelierNordFreeStorage
-          summary: Atelier Nord reaches 1.6 of the 2 GB of attachment storage on the Free plan.
+          summary: Atelier Nord reaches 4 of the 5 GB of attachment storage on the Free plan.
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d41
             occurredAt: '2026-11-20T14:10:00Z'
@@ -171,21 +331,40 @@ components:
             version: 2
             metric: storage
             thresholdPercent: 80
-            used: 1600000000
-            limit: 2000000000
+            used: 4000000000
+            limit: 5000000000
     subscriptionChangedV1:
       name: subscription.changed.v1
       title: Subscription changed
       summary: Billing committed a new effective entitlement snapshot for an organization.
       description: |
-        The actor is the billing-service system actor (`type: system`, `id: billing-service`).
+        The actor is the billing-service system actor (`type: system`, `id: billing-service`);
+        `subscription.changed.v2` names the owner who made a change in the application.
         The event contains the complete entitlement limits for this version of the subscription.
         Billing emits a new version when the plan changes, including when the limits stay equal.
-        A scheduled Stripe cancellation keeps the Team entitlement in effect. When the return
+        It also emits one when the billed seat quantity changes (`updateBillingSeatsInternal` or
+        a reconciled Stripe change): at once for an increase, at the renewal for a decrease the
+        owner scheduled. On Team the seat limit equals the billed quantity, without a Free floor.
+        A scheduled decrease applies the greater of the requested quantity and the active seats
+        Billing reads from Organization at the renewal, and a Checkout settles with at least the
+        active seats Billing reads then. A member Organization admits under its previous limit
+        before applying a newer one is kept: Billing then measures more seats in use than billed
+        and publishes a newer version with the quantity and limit raised to them, prorated from
+        the start of the period (the seat coverage rule of `openapi/internal/billing-service.yaml`).
+        Enable seat decreases after Organization applies a lower Team seat limit under its seat
+        admission lock.
+        A scheduled Stripe cancellation, which the owner requests with
+        `scheduleBillingPlanChangeInternal`, keeps the Team entitlement in effect until the end of
+        the billing period. When the return
         to Free is enabled, Billing may emit a newer Free snapshot after an authenticated
-        Stripe read confirms cancellation of the bound subscription. The Free limits are
-        five seats and 2,000,000,000 bytes. Enable this path after both admission owners
-        support the Free return.
+        Stripe read confirms cancellation of the bound subscription. The Free limits are ten
+        seats and 5,000,000,000 bytes ("Jusqu’à 10 membres", "5 Go de stockage"). Billing also
+        migrates every organization whose current entitlement is Free with the former five seats
+        and 2,000,000,000 bytes, the version-zero baseline or a committed Free snapshot, by
+        committing a Free snapshot with the current limits at the next entitlement version. A
+        return to Free and this migration always take the next version, never one already
+        used. Enable these paths after both admission owners accept a Free snapshot with the
+        current Free limits.
 
         Organization and Storage compare the tenant's persisted entitlement version and apply only
         a newer snapshot under their respective admission locks. They persist the applied version
@@ -261,5 +440,292 @@ components:
               id: billing-service
             version: 2
             plan: free
-            seatLimit: 5
-            storageByteLimit: 2000000000
+            seatLimit: 10
+            storageByteLimit: 5000000000
+    subscriptionChangedV2:
+      name: subscription.changed.v2
+      title: Subscription record changed
+      summary: Billing committed a change of an organization subscription, with who made it.
+      description: |
+        Billing emits one event for every new version of the organization's subscription
+        record: a change of plan, Stripe status, price, billing period, billed seat quantity,
+        entitlement, scheduled seat decrease or scheduled plan change, including a change
+        reconciled from Stripe. It carries every one of those members after the change, so a
+        consumer that keeps a copy applies only a newer `version`. The payment method and the
+        billing contact are not part of the record: Billing reads them from Stripe on request
+        and publishes no event for them. `subscription.changed.v1` stays published, unchanged, for every entitlement
+        change; this version adds who made the change and the changes that leave the
+        entitlement as it is, which v1 cannot carry because its payload is closed.
+
+        `actor` is the owner (`type: user`, the account id) when Billing commits the change while
+        handling the owner's request in the application: `updateBillingSeatsInternal`,
+        `cancelBillingSeatChangeInternal`, `scheduleBillingPlanChangeInternal`,
+        `cancelBillingPlanChangeInternal`, and the settlement of the Checkout the owner started.
+        It is the billing-service system actor (`type: system`, `id: billing-service`) for every
+        other change: a scheduled change applied at the renewal, a change made in Stripe, a
+        payment status change or a renewal.
+
+        organization-service records the audit log from this event once it subscribes to it. It
+        records one entry per audited value of `changes`, so an event that records two facts
+        gives two entries, each deduplicated on the event `id` and that value. Every entry is in
+        the `billing` category, without target and with a `null` address, the actor being the
+        owner (named from its directory) or Cadenway:
+
+        - `subscribed`, `plan-changed`: `subscription.changed` (`details.plan`);
+        - `seats-increased`, `seats-decreased`: `subscription.seats-changed`
+          (`details.seatQuantity`);
+        - `seat-decrease-scheduled`: `subscription.seat-change-scheduled`
+          (`details.seatQuantity`, the requested quantity, and `details.effectiveAt`);
+        - `seat-decrease-cancelled`: `subscription.seat-change-cancelled`;
+        - `plan-change-scheduled`: `subscription.plan-change-scheduled` (`details.plan`,
+          `details.effectiveAt`);
+        - `plan-change-cancelled`: `subscription.plan-change-cancelled`;
+        - `seat-decrease-adjusted`, `renewed`, `status-changed`, `price-changed`, `reconciled`
+          and later values: no entry.
+
+        The cutover is per organization: its cutover point is the `entitlementVersion` of the
+        first v2 event organization-service records for that organization, kept with the
+        organization. Until that first v2 event, it keeps recording `subscription.changed`
+        entries from v1 as today. After it, it still records an entry from a v1 event whose
+        `version` is lower than the cutover point (a delayed v1 delivery that v2 will never
+        cover), and records none from a v1 event at or above it. Around the cutover a plan change
+        can still reach it through both versions, so it skips the `subscription.changed` entry of
+        a v2 event, and only that entry, when all of these hold: `changes` contains
+        `subscribed` or `plan-changed`, and an entry recorded from `subscription.changed.v1` has
+        the same entitlement version (the v1 `version`) and the same `plan`. Every other entry is
+        recorded, whatever its entitlement version: seat changes, scheduled and cancelled
+        changes, the other facts of the same event, and a plan change that no v1 entry matches.
+        To decide, organization-service keeps the v1 `version` with each entry it records from
+        v1, outside the audit entry it serves. It keeps applying the seat limit and the audit
+        retention from v1, or from `entitlementVersion` here under the same version check.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        additionalProperties: false
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            changes,
+            plan,
+            status,
+            price,
+            billingPeriod,
+            seatQuantity,
+            seatLimit,
+            storageByteLimit,
+            entitlementVersion,
+            scheduledSeatChange,
+            scheduledPlanChange,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Event deduplication key, stable across deliveries.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When Billing committed the change.
+          organizationId:
+            type: string
+            format: uuid
+            description: Tenant whose subscription changed.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            description: Version of the subscription record after the change, the `ETag` of the billing routes.
+          changes:
+            type: array
+            minItems: 1
+            maxItems: 20
+            description: |
+              Every fact this version records, each once (Billing never repeats a value), in no
+              particular order. One version
+              can record several, for example `plan-change-scheduled` with
+              `seat-decrease-cancelled` when scheduling the return to Free drops a pending
+              decrease. The members of the payload give the values after the change.
+            items:
+              type: string
+              description: |
+                `subscribed` (a Checkout started the paid subscription), `seats-increased`,
+                `seat-decrease-scheduled`, `seat-decrease-adjusted` (the scheduled quantity
+                followed the seats in use), `seat-decrease-cancelled`, `seats-decreased` (a
+                scheduled decrease applied at the renewal), `plan-change-scheduled`,
+                `plan-change-cancelled`, `plan-changed` (the scheduled plan took effect),
+                `renewed` (a new billing period), `status-changed` (`status`), `price-changed`
+                (`price`) or `reconciled` (another change read from Stripe). Consumers ignore
+                values they do not know.
+              x-extensible-enum:
+                [
+                  subscribed,
+                  seats-increased,
+                  seat-decrease-scheduled,
+                  seat-decrease-adjusted,
+                  seat-decrease-cancelled,
+                  seats-decreased,
+                  plan-change-scheduled,
+                  plan-change-cancelled,
+                  plan-changed,
+                  renewed,
+                  status-changed,
+                  price-changed,
+                  reconciled,
+                ]
+          plan:
+            $ref: '../components/billing.yaml#/components/schemas/BillingPlan'
+          status:
+            type: string
+            description: |
+              Stripe status of the paid subscription: `active`, `trialing`, `past-due`,
+              `unpaid`, `paused` or `incomplete`; `none` without a paid subscription. Consumers
+              handle later values.
+            x-extensible-enum: [none, active, trialing, past-due, unpaid, paused, incomplete]
+          price:
+            type: [object, 'null']
+            additionalProperties: false
+            description: Price per seat of the paid subscription; `null` without one.
+            required: [interval, unitAmountMinorUnits, currency]
+            properties:
+              interval:
+                type: string
+                description: '`month` or `year`; consumers handle later values.'
+                x-extensible-enum: [month, year]
+              unitAmountMinorUnits:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Amount per seat for one interval, in the currency's smallest unit.
+              currency:
+                type: string
+                pattern: '^[A-Z]{3}$'
+                description: ISO 4217 currency code.
+          billingPeriod:
+            type: [object, 'null']
+            additionalProperties: false
+            description: Current billing period of the paid subscription; `null` without one.
+            required: [start, end]
+            properties:
+              start:
+                type: string
+                format: date-time
+                description: Start of the period.
+              end:
+                type: string
+                format: date-time
+                description: End of the period, the renewal.
+          seatQuantity:
+            type: [integer, 'null']
+            minimum: 1
+            maximum: 9007199254740991
+            description: Seats billed for the current period; `null` without a paid subscription.
+          seatLimit:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            description: Seat limit of the committed entitlement.
+          storageByteLimit:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            description: Storage limit in decimal bytes of the committed entitlement.
+          entitlementVersion:
+            type: integer
+            minimum: 0
+            maximum: 9007199254740991
+            description: Version of the committed entitlement, the `version` of `subscription.changed.v1`.
+          scheduledSeatChange:
+            type: [object, 'null']
+            additionalProperties: false
+            description: The seat decrease scheduled for the renewal; `null` when none is.
+            required: [requestedQuantity, quantity, effectiveAt]
+            properties:
+              requestedQuantity:
+                type: integer
+                minimum: 1
+                maximum: 10000
+                description: The quantity the owner asked for.
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 9007199254740991
+                description: The greater of the requested quantity and the seats in use Billing knows.
+              effectiveAt:
+                type: string
+                format: date-time
+                description: The renewal.
+          scheduledPlanChange:
+            type: [object, 'null']
+            additionalProperties: false
+            description: The plan change scheduled for the renewal; `null` when none is.
+            required: [plan, effectiveAt]
+            properties:
+              plan:
+                $ref: '../components/billing.yaml#/components/schemas/BillingPlan'
+              effectiveAt:
+                type: string
+                format: date-time
+                description: The renewal.
+      examples:
+        - name: atelierNordSeatDecreaseScheduled
+          summary: The owner of Atelier Nord keeps 25 seats until 1 March 2027, then 20.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d44
+            occurredAt: '2026-11-23T09:12:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: user
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            version: 8
+            changes: [seat-decrease-scheduled]
+            plan: team
+            status: active
+            price:
+              interval: year
+              unitAmountMinorUnits: 6000
+              currency: EUR
+            billingPeriod:
+              start: '2026-03-01T00:00:00Z'
+              end: '2027-03-01T00:00:00Z'
+            seatQuantity: 25
+            seatLimit: 25
+            storageByteLimit: 100000000000
+            entitlementVersion: 3
+            scheduledSeatChange:
+              requestedQuantity: 20
+              quantity: 20
+              effectiveAt: '2027-03-01T00:00:00Z'
+            scheduledPlanChange: null
+        - name: atelierNordSeatsDecreasedAtRenewal
+          summary: Billing applies the decrease at the renewal; two members joined meanwhile.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d45
+            occurredAt: '2027-03-01T00:02:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: system
+              id: billing-service
+            version: 9
+            changes: [renewed, seats-decreased]
+            plan: team
+            status: active
+            price:
+              interval: year
+              unitAmountMinorUnits: 6000
+              currency: EUR
+            billingPeriod:
+              start: '2027-03-01T00:00:00Z'
+              end: '2028-03-01T00:00:00Z'
+            seatQuantity: 22
+            seatLimit: 22
+            storageByteLimit: 100000000000
+            entitlementVersion: 4
+            scheduledSeatChange: null
+            scheduledPlanChange: null

@@ -21,7 +21,17 @@ import type {
   BillingCheckoutRequest,
   BillingCheckoutSession,
   BillingInvoicePage,
+  BillingPlanCatalog,
+  BillingPlanChangeRequest,
+  BillingPlanChangeResult,
+  BillingPortalRequest,
+  BillingPortalSession,
+  BillingSalesRequestReceipt,
+  BillingSalesRequestSubmission,
+  BillingSeatChange,
+  BillingSeatQuantityRequest,
   BillingSubscription,
+  BillingSubscriptionDetails,
   ListBillingInvoicesParams
 } from '../model';
 
@@ -155,7 +165,7 @@ export class BillingService {
  * read the subscription and usage. Billing returns its current plan and available usage
  * counters. When a required source baseline is unavailable, the route returns 503.
  *
- * The Free plan includes five seats and 2,000,000,000 bytes of storage. Active owners,
+ * The Free plan includes ten seats and 5,000,000,000 bytes of storage. Active owners,
  * admins and members consume seats. Active guests are counted separately. The storage usage
  * field measures verified ready attachment bytes. Its limit is the organization's storage
  * allowance.
@@ -192,10 +202,421 @@ export class BillingService {
     );
   }
 /**
+ * Feeds the plan card of Organisation › Facturation ("Visible par la propriétaire
+ * uniquement"). The gateway takes the organization from the browser session and verifies an
+ * active owner membership with Organization on every request.
+ *
+ * Billing returns its committed plan, seat limit, seat quantity, scheduled seat decrease,
+ * scheduled plan change and subscription record version, the seats in use from its usage measurement, and reads from
+ * Stripe the price, the billing period, the upcoming invoice preview, the default payment
+ * method and the billing details of the customer. A Stripe part Billing cannot read in time
+ * is `null` and named in `partial`; the route answers `503` only when the committed state
+ * or the seat usage is unavailable. The `ETag` is the version to send in `If-Match` with a
+ * seat or plan change.
+ * @summary Read the plan, seats, next invoice and payment details of the subscription
+ */
+ getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>( options?: HttpClientBodyOptions): Observable<TData>;
+ getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getBillingSubscriptionDetails<TData = BillingSubscriptionDetails>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/billing/subscription/details`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/billing/subscription/details`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/billing/subscription/details`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Gérer les sièges" of Organisation › Facturation. The gateway verifies an active owner
+ * membership with Organization on every request, including retries. Only a paid
+ * self-service subscription (Team) that is `active` or `trialing` has seats to change:
+ * otherwise `409 billing.seats-not-adjustable`.
+ *
+ * The quantity is compared with the billed quantity of the current period. It cannot go
+ * below the seats in use, which Billing reads from Organization when it handles the request
+ * (`409 billing.seats-below-usage`); on Team the minimum is therefore the greater of one and
+ * the seats in use.
+ *
+ * - **More seats** take effect at once and replace any scheduled decrease. Billing updates
+ *   the Stripe quantity, commits the new seat limit and publishes `subscription.changed.v1`
+ *   with a new entitlement version; Organization applies it to seat admission when it
+ *   receives the event. Stripe prorates the added seats from the change to the end of the
+ *   current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged at
+ *   once: the prorated amount goes on the next seat-adjustment invoice, issued monthly for
+ *   an annual price, or on the renewal invoice for a monthly price.
+ * - **Fewer seats** are scheduled for the renewal ("retirés au prochain renouvellement")
+ *   and replace any scheduled decrease. The organization keeps its billed quantity and seat
+ *   limit until then; nothing is refunded or credited. At the renewal Billing reads the
+ *   active seats from Organization and applies the greater of the requested quantity and
+ *   those active seats, so a member who joined meanwhile is never left without a seat;
+ *   `scheduledSeatChange.quantity` shows the current value of that greater quantity in
+ *   advance, following the seats in use up and down, and the renewal uses the active seats
+ *   at that moment, never an earlier, higher count. Billing then commits the
+ *   new limit and publishes `subscription.changed.v1`. Billing never bills a period for
+ *   fewer seats than are in use: a member who joins under the previous limit before
+ *   Organization applies the new one raises the quantity, prorated from the start of the
+ *   period (the seat coverage rule of billing-service). Lowering the seats while the return to Free is scheduled answers
+ *   `409 billing.seats-not-adjustable`.
+ * - **The current quantity** cancels a scheduled decrease, like
+ *   `cancelBillingSeatChange`, and otherwise changes nothing (`200` with the current
+ *   version).
+ *
+ * `If-Match` is required: another version answers `412 request.version-mismatch`. The same
+ * `Idempotency-Key` with an equivalent body replays the original response for 24 hours.
+ * @summary Change the number of seats billed on the subscription
+ */
+ updateBillingSeats<TData = BillingSeatChange>(billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ updateBillingSeats<TData = BillingSeatChange>(billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ updateBillingSeats<TData = BillingSeatChange>(billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  updateBillingSeats<TData = BillingSeatChange>(
+    billingSeatQuantityRequest: BillingSeatQuantityRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/seats`,
+      billingSeatQuantityRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/seats`,
+      billingSeatQuantityRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/v1/billing/subscription/seats`,
+      billingSeatQuantityRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Keeps the current billed quantity at the renewal. The gateway verifies an active owner
+ * membership with Organization on every request, including retries. Billing removes the
+ * scheduled decrease, in Stripe as well, and commits the subscription record with a new
+ * version.
+ *
+ * Answers `204` with the `ETag` of the subscription record, also when no decrease is
+ * scheduled, which changes nothing. `If-Match` is required: another version answers
+ * `412 request.version-mismatch`. The same `Idempotency-Key` replays the original response
+ * for 24 hours.
+ * @summary Cancel the seat decrease scheduled for the renewal
+ */
+ cancelBillingSeatChange<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ cancelBillingSeatChange<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ cancelBillingSeatChange<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  cancelBillingSeatChange<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-seat-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-seat-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-seat-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Passer au plan Gratuit ?" then "Rétrograder" in Organisation › Facturation. The gateway
+ * verifies an active owner membership with Organization on every request, including
+ * retries.
+ *
+ * The change is scheduled for the end of the current billing period ("Il prendra effet au
+ * renouvellement"): the organization keeps the Team plan, its seats and its limits until
+ * then, and nothing is refunded. Billing marks the Stripe subscription to cancel at the end
+ * of the period and drops any scheduled seat decrease; `subscription.changed.v1` is
+ * published only when the Free plan takes effect, with the Free limits.
+ *
+ * Billing refuses the change while the organization uses more than the Free plan allows,
+ * reading the seats in use from Organization and the attachment bytes from its usage
+ * measurement (`409 billing.usage-exceeds-plan`, the disabled "Rétrograder" of the
+ * mockup). Usage can grow again before the renewal: the Free plan then still takes effect,
+ * Organization and Storage keep the existing members and attachments, and refuse new ones
+ * while the organization is above the Free limits.
+ *
+ * Scheduling the same plan again changes nothing and answers `200` with the current
+ * version. `If-Match` is required: another version answers `412 request.version-mismatch`.
+ * The same `Idempotency-Key` with an equivalent body replays the original response for 24
+ * hours.
+ * @summary Schedule the return to the Free plan at the renewal
+ */
+ scheduleBillingPlanChange<TData = BillingPlanChangeResult>(billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ scheduleBillingPlanChange<TData = BillingPlanChangeResult>(billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ scheduleBillingPlanChange<TData = BillingPlanChangeResult>(billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  scheduleBillingPlanChange<TData = BillingPlanChangeResult>(
+    billingPlanChangeRequest: BillingPlanChangeRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,
+      billingPlanChangeRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,
+      billingPlanChangeRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,
+      billingPlanChangeRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Garder Équipe" after a scheduled downgrade: the subscription renews on its current plan
+ * and seats. The gateway verifies an active owner membership with Organization on every
+ * request. Billing removes the scheduled cancellation of the Stripe subscription before the
+ * end of the period.
+ *
+ * Answers `204` with the `ETag` of the subscription record, also when no plan change is
+ * scheduled, which changes nothing. `If-Match` is required: another version answers
+ * `412 request.version-mismatch`. The same `Idempotency-Key` replays the original response
+ * for 24 hours.
+ * @summary Cancel the scheduled return to the Free plan
+ */
+ cancelBillingPlanChange<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ cancelBillingPlanChange<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ cancelBillingPlanChange<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  cancelBillingPlanChange<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-plan-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
+ * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
+ * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
+ * membership with Organization on every request.
+ *
+ * This action answers `200` with the URL of a new, short-lived Stripe Billing Portal session
+ * for the organization's Stripe customer; it creates no Cadenway resource. Billing uses its
+ * own portal configuration, which disables cancellation, plan switching and seat quantity
+ * changes in the portal: those go through `updateBillingSeats` and the scheduled plan change
+ * so that Billing checks the seats in use and the plan limits. The portal returns to
+ * `returnPath` on the web application origin. Each call creates a new session, so a retry
+ * needs no idempotency key. An organization that never had a Stripe customer answers
+ * `409 billing.customer-missing`.
+ * @summary Open the Stripe Billing Portal for the organization
+ */
+ openBillingPortal<TData = BillingPortalSession>(billingPortalRequest: BillingPortalRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ openBillingPortal<TData = BillingPortalSession>(billingPortalRequest: BillingPortalRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ openBillingPortal<TData = BillingPortalSession>(billingPortalRequest: BillingPortalRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  openBillingPortal<TData = BillingPortalSession>(
+    billingPortalRequest: BillingPortalRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/billing/portal`,
+      billingPortalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/billing/portal`,
+      billingPortalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/billing/portal`,
+      billingPortalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
+ * Enterprise, with their published allowances, feature keys and recurring prices per seat.
+ * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
+ * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
+ * price. `startBillingCheckout` accepts the `interval` of any listed price and uses`n        `defaultCheckoutInterval` when the request names none.
+ *
+ * Any signed-in session can read the catalog: it holds no organization data, so the route
+ * needs no selected organization and no role. Compare `plan` with the subscription of the
+ * selected organization to mark the current plan. Billing may serve prices it read recently
+ * from Stripe and answers `503 billing.unavailable` when it cannot establish them.
+ * @summary List the plans with their limits, features and prices
+ */
+ listBillingPlans<TData = BillingPlanCatalog>( options?: HttpClientBodyOptions): Observable<TData>;
+ listBillingPlans<TData = BillingPlanCatalog>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ listBillingPlans<TData = BillingPlanCatalog>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  listBillingPlans<TData = BillingPlanCatalog>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/billing/plans`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/billing/plans`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/billing/plans`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * "Contacter l’équipe commerciale" on the Enterprise card of Organisation › Facturation,
+ * then "Demande envoyée — L’équipe commerciale vous répond sous un jour ouvré". The gateway
+ * verifies an active owner membership with Organization on every request: the plan list is
+ * on the owner's Facturation page. The mockup sends the request in one click, so the body
+ * may be empty (`{}`).
+ *
+ * Billing records the request and publishes the restricted event
+ * `sales-request.submitted.v1`; notification-service e-mails the sales address of its
+ * configuration (`SALES_CONTACT_EMAIL`, an operations variable of notification-service).
+ * No CRM is involved for now, and the requester receives no confirmation e-mail: the
+ * mockup shows the toast only. The sales team answers `contactEmail`, or the verified
+ * address of the requester's account, which Billing reads from identity-service;
+ * `409 billing.contact-email-required` when there is neither. The route answers `202` once
+ * the request is recorded, before the e-mail is sent.
+ *
+ * Billing checks the `Idempotency-Key` first: the same key with an equivalent body replays
+ * the original response for 24 hours, and with another body answers
+ * `422 idempotency.key-reused`. With a new key, an organization has one open request per 7
+ * days: a new request within 7 days of the previous one, whatever its body, answers `202`
+ * with that previous request and sends no other e-mail. The gateway rate limit applies.
+ * @summary Ask the sales team about the Enterprise plan
+ */
+ submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientBodyOptions): Observable<TData>;
+ submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(
+    billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/billing/sales-requests`,
+      billingSalesRequestSubmission,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/billing/sales-requests`,
+      billingSalesRequestSubmission,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/billing/sales-requests`,
+      billingSalesRequestSubmission,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * The gateway takes the organization from the browser session and verifies an active owner
  * membership with Organization on every request, including retries. The Team plan is
- * available through self-service checkout. Billing supplies the price, seat quantity and
- * return destinations from its configuration and the organization's current state.
+ * available through self-service checkout. The owner picks the monthly or annual price with
+ * `interval`, or gets the plan's `defaultCheckoutInterval` (`listBillingPlans`) without it;
+ * `409 billing.price-unavailable` when Billing has no active price for that interval.
+ * Billing supplies the price, the seat quantity (the active seats, at least one) and the
+ * return destinations from its configuration and the organization's current state. If
+ * members join while the owner pays, Billing raises the quantity to the active seats when
+ * the Checkout settles, prorated from the start of the subscription, so the subscription
+ * never bills fewer seats than are in use.
  *
  * This action returns a Stripe Checkout URL. Billing confirms the payment and subscription
  * against current Stripe state. A verified Stripe webhook or recovery of the original
@@ -327,6 +748,14 @@ export class BillingService {
 };
 
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
+export type GetBillingSubscriptionDetailsClientResult = NonNullable<BillingSubscriptionDetails>
+export type UpdateBillingSeatsClientResult = NonNullable<BillingSeatChange>
+export type CancelBillingSeatChangeClientResult = NonNullable<void>
+export type ScheduleBillingPlanChangeClientResult = NonNullable<BillingPlanChangeResult>
+export type CancelBillingPlanChangeClientResult = NonNullable<void>
+export type OpenBillingPortalClientResult = NonNullable<BillingPortalSession>
+export type ListBillingPlansClientResult = NonNullable<BillingPlanCatalog>
+export type SubmitBillingSalesRequestClientResult = NonNullable<BillingSalesRequestReceipt>
 export type StartBillingCheckoutClientResult = NonNullable<BillingCheckoutSession>
 export type ListBillingInvoicesClientResult = NonNullable<BillingInvoicePage>
 export type ReceiveStripeBillingWebhookClientResult = NonNullable<void>

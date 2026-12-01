@@ -174,7 +174,9 @@ info:
     `organization.ownership-transferred.v1`, `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
     It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
     (`asyncapi/billing-service.yaml`) and records one entry per event `id`, so that a redelivery
-    records nothing more. On `user.deleted.v1` it clears the name of the account from the actor,
+    records nothing more. Once it subscribes to `subscription.changed.v2`, it records the
+    subscription changes from that event instead, with the owner as actor for a change made in
+    the application, as the event describes. On `user.deleted.v1` it clears the name of the account from the actor,
     the target and `details.previousOwnerName` of the entries (found by `actor.id`, by the
     account of the target membership and by `details.previousOwnerUserId`), keeping the ids.
 
@@ -2147,8 +2149,9 @@ paths:
         and members in one read snapshot. Guests, pending invitations and removed memberships
         contribute zero seats. The response contains only the total for that snapshot.
 
-        Billing uses this read to determine the quantity for a new Checkout attempt. The
-        API gateway verifies the current owner role before forwarding the Checkout request.
+        Billing uses this read to determine the quantity for a new Checkout attempt and the
+        minimum quantity of a seat change (`updateBillingSeatsInternal`). The API gateway
+        verifies the current owner role before forwarding either request.
       tags: [billing-usage]
       responses:
         '200':

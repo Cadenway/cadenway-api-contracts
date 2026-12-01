@@ -550,6 +550,8 @@ export const listAuditLogInternalResponseItemsItemDetailsChangedMax = 20;
 
 export const listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax = 100;
 
+export const listAuditLogInternalResponseItemsItemDetailsSeatQuantityMax = 9007199254740991;
+
 
 export const listAuditLogInternalResponseItemsItemDetailsAllowedEmailDomainMax = 253;
 
@@ -563,7 +565,7 @@ export const ListAuditLogInternalResponse = zod.object({
   "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
   "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
   "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
-  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`).\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`);\n- from `subscription.changed.v2` of billing-service, with the owner as actor when the\n  change was made in the application: `subscription.seats-changed`\n  (`details.seatQuantity`), `subscription.seat-change-scheduled`\n  (`details.seatQuantity`, `details.effectiveAt`), `subscription.seat-change-cancelled`,\n  `subscription.plan-change-scheduled` (`details.plan`, `details.effectiveAt`) and\n  `subscription.plan-change-cancelled`, without target.\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
   "actor": zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogInternalResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
@@ -582,6 +584,8 @@ export const ListAuditLogInternalResponse = zod.object({
   "plan": zod.string().optional().describe('The plan after the change, `free`, `team` or `enterprise` today.'),
   "metric": zod.string().optional().describe('The metric of a quota, `seats` or `storage` today.'),
   "thresholdPercent": zod.int().min(1).max(listAuditLogInternalResponseItemsItemDetailsThresholdPercentMax).optional().describe('The threshold crossed, `80` today.'),
+  "seatQuantity": zod.int().min(1).max(listAuditLogInternalResponseItemsItemDetailsSeatQuantityMax).optional().describe('Seats billed after a seat change, or the quantity the owner asked for when a\ndecrease is scheduled.\n'),
+  "effectiveAt": zod.iso.datetime({"offset":true}).optional().describe('When a scheduled seat or plan change takes effect, the renewal.'),
   "validityDays": zod.int().min(1).optional().describe('How many days an invitation link works.'),
   "allowedEmailDomain": zod.string().max(listAuditLogInternalResponseItemsItemDetailsAllowedEmailDomainMax).nullish().describe('The domain an invitation link is kept to, or `null` for anybody.'),
   "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined` or `recipient-ineligible` today (`x-extensible-enum`).\n'),
@@ -1597,8 +1601,9 @@ export const ListBillingMembershipsInternalResponse = zod.object({
  * and members in one read snapshot. Guests, pending invitations and removed memberships
  * contribute zero seats. The response contains only the total for that snapshot.
  *
- * Billing uses this read to determine the quantity for a new Checkout attempt. The
- * API gateway verifies the current owner role before forwarding the Checkout request.
+ * Billing uses this read to determine the quantity for a new Checkout attempt and the
+ * minimum quantity of a seat change (`updateBillingSeatsInternal`). The API gateway
+ * verifies the current owner role before forwarding either request.
  * @summary Read the current active seat count for Checkout
  */
 export const getBillingActiveSeatCountInternalResponseActiveSeatCountMin = 0;

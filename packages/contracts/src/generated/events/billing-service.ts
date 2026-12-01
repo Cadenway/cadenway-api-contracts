@@ -53,6 +53,70 @@ export const quotaThresholdReachedV1Schema = zod.strictObject({
   limit: zod.int().min(1).max(9007199254740991),
 }) satisfies zod.ZodType<QuotaThresholdReachedV1>;
 
+/** Name of the event `sales-request.submitted.v1`. The owner of an organization asked the sales team about the Enterprise plan. Restricted: published on `restricted.sales-request.submitted.v1`. */
+export const SALES_REQUEST_SUBMITTED_V1 = 'sales-request.submitted.v1';
+
+/** Payload of the event `sales-request.submitted.v1`. */
+export interface SalesRequestSubmittedV1 {
+  /** Event deduplication key, stable across deliveries. */
+  id: string;
+  /** When Billing recorded the request. */
+  occurredAt: string;
+  /** Tenant that asks. */
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the sales request, which never changes after it is recorded. */
+  version: number;
+  /** Id of the request, as `submitBillingSalesRequest` answered it. */
+  salesRequestId: string;
+  /** The organization's plan identifier. Consumers must handle later plan identifiers. */
+  plan: string;
+  /** The organization's plan identifier. Consumers must handle later plan identifiers. */
+  currentPlan: string;
+  /** Seats billed today; `null` without a paid subscription. */
+  seatQuantity: number | null;
+  /** Seats in use from Billing's usage measurement. */
+  seatsInUse: number;
+  /** Expected number of members, `null` when not given. */
+  teamSize: number | null;
+  /** Free text for the sales team, `null` when not given. */
+  message: string | null;
+  /** Address the requester gave to answer; `null` to answer `requesterEmail`. */
+  contactEmail: string | null;
+  /**
+   * Current verified address of the requester's account when Billing recorded the
+   * request; `null` only when the account has none and `contactEmail` is given.
+   */
+  requesterEmail: string | null;
+}
+
+/** Validator of the payload of the event `sales-request.submitted.v1`. */
+export const salesRequestSubmittedV1Schema = zod.strictObject({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(1).max(1),
+  salesRequestId: zod.uuid(),
+  plan: zod.string(),
+  currentPlan: zod.string(),
+  seatQuantity: zod.int().min(1).max(9007199254740991).nullable(),
+  seatsInUse: zod.int().min(0).max(9007199254740991),
+  teamSize: zod.int().min(1).max(1000000).nullable(),
+  message: zod.string().min(1).max(2000).nullable(),
+  contactEmail: zod.email().max(254).nullable(),
+  requesterEmail: zod.email().max(254).nullable(),
+}) satisfies zod.ZodType<SalesRequestSubmittedV1>;
+
 /** Name of the event `subscription.changed.v1`. Billing committed a new effective entitlement snapshot for an organization. */
 export const SUBSCRIPTION_CHANGED_V1 = 'subscription.changed.v1';
 
@@ -96,8 +160,123 @@ export const subscriptionChangedV1Schema = zod.strictObject({
   storageByteLimit: zod.int().min(1).max(9007199254740991),
 }) satisfies zod.ZodType<SubscriptionChangedV1>;
 
+/** Name of the event `subscription.changed.v2`. Billing committed a change of an organization subscription, with who made it. */
+export const SUBSCRIPTION_CHANGED_V2 = 'subscription.changed.v2';
+
+/** Payload of the event `subscription.changed.v2`. */
+export interface SubscriptionChangedV2 {
+  /** Event deduplication key, stable across deliveries. */
+  id: string;
+  /** When Billing committed the change. */
+  occurredAt: string;
+  /** Tenant whose subscription changed. */
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the subscription record after the change, the `ETag` of the billing routes. */
+  version: number;
+  /**
+   * Every fact this version records, each once (Billing never repeats a value), in no
+   * particular order. One version
+   * can record several, for example `plan-change-scheduled` with
+   * `seat-decrease-cancelled` when scheduling the return to Free drops a pending
+   * decrease. The members of the payload give the values after the change.
+   */
+  changes: string[];
+  /** The organization's plan identifier. Consumers must handle later plan identifiers. */
+  plan: string;
+  /**
+   * Stripe status of the paid subscription: `active`, `trialing`, `past-due`,
+   * `unpaid`, `paused` or `incomplete`; `none` without a paid subscription. Consumers
+   * handle later values.
+   */
+  status: string;
+  /** Price per seat of the paid subscription; `null` without one. */
+  price: {
+    /** `month` or `year`; consumers handle later values. */
+    interval: string;
+    /** Amount per seat for one interval, in the currency's smallest unit. */
+    unitAmountMinorUnits: number;
+    /** ISO 4217 currency code. */
+    currency: string;
+  } | null;
+  /** Current billing period of the paid subscription; `null` without one. */
+  billingPeriod: {
+    /** Start of the period. */
+    start: string;
+    /** End of the period, the renewal. */
+    end: string;
+  } | null;
+  /** Seats billed for the current period; `null` without a paid subscription. */
+  seatQuantity: number | null;
+  /** Seat limit of the committed entitlement. */
+  seatLimit: number;
+  /** Storage limit in decimal bytes of the committed entitlement. */
+  storageByteLimit: number;
+  /** Version of the committed entitlement, the `version` of `subscription.changed.v1`. */
+  entitlementVersion: number;
+  /** The seat decrease scheduled for the renewal; `null` when none is. */
+  scheduledSeatChange: {
+    /** The quantity the owner asked for. */
+    requestedQuantity: number;
+    /** The greater of the requested quantity and the seats in use Billing knows. */
+    quantity: number;
+    /** The renewal. */
+    effectiveAt: string;
+  } | null;
+  /** The plan change scheduled for the renewal; `null` when none is. */
+  scheduledPlanChange: {
+    /** The organization's plan identifier. Consumers must handle later plan identifiers. */
+    plan: string;
+    /** The renewal. */
+    effectiveAt: string;
+  } | null;
+}
+
+/** Validator of the payload of the event `subscription.changed.v2`. */
+export const subscriptionChangedV2Schema = zod.strictObject({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(1).max(9007199254740991),
+  changes: zod.array(zod.string()).min(1).max(20),
+  plan: zod.string(),
+  status: zod.string(),
+  price: zod.strictObject({
+    interval: zod.string(),
+    unitAmountMinorUnits: zod.int().min(0).max(9007199254740991),
+    currency: zod.string().regex(new RegExp('^[A-Z]{3}$')),
+  }).nullable(),
+  billingPeriod: zod.strictObject({
+    start: zod.iso.datetime(),
+    end: zod.iso.datetime(),
+  }).nullable(),
+  seatQuantity: zod.int().min(1).max(9007199254740991).nullable(),
+  seatLimit: zod.int().min(1).max(9007199254740991),
+  storageByteLimit: zod.int().min(1).max(9007199254740991),
+  entitlementVersion: zod.int().min(0).max(9007199254740991),
+  scheduledSeatChange: zod.strictObject({
+    requestedQuantity: zod.int().min(1).max(10000),
+    quantity: zod.int().min(1).max(9007199254740991),
+    effectiveAt: zod.iso.datetime(),
+  }).nullable(),
+  scheduledPlanChange: zod.strictObject({
+    plan: zod.string(),
+    effectiveAt: zod.iso.datetime(),
+  }).nullable(),
+}) satisfies zod.ZodType<SubscriptionChangedV2>;
+
 /** Names of the events of this document. */
-export const EVENT_NAMES = [QUOTA_THRESHOLD_REACHED_V1, SUBSCRIPTION_CHANGED_V1] as const;
+export const EVENT_NAMES = [QUOTA_THRESHOLD_REACHED_V1, SALES_REQUEST_SUBMITTED_V1, SUBSCRIPTION_CHANGED_V1, SUBSCRIPTION_CHANGED_V2] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -107,7 +286,7 @@ export type EventName = (typeof EVENT_NAMES)[number];
  * in `EVENTS_RESTRICTED`: the `restrictedEvents` of the `MessagingModule` of
  * `@cadenway/nest-messaging`.
  */
-export const RESTRICTED_EVENT_NAMES = [] as const;
+export const RESTRICTED_EVENT_NAMES = [SALES_REQUEST_SUBMITTED_V1] as const;
 
 /** Name of a restricted event of this document. */
 export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
@@ -115,11 +294,15 @@ export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
 /** Payload type of each event of this document, by event name. */
 export interface EventPayloads {
   'quota.threshold-reached.v1': QuotaThresholdReachedV1;
+  'sales-request.submitted.v1': SalesRequestSubmittedV1;
   'subscription.changed.v1': SubscriptionChangedV1;
+  'subscription.changed.v2': SubscriptionChangedV2;
 }
 
 /** Payload validator of each event of this document, by event name. */
 export const eventSchemas = {
   'quota.threshold-reached.v1': quotaThresholdReachedV1Schema,
+  'sales-request.submitted.v1': salesRequestSubmittedV1Schema,
   'subscription.changed.v1': subscriptionChangedV1Schema,
+  'subscription.changed.v2': subscriptionChangedV2Schema,
 } as const satisfies { readonly [Name in EventName]: zod.ZodType<EventPayloads[Name]> };

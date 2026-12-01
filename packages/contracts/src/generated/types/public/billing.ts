@@ -46,7 +46,7 @@ export interface BillingSeats {
      */
   used: number;
   /**
-     * Number of seats included in the current plan. The Free plan includes five.
+     * Number of seats included in the current plan. The Free plan includes ten.
      * @minimum 1
      * @maximum 9007199254740991
      */
@@ -61,7 +61,7 @@ export interface BillingStorage {
      */
   attachmentBytesUsed: number;
   /**
-     * Current storage quota in bytes. The Free plan includes 2,000,000,000 bytes.
+     * Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.
      * @minimum 1
      * @maximum 9007199254740991
      */
@@ -81,6 +81,553 @@ export interface BillingSubscription {
 }
 
 /**
+ * Stripe status of the paid subscription: `active`, `trialing`, `past-due` (a payment
+ * failed and Stripe retries it), `unpaid`, `paused` or `incomplete` (the first payment is
+ * pending). `none` when the organization has no paid subscription, on the Free plan.
+ * Consumers must handle later values.
+ */
+export type BillingSubscriptionStatus = string;
+
+export interface BillingSeatAllocation {
+  /**
+     * Active owners, administrators and members occupying a seat, from Billing's usage measurement.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  used: number;
+  /**
+     * Seat limit of the committed entitlement. On Free it is the plan's fixed allowance. On
+     * Team it equals the billed `quantity` of the current period: there is no Free floor
+     * under a paid quantity, and a scheduled decrease lowers it only at the renewal. On
+     * Enterprise it is set by contract. Seats available are `limit` minus `used`, at least
+     * zero.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  limit: number;
+  /**
+     * Seats billed for the current period, the Stripe subscription quantity. `null` without
+     * a paid self-service subscription. On Team the billed quantity is never below one nor
+     * below the seats in use when Billing accepted it: Checkout buys the active seats (at
+     * least one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the
+     * renewal as the greater of the requested quantity and the active seats then, and
+     * Billing raises the quantity, prorated from the start of the period, whenever
+     * Organization admitted more members before applying the current limit. A
+     * quantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`
+     * accepts.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  quantity: number | null;
+}
+
+/**
+ * The current billing period of the paid subscription; `end` is the renewal.
+ */
+export interface BillingPeriod {
+  start: string;
+  end: string;
+}
+
+/**
+ * A seat decrease Billing has scheduled for the renewal ("retirés au prochain
+ * renouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat
+ * limit; nothing is refunded or credited.
+ */
+export interface BillingScheduledSeatChange {
+  /**
+     * The quantity the owner asked for.
+     * @minimum 1
+     * @maximum 10000
+     */
+  requestedQuantity: number;
+  /**
+     * The quantity that will apply at the renewal as Billing knows it now: the greater of
+     * `requestedQuantity` and the current seats in use. It follows the seats in use up and
+     * down, never below `requestedQuantity`, and the renewal uses the active seats at that
+     * moment, not an earlier value. The web application shows it when it differs from
+     * `requestedQuantity`.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  quantity: number;
+  /** The renewal, the end of the current billing period. */
+  effectiveAt: string;
+}
+
+/**
+ * A plan change Billing has scheduled for the end of the current billing period.
+ */
+export interface BillingScheduledPlanChange {
+  plan: BillingPlan;
+  /** When the change takes effect, the end of the current billing period. */
+  effectiveAt: string;
+}
+
+/**
+ * The next invoice Stripe will issue for the subscription ("Prochaine facture").
+ */
+export interface BillingUpcomingInvoice {
+  /**
+     * Expected total in the currency's smallest unit, including taxes, discounts and prorations.
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  totalMinorUnits: number;
+  /**
+     * ISO 4217 currency code.
+     * @pattern ^[A-Z]{3}$
+     */
+  currency: string;
+  /** When Stripe will issue the invoice. */
+  issuesAt: string;
+  /**
+     * `renewal` for the invoice of the next billing period, `seat-adjustment` for the
+     * prorated seats added during the period ("sièges ajoutés en cours d'année").
+     * Consumers must handle later values.
+     */
+  reason: string;
+}
+
+/**
+ * The default payment method of the Stripe customer, as a summary. Cadenway never sees nor
+ * stores card numbers: the owner changes the method in the Stripe Billing Portal.
+ */
+export interface BillingPaymentMethod {
+  /** `card`, `sepa-debit` or `other`. Consumers must handle later values. */
+  type: string;
+  /**
+     * Card network as Stripe names it (`visa`, `mastercard`, `amex`…); `null` for other methods.
+     * @maxLength 40
+     * @nullable
+     */
+  brand: string | null;
+  /**
+     * Last four digits of the card or account; `null` when Stripe gives none.
+     * @nullable
+     * @pattern ^[0-9]{4}$
+     */
+  last4: string | null;
+  /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+  expiryMonth: number | null;
+  /**
+     * @minimum 2000
+     * @maximum 2200
+     * @nullable
+     */
+  expiryYear: number | null;
+}
+
+export interface BillingAddress {
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  line1: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  line2: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  postalCode: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  city: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  state: string | null;
+  /**
+     * ISO 3166-1 alpha-2 country code.
+     * @nullable
+     * @pattern ^[A-Z]{2}$
+     */
+  country: string | null;
+}
+
+export interface BillingTaxId {
+  /**
+     * Stripe tax ID type, for example `eu_vat`.
+     * @maxLength 40
+     */
+  type: string;
+  /**
+     * The tax ID as the owner entered it ("N° de TVA").
+     * @maxLength 100
+     */
+  value: string;
+}
+
+/**
+ * Billing details of the Stripe customer, edited in the Stripe Billing Portal.
+ */
+export interface BillingContact {
+  /**
+     * @maxLength 256
+     * @nullable
+     */
+  name: string | null;
+  /**
+     * Address invoices are sent to ("Envoi des factures").
+     * @maxLength 512
+     * @nullable
+     */
+  email: string | null;
+  /** Billing address ("Adresse de facturation"). */
+  address: BillingAddress | null;
+  /** @maxItems 10 */
+  taxIds: BillingTaxId[];
+}
+
+/**
+ * A part of the subscription details read from Stripe that Billing could not read in
+ * time; its member is `null`. Consumers must handle later values.
+ */
+export type BillingSubscriptionPart = string;
+
+/**
+ * Recurrence of a price: `month` or `year`. Consumers must handle later intervals.
+ */
+export type BillingInterval = string;
+
+/**
+ * A recurring price per seat, read from the active Stripe Price Billing configured.
+ */
+export interface BillingPrice {
+  interval: BillingInterval;
+  /**
+     * Amount charged per seat for one interval, in the currency's smallest unit.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  unitAmountMinorUnits: number;
+  /**
+     * Amount per seat and per month, in the currency's smallest unit, for display ("par
+     * siège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
+     * price, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  monthlyUnitAmountMinorUnits: number;
+  /**
+     * ISO 4217 currency code.
+     * @pattern ^[A-Z]{3}$
+     */
+  currency: string;
+  /**
+     * Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),
+     * `inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle
+     * later values.
+     */
+  taxBehavior: string;
+}
+
+export interface BillingSubscriptionDetails {
+  plan: BillingPlan;
+  status: BillingSubscriptionStatus;
+  /**
+     * Version of the subscription record, also returned as `ETag`. Zero for an organization
+     * that never had a paid subscription.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+  seats: BillingSeatAllocation;
+  /**
+     * Price per seat of the paid subscription ("Annuel" when `interval` is `year`);
+     * `null` without a paid subscription or when listed in `partial`.
+     */
+  price: BillingPrice | null;
+  /** Current billing period; `null` without a paid subscription or when listed in `partial`. */
+  billingPeriod: BillingPeriod | null;
+  /** The seat decrease scheduled for the renewal, `null` when none is. */
+  scheduledSeatChange: BillingScheduledSeatChange | null;
+  /** The plan change scheduled for the renewal, `null` when none is. */
+  scheduledPlanChange: BillingScheduledPlanChange | null;
+  /** Next invoice; `null` when Stripe has none to issue or when listed in `partial`. */
+  upcomingInvoice: BillingUpcomingInvoice | null;
+  /**
+     * Default payment method of the Stripe customer; `null` without a customer, without a
+     * default method or when listed in `partial`.
+     */
+  paymentMethod: BillingPaymentMethod | null;
+  /** Billing details; `null` without a Stripe customer or when listed in `partial`. */
+  billingContact: BillingContact | null;
+  /**
+     * Parts Billing could not read from Stripe in time; empty when the details are complete.
+     * @maxItems 10
+     */
+  partial: BillingSubscriptionPart[];
+}
+
+/**
+ * Plan to move to at the end of the current billing period. The return to Free
+ * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+ * `startBillingCheckout` and the Enterprise plan through the sales team.
+ */
+export type BillingPlanChangeRequestPlan = typeof BillingPlanChangeRequestPlan[keyof typeof BillingPlanChangeRequestPlan];
+
+
+export const BillingPlanChangeRequestPlan = {
+  free: 'free',
+} as const;
+
+export interface BillingPlanChangeRequest {
+  /**
+     * Plan to move to at the end of the current billing period. The return to Free
+     * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+     * `startBillingCheckout` and the Enterprise plan through the sales team.
+     */
+  plan: BillingPlanChangeRequestPlan;
+}
+
+export interface BillingPlanChangeResult {
+  /**
+     * Version of the subscription record after the change, also returned as `ETag`.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+  /** The plan change now scheduled. */
+  scheduledPlanChange: BillingScheduledPlanChange | null;
+}
+
+/**
+ * `payment-method-update` opens the portal on the change of payment method ("Modifier
+ * le moyen de paiement"); `overview` opens its home page.
+ */
+export type BillingPortalRequestFlow = typeof BillingPortalRequestFlow[keyof typeof BillingPortalRequestFlow];
+
+
+export const BillingPortalRequestFlow = {
+  overview: 'overview',
+  'payment-method-update': 'payment-method-update',
+} as const;
+
+export interface BillingPortalRequest {
+  /**
+     * `payment-method-update` opens the portal on the change of payment method ("Modifier
+     * le moyen de paiement"); `overview` opens its home page.
+     */
+  flow?: BillingPortalRequestFlow;
+  /**
+     * Path of the web application the portal returns to, with an optional query, for
+     * example the localized Facturation page. Billing appends it to the web application
+     * origin of its configuration, so the portal never returns elsewhere. When absent,
+     * Billing uses the Facturation page of its configuration.
+     * @minLength 1
+     * @maxLength 512
+     * @pattern ^/(?!/)[A-Za-z0-9._~%/?=&-]*$
+     */
+  returnPath?: string;
+}
+
+export interface BillingPortalSession {
+  /**
+     * Short-lived URL of the Stripe Billing Portal session. Open it at once; request a new
+     * one rather than storing it.
+     * @maxLength 2048
+     * @pattern ^https:[/][/]
+     */
+  url: string;
+}
+
+export interface BillingSeatQuantityRequest {
+  /**
+     * Seats to bill. Above the current billed quantity: an increase now. Below it: a
+     * decrease scheduled for the renewal, replacing any scheduled one. Equal to it: cancels
+     * a scheduled decrease. Never below the seats in use when Billing handles the request;
+     * at most 10,000 for self-service.
+     * @minimum 1
+     * @maximum 10000
+     */
+  quantity: number;
+}
+
+/**
+ * The seats after the change, committed by Billing.
+ */
+export interface BillingSeatChange {
+  /**
+     * Version of the subscription record after the change, also returned as `ETag`.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  version: number;
+  seats: BillingSeatAllocation;
+  /** The seat decrease now scheduled for the renewal, `null` when none is. */
+  scheduledSeatChange: BillingScheduledSeatChange | null;
+}
+
+/**
+ * The plan the organization asks about.
+ */
+export type BillingSalesRequestSubmissionPlan = typeof BillingSalesRequestSubmissionPlan[keyof typeof BillingSalesRequestSubmissionPlan];
+
+
+export const BillingSalesRequestSubmissionPlan = {
+  enterprise: 'enterprise',
+} as const;
+
+/**
+ * Organisation › Facturation sends the request in one click, with an empty body; the
+ * members let a later form add what the sales team needs. Every member is optional.
+ */
+export interface BillingSalesRequestSubmission {
+  /** The plan the organization asks about. */
+  plan?: BillingSalesRequestSubmissionPlan;
+  /**
+     * Expected number of members, when the requester gives it.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  teamSize?: number;
+  /**
+     * Free text for the sales team, when the requester writes one. It goes into the e-mail
+     * only. Billing keeps it until its event is published and 30 days more;
+     * notification-service keeps it until the e-mail is delivered or definitively fails and
+     * 30 days more.
+     * @minLength 1
+     * @maxLength 2000
+     */
+  message?: string;
+  /**
+     * Address the sales team answers. When absent, the sales team answers the current
+     * verified address of the requester's account, which Billing reads from identity-service.
+     * @maxLength 254
+     */
+  contactEmail?: string;
+}
+
+export interface BillingSalesRequestReceipt {
+  /** Id of the sales request, a UUID v7. */
+  id: string;
+  /** When Billing recorded the request. */
+  submittedAt: string;
+}
+
+/**
+ * How an organization gets the plan: `included` (the Free plan, without payment),
+ * `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
+ * ("Contacter l’équipe commerciale", the Enterprise plan, through
+ * `submitBillingSalesRequest`). Consumers must handle later values.
+ */
+export type BillingPlanAvailability = string;
+
+/**
+ * A capability the plan card lists, the union of Organisation › Facturation and the
+ * Tarifs section of the public site. The web application turns each key into its copy:
+ *
+ * - Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),
+ *   `all-views-and-documents` ("Les huit vues et les documents").
+ * - Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres
+ *   illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en
+ *   deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`
+ *   ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").
+ * - Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),
+ *   `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),
+ *   `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`
+ *   ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").
+ *
+ * A plan includes the features of the smaller plans; each plan lists only its own.
+ * Consumers must ignore keys they do not know.
+ */
+export type BillingPlanFeature = string;
+
+/**
+ * Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+ * section of the public site differ, the catalog keeps the value more favorable to the
+ * organization. `null` means the plan publishes no number: Team seats are bought on demand
+ * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
+ * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
+ * storage through the entitlement it publishes; the other values are the published
+ * allowances of the plan card.
+ */
+export interface BillingPlanLimits {
+  /**
+     * Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
+     * membres").
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  seatLimit: number | null;
+  /**
+     * Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
+     * Free ("5 Go de stockage").
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  storageByteLimit: number | null;
+  /**
+     * Public API calls included per calendar month.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  apiCallsPerMonth: number | null;
+  /**
+     * Automation runs included per calendar month.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  automationRunsPerMonth: number | null;
+  /**
+     * Days the organization's audit log keeps an entry.
+     * @minimum 1
+     * @maximum 36500
+     * @nullable
+     */
+  auditLogRetentionDays: number | null;
+}
+
+export interface BillingPlanOffer {
+  plan: BillingPlan;
+  availability: BillingPlanAvailability;
+  limits: BillingPlanLimits;
+  /**
+     * Capabilities of the plan, in the order the plan card lists them.
+     * @maxItems 50
+     */
+  features: BillingPlanFeature[];
+  /**
+     * Recurring prices per seat Billing accepts for the plan, one per interval. Empty for
+     * the Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no
+     * active Stripe Price configured for the plan.
+     * @maxItems 10
+     */
+  prices: BillingPrice[];
+  /**
+     * Interval `startBillingCheckout` uses when the request names none, the interval of
+     * Billing's configured Checkout price and one of `prices`; `null` when the plan is not
+     * available through Checkout. Checkout accepts the `interval` of any listed price.
+     */
+  defaultCheckoutInterval: BillingInterval | null;
+}
+
+export interface BillingPlanCatalog {
+  /**
+     * Every plan, from the smallest to the largest, as Organisation › Facturation lists them.
+     * @maxItems 20
+     */
+  plans: BillingPlanOffer[];
+}
+
+/**
  * The Team plan is available through self-service checkout.
  */
 export type BillingCheckoutRequestPlan = typeof BillingCheckoutRequestPlan[keyof typeof BillingCheckoutRequestPlan];
@@ -90,9 +637,28 @@ export const BillingCheckoutRequestPlan = {
   team: 'team',
 } as const;
 
+/**
+ * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+ * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
+ * `defaultCheckoutInterval`, the interval of its configured Checkout price.
+ */
+export type BillingCheckoutRequestInterval = typeof BillingCheckoutRequestInterval[keyof typeof BillingCheckoutRequestInterval];
+
+
+export const BillingCheckoutRequestInterval = {
+  month: 'month',
+  year: 'year',
+} as const;
+
 export interface BillingCheckoutRequest {
   /** The Team plan is available through self-service checkout. */
   plan: BillingCheckoutRequestPlan;
+  /**
+     * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+     * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
+     * `defaultCheckoutInterval`, the interval of its configured Checkout price.
+     */
+  interval?: BillingCheckoutRequestInterval;
 }
 
 export interface BillingCheckoutSession {
@@ -165,6 +731,26 @@ export type UnauthenticatedResponse = Problem;
  * or `organization.role-forbidden` when the current active membership lacks the owner role.
  */
 export type ForbiddenResponse = Problem;
+
+/**
+ * `auth.api-token-not-accepted`, `organization.not-selected`, `organization.mfa-required`,
+ * or `organization.role-forbidden` when the current active membership lacks the owner role.
+ * `auth.csrf-rejected` applies when the gateway refuses the `Origin` or `Content-Type`.
+ */
+export type OwnerWriteForbiddenResponse = Problem;
+
+/**
+ * - `organization.context-changed`: `If-Organization-Match` differs from the organization
+ *   verified for this request; the problem omits `details`.
+ * - `request.version-mismatch`: `If-Match` is not the current version of the subscription
+ *   record; `details.version` is. Read the details again before retrying.
+ */
+export type SubscriptionPreconditionFailedResponse = Problem;
+
+/**
+ * `auth.api-token-not-accepted` when a personal API token calls a session-only route.
+ */
+export type SessionRequiredResponse = Problem;
 
 /**
  * `organization.not-found` when the organization or current membership is absent.

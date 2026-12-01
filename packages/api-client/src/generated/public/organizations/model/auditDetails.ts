@@ -29,6 +29,15 @@ export interface AuditDetails {
      */
   thresholdPercent?: number;
   /**
+     * Seats billed after a seat change, or the quantity the owner asked for when a
+     * decrease is scheduled.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  seatQuantity?: number;
+  /** When a scheduled seat or plan change takes effect, the renewal. */
+  effectiveAt?: string;
+  /**
      * How many days an invitation link works.
      * @minimum 1
      */

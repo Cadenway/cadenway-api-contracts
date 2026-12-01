@@ -64,6 +64,16 @@ apis:
     rules:
       no-empty-servers: off
       no-unused-components: off
+  shared-billing-plans:
+    root: components/billing-plans.yaml
+    rules:
+      no-empty-servers: off
+      no-unused-components: off
+  shared-billing-subscription:
+    root: components/billing-subscription.yaml
+    rules:
+      no-empty-servers: off
+      no-unused-components: off
   shared-federated-sign-in:
     root: components/federated-sign-in.yaml
     rules:
