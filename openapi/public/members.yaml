@@ -79,6 +79,22 @@ info:
     for its directory, within seconds of the change. A member, a guest or a personal API token of
     one does not see it: `twoStepVerificationEnabled` is absent from their answers.
 
+    **Status messages.** The status message of each member's account ("Message de statut",
+    "Visible à côté de votre nom dans l'organisation") is shown next to the member's name in the
+    places that show members with their presence: the member list of Organisation › Membres and
+    "Personnes ayant accès" of the share dialog, which labels its grants with these routes.
+    `GET /v1/members`, `QUERY /v1/members` and `GET /v1/members/{memberId}` carry it in
+    `statusMessage`, with its version in `statusMessageVersion`. The gateway reads them from
+    identity-service (`POST /internal/v1/status-messages/lookup`) for the accounts of the members
+    organization-service answered, in the same organization, after it: they are never read for an
+    account outside the organization of the request. The message belongs to the account, so it
+    is the same in every organization of the account; identity-service applies its expiry at the
+    read. A personal API token with `members:read` reads it as its user does. These three answers
+    carry `Cache-Control: private, no-store`, and the `ETag` of a member stays the version of the
+    membership: a change of the status message moves `statusMessageVersion`, never the `ETag`.
+    The realtime notice `member.status-message-changed.v1` (`asyncapi/realtime-gateway.yaml`)
+    tells the open pages of the organization which member to read again.
+
     **Later versions** add, without changing what is here: presence and last activity (realtime),
     verified domains, auto-join and the reusable invitation link, and the transfer of ownership.
   contact:
@@ -91,7 +107,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/organization-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (settings "Membres" with its column "Deux étapes", invite dialog, pending invitations, picker "Invitation en attente").
+      uses: Calls every route through @cadenway/api-client (settings "Membres" with its column "Deux étapes" and the members' status messages, invite dialog, pending invitations, picker "Invitation en attente", the people of the share dialog).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -117,7 +133,8 @@ paths:
         personnes"; `counts` counts every member by role, whatever the filters, for the tabs and
         the summary. Owner, admins and members only: a guest gets
         `403 organization.role-forbidden`. For the owner and the admins, each member carries
-        `twoStepVerificationEnabled` (column "Deux étapes").
+        `twoStepVerificationEnabled` (column "Deux étapes"). Each member carries its status
+        message and its version (see "Status messages").
 
         Scope `members:read` for a personal API token.
       tags: [members]
@@ -152,6 +169,9 @@ paths:
       responses:
         '200':
           description: One page of members.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
           content:
             application/json:
               schema:
@@ -166,6 +186,12 @@ paths:
                     joinedAt: '2026-03-02T09:00:00Z'
                     version: 1
                     twoStepVerificationEnabled: true
+                    statusMessage:
+                      icon: users
+                      text: En réunion
+                      clearAfter: 1-hour
+                      clearsAt: '2026-11-24T10:00:00Z'
+                    statusMessageVersion: 4
                   - id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e42
                     userId: 019a5f3c-a0b1-7c2d-9e3f-5a6b7c8d9e32
                     name: Hugo Dubois
@@ -174,6 +200,12 @@ paths:
                     joinedAt: '2026-03-03T10:12:00Z'
                     version: 2
                     twoStepVerificationEnabled: true
+                    statusMessage:
+                      icon: headphones
+                      text: Concentration
+                      clearAfter: never
+                      clearsAt: null
+                    statusMessageVersion: 2
                   - id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
                     userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
                     name: Inès Robert
@@ -182,6 +214,8 @@ paths:
                     joinedAt: '2026-03-03T09:40:00Z'
                     version: 2
                     twoStepVerificationEnabled: true
+                    statusMessage: null
+                    statusMessageVersion: 0
                 nextCursor: null
                 total: 3
                 counts:
@@ -250,7 +284,9 @@ paths:
       description: |
         Returns one member of the current organization. A member of another organization, or an
         unknown id, answers `404 member.not-found`. Owner, admins and members only: a guest gets
-        `403 organization.role-forbidden`.
+        `403 organization.role-forbidden`. The member carries its status message and its version
+        (see "Status messages"): the web application reads a member again here when
+        `member.status-message-changed.v1` names it with a greater version.
 
         Scope `members:read` for a personal API token.
       tags: [members]
@@ -263,13 +299,15 @@ paths:
           headers:
             ETag:
               $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Member'
               examples:
                 inesRobert:
-                  $ref: '#/components/examples/InesRobert'
+                  $ref: '#/components/examples/InesRobertRead'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -923,7 +961,9 @@ components:
         examples: ['"2"']
   headers:
     ETag:
-      description: Version of the member, `"<version>"`.
+      description: |
+        Version of the membership, `"<version>"`. It does not cover `statusMessage`, whose
+        version is `statusMessageVersion`.
       schema:
         type: string
     InvitationETag:
@@ -954,6 +994,23 @@ components:
         joinedAt: '2026-03-03T09:40:00Z'
         version: 2
         twoStepVerificationEnabled: true
+    InesRobertRead:
+      summary: Inès Robert, admin of Atelier Nord, in a meeting, read by an admin
+      value:
+        id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+        userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+        name: Inès Robert
+        email: ines.robert@ateliernord.fr
+        role: admin
+        joinedAt: '2026-03-03T09:40:00Z'
+        version: 2
+        twoStepVerificationEnabled: true
+        statusMessage:
+          icon: users
+          text: En réunion
+          clearAfter: 1-hour
+          clearsAt: '2026-11-24T10:00:00Z'
+        statusMessageVersion: 3
     CrossSiteRefused:
       summary: Request from another site
       value:
@@ -1063,6 +1120,9 @@ components:
   responses:
     ListMembersSuccess:
       description: One page of members.
+      headers:
+        Cache-Control:
+          $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
       content:
         application/json:
           schema:
@@ -1077,6 +1137,12 @@ components:
                 joinedAt: '2026-03-02T09:00:00Z'
                 version: 1
                 twoStepVerificationEnabled: true
+                statusMessage:
+                  icon: users
+                  text: En réunion
+                  clearAfter: 1-hour
+                  clearsAt: '2026-11-24T10:00:00Z'
+                statusMessageVersion: 4
               - id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e42
                 userId: 019a5f3c-a0b1-7c2d-9e3f-5a6b7c8d9e32
                 name: Hugo Dubois
@@ -1581,6 +1647,30 @@ components:
             the owner and the admins only, absent for a member or a personal API token of a member,
             so that nobody else learns which accounts have none. Present for them once the gateway
             and organization-service run this version of the contracts.
+        statusMessage:
+          oneOf:
+            - $ref: '../../components/status-message.yaml#/components/schemas/StatusMessage'
+            - type: 'null'
+          description: |
+            The status message of the account of the member ("Message de statut"), shown next to
+            the member's name; `null` when the person has none or when its `clearsAt` has passed,
+            an expiry identity-service applies at the read. The same for every organization of the
+            account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
+            `QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role
+            change, and absent for a member whose account identity-service does not list yet in
+            the organization (for a few seconds after a join), which the web application shows
+            without a message. Absent until the gateway runs this version of the contracts. A
+            client that keeps it hides it at `clearsAt` without waiting for a notice.
+        statusMessageVersion:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: |
+            Version of the status message of the account (`CurrentStatusMessage.version` of
+            `components/status-message.yaml`), `0` before its first change; present exactly when
+            `statusMessage` is. The realtime notice `member.status-message-changed.v1` carries
+            the version of a change: a client reads the member again only when that version is
+            greater than this one.
     RoleCounts:
       type: object
       required: [owner, admin, member, guest]

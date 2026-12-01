@@ -4,6 +4,7 @@
  */
 import type { Email } from './email';
 import type { Role } from './role';
+import type { StatusMessage } from './statusMessage';
 
 export interface Member {
   /** Id of the membership, the `memberId` of the routes. */
@@ -35,4 +36,26 @@ export interface Member {
      * and organization-service run this version of the contracts.
      */
   twoStepVerificationEnabled?: boolean;
+  /**
+     * The status message of the account of the member ("Message de statut"), shown next to
+     * the member's name; `null` when the person has none or when its `clearsAt` has passed,
+     * an expiry identity-service applies at the read. The same for every organization of the
+     * account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
+     * `QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role
+     * change, and absent for a member whose account identity-service does not list yet in
+     * the organization (for a few seconds after a join), which the web application shows
+     * without a message. Absent until the gateway runs this version of the contracts. A
+     * client that keeps it hides it at `clearsAt` without waiting for a notice.
+     */
+  statusMessage?: StatusMessage | null;
+  /**
+     * Version of the status message of the account (`CurrentStatusMessage.version` of
+     * `components/status-message.yaml`), `0` before its first change; present exactly when
+     * `statusMessage` is. The realtime notice `member.status-message-changed.v1` carries
+     * the version of a change: a client reads the member again only when that version is
+     * greater than this one.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  statusMessageVersion?: number;
 }

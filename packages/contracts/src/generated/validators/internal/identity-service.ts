@@ -1248,6 +1248,62 @@ export const ClearStatusMessageInternalResponse = zod.void()
 
 
 /**
+ * Returns the current status message and its version for each requested account that the
+ * copy of the memberships lists as an active member of the organization of the token, as
+ * `GET /internal/v1/users/{userId}/status-message` reads it: `statusMessage` is `null` when
+ * there is none or when its `clearsAt` has passed, an expiry computed at the read; `version`
+ * is `0` before the first change. An account outside that organization, including one
+ * that just joined and that the copy does not list yet, is omitted, so the lookup never
+ * tells anything about an account to another organization. Repeated and case-equivalent
+ * identifiers give one result per account; the order of the results is unspecified.
+ *
+ * The gateway calls it for `GET /v1/members`, `QUERY /v1/members` and
+ * `GET /v1/members/{memberId}`, after organization-service answered, with the `userId` of
+ * the members of that answer only, for the same actor and organization, and copies each
+ * result into `statusMessage` and `statusMessageVersion` of its member; an omitted account
+ * leaves both absent. A failure fails the member read with `503`: the gateway already
+ * depends on identity-service for the introspection of every request.
+ *
+ * Internal token: issuer `api-gateway`, actor `user`, organization required. An actor that
+ * the copy of the memberships does not list in that organization gets
+ * `404 organization.not-found`. Every response carries `Cache-Control: no-store`. Emits no
+ * event.
+ * @summary Read the status messages of members of the organization
+ */
+export const lookupStatusMessagesInternalBodyUserIdsMax = 100;
+
+
+
+export const LookupStatusMessagesInternalBody = zod.object({
+  "userIds": zod.array(zod.uuid()).min(1).max(lookupStatusMessagesInternalBodyUserIdsMax).describe('Accounts of the members of one page or of one member read, 100 at most.')
+})
+
+export const lookupStatusMessagesInternalResponseItemsItemStatusMessageOneTextMax = 80;
+
+
+export const lookupStatusMessagesInternalResponseItemsItemStatusMessageOneTextRegExp = new RegExp('^(?:[^\\S\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]|[\\u200B-\\u200D\\u2060\\u3164\\u2800])*[^\\s\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200D\\u2060\\u3164\\u2800][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$');
+export const lookupStatusMessagesInternalResponseItemsItemVersionMin = 0;
+export const lookupStatusMessagesInternalResponseItemsItemVersionMax = 9007199254740991;
+
+export const lookupStatusMessagesInternalResponseItemsMax = 100;
+
+
+
+export const LookupStatusMessagesInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "userId": zod.uuid(),
+  "statusMessage": zod.union([zod.object({
+  "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
+  "text": zod.string().min(1).max(lookupStatusMessagesInternalResponseItemsItemStatusMessageOneTextMax).regex(lookupStatusMessagesInternalResponseItemsItemStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
+}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).describe('The current message, or `null` when there is none or it expired.'),
+  "version": zod.int().min(lookupStatusMessagesInternalResponseItemsItemVersionMin).max(lookupStatusMessagesInternalResponseItemsItemVersionMax).describe('Version of the status message of the account, `0` before its first change.')
+})).max(lookupStatusMessagesInternalResponseItemsMax)
+})
+
+
+/**
  * Returns an account. A user actor reads its own account only: another id, or an unknown one,
  * answers `404 user.not-found`. Internal token: actor `user`, no organization.
  * @summary Read a user

@@ -5,6 +5,7 @@
 
 export * from './assignableRole';
 export * from './badRequestResponse';
+export * from './currentStatusMessage';
 export * from './email';
 export * from './emptyRequest';
 export * from './ifMatchParameter';
@@ -50,6 +51,13 @@ export * from './role';
 export * from './roleCounts';
 export * from './seatQuotaExceededResponse';
 export * from './sessionReadForbiddenResponse';
+export * from './statusMessage';
+export * from './statusMessageClearAfter';
+export * from './statusMessageClearAfterValue';
+export * from './statusMessageIcon';
+export * from './statusMessageIconValue';
+export * from './statusMessageInput';
+export * from './statusMessageText';
 export * from './unauthenticatedResponse';
 export * from './unavailableResponse';
 export * from './versionMismatchResponse';
