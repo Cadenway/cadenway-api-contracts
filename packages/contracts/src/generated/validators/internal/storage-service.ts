@@ -556,7 +556,9 @@ export const GetOrganizationLogoImageInternalResponse = zod.unknown()
  * order for storage usage analysis. The opaque cursor binds the tenant and ordering. The gateway
  * checks current organization owner or admin membership through `getOrganizationInternal` before
  * calling. This internal result is a quota input. A public presentation must also enforce
- * current task visibility before disclosing file names or task keys.
+ * current task visibility before disclosing file names or task keys: the public
+ * `GET /v1/attachments/largest` (`listLargestAttachments`) removes the attachments of tasks
+ * the caller cannot read through `getTaskVisibilityInternal` before it answers.
  * @summary List the organization's largest ready attachments
  */
 export const listLargestAttachmentsInternalQueryLimitDefault = 50;

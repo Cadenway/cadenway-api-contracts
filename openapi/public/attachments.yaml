@@ -9,6 +9,9 @@ info:
     answers `404 task.not-found`. A readable archived task remains available for reads. Edits
     require the `edit` list role and an active task and list. The upload and download capabilities
     have their own expiration. Send them without application credentials.
+
+    The largest attachments of the organization (Organization › Quotas, "Voir les fichiers") are
+    read by its owner and admins, and only for the tasks each of them can read now.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -19,7 +22,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves these routes and relays authorized requests to storage-service.
     - repository: cadenway-webapp
-      uses: Uploads and previews task attachments with the generated API client.
+      uses: Uploads and previews task attachments with the generated API client, and lists the largest ones in Organization › Quotas.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -27,6 +30,84 @@ tags:
   - name: attachments
     description: Signed upload and download, attachment metadata and cleanup.
 paths:
+  /v1/attachments/largest:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: listLargestAttachments
+      summary: List the organization's largest attachments
+      description: |
+        Lists the ready task attachments of the current organization from the largest to the
+        smallest, in descending `(sizeBytes,id)` order, for the "Fichiers les plus volumineux"
+        dialog of Organization › Quotas ("Voir les fichiers"). Pending and deleted attachments are
+        excluded. Documents and exports are not attachments and are not listed.
+
+        Only a current owner or admin of the organization reads it
+        (`403 organization.role-forbidden`), with a session (`403 auth.api-token-not-accepted`).
+        The API gateway checks that role through organization-service, then reads one page of
+        `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
+
+        The organization role does not open every task. Before it answers, the gateway removes
+        every attachment whose task the caller cannot read now, through one
+        `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
+        page, at most 100 like `limit`. A removed attachment leaves no trace: neither its name,
+        its task key, its size nor a count.
+        A page therefore holds at most `limit` items, possibly none while `nextCursor` is not
+        `null`; only `nextCursor: null` ends the list. When task-service cannot decide, the route
+        answers `503` without any item. A readable archived task keeps its attachments listed.
+
+        `authorUserId` names the person who uploaded the file and `uploadedAt` when; the
+        application shows their name from the member directory. The deletion of a listed file is
+        `deleteTaskAttachment`, which keeps its own rules: `edit` on the list of an active task.
+      tags: [attachments]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the visible ready attachments, the largest first.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/attachments.yaml#/components/schemas/AttachmentPage'
+              example:
+                items:
+                  - id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f21
+                    taskKey: CAD-482
+                    fileName: Visite-chantier-Roubaix.mp4
+                    contentType: video/mp4
+                    sizeBytes: 25165824
+                    authorUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+                    uploadedAt: '2026-10-21T14:12:00Z'
+                    version: 1
+                  - id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f22
+                    taskKey: CAD-490
+                    fileName: Photos-HD-salon-Maison-Objet.zip
+                    contentType: application/zip
+                    sizeBytes: 19922944
+                    authorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                    uploadedAt: '2026-09-12T09:40:00Z'
+                    version: 1
+                nextCursor: eyJzIjoxOTkyMjk0NCwiaWQiOiIwMTlhNzAwNCJ9
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/LargestAttachmentsForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/tasks/{taskKey}/attachments:
     parameters:
       - $ref: '#/components/parameters/TaskKey'
@@ -434,6 +515,42 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
+    LargestAttachmentsForbidden:
+      description: |
+        - `organization.role-forbidden`: the current role is neither owner nor admin;
+        - `auth.api-token-not-accepted`: a personal API token does not read this route;
+        - `organization.not-selected`, `organization.mfa-required`: no current organization, or
+          one that requires two-step verification the caller has not set up.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            roleForbidden:
+              summary: A member who is neither owner nor admin
+              value:
+                type: about:blank
+                title: Votre rôle ne permet pas cette action.
+                status: 403
+                code: organization.role-forbidden
+            apiTokenNotAccepted:
+              summary: Personal API token on a session-only route
+              value:
+                type: about:blank
+                title: Cette requête n’accepte pas de jeton d’API.
+                status: 403
+                code: auth.api-token-not-accepted
+    OrganizationNotFound:
+      description: '`organization.not-found` when the organization or the current membership is absent.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Organisation introuvable.
+            status: 404
+            code: organization.not-found
     TaskNotFound:
       description: |
         `task.not-found` for an invisible, trashed or erased task, or `organization.not-found`
@@ -541,7 +658,8 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     Unavailable:
       description: |
-        `storage.unavailable` for a storage dependency failure, or `upstream.unavailable`,
+        `storage.unavailable` for a storage dependency failure, `task.visibility-unavailable` when
+        task-service cannot decide which tasks the caller reads, or `upstream.unavailable`,
         `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
         `upstream.unauthorized` or `upstream.deadline-exceeded` for an internal service failure.
       content:

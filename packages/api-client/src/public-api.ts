@@ -264,6 +264,7 @@ export {
   type DeleteTaskAttachmentClientResult,
   type GetTaskAttachmentClientResult,
   type GetTaskAttachmentDownloadClientResult,
+  type ListLargestAttachmentsClientResult,
   type ListTaskAttachmentsClientResult,
   type StartTaskAttachmentUploadClientResult,
 } from './generated/public/attachments/attachments/attachments.service';
@@ -277,6 +278,8 @@ export type { AttachmentPage } from './generated/public/attachments/model/attach
 export type { AttachmentUpload } from './generated/public/attachments/model/attachmentUpload';
 export type { AttachmentUploadFields } from './generated/public/attachments/model/attachmentUploadFields';
 export type { IdempotencyKeyParameter } from './generated/public/attachments/model/idempotencyKeyParameter';
+export type { LargestAttachmentsForbiddenResponse } from './generated/public/attachments/model/largestAttachmentsForbiddenResponse';
+export type { ListLargestAttachmentsParams } from './generated/public/attachments/model/listLargestAttachmentsParams';
 export type { ListTaskAttachmentsParams } from './generated/public/attachments/model/listTaskAttachmentsParams';
 export type { ReadForbiddenResponse } from './generated/public/attachments/model/readForbiddenResponse';
 export type { StartAttachmentUpload } from './generated/public/attachments/model/startAttachmentUpload';

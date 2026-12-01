@@ -2418,6 +2418,19 @@ export type ReadForbiddenResponse = Problem;
 export type WriteForbiddenResponse = Problem;
 
 /**
+ * - `organization.role-forbidden`: the current role is neither owner nor admin;
+ * - `auth.api-token-not-accepted`: a personal API token does not read this route;
+ * - `organization.not-selected`, `organization.mfa-required`: no current organization, or
+ *   one that requires two-step verification the caller has not set up.
+ */
+export type LargestAttachmentsForbiddenResponse = Problem;
+
+/**
+ * `organization.not-found` when the organization or the current membership is absent.
+ */
+export type OrganizationNotFoundResponse = Problem;
+
+/**
  * `task.not-found` for an invisible, trashed or erased task, or `organization.not-found`
  * for an inactive membership.
  */
@@ -2477,7 +2490,8 @@ export type VersionMismatchResponse = Problem;
 export type RateLimitedResponse = Problem;
 
 /**
- * `storage.unavailable` for a storage dependency failure, or `upstream.unavailable`,
+ * `storage.unavailable` for a storage dependency failure, `task.visibility-unavailable` when
+ * task-service cannot decide which tasks the caller reads, or `upstream.unavailable`,
  * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
  * `upstream.unauthorized` or `upstream.deadline-exceeded` for an internal service failure.
  */
@@ -2492,6 +2506,17 @@ export type IdempotencyKeyParameter = string;
  * Strong ETag of the attachment version when a conditional deletion is needed.
  */
 export type IfMatchParameter = string;
+
+export type ListLargestAttachmentsParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
 
 export type ListTaskAttachmentsParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
