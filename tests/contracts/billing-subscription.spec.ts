@@ -278,7 +278,7 @@ describe('Billing plan catalog and subscription management', () => {
     expect(
       GetBillingSubscriptionDetailsResponse.safeParse({
         ...atelierNordTeamDetails,
-        scheduledSeatChange: decrease.scheduledSeatChange,
+        scheduledSeatChange: decrease['scheduledSeatChange'],
       }).success,
     ).toBe(true);
     expect(
