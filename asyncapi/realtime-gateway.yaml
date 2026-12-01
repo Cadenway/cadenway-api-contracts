@@ -650,15 +650,33 @@ x-cadenway-socket-io:
             text or expiry. It is an invalidation for the same reasons as the personal notice;
             the member routes apply the expiry.
 
-            A client that holds this member, from `GET /v1/members`, `QUERY /v1/members` or
-            `GET /v1/members/{memberId}`, with a lower `statusMessageVersion` or without one,
-            reads `GET /v1/members/{memberId}` and adopts its `statusMessage` and
-            `statusMessageVersion`. A client that does not hold the member, or holds this version
-            or a greater one, ignores the notice: only displayed members cost a read. A
-            `404 member.not-found` drops the member. When a read in flight answers a lower
-            version, the client reads again. Notices are not replayed: the client reads the
-            members it shows through HTTP on load and after every reconnect, and hides a message
-            at its `clearsAt` without waiting for a notice.
+            The client keeps a small map of noticed versions: for each `memberId`, the
+            greatest `version` of the notices received while it holds that member or while a
+            member read of this organization (`GET /v1/members`, `QUERY /v1/members` or
+            `GET /v1/members/{memberId}`, including the reads made after a reconnect) is in
+            flight. It drops an entry once a member it holds reaches that version, and empties
+            the map when it no longer shows members of the organization.
+
+            - A notice for a member the client holds with a lower `statusMessageVersion`, or
+              without one, makes it read `GET /v1/members/{memberId}` and adopt its
+              `statusMessage` and `statusMessageVersion`. A notice whose version is not greater
+              than the one held is ignored, and so is a notice for a member that the client
+              neither holds nor is reading: only displayed members cost a read.
+            - When a member read answers, the client installs each member, then compares its
+              `statusMessageVersion` with the noticed version of that member: when the answer is
+              lower or has none, which happens when the notice arrived while the read was in
+              flight and the read was served before the change, the client reads that member
+              again with `GET /v1/members/{memberId}`. A read answering a version still lower
+              than the noticed one is repeated once the next notice or reconnect arrives, never
+              in a loop.
+            - A `404 member.not-found` drops the member and its entry.
+
+            For example, the page of `GET /v1/members` is in flight with Camille Martin at
+            `statusMessageVersion: 3` when the notice of version 4 arrives: the client records
+            4 for her `memberId`, installs the page, sees 3 < 4 and reads her again, which
+            answers version 4. Notices are not replayed: the client reads the members it shows
+            through HTTP on load and after every reconnect, applying the same comparison, and
+            hides a message at its `clearsAt` without waiting for a notice.
           rooms: ['org:<organizationId>']
           data:
             $ref: '#/x-cadenway-socket-io/schemas/memberStatusMessageChange'

@@ -91,8 +91,12 @@ info:
     account outside the organization of the request. The message belongs to the account, so it
     is the same in every organization of the account; identity-service applies its expiry at the
     read. A personal API token with `members:read` reads it as its user does. These three answers
-    carry `Cache-Control: private, no-store`, and the `ETag` of a member stays the version of the
-    membership: a change of the status message moves `statusMessageVersion`, never the `ETag`.
+    carry `Cache-Control: private, no-store`. The `ETag` of a member is the version of the
+    membership, the concurrency token that `If-Match` sends back on a member write, not a
+    validator of the representation: a change or an expiry of the status message moves
+    `statusMessageVersion`, never the `ETag`. The gateway ignores `If-None-Match` and
+    `If-Modified-Since` on these reads and never answers `304`: every read returns the whole
+    current member.
     The realtime notice `member.status-message-changed.v1` (`asyncapi/realtime-gateway.yaml`)
     tells the open pages of the organization which member to read again.
 
@@ -963,8 +967,11 @@ components:
   headers:
     ETag:
       description: |
-        Version of the membership, `"<version>"`. It does not cover `statusMessage`, whose
-        version is `statusMessageVersion`.
+        Version of the membership, `"<version>"`: the concurrency token of `If-Match` on
+        `PATCH /v1/members/{memberId}`, not a validator of the representation. It does not cover
+        `statusMessage`, whose version is `statusMessageVersion`, so it stays the same when the
+        status message changes or expires. The member reads ignore `If-None-Match` and
+        `If-Modified-Since`, never answer `304` and carry `Cache-Control: private, no-store`.
       schema:
         type: string
     InvitationETag:
