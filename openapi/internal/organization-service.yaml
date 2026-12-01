@@ -43,7 +43,8 @@ info:
     Identity membership proofs, rebuild and account deletion reservations accept `identity-service`
     only on the operations that explicitly allow it.
     The current membership proof also accepts `task-service` for delegated actions and
-    `realtime-gateway` for authenticated connections.
+    `realtime-gateway` for authenticated connections. The memberships of an account accept only
+    `realtime-gateway` with its `system` actor and no organization.
     Quota notification recipient routes accept only the issuer `notification-service` and its
     exact system actor, with an organization in the token.
     Each operation says whether it requires an organization. An organization-scoped route acts on the organization of the token,
@@ -122,7 +123,7 @@ info:
     - repository: cadenway-task-service
       uses: Checks the current membership of the author and recipient of authorized Git and Automation actions.
     - repository: cadenway-realtime-gateway
-      uses: Revalidates the membership bound to an authenticated connection.
+      uses: Revalidates the membership bound to an authenticated connection, and lists the memberships of an account to relay a change of its status message to each of its organizations.
 servers:
   - url: http://organization-service:3011
     description: organization-service on the internal network of each environment (`ORGANIZATION_SERVICE_URL`).
@@ -1679,6 +1680,58 @@ paths:
           $ref: '#/components/responses/IdentityMembershipExportNotFound'
         '503':
           $ref: '#/components/responses/IdentityAuthorityUnavailable'
+  /internal/v1/users/{userId}/memberships:
+    get:
+      operationId: listAccountMembershipsInternal
+      summary: List the active memberships of an account
+      description: |
+        Returns the active memberships of one account across organizations: for each, the
+        organization and the membership ID of the account there, in ascending organization ID
+        order, read in one snapshot per page. A removed membership is not listed; an unknown
+        account lists nothing. realtime-gateway calls it when identity-service reports that the
+        status message of the account changed (`user.status-message-changed.v1`), to send
+        `member.status-message-changed.v1` to the room of each organization, naming only the
+        membership of that organization (`asyncapi/realtime-gateway.yaml`). It never sends the
+        list itself, nor any entry outside the room of its organization.
+
+        Internal token: issuer `realtime-gateway` only, actor
+        `{ type: 'system', id: 'realtime-gateway' }`, no organization, role or scopes. Every
+        response carries `Cache-Control: private, no-store`. Emits no event.
+      tags: [members]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: Account whose status message changed, the `userId` of the fact.
+          schema:
+            type: string
+            format: uuid
+            examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the active memberships of the account.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AccountMembershipsPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountMembershipPage'
+              example:
+                items:
+                  - organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                    memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '503':
+          $ref: '#/components/responses/AccountMembershipsUnavailable'
   /internal/v1/users/{userId}/account-deletion-reservations/{attemptId}:
     put:
       operationId: reserveAccountDeletionInternal
@@ -1819,6 +1872,12 @@ components:
     BillingPrivateNoStore:
       required: true
       description: Keeps Billing authority responses out of HTTP caches.
+      schema:
+        type: string
+        const: 'private, no-store'
+    AccountMembershipsPrivateNoStore:
+      required: true
+      description: Keeps the memberships of an account out of HTTP caches.
       schema:
         type: string
         const: 'private, no-store'
@@ -2083,6 +2142,17 @@ components:
       headers:
         Cache-Control:
           $ref: '#/components/headers/BillingPrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    AccountMembershipsUnavailable:
+      description: |
+        `organization.unavailable` when Organization cannot read the memberships of the account.
+        No partial page is returned; realtime-gateway leaves the fact for broker redelivery.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/AccountMembershipsPrivateNoStore'
       content:
         application/problem+json:
           schema:
@@ -2812,6 +2882,28 @@ components:
         - type: [string, 'null']
           minLength: 1
           maxLength: 1024
+    AccountMembershipPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [organizationId, memberId]
+            properties:
+              organizationId:
+                type: string
+                format: uuid
+              memberId:
+                type: string
+                format: uuid
+                description: The membership of the account in that organization.
+        nextCursor:
+          $ref: '../../components/http.yaml#/components/schemas/NextCursor'
     IdentityMembershipPage:
       type: object
       additionalProperties: false

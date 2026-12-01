@@ -16,7 +16,7 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-webapp
-      uses: The Socket.IO protocol for invalidation of open tasks, lists and Git links, organization presence and its snapshot, and personal inbox and reminder notices.
+      uses: The Socket.IO protocol for invalidation of open tasks, lists and Git links, organization presence and its snapshot, personal inbox and reminder notices, and the status message notices of the person's own account and of the members of the organization.
 servers:
   nats:
     host: nats:4222
@@ -35,6 +35,12 @@ channels:
     messages:
       sessionOrganizationChangedV1:
         $ref: './identity-service.yaml#/components/messages/sessionOrganizationChangedV1'
+  userStatusMessageChangedV1:
+    address: evt.user.status-message-changed.v1
+    description: Produced by identity-service. Consumed by realtime-gateway.
+    messages:
+      userStatusMessageChangedV1:
+        $ref: './identity-service.yaml#/components/messages/userStatusMessageChangedV1'
   memberRoleChangedV1:
     address: evt.member.role-changed.v1
     description: Produced by organization-service. Consumed by realtime-gateway.
@@ -202,6 +208,11 @@ operations:
     summary: Record the session version and close sockets bound to an older context.
     channel:
       $ref: '#/channels/sessionOrganizationChangedV1'
+  receiveUserStatusMessageChangedV1:
+    action: receive
+    summary: Relay a status message invalidation to the account's own connections and, naming only the local membership, to each organization of the account.
+    channel:
+      $ref: '#/channels/userStatusMessageChangedV1'
   receiveMemberRoleChangedV1:
     action: receive
     summary: Invalidate the affected membership and close its sockets in the organization.
@@ -364,9 +375,16 @@ x-cadenway-socket-io:
     descriptionOfRooms: |
       The gateway joins the verified organization and personal rooms at handshake. All room
       indexes and recipient checks are scoped by the authenticated organization, including
-      personal deliveries from facts that identify a user instead of a membership. Connections
-      never request an organization ID or a personal room ID. Session or membership invalidation
-      removes every room registration of the affected socket across instances.
+      personal deliveries from facts that identify a user instead of a membership. The one
+      exception is a fact about an account that belongs to no organization,
+      `user.status-message-changed.v1`. It reaches the ready connections authenticated as that
+      account in each of its organizations, through their own personal rooms, found by the
+      account ID that the redeemed ticket established at handshake, never by an ID the
+      connection sends. It also reaches the room of each organization where Organization lists
+      an active membership of the account, as `member.status-message-changed.v1` naming only the
+      membership of that organization (see `audience`). Connections never request an
+      organization ID or a personal room ID. Session or membership invalidation removes every
+      room registration of the affected socket across instances.
   clientEvents:
     'room:join':
       description: |
@@ -589,6 +607,83 @@ x-cadenway-socket-io:
               taskId:
                 type: string
                 format: uuid
+        user.status-message-changed.v1:
+          description: |
+            The status message of the receiver's own account changed, from another tab, another
+            device or this connection. Answers identity-service's
+            evt.user.status-message-changed.v1. Preserve the producer event ID and time; `version`
+            is the producer's, the version of the status message of the account
+            (`CurrentStatusMessage.version`, also the `ETag` of `/v1/me/status-message`). The data
+            is empty: no account ID, pictogram, text or expiry. The notice is an invalidation, as
+            every `change` is, because the text is personal data that the gateway does not
+            forward, and because only `GET /v1/me/status-message` applies the expiry computed
+            from `clearsAt` with identity-service's clock, while a late fact can carry an instant
+            already passed.
+
+            The client keeps the `version` of its latest read or save of the message. It ignores
+            a notice whose `version` is not greater, which covers a repeated delivery and the
+            tab that made the change and already holds that version from its `PUT` or `DELETE`
+            answer. For a greater `version`, it reads `GET /v1/me/status-message` and adopts the
+            answer. identity-service publishes the fact after its commit, so the read answers
+            that version or a later one. When a notice arrives while a read is in flight and that
+            read answers a lower version, the client reads again. Notices are not replayed: the
+            client reads the message through HTTP on load and after every reconnect, and hides
+            it at `clearsAt` without waiting for a notice, since an expiry emits nothing.
+          rooms: ['member:<memberId>']
+          data:
+            $ref: '#/x-cadenway-socket-io/schemas/emptyPayload'
+        member.status-message-changed.v1:
+          description: |
+            The status message of a member of this organization changed ("Visible à côté de
+            votre nom dans l'organisation"). Answers identity-service's
+            evt.user.status-message-changed.v1 for an account with an active membership in this
+            organization, one notice per organization of the account. `at` is the fact's time and
+            `version` the producer's, the version of the status message of the account, which the
+            member routes answer as `statusMessageVersion` (`openapi/public/members.yaml`). Its id
+            is its own, the UUID version 5 of the name
+            `urn:cadenway:member.status-message-changed.v1:<organizationId>:<fact id>` in the URL
+            namespace (`6ba7b811-9dad-11d1-80b4-00c04fd430c8`): stable across redeliveries of the
+            fact, and never equal to the id of the `user.status-message-changed.v1` that the same
+            connection receives when the member is its own account, so a client that
+            deduplicates by id alone keeps both. The data carries only `memberId`, the membership
+            of the account in this organization: no account ID, other organization, pictogram,
+            text or expiry. It is an invalidation for the same reasons as the personal notice;
+            the member routes apply the expiry.
+
+            The client merges every member read monotonically, whatever order the answers and
+            notices arrive in. This applies to `GET /v1/members`, `QUERY /v1/members`,
+            `GET /v1/members/{memberId}` and the reads made after a reconnect.
+
+            - **Held version.** For each `memberId`, the client holds the `statusMessage` and
+              `statusMessageVersion` of the member it shows; a member without a held version
+              counts as lower than any version.
+            - **Merge.** A member in an answer replaces the held `statusMessage` only when its
+              `statusMessageVersion` is greater than or equal to the held one. A lower version,
+              or a member without one, never overwrites a held message; the other fields of the
+              member are installed as usual.
+            - **Noticed version.** For each `memberId`, the client keeps the greatest `version`
+              of the notices received, until the held version reaches it.
+            - **Reads.** A notice whose version is greater than the held one makes the client
+              read `GET /v1/members/{memberId}`; a notice whose version is not greater is
+              ignored. After any answer is merged, if the held version of a member is still
+              below its noticed version, the client reads that member again. When that read
+              still answers a lower version, the client tries again only at the next notice or
+              reconnect, never in a loop.
+            - A `404 member.not-found` drops the member, its held and noticed versions.
+
+            For example, the client asks for the page of `GET /v1/members` and receives the
+            notice of version 4 for Camille Martin, whom it does not show yet: it notices 4 and
+            reads her with `GET /v1/members/{memberId}`. That read answers version 4 first and is
+            merged. The page, served before the change, answers afterwards with her at version
+            3: 3 is lower than the held 4, so her message stays the one of version 4, and since
+            the held version already reaches the noticed one, nothing is read again. Had the page
+            answered first, the client would have merged version 3, found it below the noticed
+            4 and read her again. Notices are not replayed: the client reads the members it
+            shows through HTTP on load and after every reconnect, merges those answers the same
+            way, and hides a message at its `clearsAt` without waiting for a notice.
+          rooms: ['org:<organizationId>']
+          data:
+            $ref: '#/x-cadenway-socket-io/schemas/memberStatusMessageChange'
       audience: |
         A room is a delivery index. Each delivery uses the receiver's still-valid session and
         organization and current permission to see the resource. Resolve the task's UUID and
@@ -643,6 +738,43 @@ x-cadenway-socket-io:
         Require the fences to remain current through delivery. Personal notices are not
         replayed: the client reads its badge and reminders through HTTP on load and after
         every reconnect.
+
+        `user.status-message-changed.v1` and `member.status-message-changed.v1` answer an
+        Identity fact about an account that belongs to no organization (`organizationId: null`).
+        The account reads its message through `GET /v1/me/status-message`; the owner, the admins
+        and the members of each organization of the account read it on the member routes
+        (`openapi/public/members.yaml`), guests do not.
+
+        For `user.status-message-changed.v1`, look up the ready connections authenticated as its
+        `userId` in every organization, with the account ID that the redeemed ticket recorded
+        for each connection at handshake, through the same index of ready connections by
+        account as the other personal notices, without their organization filter. Deliver one
+        notice to each of them through the personal room of its verified membership, after
+        capturing its current session and membership fences and requiring them to remain
+        current through delivery. No Task or Organization check applies: the message belongs to
+        the account and every receiver is that account. The notice never enters an organization
+        room or the personal room of another account, and it carries no data, so delivering it
+        in several organizations of the same person discloses nothing about one organization to
+        another.
+
+        For `member.status-message-changed.v1`, list the active memberships of the account
+        through `GET /internal/v1/users/{userId}/memberships` of organization-service, which
+        answers, for each organization, the ID of the membership of the account there. For each
+        of them, send one notice to `org:<organizationId>` naming only that membership ID.
+        Deliver it to each ready connection of that organization whose session and membership
+        fences are current and remain so through delivery, and whose verified role is owner,
+        admin or member: a guest reads no member, so it receives nothing, unlike the presence
+        notices. A notice never carries the ID of another organization or of a membership
+        elsewhere, and is never delivered outside the room of its organization, so no
+        organization learns that the account belongs to another. A membership that the lookup no
+        longer lists receives nothing, and a member who joins later is read through the member
+        routes. The presence snapshot and its notices carry no status message: they also reach
+        guests, and the member routes are the read of colleagues' messages.
+
+        When the account has no ready connection and none of its organizations has one, the fact
+        is done. An unavailable connection lookup, membership lookup or fence check leaves the
+        fact for broker redelivery, as for the other personal notices: a receiver tolerates a
+        repeated notice by its `version`.
   schemas:
     emptyPayload:
       type: object
@@ -760,6 +892,15 @@ x-cadenway-socket-io:
           minimum: 1
         data:
           type: object
+    memberStatusMessageChange:
+      type: object
+      additionalProperties: false
+      required: [memberId]
+      properties:
+        memberId:
+          type: string
+          format: uuid
+          description: The membership, in the organization of the room, whose status message changed.
     listTasksChange:
       type: object
       additionalProperties: false
@@ -838,6 +979,25 @@ x-cadenway-socket-io:
       at: '2026-11-08T10:40:00Z'
       version: 1
       data: {}
+    # The notice that the `set` example of asyncapi/identity-service.yaml
+    # (evt.user.status-message-changed.v1 019a7a10-3b4c-7d5e-8f6a-1b2c3d4e5f60) sends to each ready
+    # connection of the account.
+    statusMessageChanged:
+      id: 019a7a10-3b4c-7d5e-8f6a-1b2c3d4e5f60
+      type: user.status-message-changed.v1
+      at: '2026-11-24T09:00:00Z'
+      version: 4
+      data: {}
+    # The notice that the same fact sends to the room of Atelier Nord
+    # (019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f), where Camille Martin is the member
+    # 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40.
+    memberStatusMessageChanged:
+      id: 0715f805-b71b-57aa-af8f-7507b3fb7344
+      type: member.status-message-changed.v1
+      at: '2026-11-24T09:00:00Z'
+      version: 4
+      data:
+        memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40
     reminderDue:
       id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d11
       type: reminder.due.v1

@@ -123,6 +123,24 @@ export interface BillingMembershipPage {
   nextCursor: BillingUsageNextCursor | null;
 }
 
+export type AccountMembershipPageItemsItem = {
+  organizationId: string;
+  /** The membership of the account in that organization. */
+  memberId: string;
+};
+
+/**
+ * Cursor of the next page; `null` on the last page.
+ * @nullable
+ */
+export type NextCursor = string | null;
+
+export interface AccountMembershipPage {
+  /** @maxItems 100 */
+  items: AccountMembershipPageItemsItem[];
+  nextCursor: NextCursor | null;
+}
+
 export interface IdentityActiveMembership {
   memberId: string;
   userId: string;
@@ -156,12 +174,6 @@ export interface IdentityMembershipPage {
   /** @nullable */
   nextCursor: string | null;
 }
-
-/**
- * Cursor of the next page; `null` on the last page.
- * @nullable
- */
-export type NextCursor = string | null;
 
 export interface SearchOrganizationPage {
   /** @maxItems 100 */
@@ -801,6 +813,12 @@ export type BillingOrganizationNotFoundResponse = Problem;
 export type BillingUsageUnavailableResponse = Problem;
 
 /**
+ * `organization.unavailable` when Organization cannot read the memberships of the account.
+ * No partial page is returned; realtime-gateway leaves the fact for broker redelivery.
+ */
+export type AccountMembershipsUnavailableResponse = Problem;
+
+/**
  * `request.invalid` for invalid input, including an invalid organization export cursor.
  */
 export type SearchAuthorityBadRequestResponse = Problem;
@@ -1191,6 +1209,17 @@ export type ListQuotaNotificationRecipientsInternalParams = {
 export type ListIdentityMembershipsInternalParams = {
   /** Opaque authenticated cursor returned as `nextCursor` by the preceding page. */
   cursor?: IdentityMembershipCursorParameter;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListAccountMembershipsInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
   /**
    * Page size.
    * @minimum 1

@@ -3,8 +3,9 @@
 # of a personal API token, the sessions of a user, their revocation and the choice of their
 # organization, the password reset and the recent re-authentication, the reading, the profile, the
 # status message, the password, the address, the two-step verification and the deletion of a
-# user, the authentication policy of an organization, the personal API tokens of
-# openapi/public/api-tokens.yaml, the account avatar and realtime ticket issuance.
+# user, the status messages of the members an organization shows, the authentication policy of
+# an organization, the personal API tokens of openapi/public/api-tokens.yaml, the account avatar
+# and realtime ticket issuance.
 # cadenway-realtime-gateway redeems tickets.
 # cadenway-notification-service reads the recipient profile for notification emails.
 openapi: 3.1.0
@@ -54,6 +55,7 @@ info:
     | `GET /v1/me/status-message` | `GET /internal/v1/users/{userId}/status-message` with the user the introspection returned |
     | `PUT /v1/me/status-message` | `PUT /internal/v1/users/{userId}/status-message` with the user the introspection returned |
     | `DELETE /v1/me/status-message` | `DELETE /internal/v1/users/{userId}/status-message` with the user the introspection returned |
+    | `GET /v1/members`, `QUERY /v1/members`, `GET /v1/members/{memberId}` | After organization-service, `POST /internal/v1/status-messages/lookup` with the accounts of the members it answered |
     | `PUT /v1/me/password` | `PUT /internal/v1/users/{userId}/password` with the user and the session the introspection returned |
     | `POST /v1/me/email-change` | `POST /internal/v1/users/{userId}/email-change` with the user and the session the introspection returned |
     | `POST /v1/me/email-change/confirmation` | `POST /internal/v1/users/{userId}/email-change/confirmation` with the user and the session the introspection returned |
@@ -185,7 +187,7 @@ info:
     redemption accepts only `realtime-gateway`. The notification recipient read accepts only
     `notification-service` with an unscoped `system` actor. The verified address read accepts only
     `organization-service` with an unscoped `system` actor. The gateway routes accept only
-    `api-gateway`.
+    `api-gateway`; the status message lookup requires an organization.
     Each operation declares its actor and whether it requires an organization. Realtime ticket
     issuance, personal API token management and the authentication policy use the current
     organization of the session. The guard of the kit
@@ -220,8 +222,9 @@ info:
     - repository: cadenway-api-gateway
       uses: >-
         Calls its routes through the generated client for authentication, session and API token
-        introspection, account, avatar and status message management, personal API tokens, the
-        current organization and its authentication policy, and realtime ticket issuance.
+        introspection, account, avatar and status message management, the status messages of
+        the members it lists, personal API tokens, the current organization and its
+        authentication policy, and realtime ticket issuance.
     - repository: cadenway-realtime-gateway
       uses: Redeems a realtime ticket before authenticating a Socket.IO connection.
     - repository: cadenway-notification-service
@@ -1437,6 +1440,72 @@ paths:
           $ref: '#/components/responses/UserNotFound'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+  /internal/v1/status-messages/lookup:
+    post:
+      operationId: lookupStatusMessagesInternal
+      summary: Read the status messages of the members the gateway lists
+      description: |
+        Returns the current status message and its version for each requested account, as
+        `GET /internal/v1/users/{userId}/status-message` reads it: `statusMessage` is `null` when
+        there is none or when its `clearsAt` has passed, an expiry computed at the read; `version`
+        is `0` before the first change. An unknown or deleted account is omitted. Repeated and
+        case-equivalent identifiers give one result per account; the order of the results is
+        unspecified. An empty `userIds` answers `items: []`.
+
+        **Trust boundary.** identity-service does not decide who may see these messages and does
+        not check the accounts against its copy of the memberships, which can lag behind
+        organization-service: the gateway is the authority, through organization-service. The
+        gateway calls this route for `GET /v1/members`, `QUERY /v1/members` and
+        `GET /v1/members/{memberId}` only, after organization-service answered for the verified
+        actor and organization of the request, and passes only the `userId` of the members of
+        that answer. It never passes an account from any other source (a request parameter, a
+        cache, another organization or another route), so the route never discloses the message
+        of an account to people who cannot see that account as a member. It skips the call when
+        the answer holds no member. It copies each result into `statusMessage` and
+        `statusMessageVersion` of its member; an omitted account leaves both absent. A failure
+        fails the member read with `503`: the gateway already depends on identity-service for the
+        introspection of every request.
+
+        Internal token: issuer `api-gateway` only, actor `user` and the organization of the
+        request, which identity-service records for tracing but does not check against its copy
+        of the memberships. Every response carries `Cache-Control: no-store`. Emits no event.
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusMessageLookup'
+            example:
+              userIds: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30, 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31]
+      responses:
+        '200':
+          description: The status messages of the requested accounts that exist.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/StatusMessageLookupNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusMessageLookupResult'
+              example:
+                items:
+                  - userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+                    statusMessage:
+                      icon: users
+                      text: En réunion
+                      clearAfter: 1-hour
+                      clearsAt: '2026-11-24T10:00:00Z'
+                    version: 4
+                  - userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+                    statusMessage: null
+                    version: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
   /internal/v1/users/{userId}:
     get:
       operationId: getUser
@@ -3250,6 +3319,12 @@ components:
       schema:
         type: string
         const: no-store
+    StatusMessageLookupNoStore:
+      required: true
+      description: Prevents storage of the status messages of the members.
+      schema:
+        type: string
+        const: no-store
     NotificationRecipientNoStore:
       required: true
       description: Prevents storage of the recipient profile or the result of the lookup.
@@ -4451,6 +4526,47 @@ components:
       type: string
       description: BCP 47 language tag of the account, used for its emails. `fr` by default.
       examples: [fr]
+    StatusMessageLookup:
+      type: object
+      required: [userIds]
+      additionalProperties: false
+      properties:
+        userIds:
+          type: array
+          minItems: 0
+          maxItems: 100
+          description: |
+            Accounts of the members of one organization-service answer (a page or one member),
+            100 at most; empty answers `items: []`.
+          items:
+            type: string
+            format: uuid
+    StatusMessageLookupResult:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [userId, statusMessage, version]
+            additionalProperties: false
+            properties:
+              userId:
+                type: string
+                format: uuid
+              statusMessage:
+                oneOf:
+                  - $ref: '../../components/status-message.yaml#/components/schemas/StatusMessage'
+                  - type: 'null'
+                description: The current message, or `null` when there is none or it expired.
+              version:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Version of the status message of the account, `0` before its first change.
     VerifiedEmail:
       type: object
       additionalProperties: false

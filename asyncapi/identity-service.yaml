@@ -60,7 +60,7 @@ info:
     - repository: cadenway-notification-service
       uses: one-time-code.issued.v1, to send the verification, sign-in and change of address code emails; password-reset-link.issued.v1, user.password-changed.v1, user.email-changed.v1, session.opened-on-new-device.v1, user.deletion-scheduled.v1, user.deletion-cancelled.v1 and user.two-step-verification-changed.v1, to send the security emails. Planned, user.signed-up.v1, user.profile-updated.v1, user.email-changed.v1 and user.deleted.v1 for its projection of user profiles.
     - repository: cadenway-realtime-gateway
-      uses: Planned, session.revoked.v1 and session.organization-changed.v1, to close revoked sockets and sockets bound to a previous organization context. Planned, user.status-message-changed.v1, to refresh the status message in the other tabs of the person and, once a screen shows colleagues' messages, in their organizations.
+      uses: Planned, session.revoked.v1 and session.organization-changed.v1, to close revoked sockets and sockets bound to a previous organization context. Planned, user.status-message-changed.v1, relayed with the same version as the empty notice user.status-message-changed.v1 to the personal room of every ready connection of the account, so that the other tabs and devices of the person read the message again, and as member.status-message-changed.v1, naming only the local membership, to the room of each organization of the account, so that its colleagues read the member again.
     - repository: cadenway-organization-service
       uses: user.signed-up.v1, user.email-verified.v1, user.profile-updated.v1 and user.email-changed.v1, for its user directory (names and addresses of the members, invitations matched with the account that verified their address); user.two-step-verification-changed.v1, for the column "Deux étapes" of its member list; user.deleted.v1, to remove the memberships of a deleted account. Planned, user.avatar-changed.v1 for the directory's avatar hint.
     - repository: cadenway-storage-service
@@ -107,7 +107,8 @@ channels:
     address: evt.user.status-message-changed.v1
     description: |
       The status message of an account was set, replaced or cleared. Emitted by identity-service.
-      Planned consumer: cadenway-realtime-gateway.
+      Planned consumer: cadenway-realtime-gateway, which tells the connections of the account and
+      the organizations of the account (`asyncapi/realtime-gateway.yaml`).
     messages:
       userStatusMessageChangedV1:
         $ref: '#/components/messages/userStatusMessageChangedV1'
@@ -720,6 +721,14 @@ components:
         `statusMessage.text` is at most 80 UTF-16 code units, the limit identity-service
         enforces on the save (`StatusMessageText`); its `maxLength` counts code points and is only
         an upper bound, for the generated event validator as for a generic JSON Schema validator.
+
+        realtime-gateway relays it with this `version` (`asyncapi/realtime-gateway.yaml`): to
+        the connections of the account, as `user.status-message-changed.v1` without data, on
+        which the web application reads the message again; and to the room of each organization
+        of the account, as `member.status-message-changed.v1` naming only the membership of that
+        organization, on which its colleagues read the member again. The member routes of
+        `openapi/public/members.yaml` show the message to the owner, the admins and the members
+        of each organization of the account.
 
         Personal data: `text`, the free text the person wrote, which the product shows to the
         organizations of the account. No address or other profile member.
