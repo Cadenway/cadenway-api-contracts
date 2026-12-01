@@ -287,6 +287,52 @@ export const UpdateBillingSeatsResponse = zod.object({
 
 
 /**
+ * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
+ * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
+ * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
+ * membership with Organization on every request.
+ *
+ * This action answers `200` with the URL of a new, short-lived Stripe Billing Portal session
+ * for the organization's Stripe customer; it creates no Cadenway resource. Billing uses its
+ * own portal configuration, which disables cancellation, plan switching and seat quantity
+ * changes in the portal: those go through `updateBillingSeats` and the scheduled plan change
+ * so that Billing checks the seats in use and the plan limits. The portal returns to
+ * `returnPath` on the web application origin. Each call creates a new session, so a retry
+ * needs no idempotency key. An organization that never had a Stripe customer answers
+ * `409 billing.customer-missing`.
+ * @summary Open the Stripe Billing Portal for the organization
+ */
+export const openBillingPortalHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const OpenBillingPortalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(openBillingPortalHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const openBillingPortalBodyFlowDefault = `overview`;
+export const openBillingPortalBodyReturnPathMax = 512;
+
+
+export const openBillingPortalBodyReturnPathRegExp = new RegExp('^/(?!/)[A-Za-z0-9._~%/?=&-]*$');
+
+
+export const OpenBillingPortalBody = zod.strictObject({
+  "flow": zod.enum(['overview', 'payment-method-update']).default(openBillingPortalBodyFlowDefault).describe('`payment-method-update` opens the portal on the change of payment method ("Modifier\nle moyen de paiement"); `overview` opens its home page.\n'),
+  "returnPath": zod.string().min(1).max(openBillingPortalBodyReturnPathMax).regex(openBillingPortalBodyReturnPathRegExp).optional().describe('Path of the web application the portal returns to, with an optional query, for\nexample the localized Facturation page. Billing appends it to the web application\norigin of its configuration, so the portal never returns elsewhere. When absent,\nBilling uses the Facturation page of its configuration.\n')
+})
+
+export const openBillingPortalResponseUrlMax = 2048;
+
+
+export const openBillingPortalResponseUrlRegExp = new RegExp('^https:[/][/]');
+
+
+export const OpenBillingPortalResponse = zod.object({
+  "url": zod.url().max(openBillingPortalResponseUrlMax).regex(openBillingPortalResponseUrlRegExp).describe('Short-lived URL of the Stripe Billing Portal session. Open it at once; request a new\none rather than storing it.\n')
+})
+
+
+/**
  * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe

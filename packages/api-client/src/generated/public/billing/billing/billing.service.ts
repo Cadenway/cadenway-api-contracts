@@ -22,6 +22,8 @@ import type {
   BillingCheckoutSession,
   BillingInvoicePage,
   BillingPlanCatalog,
+  BillingPortalRequest,
+  BillingPortalSession,
   BillingSeatChange,
   BillingSeatQuantityRequest,
   BillingSubscription,
@@ -297,6 +299,55 @@ export class BillingService {
     );
   }
 /**
+ * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
+ * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
+ * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
+ * membership with Organization on every request.
+ *
+ * This action answers `200` with the URL of a new, short-lived Stripe Billing Portal session
+ * for the organization's Stripe customer; it creates no Cadenway resource. Billing uses its
+ * own portal configuration, which disables cancellation, plan switching and seat quantity
+ * changes in the portal: those go through `updateBillingSeats` and the scheduled plan change
+ * so that Billing checks the seats in use and the plan limits. The portal returns to
+ * `returnPath` on the web application origin. Each call creates a new session, so a retry
+ * needs no idempotency key. An organization that never had a Stripe customer answers
+ * `409 billing.customer-missing`.
+ * @summary Open the Stripe Billing Portal for the organization
+ */
+ openBillingPortal<TData = BillingPortalSession>(billingPortalRequest: BillingPortalRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ openBillingPortal<TData = BillingPortalSession>(billingPortalRequest: BillingPortalRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ openBillingPortal<TData = BillingPortalSession>(billingPortalRequest: BillingPortalRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  openBillingPortal<TData = BillingPortalSession>(
+    billingPortalRequest: BillingPortalRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/billing/portal`,
+      billingPortalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/billing/portal`,
+      billingPortalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/billing/portal`,
+      billingPortalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
@@ -477,6 +528,7 @@ export class BillingService {
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
 export type GetBillingSubscriptionDetailsClientResult = NonNullable<BillingSubscriptionDetails>
 export type UpdateBillingSeatsClientResult = NonNullable<BillingSeatChange>
+export type OpenBillingPortalClientResult = NonNullable<BillingPortalSession>
 export type ListBillingPlansClientResult = NonNullable<BillingPlanCatalog>
 export type StartBillingCheckoutClientResult = NonNullable<BillingCheckoutSession>
 export type ListBillingInvoicesClientResult = NonNullable<BillingInvoicePage>

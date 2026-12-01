@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     Serves the plan catalog, organization subscriptions and their seats, measured usage, hosted
-    Checkout, invoices and verified Stripe event deliveries. Billing uses verified internal token claims for the request scope.
+    Checkout, Billing Portal sessions, invoices and verified Stripe event deliveries. Billing uses verified internal token claims for the request scope.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -226,6 +226,51 @@ paths:
           $ref: '#/components/responses/VersionMismatch'
         '422':
           $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/portal:
+    post:
+      operationId: openBillingPortalInternal
+      summary: Create a Stripe Billing Portal session for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call.
+
+        Billing reads the Stripe customer bound to the organization in the token and creates a
+        Billing Portal session for it with its configured portal configuration, which allows the
+        payment method, billing details and invoice history and disables cancellation, plan
+        switching and quantity changes. The return URL is the configured web application origin
+        followed by `returnPath`, or the configured Facturation page when it is absent; Billing
+        never accepts an origin from the request. `payment-method-update` starts the portal on
+        that flow. Without a bound customer it returns `409 billing.customer-missing`. The
+        response is never stored or replayed.
+      tags: [billing]
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPortalRequest'
+      responses:
+        '200':
+          description: The Stripe Billing Portal URL to open.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPortalSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingPortalConflict'
         '503':
           $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/plans:

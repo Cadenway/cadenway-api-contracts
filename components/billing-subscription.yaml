@@ -62,6 +62,17 @@ components:
         application/problem+json:
           schema:
             $ref: './http.yaml#/components/schemas/Problem'
+    BillingPortalConflict:
+      description: |
+        `billing.customer-missing` when the organization has no Stripe customer yet: it never
+        started a paid subscription.
+      headers:
+        Cache-Control:
+          $ref: './billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './http.yaml#/components/schemas/Problem'
     BillingSeatConflict:
       description: |
         - `billing.seats-not-adjustable`: the organization has no paid self-service subscription
@@ -359,6 +370,42 @@ components:
           description: Parts Billing could not read from Stripe in time; empty when the details are complete.
           items:
             $ref: '#/components/schemas/BillingSubscriptionPart'
+    BillingPortalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        flow:
+          type: string
+          enum: [overview, payment-method-update]
+          default: overview
+          description: |
+            `payment-method-update` opens the portal on the change of payment method ("Modifier
+            le moyen de paiement"); `overview` opens its home page.
+        returnPath:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: '^/(?!/)[A-Za-z0-9._~%/?=&-]*$'
+          description: |
+            Path of the web application the portal returns to, with an optional query, for
+            example the localized Facturation page. Billing appends it to the web application
+            origin of its configuration, so the portal never returns elsewhere. When absent,
+            Billing uses the Facturation page of its configuration.
+          example: /fr/organization/billing
+    BillingPortalSession:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          pattern: '^https:[/][/]'
+          maxLength: 2048
+          description: |
+            Short-lived URL of the Stripe Billing Portal session. Open it at once; request a new
+            one rather than storing it.
+          example: https://billing.stripe.com/p/session/test_YWNjdF8xTm9yZA
     BillingSeatQuantityRequest:
       type: object
       additionalProperties: false

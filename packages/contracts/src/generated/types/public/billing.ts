@@ -335,6 +335,46 @@ export interface BillingSubscriptionDetails {
   partial: BillingSubscriptionPart[];
 }
 
+/**
+ * `payment-method-update` opens the portal on the change of payment method ("Modifier
+ * le moyen de paiement"); `overview` opens its home page.
+ */
+export type BillingPortalRequestFlow = typeof BillingPortalRequestFlow[keyof typeof BillingPortalRequestFlow];
+
+
+export const BillingPortalRequestFlow = {
+  overview: 'overview',
+  'payment-method-update': 'payment-method-update',
+} as const;
+
+export interface BillingPortalRequest {
+  /**
+     * `payment-method-update` opens the portal on the change of payment method ("Modifier
+     * le moyen de paiement"); `overview` opens its home page.
+     */
+  flow?: BillingPortalRequestFlow;
+  /**
+     * Path of the web application the portal returns to, with an optional query, for
+     * example the localized Facturation page. Billing appends it to the web application
+     * origin of its configuration, so the portal never returns elsewhere. When absent,
+     * Billing uses the Facturation page of its configuration.
+     * @minLength 1
+     * @maxLength 512
+     * @pattern ^/(?!/)[A-Za-z0-9._~%/?=&-]*$
+     */
+  returnPath?: string;
+}
+
+export interface BillingPortalSession {
+  /**
+     * Short-lived URL of the Stripe Billing Portal session. Open it at once; request a new
+     * one rather than storing it.
+     * @maxLength 2048
+     * @pattern ^https:[/][/]
+     */
+  url: string;
+}
+
 export interface BillingSeatQuantityRequest {
   /**
      * Seats to bill from now on. At least the seats in use; at most 10,000 for

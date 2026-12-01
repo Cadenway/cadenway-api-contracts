@@ -7,6 +7,7 @@ import {
 import {
   GetBillingSubscriptionDetailsResponse,
   ListBillingPlansResponse,
+  OpenBillingPortalBody,
   UpdateBillingSeatsBody,
   UpdateBillingSeatsHeader,
 } from '../../packages/contracts/src/generated/validators/public/billing';
@@ -201,5 +202,32 @@ describe('Billing plan catalog and subscription management', () => {
       UpdateBillingSeatsHeader.safeParse({ 'If-Match': 'W/"7"', 'Idempotency-Key': key }).success,
     ).toBe(false);
     expect(UpdateBillingSeatsHeader.safeParse({ 'If-Match': '"7"' }).success).toBe(false);
+  });
+
+  it('accepts a portal return path on the web application only', () => {
+    expect(OpenBillingPortalBody.safeParse({}).success).toBe(true);
+    expect(
+      OpenBillingPortalBody.safeParse({
+        flow: 'payment-method-update',
+        returnPath: '/fr/organization/billing',
+      }).success,
+    ).toBe(true);
+    expect(
+      OpenBillingPortalBody.safeParse({ returnPath: '/organization/billing?tab=1' }).success,
+    ).toBe(true);
+    for (const returnPath of [
+      'https://example.com/organization/billing',
+      '//example.com/organization/billing',
+      '/\\example.com',
+      'organization/billing',
+      '/organization/billing#plans',
+      '/organization/billing\n',
+    ]) {
+      expect(OpenBillingPortalBody.safeParse({ returnPath }).success).toBe(false);
+    }
+    expect(OpenBillingPortalBody.safeParse({ flow: 'subscription-cancel' }).success).toBe(false);
+    expect(OpenBillingPortalBody.safeParse({ returnUrl: 'https://example.com' }).success).toBe(
+      false,
+    );
   });
 });

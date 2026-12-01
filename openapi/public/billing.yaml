@@ -3,8 +3,8 @@ info:
   title: Cadenway organization billing
   version: 1.0.0
   description: |
-    Subscription, measured usage, plan catalog, seats, hosted checkout and invoices for the
-    selected organization.
+    Subscription, measured usage, plan catalog, seats, hosted checkout, the Stripe Billing Portal
+    and invoices for the selected organization.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -15,7 +15,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Authorizes organization billing and relays signed Stripe deliveries to Billing.
     - repository: cadenway-webapp
-      uses: Shows the plans, current plan, seats, usage, Checkout and invoice history in organization settings and changes the seats.
+      uses: Shows the plans, current plan, seats, usage, Checkout and invoice history in organization settings, changes the seats and opens the Stripe Billing Portal.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -204,6 +204,65 @@ paths:
           $ref: '#/components/responses/SubscriptionPreconditionFailed'
         '422':
           $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
+  /v1/billing/portal:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: openBillingPortal
+      summary: Open the Stripe Billing Portal for the organization
+      description: |
+        "Modifier sur la page sécurisée": the owner changes the payment method, the billing
+        details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
+        page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
+        membership with Organization on every request.
+
+        This action answers `200` with the URL of a new, short-lived Stripe Billing Portal session
+        for the organization's Stripe customer; it creates no Cadenway resource. Billing uses its
+        own portal configuration, which disables cancellation, plan switching and seat quantity
+        changes in the portal: those go through `updateBillingSeats` and the scheduled plan change
+        so that Billing checks the seats in use and the plan limits. The portal returns to
+        `returnPath` on the web application origin. Each call creates a new session, so a retry
+        needs no idempotency key. An organization that never had a Stripe customer answers
+        `409 billing.customer-missing`.
+      tags: [billing]
+      security:
+        - sessionCookie: []
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPortalRequest'
+            example:
+              flow: payment-method-update
+              returnPath: /fr/organization/billing
+      responses:
+        '200':
+          description: The Stripe Billing Portal URL to open.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-subscription.yaml#/components/schemas/BillingPortalSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OwnerWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingPortalConflict'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':

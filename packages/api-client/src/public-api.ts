@@ -547,6 +547,7 @@ export {
   type GetBillingSubscriptionDetailsClientResult,
   type ListBillingInvoicesClientResult,
   type ListBillingPlansClientResult,
+  type OpenBillingPortalClientResult,
   type ReceiveStripeBillingWebhookClientResult,
   type StartBillingCheckoutClientResult,
   type UpdateBillingSeatsClientResult,
@@ -567,6 +568,9 @@ export type { BillingPlanCatalog } from './generated/public/billing/model/billin
 export type { BillingPlanFeature } from './generated/public/billing/model/billingPlanFeature';
 export type { BillingPlanLimits } from './generated/public/billing/model/billingPlanLimits';
 export type { BillingPlanOffer } from './generated/public/billing/model/billingPlanOffer';
+export type { BillingPortalRequest } from './generated/public/billing/model/billingPortalRequest';
+export { BillingPortalRequestFlow } from './generated/public/billing/model/billingPortalRequestFlow';
+export type { BillingPortalSession } from './generated/public/billing/model/billingPortalSession';
 export type { BillingPrice } from './generated/public/billing/model/billingPrice';
 export type { BillingScheduledPlanChange } from './generated/public/billing/model/billingScheduledPlanChange';
 export type { BillingSeatAllocation } from './generated/public/billing/model/billingSeatAllocation';

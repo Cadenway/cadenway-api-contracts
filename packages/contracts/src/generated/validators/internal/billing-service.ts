@@ -309,6 +309,44 @@ export const UpdateBillingSeatsInternalResponse = zod.object({
 
 
 /**
+ * Requires an `api-gateway` token with a `user` actor, an organization and the
+ * `billing-service` audience. The gateway confirms the current owner role before relaying
+ * every call.
+ *
+ * Billing reads the Stripe customer bound to the organization in the token and creates a
+ * Billing Portal session for it with its configured portal configuration, which allows the
+ * payment method, billing details and invoice history and disables cancellation, plan
+ * switching and quantity changes. The return URL is the configured web application origin
+ * followed by `returnPath`, or the configured Facturation page when it is absent; Billing
+ * never accepts an origin from the request. `payment-method-update` starts the portal on
+ * that flow. Without a bound customer it returns `409 billing.customer-missing`. The
+ * response is never stored or replayed.
+ * @summary Create a Stripe Billing Portal session for the signed organization
+ */
+export const openBillingPortalInternalBodyFlowDefault = `overview`;
+export const openBillingPortalInternalBodyReturnPathMax = 512;
+
+
+export const openBillingPortalInternalBodyReturnPathRegExp = new RegExp('^/(?!/)[A-Za-z0-9._~%/?=&-]*$');
+
+
+export const OpenBillingPortalInternalBody = zod.strictObject({
+  "flow": zod.enum(['overview', 'payment-method-update']).default(openBillingPortalInternalBodyFlowDefault).describe('`payment-method-update` opens the portal on the change of payment method ("Modifier\nle moyen de paiement"); `overview` opens its home page.\n'),
+  "returnPath": zod.string().min(1).max(openBillingPortalInternalBodyReturnPathMax).regex(openBillingPortalInternalBodyReturnPathRegExp).optional().describe('Path of the web application the portal returns to, with an optional query, for\nexample the localized Facturation page. Billing appends it to the web application\norigin of its configuration, so the portal never returns elsewhere. When absent,\nBilling uses the Facturation page of its configuration.\n')
+})
+
+export const openBillingPortalInternalResponseUrlMax = 2048;
+
+
+export const openBillingPortalInternalResponseUrlRegExp = new RegExp('^https:[/][/]');
+
+
+export const OpenBillingPortalInternalResponse = zod.object({
+  "url": zod.url().max(openBillingPortalInternalResponseUrlMax).regex(openBillingPortalInternalResponseUrlRegExp).describe('Short-lived URL of the Stripe Billing Portal session. Open it at once; request a new\none rather than storing it.\n')
+})
+
+
+/**
  * Requires an `api-gateway` token with a `user` actor and the `billing-service` audience.
  * An organization claim is accepted and ignored: the catalog holds no organization data.
  * The operation accepts no query parameters.
