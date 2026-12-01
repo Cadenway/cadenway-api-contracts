@@ -468,10 +468,55 @@ export interface BillingSeatChange {
 }
 
 /**
+ * The plan the organization asks about.
+ */
+export type BillingSalesRequestSubmissionPlan = typeof BillingSalesRequestSubmissionPlan[keyof typeof BillingSalesRequestSubmissionPlan];
+
+
+export const BillingSalesRequestSubmissionPlan = {
+  enterprise: 'enterprise',
+} as const;
+
+/**
+ * Organisation › Facturation sends the request in one click, with an empty body; the
+ * members let a later form add what the sales team needs. Every member is optional.
+ */
+export interface BillingSalesRequestSubmission {
+  /** The plan the organization asks about. */
+  plan?: BillingSalesRequestSubmissionPlan;
+  /**
+     * Expected number of members, when the requester gives it.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  teamSize?: number;
+  /**
+     * Free text for the sales team, when the requester writes one. It goes into the e-mail
+     * only; Billing keeps it until the e-mail is sent and for 30 days at most.
+     * @minLength 1
+     * @maxLength 2000
+     */
+  message?: string;
+  /**
+     * Address the sales team answers. When absent, the sales team answers the requester's
+     * account address, which notification-service resolves when it sends the e-mail.
+     * @maxLength 254
+     */
+  contactEmail?: string;
+}
+
+export interface BillingSalesRequestReceipt {
+  /** Id of the sales request, a UUID v7. */
+  id: string;
+  /** When Billing recorded the request. */
+  submittedAt: string;
+}
+
+/**
  * How an organization gets the plan: `included` (the Free plan, without payment),
  * `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
- * ("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later
- * values.
+ * ("Contacter l’équipe commerciale", the Enterprise plan, through
+ * `submitBillingSalesRequest`). Consumers must handle later values.
  */
 export type BillingPlanAvailability = string;
 

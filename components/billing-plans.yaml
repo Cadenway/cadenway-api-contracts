@@ -22,7 +22,87 @@ components:
       schema:
         type: string
         const: private, max-age=300
+  parameters:
+    BillingSalesRequestIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Client-chosen key for this request. The same key with an equivalent body replays the
+        original response for 24 hours while the caller remains authorized.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+  responses:
+    BillingSalesRequestConflict:
+      description: '`idempotency.request-in-progress`: an equivalent request with this key is still running.'
+      headers:
+        Cache-Control:
+          $ref: './billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './http.yaml#/components/schemas/Problem'
+    BillingSalesRequestKeyReused:
+      description: '`idempotency.key-reused` when the key was already used with a different request.'
+      headers:
+        Cache-Control:
+          $ref: './billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: './http.yaml#/components/schemas/Problem'
   schemas:
+    BillingSalesRequestSubmission:
+      type: object
+      additionalProperties: false
+      description: |
+        Organisation › Facturation sends the request in one click, with an empty body; the
+        members let a later form add what the sales team needs. Every member is optional.
+      properties:
+        plan:
+          type: string
+          enum: [enterprise]
+          default: enterprise
+          description: The plan the organization asks about.
+        teamSize:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Expected number of members, when the requester gives it.
+          example: 200
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: |
+            Free text for the sales team, when the requester writes one. It goes into the e-mail
+            only; Billing keeps it until the e-mail is sent and for 30 days at most.
+        contactEmail:
+          type: string
+          format: email
+          maxLength: 254
+          description: |
+            Address the sales team answers. When absent, the sales team answers the requester's
+            account address, which notification-service resolves when it sends the e-mail.
+          example: compta@ateliernord.fr
+    BillingSalesRequestReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, submittedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the sales request, a UUID v7.
+          example: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d60
+        submittedAt:
+          type: string
+          format: date-time
+          description: When Billing recorded the request.
+          example: '2026-11-24T10:15:00Z'
     BillingInterval:
       type: string
       description: |
@@ -70,8 +150,8 @@ components:
       description: |
         How an organization gets the plan: `included` (the Free plan, without payment),
         `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
-        ("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later
-        values.
+        ("Contacter l’équipe commerciale", the Enterprise plan, through
+        `submitBillingSalesRequest`). Consumers must handle later values.
       x-extensible-enum: [included, self-service, contact-sales]
       examples: [self-service]
     BillingPlanFeature:

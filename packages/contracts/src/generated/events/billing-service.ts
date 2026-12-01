@@ -53,6 +53,64 @@ export const quotaThresholdReachedV1Schema = zod.strictObject({
   limit: zod.int().min(1).max(9007199254740991),
 }) satisfies zod.ZodType<QuotaThresholdReachedV1>;
 
+/** Name of the event `sales-request.submitted.v1`. The owner of an organization asked the sales team about the Enterprise plan. Restricted: published on `restricted.sales-request.submitted.v1`. */
+export const SALES_REQUEST_SUBMITTED_V1 = 'sales-request.submitted.v1';
+
+/** Payload of the event `sales-request.submitted.v1`. */
+export interface SalesRequestSubmittedV1 {
+  /** Event deduplication key, stable across deliveries. */
+  id: string;
+  /** When Billing recorded the request. */
+  occurredAt: string;
+  /** Tenant that asks. */
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the sales request, which never changes after it is recorded. */
+  version: number;
+  /** Id of the request, as `submitBillingSalesRequest` answered it. */
+  salesRequestId: string;
+  /** The organization's plan identifier. Consumers must handle later plan identifiers. */
+  plan: string;
+  /** The organization's plan identifier. Consumers must handle later plan identifiers. */
+  currentPlan: string;
+  /** Seats billed today; `null` without a paid subscription. */
+  seatQuantity: number | null;
+  /** Seats in use from Billing's usage measurement. */
+  seatsInUse: number;
+  /** Expected number of members, `null` when not given. */
+  teamSize: number | null;
+  /** Free text for the sales team, `null` when not given. */
+  message: string | null;
+  /** Address to answer; `null` to answer the account address of the requester. */
+  contactEmail: string | null;
+}
+
+/** Validator of the payload of the event `sales-request.submitted.v1`. */
+export const salesRequestSubmittedV1Schema = zod.strictObject({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(1).max(1),
+  salesRequestId: zod.uuid(),
+  plan: zod.string(),
+  currentPlan: zod.string(),
+  seatQuantity: zod.int().min(1).max(9007199254740991).nullable(),
+  seatsInUse: zod.int().min(0).max(9007199254740991),
+  teamSize: zod.int().min(1).max(1000000).nullable(),
+  message: zod.string().min(1).max(2000).nullable(),
+  contactEmail: zod.email().max(254).nullable(),
+}) satisfies zod.ZodType<SalesRequestSubmittedV1>;
+
 /** Name of the event `subscription.changed.v1`. Billing committed a new effective entitlement snapshot for an organization. */
 export const SUBSCRIPTION_CHANGED_V1 = 'subscription.changed.v1';
 
@@ -181,7 +239,7 @@ export const subscriptionChangedV2Schema = zod.strictObject({
 }) satisfies zod.ZodType<SubscriptionChangedV2>;
 
 /** Names of the events of this document. */
-export const EVENT_NAMES = [QUOTA_THRESHOLD_REACHED_V1, SUBSCRIPTION_CHANGED_V1, SUBSCRIPTION_CHANGED_V2] as const;
+export const EVENT_NAMES = [QUOTA_THRESHOLD_REACHED_V1, SALES_REQUEST_SUBMITTED_V1, SUBSCRIPTION_CHANGED_V1, SUBSCRIPTION_CHANGED_V2] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -191,7 +249,7 @@ export type EventName = (typeof EVENT_NAMES)[number];
  * in `EVENTS_RESTRICTED`: the `restrictedEvents` of the `MessagingModule` of
  * `@cadenway/nest-messaging`.
  */
-export const RESTRICTED_EVENT_NAMES = [] as const;
+export const RESTRICTED_EVENT_NAMES = [SALES_REQUEST_SUBMITTED_V1] as const;
 
 /** Name of a restricted event of this document. */
 export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
@@ -199,6 +257,7 @@ export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
 /** Payload type of each event of this document, by event name. */
 export interface EventPayloads {
   'quota.threshold-reached.v1': QuotaThresholdReachedV1;
+  'sales-request.submitted.v1': SalesRequestSubmittedV1;
   'subscription.changed.v1': SubscriptionChangedV1;
   'subscription.changed.v2': SubscriptionChangedV2;
 }
@@ -206,6 +265,7 @@ export interface EventPayloads {
 /** Payload validator of each event of this document, by event name. */
 export const eventSchemas = {
   'quota.threshold-reached.v1': quotaThresholdReachedV1Schema,
+  'sales-request.submitted.v1': salesRequestSubmittedV1Schema,
   'subscription.changed.v1': subscriptionChangedV1Schema,
   'subscription.changed.v2': subscriptionChangedV2Schema,
 } as const satisfies { readonly [Name in EventName]: zod.ZodType<EventPayloads[Name]> };

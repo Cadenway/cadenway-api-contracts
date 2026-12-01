@@ -527,7 +527,7 @@ export const listBillingPlansResponsePlansMax = 20;
 export const ListBillingPlansResponse = zod.object({
   "plans": zod.array(zod.object({
   "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
-  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later\nvalues.\n'),
+  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan, through\n`submitBillingSalesRequest`). Consumers must handle later values.\n'),
   "limits": zod.object({
   "seatLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10\nmembres").\n'),
   "storageByteLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 Go de stockage").\n'),
@@ -545,6 +545,60 @@ export const ListBillingPlansResponse = zod.object({
 }).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
   "defaultCheckoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval `startBillingCheckout` uses when the request names none, the interval of\nBilling\'s configured Checkout price and one of `prices`; `null` when the plan is not\navailable through Checkout. Checkout accepts the `interval` of any listed price.\n')
 })).max(listBillingPlansResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organisation › Facturation lists them.')
+})
+
+
+/**
+ * "Contacter l’équipe commerciale" on the Enterprise card of Organisation › Facturation,
+ * then "Demande envoyée — L’équipe commerciale vous répond sous un jour ouvré". The gateway
+ * verifies an active owner membership with Organization on every request: the plan list is
+ * on the owner's Facturation page. The mockup sends the request in one click, so the body
+ * may be empty (`{}`).
+ *
+ * Billing records the request and publishes the restricted event
+ * `sales-request.submitted.v1`; notification-service e-mails the sales address of its
+ * configuration (`SALES_CONTACT_EMAIL`, an operations variable of notification-service).
+ * No CRM is involved for now, and the requester receives no confirmation e-mail: the
+ * mockup shows the toast only. The route answers `202` once the request is recorded, before
+ * the e-mail is sent.
+ *
+ * An organization has one open request per 7 days: a new request within 7 days of the
+ * previous one, whatever its body, answers `202` with that previous request and sends no
+ * other e-mail. The same `Idempotency-Key` with an equivalent body replays the original
+ * response for 24 hours. The gateway rate limit applies.
+ * @summary Ask the sales team about the Enterprise plan
+ */
+export const submitBillingSalesRequestHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const submitBillingSalesRequestHeaderIdempotencyKeyMax = 255;
+
+
+export const submitBillingSalesRequestHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const SubmitBillingSalesRequestHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(submitBillingSalesRequestHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "Idempotency-Key": zod.string().min(1).max(submitBillingSalesRequestHeaderIdempotencyKeyMax).regex(submitBillingSalesRequestHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this request. The same key with an equivalent body replays the\noriginal response for 24 hours while the caller remains authorized.\n')
+}))
+
+export const submitBillingSalesRequestBodyPlanDefault = `enterprise`;
+export const submitBillingSalesRequestBodyTeamSizeMax = 1000000;
+
+export const submitBillingSalesRequestBodyMessageMax = 2000;
+
+export const submitBillingSalesRequestBodyContactEmailMax = 254;
+
+
+
+export const SubmitBillingSalesRequestBody = zod.strictObject({
+  "plan": zod.enum(['enterprise']).default(submitBillingSalesRequestBodyPlanDefault).describe('The plan the organization asks about.'),
+  "teamSize": zod.int().min(1).max(submitBillingSalesRequestBodyTeamSizeMax).optional().describe('Expected number of members, when the requester gives it.'),
+  "message": zod.string().min(1).max(submitBillingSalesRequestBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly; Billing keeps it until the e-mail is sent and for 30 days at most.\n'),
+  "contactEmail": zod.email().max(submitBillingSalesRequestBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the requester\'s\naccount address, which notification-service resolves when it sends the e-mail.\n')
+}).describe('Organisation › Facturation sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
+
+export const SubmitBillingSalesRequestResponse = zod.object({
+  "id": zod.uuid().describe('Id of the sales request, a UUID v7.'),
+  "submittedAt": zod.iso.datetime({"offset":true}).describe('When Billing recorded the request.')
 })
 
 

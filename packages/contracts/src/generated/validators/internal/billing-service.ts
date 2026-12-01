@@ -545,7 +545,7 @@ export const listBillingPlansInternalResponsePlansMax = 20;
 export const ListBillingPlansInternalResponse = zod.object({
   "plans": zod.array(zod.object({
   "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
-  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later\nvalues.\n'),
+  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan, through\n`submitBillingSalesRequest`). Consumers must handle later values.\n'),
   "limits": zod.object({
   "seatLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10\nmembres").\n'),
   "storageByteLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 Go de stockage").\n'),
@@ -563,6 +563,52 @@ export const ListBillingPlansInternalResponse = zod.object({
 }).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansInternalResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
   "defaultCheckoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval `startBillingCheckout` uses when the request names none, the interval of\nBilling\'s configured Checkout price and one of `prices`; `null` when the plan is not\navailable through Checkout. Checkout accepts the `interval` of any listed price.\n')
 })).max(listBillingPlansInternalResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organisation › Facturation lists them.')
+})
+
+
+/**
+ * Requires an `api-gateway` token with a `user` actor, an organization and the
+ * `billing-service` audience. The gateway confirms the current owner role before relaying
+ * every call.
+ *
+ * In one tenant transaction, Billing looks for a request of the organization submitted in
+ * the last 7 days and returns it when there is one. Otherwise it records the request
+ * (requester, plan, team size, message, contact address, current plan and billed seats)
+ * and the `sales-request.submitted.v1` outbox event, and answers `202`. Billing erases the
+ * message and the contact address 30 days after the request; the request itself stays
+ * for the 7-day rule and the history of the organization. Billing replays the original
+ * response for 24 hours for the same actor, organization, key and equivalent body.
+ * @summary Record a sales request for the signed organization
+ */
+export const submitBillingSalesRequestInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const submitBillingSalesRequestInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const SubmitBillingSalesRequestInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(submitBillingSalesRequestInternalHeaderIdempotencyKeyMax).regex(submitBillingSalesRequestInternalHeaderIdempotencyKeyRegExp).describe('Client-chosen key for this request. The same key with an equivalent body replays the\noriginal response for 24 hours while the caller remains authorized.\n')
+}))
+
+export const submitBillingSalesRequestInternalBodyPlanDefault = `enterprise`;
+export const submitBillingSalesRequestInternalBodyTeamSizeMax = 1000000;
+
+export const submitBillingSalesRequestInternalBodyMessageMax = 2000;
+
+export const submitBillingSalesRequestInternalBodyContactEmailMax = 254;
+
+
+
+export const SubmitBillingSalesRequestInternalBody = zod.strictObject({
+  "plan": zod.enum(['enterprise']).default(submitBillingSalesRequestInternalBodyPlanDefault).describe('The plan the organization asks about.'),
+  "teamSize": zod.int().min(1).max(submitBillingSalesRequestInternalBodyTeamSizeMax).optional().describe('Expected number of members, when the requester gives it.'),
+  "message": zod.string().min(1).max(submitBillingSalesRequestInternalBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly; Billing keeps it until the e-mail is sent and for 30 days at most.\n'),
+  "contactEmail": zod.email().max(submitBillingSalesRequestInternalBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the requester\'s\naccount address, which notification-service resolves when it sends the e-mail.\n')
+}).describe('Organisation › Facturation sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
+
+export const SubmitBillingSalesRequestInternalResponse = zod.object({
+  "id": zod.uuid().describe('Id of the sales request, a UUID v7.'),
+  "submittedAt": zod.iso.datetime({"offset":true}).describe('When Billing recorded the request.')
 })
 
 

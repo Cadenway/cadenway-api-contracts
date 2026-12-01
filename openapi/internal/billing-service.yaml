@@ -512,6 +512,54 @@ paths:
           $ref: '#/components/responses/UserTokenForbidden'
         '503':
           $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/sales-requests:
+    post:
+      operationId: submitBillingSalesRequestInternal
+      summary: Record a sales request for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call.
+
+        In one tenant transaction, Billing looks for a request of the organization submitted in
+        the last 7 days and returns it when there is one. Otherwise it records the request
+        (requester, plan, team size, message, contact address, current plan and billed seats)
+        and the `sales-request.submitted.v1` outbox event, and answers `202`. Billing erases the
+        message and the contact address 30 days after the request; the request itself stays
+        for the 7-day rule and the history of the organization. Billing replays the original
+        response for 24 hours for the same actor, organization, key and equivalent body.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-plans.yaml#/components/parameters/BillingSalesRequestIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-plans.yaml#/components/schemas/BillingSalesRequestSubmission'
+      responses:
+        '202':
+          description: The request is recorded, or the open request of the last 7 days.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-plans.yaml#/components/schemas/BillingSalesRequestReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-plans.yaml#/components/responses/BillingSalesRequestConflict'
+        '422':
+          $ref: '../../components/billing-plans.yaml#/components/responses/BillingSalesRequestKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/checkout:
     post:
       operationId: startBillingCheckoutInternal

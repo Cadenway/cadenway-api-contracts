@@ -26,6 +26,8 @@ import type {
   BillingPlanChangeResult,
   BillingPortalRequest,
   BillingPortalSession,
+  BillingSalesRequestReceipt,
+  BillingSalesRequestSubmission,
   BillingSeatChange,
   BillingSeatQuantityRequest,
   BillingSubscription,
@@ -544,6 +546,59 @@ export class BillingService {
     );
   }
 /**
+ * "Contacter l’équipe commerciale" on the Enterprise card of Organisation › Facturation,
+ * then "Demande envoyée — L’équipe commerciale vous répond sous un jour ouvré". The gateway
+ * verifies an active owner membership with Organization on every request: the plan list is
+ * on the owner's Facturation page. The mockup sends the request in one click, so the body
+ * may be empty (`{}`).
+ *
+ * Billing records the request and publishes the restricted event
+ * `sales-request.submitted.v1`; notification-service e-mails the sales address of its
+ * configuration (`SALES_CONTACT_EMAIL`, an operations variable of notification-service).
+ * No CRM is involved for now, and the requester receives no confirmation e-mail: the
+ * mockup shows the toast only. The route answers `202` once the request is recorded, before
+ * the e-mail is sent.
+ *
+ * An organization has one open request per 7 days: a new request within 7 days of the
+ * previous one, whatever its body, answers `202` with that previous request and sends no
+ * other e-mail. The same `Idempotency-Key` with an equivalent body replays the original
+ * response for 24 hours. The gateway rate limit applies.
+ * @summary Ask the sales team about the Enterprise plan
+ */
+ submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientBodyOptions): Observable<TData>;
+ submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  submitBillingSalesRequest<TData = BillingSalesRequestReceipt>(
+    billingSalesRequestSubmission: BillingSalesRequestSubmission, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/billing/sales-requests`,
+      billingSalesRequestSubmission,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/billing/sales-requests`,
+      billingSalesRequestSubmission,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/billing/sales-requests`,
+      billingSalesRequestSubmission,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * The gateway takes the organization from the browser session and verifies an active owner
  * membership with Organization on every request, including retries. The Team plan is
  * available through self-service checkout. The owner picks the monthly or annual price with
@@ -689,6 +744,7 @@ export type ScheduleBillingPlanChangeClientResult = NonNullable<BillingPlanChang
 export type CancelBillingPlanChangeClientResult = NonNullable<void>
 export type OpenBillingPortalClientResult = NonNullable<BillingPortalSession>
 export type ListBillingPlansClientResult = NonNullable<BillingPlanCatalog>
+export type SubmitBillingSalesRequestClientResult = NonNullable<BillingSalesRequestReceipt>
 export type StartBillingCheckoutClientResult = NonNullable<BillingCheckoutSession>
 export type ListBillingInvoicesClientResult = NonNullable<BillingInvoicePage>
 export type ReceiveStripeBillingWebhookClientResult = NonNullable<void>

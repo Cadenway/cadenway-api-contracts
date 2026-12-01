@@ -489,6 +489,71 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/PaymentUnavailable'
+  /v1/billing/sales-requests:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: submitBillingSalesRequest
+      summary: Ask the sales team about the Enterprise plan
+      description: |
+        "Contacter l’équipe commerciale" on the Enterprise card of Organisation › Facturation,
+        then "Demande envoyée — L’équipe commerciale vous répond sous un jour ouvré". The gateway
+        verifies an active owner membership with Organization on every request: the plan list is
+        on the owner's Facturation page. The mockup sends the request in one click, so the body
+        may be empty (`{}`).
+
+        Billing records the request and publishes the restricted event
+        `sales-request.submitted.v1`; notification-service e-mails the sales address of its
+        configuration (`SALES_CONTACT_EMAIL`, an operations variable of notification-service).
+        No CRM is involved for now, and the requester receives no confirmation e-mail: the
+        mockup shows the toast only. The route answers `202` once the request is recorded, before
+        the e-mail is sent.
+
+        An organization has one open request per 7 days: a new request within 7 days of the
+        previous one, whatever its body, answers `202` with that previous request and sends no
+        other e-mail. The same `Idempotency-Key` with an equivalent body replays the original
+        response for 24 hours. The gateway rate limit applies.
+      tags: [billing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/billing-plans.yaml#/components/parameters/BillingSalesRequestIdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/billing-plans.yaml#/components/schemas/BillingSalesRequestSubmission'
+            example: {}
+      responses:
+        '202':
+          description: The request is recorded, or the open request of the last 7 days.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-plans.yaml#/components/schemas/BillingSalesRequestReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OwnerWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '../../components/billing-plans.yaml#/components/responses/BillingSalesRequestConflict'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '422':
+          $ref: '../../components/billing-plans.yaml#/components/responses/BillingSalesRequestKeyReused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /v1/billing/checkout:
     parameters:
       - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'

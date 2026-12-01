@@ -13,6 +13,7 @@ import {
   ScheduleBillingPlanChangeBody,
   ScheduleBillingPlanChangeResponse,
   StartBillingCheckoutBody,
+  SubmitBillingSalesRequestBody,
   UpdateBillingSeatsBody,
   UpdateBillingSeatsHeader,
   UpdateBillingSeatsResponse,
@@ -304,5 +305,24 @@ describe('Billing plan catalog and subscription management', () => {
     expect(
       StartBillingCheckoutBody.safeParse({ plan: 'team', priceId: 'price_annual' }).success,
     ).toBe(false);
+  });
+
+  it('accepts the one-click sales request and bounds its optional fields', () => {
+    expect(SubmitBillingSalesRequestBody.safeParse({}).success).toBe(true);
+    expect(
+      SubmitBillingSalesRequestBody.safeParse({
+        plan: 'enterprise',
+        teamSize: 200,
+        message: 'Hébergement en France et SSO SAML.',
+        contactEmail: 'compta@ateliernord.fr',
+      }).success,
+    ).toBe(true);
+    expect(SubmitBillingSalesRequestBody.safeParse({ plan: 'team' }).success).toBe(false);
+    expect(SubmitBillingSalesRequestBody.safeParse({ teamSize: 0 }).success).toBe(false);
+    expect(SubmitBillingSalesRequestBody.safeParse({ message: 'a'.repeat(2001) }).success).toBe(
+      false,
+    );
+    expect(SubmitBillingSalesRequestBody.safeParse({ contactEmail: 'compta' }).success).toBe(false);
+    expect(SubmitBillingSalesRequestBody.safeParse({ organizationId: 'x' }).success).toBe(false);
   });
 });

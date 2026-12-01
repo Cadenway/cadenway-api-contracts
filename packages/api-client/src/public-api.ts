@@ -553,6 +553,7 @@ export {
   type ReceiveStripeBillingWebhookClientResult,
   type ScheduleBillingPlanChangeClientResult,
   type StartBillingCheckoutClientResult,
+  type SubmitBillingSalesRequestClientResult,
   type UpdateBillingSeatsClientResult,
 } from './generated/public/billing/billing/billing.service';
 export type { BillingAddress } from './generated/public/billing/model/billingAddress';
@@ -579,6 +580,9 @@ export type { BillingPortalRequest } from './generated/public/billing/model/bill
 export { BillingPortalRequestFlow } from './generated/public/billing/model/billingPortalRequestFlow';
 export type { BillingPortalSession } from './generated/public/billing/model/billingPortalSession';
 export type { BillingPrice } from './generated/public/billing/model/billingPrice';
+export type { BillingSalesRequestReceipt } from './generated/public/billing/model/billingSalesRequestReceipt';
+export type { BillingSalesRequestSubmission } from './generated/public/billing/model/billingSalesRequestSubmission';
+export { BillingSalesRequestSubmissionPlan } from './generated/public/billing/model/billingSalesRequestSubmissionPlan';
 export type { BillingScheduledPlanChange } from './generated/public/billing/model/billingScheduledPlanChange';
 export type { BillingScheduledSeatChange } from './generated/public/billing/model/billingScheduledSeatChange';
 export type { BillingSeatAllocation } from './generated/public/billing/model/billingSeatAllocation';
