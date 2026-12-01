@@ -1729,7 +1729,7 @@ paths:
         '401':
           $ref: '#/components/responses/InternalTokenRefused'
         '403':
-          $ref: '#/components/responses/InternalAccessRefused'
+          $ref: '#/components/responses/AccountMembershipsAccessRefused'
         '503':
           $ref: '#/components/responses/AccountMembershipsUnavailable'
   /internal/v1/users/{userId}/account-deletion-reservations/{attemptId}:
@@ -2142,6 +2142,18 @@ components:
       headers:
         Cache-Control:
           $ref: '#/components/headers/BillingPrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    AccountMembershipsAccessRefused:
+      description: |
+        `auth.issuer-not-allowed` for another issuer, `auth.actor-not-allowed` for another actor type
+        or ID, or `auth.organization-not-allowed` for a verified token scoped to an organization: the
+        memberships of an account span its organizations, so the route takes no organization claim.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/AccountMembershipsPrivateNoStore'
       content:
         application/problem+json:
           schema:

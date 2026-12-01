@@ -813,6 +813,13 @@ export type BillingOrganizationNotFoundResponse = Problem;
 export type BillingUsageUnavailableResponse = Problem;
 
 /**
+ * `auth.issuer-not-allowed` for another issuer, `auth.actor-not-allowed` for another actor type
+ * or ID, or `auth.organization-not-allowed` for a verified token scoped to an organization: the
+ * memberships of an account span its organizations, so the route takes no organization claim.
+ */
+export type AccountMembershipsAccessRefusedResponse = Problem;
+
+/**
  * `organization.unavailable` when Organization cannot read the memberships of the account.
  * No partial page is returned; realtime-gateway leaves the fact for broker redelivery.
  */
