@@ -8,6 +8,7 @@ import type { BillingPeriod } from './billingPeriod';
 import type { BillingPlan } from './billingPlan';
 import type { BillingPrice } from './billingPrice';
 import type { BillingScheduledPlanChange } from './billingScheduledPlanChange';
+import type { BillingScheduledSeatChange } from './billingScheduledSeatChange';
 import type { BillingSeatAllocation } from './billingSeatAllocation';
 import type { BillingSubscriptionPart } from './billingSubscriptionPart';
 import type { BillingSubscriptionStatus } from './billingSubscriptionStatus';
@@ -31,6 +32,8 @@ export interface BillingSubscriptionDetails {
   price: BillingPrice | null;
   /** Current billing period; `null` without a paid subscription or when listed in `partial`. */
   billingPeriod: BillingPeriod | null;
+  /** The seat decrease scheduled for the renewal, `null` when none is. */
+  scheduledSeatChange: BillingScheduledSeatChange | null;
   /** The plan change scheduled for the renewal, `null` when none is. */
   scheduledPlanChange: BillingScheduledPlanChange | null;
   /** Next invoice; `null` when Stripe has none to issue or when listed in `partial`. */

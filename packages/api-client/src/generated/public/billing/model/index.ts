@@ -28,6 +28,7 @@ export * from './billingPortalRequestFlow';
 export * from './billingPortalSession';
 export * from './billingPrice';
 export * from './billingScheduledPlanChange';
+export * from './billingScheduledSeatChange';
 export * from './billingSeatAllocation';
 export * from './billingSeatChange';
 export * from './billingSeatQuantityRequest';

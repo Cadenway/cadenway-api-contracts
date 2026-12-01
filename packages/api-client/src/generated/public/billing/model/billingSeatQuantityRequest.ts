@@ -5,8 +5,10 @@
 
 export interface BillingSeatQuantityRequest {
   /**
-     * Seats to bill from now on. At least the seats in use; at most 10,000 for
-     * self-service.
+     * Seats to bill. Above the current billed quantity: an increase now. Below it: a
+     * decrease scheduled for the renewal, replacing any scheduled one. Equal to it: cancels
+     * a scheduled decrease. Never below the seats in use when Billing handles the request;
+     * at most 10,000 for self-service.
      * @minimum 1
      * @maximum 10000
      */

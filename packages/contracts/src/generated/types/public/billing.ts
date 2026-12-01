@@ -96,17 +96,23 @@ export interface BillingSeatAllocation {
      */
   used: number;
   /**
-     * Seat limit of the committed entitlement: five on Free, the paid quantity on Team
-     * and never fewer than the Free five. Seats available are `limit` minus `used`, at least
+     * Seat limit of the committed entitlement. On Free it is the plan's fixed allowance. On
+     * Team it equals the billed `quantity` of the current period: there is no Free floor
+     * under a paid quantity, and a scheduled decrease lowers it only at the renewal. On
+     * Enterprise it is set by contract. Seats available are `limit` minus `used`, at least
      * zero.
      * @minimum 1
      * @maximum 9007199254740991
      */
   limit: number;
   /**
-     * Seats billed on the paid subscription, the Stripe subscription quantity. `null`
-     * without a paid self-service subscription. A quantity set outside self-service can
-     * exceed the 10,000 seats `updateBillingSeats` accepts.
+     * Seats billed for the current period, the Stripe subscription quantity. `null` without
+     * a paid self-service subscription. On Team the billed quantity is never below one nor
+     * below the seats in use when Billing accepted it: Checkout buys the active seats (at
+     * least one), `updateBillingSeats` refuses a lower quantity, and a decrease applies at
+     * the renewal as the greater of the requested quantity and the active seats then. A
+     * quantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`
+     * accepts.
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
@@ -120,6 +126,30 @@ export interface BillingSeatAllocation {
 export interface BillingPeriod {
   start: string;
   end: string;
+}
+
+/**
+ * A seat decrease Billing has scheduled for the renewal ("retirés au prochain
+ * renouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat
+ * limit; nothing is refunded or credited.
+ */
+export interface BillingScheduledSeatChange {
+  /**
+     * The quantity the owner asked for.
+     * @minimum 1
+     * @maximum 10000
+     */
+  requestedQuantity: number;
+  /**
+     * The quantity that will apply at the renewal as Billing knows it now: the greater of
+     * `requestedQuantity` and the seats in use. It rises when members join before the
+     * renewal; the web application shows it when it differs from `requestedQuantity`.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  quantity: number;
+  /** The renewal, the end of the current billing period. */
+  effectiveAt: string;
 }
 
 /**
@@ -318,6 +348,8 @@ export interface BillingSubscriptionDetails {
   price: BillingPrice | null;
   /** Current billing period; `null` without a paid subscription or when listed in `partial`. */
   billingPeriod: BillingPeriod | null;
+  /** The seat decrease scheduled for the renewal, `null` when none is. */
+  scheduledSeatChange: BillingScheduledSeatChange | null;
   /** The plan change scheduled for the renewal, `null` when none is. */
   scheduledPlanChange: BillingScheduledPlanChange | null;
   /** Next invoice; `null` when Stripe has none to issue or when listed in `partial`. */
@@ -410,8 +442,10 @@ export interface BillingPortalSession {
 
 export interface BillingSeatQuantityRequest {
   /**
-     * Seats to bill from now on. At least the seats in use; at most 10,000 for
-     * self-service.
+     * Seats to bill. Above the current billed quantity: an increase now. Below it: a
+     * decrease scheduled for the renewal, replacing any scheduled one. Equal to it: cancels
+     * a scheduled decrease. Never below the seats in use when Billing handles the request;
+     * at most 10,000 for self-service.
      * @minimum 1
      * @maximum 10000
      */
@@ -429,6 +463,8 @@ export interface BillingSeatChange {
      */
   version: number;
   seats: BillingSeatAllocation;
+  /** The seat decrease now scheduled for the renewal, `null` when none is. */
+  scheduledSeatChange: BillingScheduledSeatChange | null;
 }
 
 /**

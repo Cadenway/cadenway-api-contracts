@@ -139,8 +139,8 @@ paths:
         Organization before calling this operation. Billing reads only the organization in the
         verified token.
 
-        Billing returns its committed plan, seat limit, seat quantity, scheduled plan change and
-        subscription record version, with the seats in use from its usage measurement. It reads
+        Billing returns its committed plan, seat limit, seat quantity, scheduled seat decrease,
+        scheduled plan change and subscription record version, with the seats in use from its usage measurement. It reads
         the price, billing period, upcoming invoice preview, default payment method and customer
         billing details from Stripe outside any database transaction, within the route budget. A
         part it cannot read in time is `null` and named in `partial`. It returns `503
@@ -181,17 +181,28 @@ paths:
 
         Billing compares `If-Match` with the version of the subscription record, then reads the
         active seat count from Organization through the signed `getBillingActiveSeatCountInternal`
-        operation and refuses a quantity below it. It updates the quantity of the bound Stripe
-        subscription with the saved provider idempotency key: prorations for an increase from the
-        change to the end of the period, no proration for a decrease, which is billed from the
-        renewal. It then reads the subscription back from Stripe and, in one tenant transaction,
-        commits the subscription record with a new version, the entitlement snapshot with its
-        new seat limit and the `subscription.changed.v1` outbox event. The same quantity changes
-        nothing.
+        operation and refuses a quantity below it or below one. It compares the quantity with the
+        billed quantity of the current period:
+
+        - An increase updates the quantity of the bound Stripe subscription with prorations from
+          the change to the end of the period and removes any scheduled decrease. Billing reads
+          the subscription back and, in one tenant transaction, commits the subscription record
+          with a new version, the entitlement snapshot whose seat limit is the new quantity and
+          the `subscription.changed.v1` outbox event.
+        - A decrease leaves the current quantity and entitlement unchanged. Billing records the
+          requested quantity and adds or replaces a Stripe subscription schedule phase that
+          starts at the renewal with that quantity and no proration, then commits the record
+          with a new version. While the decrease is pending, Billing raises the phase quantity
+          to the seats in use it measures whenever they exceed it. When the new period starts,
+          Billing reads the active seats from Organization again; if they exceed the quantity
+          Stripe renewed with, it raises the quantity to them, prorated from the start of the
+          period. The quantity of the new period is thus the greater of the requested quantity
+          and the active seats at the renewal. Billing then commits the entitlement snapshot
+          whose seat limit is that quantity and publishes `subscription.changed.v1`.
+        - The current quantity removes a scheduled decrease and otherwise changes nothing.
 
         Billing replays the original response for 24 hours for the same actor, organization,
-        key and equivalent body. A repeat of an uncertain Stripe update uses the same provider
-        idempotency key and parameters, and Billing reconciles with Stripe before answering.
+        key and equivalent body.
       tags: [billing]
       parameters:
         - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
@@ -229,6 +240,46 @@ paths:
           $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
         '503':
           $ref: '#/components/responses/PaymentUnavailable'
+  /internal/v1/billing/subscription/scheduled-seat-change:
+    delete:
+      operationId: cancelBillingSeatChangeInternal
+      summary: Cancel the scheduled seat decrease of the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and the
+        `billing-service` audience. The gateway confirms the current owner role before relaying
+        every call, including retries.
+
+        Billing compares `If-Match` with the version of the subscription record, removes the
+        Stripe subscription schedule phase of the decrease, reads the subscription back and
+        commits the record with a new version. Without a scheduled decrease it answers `204` with
+        the current version and changes nothing. The entitlement is unchanged. Billing replays
+        the original response for 24 hours for the same actor, organization and key.
+      tags: [billing]
+      parameters:
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
+      responses:
+        '204':
+          description: No seat decrease is scheduled any more.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+            ETag:
+              $ref: '../../components/billing-subscription.yaml#/components/headers/BillingSubscriptionETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingScheduledChangeCancelConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/subscription/scheduled-plan-change:
     put:
       operationId: scheduleBillingPlanChangeInternal
@@ -243,9 +294,9 @@ paths:
         return to Free is enabled (`409 billing.plan-change-unavailable`). It reads the active
         seat count from Organization through `getBillingActiveSeatCountInternal` and the
         attachment bytes from its usage measurement, and refuses usage above the Free limits
-        (`409 billing.usage-exceeds-plan`). It then sets `cancel_at_period_end` on the bound
-        Stripe subscription with the saved provider idempotency key, reads the subscription
-        back and commits the scheduled change with a new record version. The entitlement and
+        (`409 billing.usage-exceeds-plan`). It then makes the bound Stripe subscription end at
+        the end of the period, dropping any scheduled seat decrease, reads the subscription back
+        and commits the scheduled change with a new record version. The entitlement and
         `subscription.changed.v1` do not change until Stripe confirms the cancellation at the
         end of the period, when the existing return to Free applies.
 
@@ -296,13 +347,15 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call.
 
-        Billing compares `If-Match` with the version of the subscription record, clears
-        `cancel_at_period_end` on the bound Stripe subscription, reads it back and commits the
-        record with a new version. Without a scheduled change it answers `204` with the current
-        version and changes nothing. The entitlement is unchanged.
+        Billing compares `If-Match` with the version of the subscription record, removes the
+        scheduled end of the bound Stripe subscription, reads it back and commits the record with
+        a new version. Without a scheduled change it answers `204` with the current version and
+        changes nothing. The entitlement is unchanged. Billing replays the original response for
+        24 hours for the same actor, organization and key.
       tags: [billing]
       parameters:
         - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIfMatch'
+        - $ref: '../../components/billing-subscription.yaml#/components/parameters/BillingIdempotencyKey'
       responses:
         '204':
           description: No plan change is scheduled any more.
@@ -317,8 +370,12 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingScheduledChangeCancelConflict'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '../../components/billing-subscription.yaml#/components/responses/BillingIdempotencyKeyReused'
         '503':
           $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/portal:

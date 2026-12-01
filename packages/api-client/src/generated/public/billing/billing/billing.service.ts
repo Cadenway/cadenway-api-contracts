@@ -204,8 +204,8 @@ export class BillingService {
  * uniquement"). The gateway takes the organization from the browser session and verifies an
  * active owner membership with Organization on every request.
  *
- * Billing returns its committed plan, seat limit, seat quantity, scheduled plan change and
- * subscription record version, the seats in use from its usage measurement, and reads from
+ * Billing returns its committed plan, seat limit, seat quantity, scheduled seat decrease,
+ * scheduled plan change and subscription record version, the seats in use from its usage measurement, and reads from
  * Stripe the price, the billing period, the upcoming invoice preview, the default payment
  * method and the billing details of the customer. A Stripe part Billing cannot read in time
  * is `null` and named in `partial`; the route answers `503` only when the committed state
@@ -249,19 +249,29 @@ export class BillingService {
  * self-service subscription (Team) that is `active` or `trialing` has seats to change:
  * otherwise `409 billing.seats-not-adjustable`.
  *
- * The quantity cannot go below the seats in use, which Billing reads from Organization when
- * it handles the request (`409 billing.seats-below-usage`). A member admitted concurrently is
- * kept. Billing updates the quantity of the Stripe subscription, commits the new seat limit
- * and publishes `subscription.changed.v1` with a new entitlement version; Organization
- * applies the limit to seat admission when it receives the event.
+ * The quantity is compared with the billed quantity of the current period. It cannot go
+ * below the seats in use, which Billing reads from Organization when it handles the request
+ * (`409 billing.seats-below-usage`); on Team the minimum is therefore the greater of one and
+ * the seats in use.
  *
- * - **More seats** take effect at once. Stripe prorates them from the change to the end of
- *   the current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged
- *   at once: the prorated amount goes on the next seat-adjustment invoice, issued monthly
- *   for an annual price, or on the renewal invoice for a monthly price.
- * - **Fewer seats** lower the seat limit at once and are billed from the renewal ("retirés
- *   au prochain renouvellement"): no credit or refund for the current period.
- * - The same quantity changes nothing and answers `200` with the current version.
+ * - **More seats** take effect at once and replace any scheduled decrease. Billing updates
+ *   the Stripe quantity, commits the new seat limit and publishes `subscription.changed.v1`
+ *   with a new entitlement version; Organization applies it to seat admission when it
+ *   receives the event. Stripe prorates the added seats from the change to the end of the
+ *   current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged at
+ *   once: the prorated amount goes on the next seat-adjustment invoice, issued monthly for
+ *   an annual price, or on the renewal invoice for a monthly price.
+ * - **Fewer seats** are scheduled for the renewal ("retirés au prochain renouvellement")
+ *   and replace any scheduled decrease. The organization keeps its billed quantity and seat
+ *   limit until then; nothing is refunded or credited. At the renewal Billing reads the
+ *   active seats from Organization and applies the greater of the requested quantity and
+ *   those active seats, so a member who joined meanwhile is never left without a seat;
+ *   `scheduledSeatChange.quantity` shows that value in advance. Billing then commits the
+ *   new limit and publishes `subscription.changed.v1`. Lowering the seats while the return
+ *   to Free is scheduled answers `409 billing.seats-not-adjustable`.
+ * - **The current quantity** cancels a scheduled decrease, like
+ *   `cancelBillingSeatChange`, and otherwise changes nothing (`200` with the current
+ *   version).
  *
  * `If-Match` is required: another version answers `412 request.version-mismatch`. The same
  * `Idempotency-Key` with an equivalent body replays the original response for 24 hours.
@@ -301,6 +311,48 @@ export class BillingService {
     );
   }
 /**
+ * Keeps the current billed quantity at the renewal. The gateway verifies an active owner
+ * membership with Organization on every request, including retries. Billing removes the
+ * scheduled decrease, in Stripe as well, and commits the subscription record with a new
+ * version.
+ *
+ * Answers `204` with the `ETag` of the subscription record, also when no decrease is
+ * scheduled, which changes nothing. `If-Match` is required: another version answers
+ * `412 request.version-mismatch`. The same `Idempotency-Key` replays the original response
+ * for 24 hours.
+ * @summary Cancel the seat decrease scheduled for the renewal
+ */
+ cancelBillingSeatChange<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ cancelBillingSeatChange<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ cancelBillingSeatChange<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  cancelBillingSeatChange<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-seat-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-seat-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/billing/subscription/scheduled-seat-change`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * "Passer au plan Gratuit ?" then "Rétrograder" in Organisation › Facturation. The gateway
  * verifies an active owner membership with Organization on every request, including
  * retries.
@@ -308,8 +360,8 @@ export class BillingService {
  * The change is scheduled for the end of the current billing period ("Il prendra effet au
  * renouvellement"): the organization keeps the Team plan, its seats and its limits until
  * then, and nothing is refunded. Billing marks the Stripe subscription to cancel at the end
- * of the period; `subscription.changed.v1` is published only when the Free plan takes
- * effect, with the Free limits.
+ * of the period and drops any scheduled seat decrease; `subscription.changed.v1` is
+ * published only when the Free plan takes effect, with the Free limits.
  *
  * Billing refuses the change while the organization uses more than the Free plan allows,
  * reading the seats in use from Organization and the attachment bytes from its usage
@@ -365,7 +417,8 @@ export class BillingService {
  *
  * Answers `204` with the `ETag` of the subscription record, also when no plan change is
  * scheduled, which changes nothing. `If-Match` is required: another version answers
- * `412 request.version-mismatch`.
+ * `412 request.version-mismatch`. The same `Idempotency-Key` replays the original response
+ * for 24 hours.
  * @summary Cancel the scheduled return to the Free plan
  */
  cancelBillingPlanChange<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -628,6 +681,7 @@ export class BillingService {
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
 export type GetBillingSubscriptionDetailsClientResult = NonNullable<BillingSubscriptionDetails>
 export type UpdateBillingSeatsClientResult = NonNullable<BillingSeatChange>
+export type CancelBillingSeatChangeClientResult = NonNullable<void>
 export type ScheduleBillingPlanChangeClientResult = NonNullable<BillingPlanChangeResult>
 export type CancelBillingPlanChangeClientResult = NonNullable<void>
 export type OpenBillingPortalClientResult = NonNullable<BillingPortalSession>

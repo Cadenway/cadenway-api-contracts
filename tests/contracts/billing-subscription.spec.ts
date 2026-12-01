@@ -8,11 +8,13 @@ import {
   GetBillingSubscriptionDetailsResponse,
   ListBillingPlansResponse,
   CancelBillingPlanChangeHeader,
+  CancelBillingSeatChangeHeader,
   OpenBillingPortalBody,
   ScheduleBillingPlanChangeBody,
   ScheduleBillingPlanChangeResponse,
   UpdateBillingSeatsBody,
   UpdateBillingSeatsHeader,
+  UpdateBillingSeatsResponse,
 } from '../../packages/contracts/src/generated/validators/public/billing';
 
 /**
@@ -46,6 +48,7 @@ const atelierNordTeamDetails: Record<string, unknown> = {
   seats: { used: 18, limit: 25, quantity: 25 },
   price: atelierNordTeamPrice,
   billingPeriod: { start: '2026-03-01T00:00:00Z', end: '2027-03-01T00:00:00Z' },
+  scheduledSeatChange: null,
   scheduledPlanChange: null,
   upcomingInvoice: {
     totalMinorUnits: 3500,
@@ -153,9 +156,10 @@ describe('Billing plan catalog and subscription management', () => {
         plan: 'free',
         status: 'none',
         version: 0,
-        seats: { used: 3, limit: 5, quantity: null },
+        seats: { used: 3, limit: 10, quantity: null },
         price: null,
         billingPeriod: null,
+        scheduledSeatChange: null,
         scheduledPlanChange: null,
         upcomingInvoice: null,
         paymentMethod: null,
@@ -250,8 +254,38 @@ describe('Billing plan catalog and subscription management', () => {
     ).toBe(true);
   });
 
-  it('requires a quoted version to cancel the scheduled plan change', () => {
-    expect(CancelBillingPlanChangeHeader.safeParse({ 'If-Match': '"8"' }).success).toBe(true);
-    expect(CancelBillingPlanChangeHeader.safeParse({}).success).toBe(false);
+  it.each([
+    ['plan change', CancelBillingPlanChangeHeader],
+    ['seat decrease', CancelBillingSeatChangeHeader],
+  ])('requires a quoted version and a key to cancel the scheduled %s', (_change, header) => {
+    const key: string = '019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d51';
+    expect(header.safeParse({ 'If-Match': '"8"', 'Idempotency-Key': key }).success).toBe(true);
+    expect(header.safeParse({ 'If-Match': '"8"' }).success).toBe(false);
+    expect(header.safeParse({ 'Idempotency-Key': key }).success).toBe(false);
+  });
+
+  it('keeps the seats until the renewal when a decrease is scheduled', () => {
+    const decrease: Record<string, unknown> = {
+      version: 8,
+      seats: { used: 18, limit: 25, quantity: 25 },
+      scheduledSeatChange: {
+        requestedQuantity: 16,
+        quantity: 18,
+        effectiveAt: '2027-03-01T00:00:00Z',
+      },
+    };
+    expect(UpdateBillingSeatsResponse.safeParse(decrease).success).toBe(true);
+    expect(
+      GetBillingSubscriptionDetailsResponse.safeParse({
+        ...atelierNordTeamDetails,
+        scheduledSeatChange: decrease.scheduledSeatChange,
+      }).success,
+    ).toBe(true);
+    expect(
+      UpdateBillingSeatsResponse.safeParse({
+        ...decrease,
+        scheduledSeatChange: { requestedQuantity: 16, quantity: 18 },
+      }).success,
+    ).toBe(false);
   });
 });

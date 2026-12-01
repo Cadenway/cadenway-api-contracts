@@ -11,17 +11,23 @@ export interface BillingSeatAllocation {
      */
   used: number;
   /**
-     * Seat limit of the committed entitlement: five on Free, the paid quantity on Team
-     * and never fewer than the Free five. Seats available are `limit` minus `used`, at least
+     * Seat limit of the committed entitlement. On Free it is the plan's fixed allowance. On
+     * Team it equals the billed `quantity` of the current period: there is no Free floor
+     * under a paid quantity, and a scheduled decrease lowers it only at the renewal. On
+     * Enterprise it is set by contract. Seats available are `limit` minus `used`, at least
      * zero.
      * @minimum 1
      * @maximum 9007199254740991
      */
   limit: number;
   /**
-     * Seats billed on the paid subscription, the Stripe subscription quantity. `null`
-     * without a paid self-service subscription. A quantity set outside self-service can
-     * exceed the 10,000 seats `updateBillingSeats` accepts.
+     * Seats billed for the current period, the Stripe subscription quantity. `null` without
+     * a paid self-service subscription. On Team the billed quantity is never below one nor
+     * below the seats in use when Billing accepted it: Checkout buys the active seats (at
+     * least one), `updateBillingSeats` refuses a lower quantity, and a decrease applies at
+     * the renewal as the greater of the requested quantity and the active seats then. A
+     * quantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`
+     * accepts.
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable

@@ -544,6 +544,7 @@ export type { RuleOrOrganizationNotFoundResponse } from './generated/public/auto
 export {
   BillingService,
   type CancelBillingPlanChangeClientResult,
+  type CancelBillingSeatChangeClientResult,
   type GetBillingSubscriptionClientResult,
   type GetBillingSubscriptionDetailsClientResult,
   type ListBillingInvoicesClientResult,
@@ -578,6 +579,7 @@ export { BillingPortalRequestFlow } from './generated/public/billing/model/billi
 export type { BillingPortalSession } from './generated/public/billing/model/billingPortalSession';
 export type { BillingPrice } from './generated/public/billing/model/billingPrice';
 export type { BillingScheduledPlanChange } from './generated/public/billing/model/billingScheduledPlanChange';
+export type { BillingScheduledSeatChange } from './generated/public/billing/model/billingScheduledSeatChange';
 export type { BillingSeatAllocation } from './generated/public/billing/model/billingSeatAllocation';
 export type { BillingSeatChange } from './generated/public/billing/model/billingSeatChange';
 export type { BillingSeatQuantityRequest } from './generated/public/billing/model/billingSeatQuantityRequest';
