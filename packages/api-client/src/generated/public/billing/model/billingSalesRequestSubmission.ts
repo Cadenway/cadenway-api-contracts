@@ -19,7 +19,9 @@ export interface BillingSalesRequestSubmission {
   teamSize?: number;
   /**
      * Free text for the sales team, when the requester writes one. It goes into the e-mail
-     * only; Billing keeps it until the e-mail is sent and for 30 days at most.
+     * only. Billing keeps it until its event is published and 30 days more;
+     * notification-service keeps it until the e-mail is delivered or definitively fails and
+     * 30 days more.
      * @minLength 1
      * @maxLength 2000
      */

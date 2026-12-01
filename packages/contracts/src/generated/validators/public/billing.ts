@@ -600,7 +600,7 @@ export const submitBillingSalesRequestBodyContactEmailMax = 254;
 export const SubmitBillingSalesRequestBody = zod.strictObject({
   "plan": zod.enum(['enterprise']).default(submitBillingSalesRequestBodyPlanDefault).describe('The plan the organization asks about.'),
   "teamSize": zod.int().min(1).max(submitBillingSalesRequestBodyTeamSizeMax).optional().describe('Expected number of members, when the requester gives it.'),
-  "message": zod.string().min(1).max(submitBillingSalesRequestBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly; Billing keeps it until the e-mail is sent and for 30 days at most.\n'),
+  "message": zod.string().min(1).max(submitBillingSalesRequestBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly. Billing keeps it until its event is published and 30 days more;\nnotification-service keeps it until the e-mail is delivered or definitively fails and\n30 days more.\n'),
   "contactEmail": zod.email().max(submitBillingSalesRequestBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the current\nverified address of the requester\'s account, which Billing reads from identity-service.\n')
 }).describe('Organisation › Facturation sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
 

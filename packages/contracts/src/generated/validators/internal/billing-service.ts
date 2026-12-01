@@ -594,9 +594,11 @@ export const ListBillingPlansInternalResponse = zod.object({
  * when Identity cannot answer. Then, in one tenant transaction that checks the 7-day rule
  * again, it records the request (requester, plan, team size, message, contact address,
  * current plan and billed seats) and the `sales-request.submitted.v1` outbox event with
- * the requester's address, and answers `202`. Billing erases the message and both
- * addresses, from the request and from the outbox, 30 days after the request; the request
- * itself stays for the 7-day rule and the history of the organization. Billing replays the original
+ * the requester's address, and answers `202`. Billing never erases an unpublished request:
+ * it keeps the message and both addresses, in the request and in the outbox, until the
+ * relay has published the event, then erases them 30 days after the publication; the
+ * request itself stays for the 7-day rule and the history of the organization.
+ * notification-service owns the delivery from then on (see `sales-request.submitted.v1`). Billing replays the original
  * response for 24 hours for the same actor, organization, key and equivalent body.
  * @summary Record a sales request for the signed organization
  */
@@ -622,7 +624,7 @@ export const submitBillingSalesRequestInternalBodyContactEmailMax = 254;
 export const SubmitBillingSalesRequestInternalBody = zod.strictObject({
   "plan": zod.enum(['enterprise']).default(submitBillingSalesRequestInternalBodyPlanDefault).describe('The plan the organization asks about.'),
   "teamSize": zod.int().min(1).max(submitBillingSalesRequestInternalBodyTeamSizeMax).optional().describe('Expected number of members, when the requester gives it.'),
-  "message": zod.string().min(1).max(submitBillingSalesRequestInternalBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly; Billing keeps it until the e-mail is sent and for 30 days at most.\n'),
+  "message": zod.string().min(1).max(submitBillingSalesRequestInternalBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly. Billing keeps it until its event is published and 30 days more;\nnotification-service keeps it until the e-mail is delivered or definitively fails and\n30 days more.\n'),
   "contactEmail": zod.email().max(submitBillingSalesRequestInternalBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the current\nverified address of the requester\'s account, which Billing reads from identity-service.\n')
 }).describe('Organisation › Facturation sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
 

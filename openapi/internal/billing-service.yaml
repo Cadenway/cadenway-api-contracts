@@ -46,11 +46,18 @@ info:
     and one recoverer at a time: under the record lock it claims the reservation by
     incrementing its generation and renewing its lease, which fences out the former holder
     and any other recoverer. The recoverer is a retry with the same `Idempotency-Key` or
-    Billing's recovery worker. It sends the same Stripe request with the same provider
-    idempotency key while Stripe still accepts that key, reads the subscription back, then
-    commits or resolves as in step 3 under its generation. Billing never resolves an uncertain
-    reservation without a Stripe read showing whether the change applied, and a new mutation
-    can reserve the record only after the reservation is resolved.
+    Billing's recovery worker, which claims an expired reservation within one hour of its
+    creation so that recovery normally happens well inside Stripe's 24-hour idempotency window.
+    Inside that window the recoverer sends the same Stripe request with the same provider
+    idempotency key, reads the subscription back, then commits or resolves as in step 3 under
+    its generation. Past the window it never resends: it reads the subscription back from
+    Stripe and compares it with the change the reservation intended. If the intended state is
+    present, it commits it as in step 3. If it is absent, it resolves the reservation without
+    change and records the request as failed: a replay of that `Idempotency-Key` answers
+    `503 billing.unavailable` again, and the owner retries with a new key. Billing never
+    resolves an uncertain reservation without a Stripe read showing whether the change
+    applied, and a new mutation can reserve the record only after the reservation is
+    resolved.
 
     **Seat coverage.** Billing never bills a Team period for fewer seats than are in use. On Team
     the seat limit equals the billed quantity, and Organization admits members under the limit
@@ -571,9 +578,11 @@ paths:
         when Identity cannot answer. Then, in one tenant transaction that checks the 7-day rule
         again, it records the request (requester, plan, team size, message, contact address,
         current plan and billed seats) and the `sales-request.submitted.v1` outbox event with
-        the requester's address, and answers `202`. Billing erases the message and both
-        addresses, from the request and from the outbox, 30 days after the request; the request
-        itself stays for the 7-day rule and the history of the organization. Billing replays the original
+        the requester's address, and answers `202`. Billing never erases an unpublished request:
+        it keeps the message and both addresses, in the request and in the outbox, until the
+        relay has published the event, then erases them 30 days after the publication; the
+        request itself stays for the 7-day rule and the history of the organization.
+        notification-service owns the delivery from then on (see `sales-request.submitted.v1`). Billing replays the original
         response for 24 hours for the same actor, organization, key and equivalent body.
       tags: [billing]
       parameters:

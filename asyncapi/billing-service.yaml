@@ -150,7 +150,10 @@ components:
         `requesterEmail`, the requester's current verified address, from identity-service
         (`getVerifiedEmailInternal`) when it records the request, so notification-service needs
         no other lookup for it. It sends no confirmation to the requester and no CRM receives
-        the request. It keeps the payload no longer than the delivery needs.
+        the request. It keeps the payload, addresses and message included, until the delivery
+        has succeeded or definitively failed, and erases it 30 days after that outcome, never
+        while the delivery is still pending or retried. Billing erases its own copy 30 days
+        after the relay published the event.
       headers:
         $ref: '#/components/schemas/EventHeaders'
       payload:
