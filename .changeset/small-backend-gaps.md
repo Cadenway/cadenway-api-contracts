@@ -16,6 +16,9 @@ read, decided through `getTaskVisibilityInternal`, is a `RedactedLargestAttachme
 (`redacted: true`, its size and upload date only, a closed object whose validator refuses any other
 member); a readable one is a `VisibleLargestAttachment`
 (`redacted: false` and the attachment metadata). The gateway seals the storage cursor in its own.
+Policy: the owners and admins of an organization manage its storage and are authorized to see the
+size and upload date of every attachment of the organization, including on tasks they cannot read;
+the name, task key, author, id and media type of those files are withheld.
 
 Add the account preferences of Account › Preferences to the current user: `dateFormat`
 (`numeric`, `abbreviated`, `iso`), `weekStart` (`monday`, `sunday`, `saturday`), `listDensity`

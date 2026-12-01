@@ -4,9 +4,11 @@
  */
 
 /**
- * An attachment of a task the caller cannot read: only what the storage quota already
- * tells an owner or admin. No id, file name, media type, task key or author; it cannot be
- * deleted from this list. Closed on purpose: a redacted item that carries any other member
+ * An attachment of a task the caller cannot read. The owners and admins of the
+ * organization manage its storage and are authorized to see the size and upload date of
+ * every attachment of the organization, including on tasks they cannot read; what
+ * identifies the file or its task (id, file name, media type, task key, author) is withheld.
+ * It cannot be deleted from this list. Closed on purpose: a redacted item that carries any other member
  * is invalid, so that a gateway fault fails instead of disclosing it. A later member needs
  * a new schema.
  */

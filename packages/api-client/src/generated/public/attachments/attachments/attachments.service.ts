@@ -163,16 +163,18 @@ export class AttachmentsService {
  * The API gateway checks that role through organization-service, then reads one page of
  * `listLargestAttachmentsInternal` from storage-service with the same `cursor` and `limit`.
  *
- * The organization role does not open every task, but an owner or admin manages the storage
- * quota and already sees its total usage: the number, sizes and dates of the files are not
- * secret to them, only what identifies a file of a task they cannot read. So the gateway
- * keeps every record of the storage page, in its order, and redacts the others: through one
+ * Disclosure policy. The organization role does not open every task. The owners and admins
+ * of an organization manage its storage, and for that they are authorized to see the size
+ * and upload date of every attachment of the organization, including the attachments of
+ * tasks they cannot read. What identifies such a file or its task (its name, task key,
+ * author, id and media type) is withheld from them. So the gateway keeps every record of
+ * the storage page, in its order, and redacts the others: through one
  * `getTaskVisibilityInternal` decision of task-service for the distinct task keys of the
  * page (at most 100, like `limit`), each attachment of a task the caller cannot read now
  * becomes a `RedactedLargestAttachment` with `redacted: true`, its `sizeBytes` and its
  * `uploadedAt` only: no id, file name, media type, task key or author. A page holds as many
- * items as the storage page, so the pagination tells nothing the quota does not already
- * show. An empty storage page is answered as it is, without the visibility call. When
+ * items as the storage page, so the pagination tells nothing beyond the sizes and dates
+ * this policy authorizes. An empty storage page is answered as it is, without the visibility call. When
  * task-service cannot decide, the route answers `503` without any item. A readable archived
  * task keeps its attachments listed in full.
  *
