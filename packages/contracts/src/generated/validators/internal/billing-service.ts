@@ -221,7 +221,7 @@ export const GetBillingSubscriptionDetailsInternalResponse = zod.object({
 }).describe('The current billing period of the paid subscription; `end` is the renewal.'),zod.null()]).describe('Current billing period; `null` without a paid subscription or when listed in `partial`.'),
   "scheduledSeatChange": zod.union([zod.object({
   "requestedQuantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
-  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the seats in use. It rises when members join before the\nrenewal; the web application shows it when it differs from `requestedQuantity`.\n'),
+  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the current seats in use. It follows the seats in use up and\ndown, never below `requestedQuantity`, and the renewal uses the active seats at that\nmoment, not an earlier value. The web application shows it when it differs from\n`requestedQuantity`.\n'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('The renewal, the end of the current billing period.')
 }).describe('A seat decrease Billing has scheduled for the renewal ("retirés au prochain\nrenouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease scheduled for the renewal, `null` when none is.'),
   "scheduledPlanChange": zod.union([zod.object({
@@ -281,13 +281,20 @@ export const GetBillingSubscriptionDetailsInternalResponse = zod.object({
  * - A decrease leaves the current quantity and entitlement unchanged. Billing records the
  *   requested quantity and adds or replaces a Stripe subscription schedule phase that
  *   starts at the renewal with that quantity and no proration, then commits the record
- *   with a new version. While the decrease is pending, Billing raises the phase quantity
- *   to the seats in use it measures whenever they exceed it. When the new period starts,
- *   Billing reads the active seats from Organization again; if they exceed the quantity
- *   Stripe renewed with, it raises the quantity to them, prorated from the start of the
- *   period. Billing then commits the entitlement snapshot whose seat limit is that
- *   quantity and publishes `subscription.changed.v1`. Members Organization admits under
- *   the previous limit before applying it are covered by the seat coverage rule above.
+ *   with a new version. While the decrease is pending, the scheduled quantity is
+ *   max(requested quantity, seats in use) and follows the seats in use Billing measures in
+ *   both directions: when they rise above the scheduled quantity or fall back towards the
+ *   requested one, Billing sets the Stripe phase quantity to the new value, never below
+ *   the requested quantity, and commits the record with a new version, so
+ *   `scheduledSeatChange.quantity` of the details is always the current value. When the
+ *   new period starts, Billing reads the active seats from Organization and sets the
+ *   quantity of the period to max(requested quantity, active seats at that read), whatever
+ *   the phase held: it raises a lower renewed quantity, prorated from the start of the
+ *   period, and lowers a higher one with a credit for the difference over the whole
+ *   period, so the period is never billed from a stale value. Billing then commits the
+ *   entitlement snapshot whose seat limit is that quantity and publishes
+ *   `subscription.changed.v1`. Members Organization admits under the previous limit before
+ *   applying it are covered by the seat coverage rule above.
  * - The current quantity removes a scheduled decrease and otherwise changes nothing.
  *
  * Billing replays the original response for 24 hours for the same actor, organization,
@@ -343,7 +350,7 @@ export const UpdateBillingSeatsInternalResponse = zod.object({
 }),
   "scheduledSeatChange": zod.union([zod.object({
   "requestedQuantity": zod.int().min(1).max(updateBillingSeatsInternalResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
-  "quantity": zod.int().min(1).max(updateBillingSeatsInternalResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the seats in use. It rises when members join before the\nrenewal; the web application shows it when it differs from `requestedQuantity`.\n'),
+  "quantity": zod.int().min(1).max(updateBillingSeatsInternalResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the current seats in use. It follows the seats in use up and\ndown, never below `requestedQuantity`, and the renewal uses the active seats at that\nmoment, not an earlier value. The web application shows it when it differs from\n`requestedQuantity`.\n'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('The renewal, the end of the current billing period.')
 }).describe('A seat decrease Billing has scheduled for the renewal ("retirés au prochain\nrenouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease now scheduled for the renewal, `null` when none is.')
 }).describe('The seats after the change, committed by Billing.')

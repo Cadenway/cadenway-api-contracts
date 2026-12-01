@@ -181,18 +181,13 @@ export interface SubscriptionChangedV2 {
   /** Version of the subscription record after the change, the `ETag` of the billing routes. */
   version: number;
   /**
-   * What this version changed: `subscribed` (a Checkout started the paid
-   * subscription), `seats-increased`, `seat-decrease-scheduled`,
-   * `seat-decrease-cancelled`, `seats-decreased` (a scheduled decrease applied at the
-   * renewal), `plan-change-scheduled`, `plan-change-cancelled`, `plan-changed` (the
-   * scheduled plan took effect), `renewed` (a new billing period), `status-changed`
-   * (`status`), `price-changed` (`price`) or `reconciled` (another change read from
-   * Stripe). When one version changes several members, `change` names the first value
-   * of this list that applies, so a plan or seat change is never hidden behind a
-   * renewal or a status change. The members of the payload give the values after the
-   * change in every case. Consumers ignore values they do not know.
+   * Every fact this version records, each once (Billing never repeats a value), in no
+   * particular order. One version
+   * can record several, for example `plan-change-scheduled` with
+   * `seat-decrease-cancelled` when scheduling the return to Free drops a pending
+   * decrease. The members of the payload give the values after the change.
    */
-  change: string;
+  changes: string[];
   /** The organization's plan identifier. Consumers must handle later plan identifiers. */
   plan: string;
   /**
@@ -253,7 +248,7 @@ export const subscriptionChangedV2Schema = zod.strictObject({
     id: zod.string(),
   }),
   version: zod.int().min(1).max(9007199254740991),
-  change: zod.string(),
+  changes: zod.array(zod.string()).min(1).max(20),
   plan: zod.string(),
   status: zod.string(),
   price: zod.strictObject({

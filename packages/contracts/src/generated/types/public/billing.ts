@@ -144,8 +144,10 @@ export interface BillingScheduledSeatChange {
   requestedQuantity: number;
   /**
      * The quantity that will apply at the renewal as Billing knows it now: the greater of
-     * `requestedQuantity` and the seats in use. It rises when members join before the
-     * renewal; the web application shows it when it differs from `requestedQuantity`.
+     * `requestedQuantity` and the current seats in use. It follows the seats in use up and
+     * down, never below `requestedQuantity`, and the renewal uses the active seats at that
+     * moment, not an earlier value. The web application shows it when it differs from
+     * `requestedQuantity`.
      * @minimum 1
      * @maximum 9007199254740991
      */

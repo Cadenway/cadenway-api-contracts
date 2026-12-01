@@ -268,7 +268,9 @@ export class BillingService {
  *   limit until then; nothing is refunded or credited. At the renewal Billing reads the
  *   active seats from Organization and applies the greater of the requested quantity and
  *   those active seats, so a member who joined meanwhile is never left without a seat;
- *   `scheduledSeatChange.quantity` shows that value in advance. Billing then commits the
+ *   `scheduledSeatChange.quantity` shows the current value of that greater quantity in
+ *   advance, following the seats in use up and down, and the renewal uses the active seats
+ *   at that moment, never an earlier, higher count. Billing then commits the
  *   new limit and publishes `subscription.changed.v1`. Billing never bills a period for
  *   fewer seats than are in use: a member who joins under the previous limit before
  *   Organization applies the new one raises the quantity, prorated from the start of the

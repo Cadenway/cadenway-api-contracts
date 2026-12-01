@@ -463,8 +463,10 @@ components:
         payment status change or a renewal.
 
         organization-service records the audit log from this event once it subscribes to it. It
-        records one entry per event `id` in the `billing` category, without target and with a
-        `null` address, the actor being the owner (named from its directory) or Cadenway:
+        records one entry per audited value of `changes`, so an event that records two facts
+        gives two entries, each deduplicated on the event `id` and that value. Every entry is in
+        the `billing` category, without target and with a `null` address, the actor being the
+        owner (named from its directory) or Cadenway:
 
         - `subscribed`, `plan-changed`: `subscription.changed` (`details.plan`);
         - `seats-increased`, `seats-decreased`: `subscription.seats-changed`
@@ -475,14 +477,16 @@ components:
         - `plan-change-scheduled`: `subscription.plan-change-scheduled` (`details.plan`,
           `details.effectiveAt`);
         - `plan-change-cancelled`: `subscription.plan-change-cancelled`;
-        - `renewed`, `status-changed`, `price-changed`, `reconciled` and later values: no entry.
+        - `seat-decrease-adjusted`, `renewed`, `status-changed`, `price-changed`, `reconciled`
+          and later values: no entry.
 
         From then on it stops recording `subscription.changed` entries from v1. Around the switch
-        a plan change can reach it through both versions, so it skips a v2 event only when all of
-        these hold: its `change` is `subscribed` or `plan-changed`, and an entry recorded from
-        `subscription.changed.v1` has the same entitlement version (the v1 `version`) and the
-        same `plan`. Every other v2 event is recorded, whatever its entitlement version: seat
-        changes, scheduled and cancelled changes, and a plan change that no v1 entry matches.
+        a plan change can reach it through both versions, so it skips the `subscription.changed`
+        entry of a v2 event, and only that entry, when all of these hold: `changes` contains
+        `subscribed` or `plan-changed`, and an entry recorded from `subscription.changed.v1` has
+        the same entitlement version (the v1 `version`) and the same `plan`. Every other entry is
+        recorded, whatever its entitlement version: seat changes, scheduled and cancelled
+        changes, the other facts of the same event, and a plan change that no v1 entry matches.
         To decide, organization-service keeps the v1 `version` with each entry it records from
         v1, outside the audit entry it serves. It keeps applying the seat limit and the audit
         retention from v1, or from `entitlementVersion` here under the same version check.
@@ -498,7 +502,7 @@ components:
             organizationId,
             actor,
             version,
-            change,
+            changes,
             plan,
             status,
             price,
@@ -530,34 +534,43 @@ components:
             minimum: 1
             maximum: 9007199254740991
             description: Version of the subscription record after the change, the `ETag` of the billing routes.
-          change:
-            type: string
+          changes:
+            type: array
+            minItems: 1
+            maxItems: 20
             description: |
-              What this version changed: `subscribed` (a Checkout started the paid
-              subscription), `seats-increased`, `seat-decrease-scheduled`,
-              `seat-decrease-cancelled`, `seats-decreased` (a scheduled decrease applied at the
-              renewal), `plan-change-scheduled`, `plan-change-cancelled`, `plan-changed` (the
-              scheduled plan took effect), `renewed` (a new billing period), `status-changed`
-              (`status`), `price-changed` (`price`) or `reconciled` (another change read from
-              Stripe). When one version changes several members, `change` names the first value
-              of this list that applies, so a plan or seat change is never hidden behind a
-              renewal or a status change. The members of the payload give the values after the
-              change in every case. Consumers ignore values they do not know.
-            x-extensible-enum:
-              [
-                subscribed,
-                seats-increased,
-                seat-decrease-scheduled,
-                seat-decrease-cancelled,
-                seats-decreased,
-                plan-change-scheduled,
-                plan-change-cancelled,
-                plan-changed,
-                renewed,
-                status-changed,
-                price-changed,
-                reconciled,
-              ]
+              Every fact this version records, each once (Billing never repeats a value), in no
+              particular order. One version
+              can record several, for example `plan-change-scheduled` with
+              `seat-decrease-cancelled` when scheduling the return to Free drops a pending
+              decrease. The members of the payload give the values after the change.
+            items:
+              type: string
+              description: |
+                `subscribed` (a Checkout started the paid subscription), `seats-increased`,
+                `seat-decrease-scheduled`, `seat-decrease-adjusted` (the scheduled quantity
+                followed the seats in use), `seat-decrease-cancelled`, `seats-decreased` (a
+                scheduled decrease applied at the renewal), `plan-change-scheduled`,
+                `plan-change-cancelled`, `plan-changed` (the scheduled plan took effect),
+                `renewed` (a new billing period), `status-changed` (`status`), `price-changed`
+                (`price`) or `reconciled` (another change read from Stripe). Consumers ignore
+                values they do not know.
+              x-extensible-enum:
+                [
+                  subscribed,
+                  seats-increased,
+                  seat-decrease-scheduled,
+                  seat-decrease-adjusted,
+                  seat-decrease-cancelled,
+                  seats-decreased,
+                  plan-change-scheduled,
+                  plan-change-cancelled,
+                  plan-changed,
+                  renewed,
+                  status-changed,
+                  price-changed,
+                  reconciled,
+                ]
           plan:
             $ref: '../components/billing.yaml#/components/schemas/BillingPlan'
           status:
@@ -663,7 +676,7 @@ components:
               type: user
               id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
             version: 8
-            change: seat-decrease-scheduled
+            changes: [seat-decrease-scheduled]
             plan: team
             status: active
             price:
@@ -692,7 +705,7 @@ components:
               type: system
               id: billing-service
             version: 9
-            change: seats-decreased
+            changes: [renewed, seats-decreased]
             plan: team
             status: active
             price:

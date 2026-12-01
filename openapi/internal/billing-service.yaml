@@ -19,9 +19,14 @@ info:
        lease expiry and a fencing generation. The version check and the reservation happen
        under the same lock, so two writes from the same version cannot both pass it.
     2. Billing calls Stripe outside any database transaction. The provider idempotency key is
-       derived from the organization, the operation and the digest of the request's
-       `Idempotency-Key`, so a retry of the same request sends the same Stripe request and
-       Stripe applies it at most once.
+       derived from the Billing idempotency record of the request, which has the same scope as
+       the response replay: the organization, the acting user, the operation and the digest of
+       the request's `Idempotency-Key`, plus the record's own id. Billing stores it with the
+       reservation. A retry of the same request finds the same record and sends the same
+       Stripe request, which Stripe applies at most once. Another owner, an owner after a
+       transfer of ownership, another operation, or the same key reused after the 24-hour
+       replay window has another record, hence another provider key, so it never collides with
+       nor replays a Stripe result of an earlier request.
     3. Billing reads the subscription back from Stripe and, in one tenant transaction that
        locks the record and checks that the reservation and its generation are still the ones
        it holds, commits the outcome (record version, entitlement snapshot and outbox events
@@ -265,13 +270,20 @@ paths:
         - A decrease leaves the current quantity and entitlement unchanged. Billing records the
           requested quantity and adds or replaces a Stripe subscription schedule phase that
           starts at the renewal with that quantity and no proration, then commits the record
-          with a new version. While the decrease is pending, Billing raises the phase quantity
-          to the seats in use it measures whenever they exceed it. When the new period starts,
-          Billing reads the active seats from Organization again; if they exceed the quantity
-          Stripe renewed with, it raises the quantity to them, prorated from the start of the
-          period. Billing then commits the entitlement snapshot whose seat limit is that
-          quantity and publishes `subscription.changed.v1`. Members Organization admits under
-          the previous limit before applying it are covered by the seat coverage rule above.
+          with a new version. While the decrease is pending, the scheduled quantity is
+          max(requested quantity, seats in use) and follows the seats in use Billing measures in
+          both directions: when they rise above the scheduled quantity or fall back towards the
+          requested one, Billing sets the Stripe phase quantity to the new value, never below
+          the requested quantity, and commits the record with a new version, so
+          `scheduledSeatChange.quantity` of the details is always the current value. When the
+          new period starts, Billing reads the active seats from Organization and sets the
+          quantity of the period to max(requested quantity, active seats at that read), whatever
+          the phase held: it raises a lower renewed quantity, prorated from the start of the
+          period, and lowers a higher one with a credit for the difference over the whole
+          period, so the period is never billed from a stale value. Billing then commits the
+          entitlement snapshot whose seat limit is that quantity and publishes
+          `subscription.changed.v1`. Members Organization admits under the previous limit before
+          applying it are covered by the seat coverage rule above.
         - The current quantity removes a scheduled decrease and otherwise changes nothing.
 
         Billing replays the original response for 24 hours for the same actor, organization,

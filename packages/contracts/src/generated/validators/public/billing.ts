@@ -183,7 +183,7 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
 }).describe('The current billing period of the paid subscription; `end` is the renewal.'),zod.null()]).describe('Current billing period; `null` without a paid subscription or when listed in `partial`.'),
   "scheduledSeatChange": zod.union([zod.object({
   "requestedQuantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
-  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the seats in use. It rises when members join before the\nrenewal; the web application shows it when it differs from `requestedQuantity`.\n'),
+  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the current seats in use. It follows the seats in use up and\ndown, never below `requestedQuantity`, and the renewal uses the active seats at that\nmoment, not an earlier value. The web application shows it when it differs from\n`requestedQuantity`.\n'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('The renewal, the end of the current billing period.')
 }).describe('A seat decrease Billing has scheduled for the renewal ("retirés au prochain\nrenouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease scheduled for the renewal, `null` when none is.'),
   "scheduledPlanChange": zod.union([zod.object({
@@ -246,7 +246,9 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
  *   limit until then; nothing is refunded or credited. At the renewal Billing reads the
  *   active seats from Organization and applies the greater of the requested quantity and
  *   those active seats, so a member who joined meanwhile is never left without a seat;
- *   `scheduledSeatChange.quantity` shows that value in advance. Billing then commits the
+ *   `scheduledSeatChange.quantity` shows the current value of that greater quantity in
+ *   advance, following the seats in use up and down, and the renewal uses the active seats
+ *   at that moment, never an earlier, higher count. Billing then commits the
  *   new limit and publishes `subscription.changed.v1`. Billing never bills a period for
  *   fewer seats than are in use: a member who joins under the previous limit before
  *   Organization applies the new one raises the quantity, prorated from the start of the
@@ -311,7 +313,7 @@ export const UpdateBillingSeatsResponse = zod.object({
 }),
   "scheduledSeatChange": zod.union([zod.object({
   "requestedQuantity": zod.int().min(1).max(updateBillingSeatsResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
-  "quantity": zod.int().min(1).max(updateBillingSeatsResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the seats in use. It rises when members join before the\nrenewal; the web application shows it when it differs from `requestedQuantity`.\n'),
+  "quantity": zod.int().min(1).max(updateBillingSeatsResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the current seats in use. It follows the seats in use up and\ndown, never below `requestedQuantity`, and the renewal uses the active seats at that\nmoment, not an earlier value. The web application shows it when it differs from\n`requestedQuantity`.\n'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('The renewal, the end of the current billing period.')
 }).describe('A seat decrease Billing has scheduled for the renewal ("retirés au prochain\nrenouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease now scheduled for the renewal, `null` when none is.')
 }).describe('The seats after the change, committed by Billing.')
