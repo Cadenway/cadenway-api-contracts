@@ -116,11 +116,11 @@ export const ListLargestAttachmentsResponse = zod.object({
   "authorUserId": zod.uuid().nullable().describe('Account that attached the file. An attachment from a public intake submission has no account author.'),
   "uploadedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1)
-}).describe('An attachment of a task the caller can read, with the metadata of `getTaskAttachment`.'),zod.object({
+}).describe('An attachment of a task the caller can read, with the metadata of `getTaskAttachment`.'),zod.strictObject({
   "redacted": zod.literal(true),
   "sizeBytes": zod.int().min(1).max(listLargestAttachmentsResponseItemsItemTwoSizeBytesMax),
   "uploadedAt": zod.iso.datetime({"offset":true})
-}).describe('An attachment of a task the caller cannot read: only what the storage quota already\ntells an owner or admin. No id, file name, media type, task key or author; it cannot be\ndeleted from this list.\n')])).describe('The records of one storage page in descending `(sizeBytes,id)` order, each visible or\nredacted; told apart by `redacted`.\n'),
+}).describe('An attachment of a task the caller cannot read: only what the storage quota already\ntells an owner or admin. No id, file name, media type, task key or author; it cannot be\ndeleted from this list. Closed on purpose: a redacted item that carries any other member\nis invalid, so that a gateway fault fails instead of disclosing it. A later member needs\na new schema.\n')])).describe('The records of one storage page in descending `(sizeBytes,id)` order, each visible or\nredacted; told apart by `redacted`.\n'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 

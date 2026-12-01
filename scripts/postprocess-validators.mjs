@@ -25,6 +25,9 @@ const closedIntakeResponses = {
   'internal/task-service': ['AllocateIntakeAttachmentInternal', 'ResolveIntakeAttachmentInternal'],
   'internal/storage-service': ['CompleteIntakeAttachmentUploadInternal'],
 };
+const closedRedactedItems = {
+  'public/attachments': { ListLargestAttachmentsResponse: 'RedactedLargestAttachment' },
+};
 const closedAuthorityValidators = {
   'internal/organization-service': { GetBillingActiveSeatCountInternalResponse: null },
   'internal/task-service': {
@@ -639,6 +642,24 @@ for (const root of ROOTS) {
         if (!generated.includes(response))
           throw new Error(`${source}: missing ${operation} response validator`);
         generated = generated.replace(response, response.replace('zod.object', 'zod.strictObject'));
+      }
+
+      // Orval keeps a closed union member open; a redacted item must refuse identifying members.
+      for (const [response, schema] of Object.entries(closedRedactedItems[spec] ?? {})) {
+        if (document.components?.schemas?.[schema]?.additionalProperties !== false)
+          throw new Error(`${source}: ${schema} must be a closed object`);
+        const start = generated.indexOf(`export const ${response} = `);
+        if (start < 0) throw new Error(`${source}: missing ${response} validator`);
+        const next = generated.indexOf('\nexport const ', start + 1);
+        const end = next < 0 ? generated.length : next;
+        const redacted = 'zod.object({\n  "redacted": zod.literal(true),';
+        const validator = generated.slice(start, end);
+        if (!validator.includes(redacted))
+          throw new Error(`${source}: missing redacted member of ${response}`);
+        generated =
+          generated.slice(0, start) +
+          validator.replace(redacted, redacted.replace('zod.object', 'zod.strictObject')) +
+          generated.slice(end);
       }
     }
     if (

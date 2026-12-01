@@ -191,15 +191,30 @@ describe('largest attachments of the organization', () => {
     });
   });
 
-  it('drops whatever identifies a redacted file, and needs every member of a visible one', () => {
-    const leaked: Record<string, unknown> = { ...hiddenItem, redacted: true };
+  it('rejects a redacted file that carries what identifies it, and needs every member of a visible one', () => {
+    const redacted: Record<string, unknown> = {
+      redacted: true,
+      sizeBytes: hiddenItem.sizeBytes,
+      uploadedAt: hiddenItem.uploadedAt,
+    };
 
-    expect(ListLargestAttachmentsResponse.parse({ items: [leaked], nextCursor: null })).toEqual({
-      items: [
-        { redacted: true, sizeBytes: hiddenItem.sizeBytes, uploadedAt: hiddenItem.uploadedAt },
-      ],
-      nextCursor: null,
-    });
+    for (const member of ['id', 'fileName', 'taskKey', 'authorUserId'] as const) {
+      expect(
+        ListLargestAttachmentsResponse.safeParse({
+          items: [{ ...redacted, [member]: hiddenItem[member] }],
+          nextCursor: null,
+        }).success,
+      ).toBe(false);
+    }
+    expect(
+      ListLargestAttachmentsResponse.safeParse({
+        items: [{ ...hiddenItem, redacted: true }],
+        nextCursor: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      ListLargestAttachmentsResponse.parse({ items: [redacted], nextCursor: null }).items,
+    ).toEqual([redacted]);
     expect(
       ListLargestAttachmentsResponse.safeParse({
         items: [{ redacted: false, sizeBytes: 1, uploadedAt: hiddenItem.uploadedAt }],

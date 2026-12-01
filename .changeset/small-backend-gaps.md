@@ -13,7 +13,8 @@ List the largest attachments of the organization for Organization › Quotas: `G
 (`403 organization.role-forbidden`), every record of a `listLargestAttachmentsInternal` page from
 the largest to the smallest, in `LargestAttachmentPage`. An attachment of a task the caller cannot
 read, decided through `getTaskVisibilityInternal`, is a `RedactedLargestAttachment`
-(`redacted: true`, its size and upload date only); a readable one is a `VisibleLargestAttachment`
+(`redacted: true`, its size and upload date only, a closed object whose validator refuses any other
+member); a readable one is a `VisibleLargestAttachment`
 (`redacted: false` and the attachment metadata). The gateway seals the storage cursor in its own.
 
 Add the account preferences of Account › Preferences to the current user: `dateFormat`

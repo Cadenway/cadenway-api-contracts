@@ -6,7 +6,9 @@
 /**
  * An attachment of a task the caller cannot read: only what the storage quota already
  * tells an owner or admin. No id, file name, media type, task key or author; it cannot be
- * deleted from this list.
+ * deleted from this list. Closed on purpose: a redacted item that carries any other member
+ * is invalid, so that a gateway fault fails instead of disclosing it. A later member needs
+ * a new schema.
  */
 export interface RedactedLargestAttachment {
   redacted: true;
