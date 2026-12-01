@@ -1,5 +1,19 @@
 # @cadenway/contracts
 
+## 0.51.0
+
+### Minor Changes
+
+- 11a297c: Add the audit log of an organization: `GET /v1/organization/audit-log` (`listAuditLog`) and its CSV export `GET /v1/organization/audit-log/export` (`exportAuditLog`), for the owner and the admins, with the internal routes `listAuditLogInternal` and `exportAuditLogInternal` of organization-service. Entries are shared in `components/audit-log.yaml`; organization-service records its own actions and the `subscription.changed.v1` and `quota.threshold-reached.v1` facts of billing-service, keeps them 90 days (2 years on `enterprise`) and receives the client address from the gateway in `X-Forwarded-For`.
+  
+  Add the reusable invitation link of an organization: `GET`, `POST` and `DELETE /v1/organization/invitation-link` (`getInvitationLink`, `createInvitationLink`, `disableInvitationLink`) and `POST /v1/organization/invitation-link/regenerate` (`regenerateInvitationLink`) for the owner and the admins, then `POST /v1/invitation-links/inspection` (`inspectInvitationLink`, no session) and `POST /v1/invitation-links/acceptance` (`acceptInvitationLink`) for the person who joins at `<web application>/invite/link#token=<token>`, with their internal routes. The link grants `member`, works 1, 7 or 30 days and may be kept to one address domain. Creating and regenerating it require `Idempotency-Key`: a retry replays the original answer and token without rotating again, or answers `409 invitation-link.replay-superseded` once a later change replaced that link. `member.joined.v1` gains the optional `invitationLinkId`; the audit log gains the `invitation-link.*` actions.
+  
+  Add the transfer of ownership of an organization: `GET`, `POST` and `DELETE /v1/organization/ownership-transfer` (`getOwnershipTransfer`, `requestOwnershipTransfer`, `cancelOwnershipTransfer`) for the owner, the request needing a recent authentication and `Idempotency-Key` (a retry replays the original transfer while it is still pending, else `409 ownership-transfer.replay-superseded`) and taking an optional `If-Match` on the organization, then `GET /v1/me/ownership-transfers` (`listReceivedOwnershipTransfers`) and `POST /v1/me/ownership-transfers/{transferId}/accept` and `/decline` (`acceptOwnershipTransfer`, `declineOwnershipTransfer`) for the proposed admin or member, who has 7 days; on acceptance the previous owner becomes an admin. New events `organization.ownership-transfer-requested.v1`, `organization.ownership-transfer-cancelled.v1` and `organization.ownership-transferred.v1`; the last one carries both membership changes with their membership versions, and `member.role-changed.v1` keeps its invariant that a role never becomes nor stops being `owner`. organization-service enables transfers only once identity-service, task-service and realtime-gateway consume `organization.ownership-transferred.v1`. The request checks the owner role before the recent authentication, which identity-service's new `getRecentAuthenticationInternal` lets the gateway check; the audit log gains the transfer actions, with `details.previousOwnerUserId` so that an account deletion clears `details.previousOwnerName`.
+  
+  The generated Angular services now send a query array declared `style: form` and `explode: false` as one comma-separated value (`category=members,invitations`) instead of repeating the parameter, which also fixes the `role` filter of `listMembers` and the multi-value task filters of the list and task routes.
+  
+  Accepting an invitation link or a transfer of ownership refuses an account reserved for deletion, under the same directory lock as the acceptance of an invitation. An empty query array sends no parameter.
+
 ## 0.50.1
 
 ### Patch Changes
