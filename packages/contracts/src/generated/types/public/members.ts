@@ -814,6 +814,21 @@ export type VersionMismatchResponse = Problem;
 export type RateLimitedResponse = Problem;
 
 /**
+ * `rate-limit.exceeded`, from either of two limits:
+ *
+ * - organization-service refuses a fresh keyed write of this operation once the
+ *   organization made 60 of them in the last hour (a rolling hour, counting the writes it
+ *   committed for any member). `details.nextAvailableAt` is when the oldest counted write
+ *   leaves the hour, and `Retry-After` the seconds until then, rounded up, at least `1`.
+ *   Nothing was changed. A retry with the key of an earlier write still replays its answer
+ *   as described in "Invitation link retries": a replay is not a fresh write and is never
+ *   counted nor refused by this limit;
+ * - the gateway refuses more requests from this session for now, with `Retry-After` and no
+ *   `details`.
+ */
+export type InvitationLinkWriteLimitedResponse = Problem;
+
+/**
  * - `invitation.daily-limit-reached` when the batch exceeds the sender's or organization's
  *   rolling allowance. `details.remaining` is the smaller allowance remaining.
  *   `details.nextAvailableAt` reports when the limiting allowance next grows or when both

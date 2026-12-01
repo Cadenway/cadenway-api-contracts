@@ -154,7 +154,8 @@ export class OwnershipTransferService {
  * or expired, so that "Zone sensible" can say who must accept it and until when. Without
  * one, or once it was accepted, declined or cancelled, `404 ownership-transfer.not-found`.
  * Owner only (`403 organization.role-forbidden`): the proposed owner reads it under
- * `/v1/me/ownership-transfers`. Session only.
+ * `/v1/me/ownership-transfers`. A caller who is not a member of the current organization
+ * answers `404 organization.not-found`. Session only.
  * @summary Read the pending transfer of ownership of the current organization
  */
  getOwnershipTransfer<TData = OwnershipTransfer>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -233,6 +234,14 @@ export class OwnershipTransferService {
  * Only a `201` is stored; an error is not, and the same key may run again. The transfer, its
  * event in the outbox and the replay record commit in one transaction.
  *
+ * **Limit.** A fresh request (a key without a live replay record) answers
+ * `429 rate-limit.exceeded` with `details.nextAvailableAt` and `Retry-After` once the
+ * organization made 60 transfer requests in the last hour. Replays are not counted and are
+ * never refused by this limit.
+ *
+ * A caller who is not a member of the current organization answers
+ * `404 organization.not-found`.
+ *
  * Emits `organization.ownership-transfer-requested.v1`, from which notification-service tells
  * the proposed owner. Answers `201` with `Location`. Session only: a personal API token
  * cannot call it.
@@ -274,8 +283,10 @@ export class OwnershipTransferService {
 /**
  * Cancels the pending transfer: the proposed owner can no longer accept it. Without a
  * pending transfer, answers `204` all the same. Owner only
- * (`403 organization.role-forbidden`). Emits `organization.ownership-transfer-cancelled.v1`
- * with `reason: cancelled` when a transfer was pending. Session only.
+ * (`403 organization.role-forbidden`); a caller who is not a member of the current
+ * organization answers `404 organization.not-found`. Emits
+ * `organization.ownership-transfer-cancelled.v1` with `reason: cancelled` when a transfer
+ * was pending. Session only.
  * @summary Cancel the pending transfer of ownership of the current organization
  */
  cancelOwnershipTransfer<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;

@@ -323,7 +323,9 @@ export const DeleteOrganizationLogoInternalResponse = zod.void()
 /**
  * Returns the latest transfer of the organization of the token while it is pending or
  * expired; `404 ownership-transfer.not-found` otherwise. Owner only
- * (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
+ * (`403 organization.role-forbidden`); an actor who is not a member of the organization of
+ * the token answers `404 organization.not-found`. Internal token: actor `user`, organization
+ * required.
  * @summary Read the pending transfer of ownership of the organization of the token
  */
 export const GetOwnershipTransferInternalResponse = zod.object({
@@ -356,9 +358,13 @@ export const GetOwnershipTransferInternalResponse = zod.object({
  * `404 member.not-found`; `422 ownership-transfer.recipient-ineligible` with `details.role`
  * for a guest or the owner. A pending transfer is cancelled in the same
  * transaction (`organization.ownership-transfer-cancelled.v1`, `reason: replaced`). Emits
- * `organization.ownership-transfer-requested.v1`. The gateway has checked the recent
- * authentication of the session with identity-service before the call; this route does not
- * check it again. Internal token: actor `user`, organization required.
+ * `organization.ownership-transfer-requested.v1`. A fresh keyed request is refused with
+ * `429 rate-limit.exceeded` once the organization made 60 transfer requests in the last
+ * hour (`details.nextAvailableAt`, `Retry-After`); a replay is never counted nor refused. An actor
+ * who is not a member of the organization of the token answers
+ * `404 organization.not-found`. The gateway has checked the recent authentication of the
+ * session with identity-service before the call; this route does not check it again.
+ * Internal token: actor `user`, organization required.
  * @summary Ask a member to become the owner of the organization of the token
  */
 export const requestOwnershipTransferInternalHeaderIdempotencyKeyMax = 255;
@@ -398,8 +404,9 @@ export const RequestOwnershipTransferInternalResponse = zod.object({
 /**
  * Cancels the pending transfer of the organization of the token; again answers `204`. Emits
  * `organization.ownership-transfer-cancelled.v1` with `reason: cancelled` when one was
- * pending. Owner only (`403 organization.role-forbidden`). Internal token: actor `user`,
- * organization required.
+ * pending. Owner only (`403 organization.role-forbidden`); an actor who is not a member of
+ * the organization of the token answers `404 organization.not-found`. Internal token: actor
+ * `user`, organization required.
  * @summary Cancel the pending transfer of ownership of the organization of the token
  */
 export const CancelOwnershipTransferInternalResponse = zod.void()
@@ -1254,8 +1261,9 @@ export const GetInvitationLinkInternalResponse = zod.object({
  * a new id, replacing any previous link, whose token stops working in the same transaction,
  * as `POST /v1/organization/invitation-link` says. Takes the lock of the invitation link
  * slot first (see "Invitation link" above). Requires `Idempotency-Key` and replays as
- * "Invitation link retries" above says. Records `invitation-link.created` in the
- * audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
+ * "Invitation link retries" above says. A fresh keyed write is refused with
+ * `429 rate-limit.exceeded` once the organization made 60 of them in the last hour (`details.nextAvailableAt`, `Retry-After`); a replay is never counted nor refused. Records
+ * `invitation-link.created` in the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
  * organization required.
  * @summary Create the invitation link of the organization of the token
  */
@@ -1321,7 +1329,8 @@ export const DisableInvitationLinkInternalResponse = zod.void()
  * Gives the link a new token and a new id, keeps its role, domain and number of days, which
  * start again now, and stops the previous token in the same transaction, under the lock of
  * the invitation link slot (see "Invitation link" above); requires `Idempotency-Key` and
- * replays as "Invitation link retries" above says;
+ * replays as "Invitation link retries" above says; a fresh keyed write is refused with
+ * `429 rate-limit.exceeded` once the organization made 60 of them in the last hour (`details.nextAvailableAt`, `Retry-After`), a replay never;
  * `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
  * the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
  * organization required.

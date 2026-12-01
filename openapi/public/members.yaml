@@ -1035,8 +1035,11 @@ paths:
         Owner and admins only. Session only. Requires `Idempotency-Key`; a retry with the same key
         replays the original answer and its token without rotating it again, or answers
         `409 invitation-link.replay-superseded` once a later change replaced that link (see
-        "Invitation link retries"). Emits nothing: organization-service records it in the audit
-        log (`invitation-link.created`). Answers `201` with `Location`.
+        "Invitation link retries"). A fresh write is refused with `429 rate-limit.exceeded` and
+        `details.nextAvailableAt` once the organization created the link 60 times in the last
+        hour; a retry with the key of an earlier write still replays. Emits nothing:
+        organization-service records it in the audit log (`invitation-link.created`). Answers
+        `201` with `Location`.
       tags: [invitation-link]
       security:
         - sessionCookie: []
@@ -1084,7 +1087,7 @@ paths:
         '412':
           $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
-          $ref: '#/components/responses/RateLimited'
+          $ref: '#/components/responses/InvitationLinkWriteLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
     delete:
@@ -1129,9 +1132,11 @@ paths:
         link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
         `Idempotency-Key`; a retry with the same key replays the original answer and its token
         without rotating it again, or answers `409 invitation-link.replay-superseded` once a later
-        change replaced that link (see "Invitation link retries"). An action: answers `200` with
-        the link. Emits nothing: organization-service records it in the audit log
-        (`invitation-link.regenerated`).
+        change replaced that link (see "Invitation link retries"). A fresh write is refused with
+        `429 rate-limit.exceeded` and `details.nextAvailableAt` once the organization regenerated
+        the link 60 times in the last hour; a retry with the key of an earlier write still
+        replays. An action: answers `200` with the link. Emits nothing: organization-service
+        records it in the audit log (`invitation-link.regenerated`).
       tags: [invitation-link]
       security:
         - sessionCookie: []
@@ -1172,7 +1177,7 @@ paths:
         '412':
           $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
-          $ref: '#/components/responses/RateLimited'
+          $ref: '#/components/responses/InvitationLinkWriteLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/invitation-links/inspection:
@@ -1512,6 +1517,15 @@ components:
         title: 'Trop de requêtes : réessayez dans un instant.'
         status: 429
         code: rate-limit.exceeded
+    InvitationLinkWritesLimited:
+      summary: Atelier Nord created or regenerated its invitation link 60 times in the last hour
+      value:
+        type: about:blank
+        title: 'Trop de requêtes : réessayez dans un instant.'
+        status: 429
+        code: rate-limit.exceeded
+        details:
+          nextAvailableAt: '2026-11-08T10:12:00Z'
     InvitationResendThrottled:
       summary: Invitation email sent less than an hour ago
       value:
@@ -1997,6 +2011,31 @@ components:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           examples:
+            rateLimited:
+              $ref: '#/components/examples/RateLimited'
+    InvitationLinkWriteLimited:
+      description: |
+        `rate-limit.exceeded`, from either of two limits:
+
+        - organization-service refuses a fresh keyed write of this operation once the
+          organization made 60 of them in the last hour (a rolling hour, counting the writes it
+          committed for any member). `details.nextAvailableAt` is when the oldest counted write
+          leaves the hour, and `Retry-After` the seconds until then, rounded up, at least `1`.
+          Nothing was changed. A retry with the key of an earlier write still replays its answer
+          as described in "Invitation link retries": a replay is not a fresh write and is never
+          counted nor refused by this limit;
+        - the gateway refuses more requests from this session for now, with `Retry-After` and no
+          `details`.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            organizationWritesLimited:
+              $ref: '#/components/examples/InvitationLinkWritesLimited'
             rateLimited:
               $ref: '#/components/examples/RateLimited'
     InvitationBatchLimited:

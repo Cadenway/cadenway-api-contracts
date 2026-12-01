@@ -1444,6 +1444,17 @@ export type OrganizationNotFoundResponse = Problem;
 export type MemberNotFoundResponse = Problem;
 
 /**
+ * `rate-limit.exceeded`: organization-service refuses a fresh keyed write of this operation
+ * (a key without a live replay record) once the organization of the token made 60 writes
+ * of that operation in the last hour, a rolling hour counting the writes it committed for
+ * any actor. `details.nextAvailableAt` is when the oldest counted write leaves the hour,
+ * and `Retry-After` the seconds until then, rounded up, at least `1`. Nothing was changed.
+ * A retry with the key of an earlier write still replays its answer: a replay is never
+ * counted nor refused by this limit.
+ */
+export type OrganizationWriteLimitedResponse = Problem;
+
+/**
  * - `invitation.not-found`: no invitation with this id in the organization of the token;
  * - `organization.not-found`: the actor does not belong to it.
  */

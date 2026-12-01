@@ -835,6 +835,21 @@ export type OrganizationCreationLimitedResponse = Problem;
 export type RateLimitedResponse = Problem;
 
 /**
+ * `rate-limit.exceeded`, from either of two limits:
+ *
+ * - organization-service refuses a fresh keyed request once the organization made 60
+ *   transfer requests in the last hour (a rolling hour, counting the requests it
+ *   committed). `details.nextAvailableAt` is when the oldest counted request leaves the
+ *   hour, and `Retry-After` the seconds until then, rounded up, at least `1`. Nothing was
+ *   changed. A retry with the key of an earlier request still replays it as "Retries"
+ *   describes: a replay is not a fresh request and is never counted nor refused by this
+ *   limit;
+ * - the gateway refuses more requests from this session for now, with `Retry-After` and no
+ *   `details`.
+ */
+export type OwnershipTransferRequestLimitedResponse = Problem;
+
+/**
  * organization-service or identity-service cannot answer: `upstream.unavailable`,
  * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
  * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.

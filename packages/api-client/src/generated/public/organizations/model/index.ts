@@ -57,6 +57,7 @@ export * from './ownershipTransferNotPendingResponse';
 export * from './ownershipTransferOrOrganizationNotFoundResponse';
 export * from './ownershipTransferParty';
 export * from './ownershipTransferRequest';
+export * from './ownershipTransferRequestLimitedResponse';
 export * from './ownershipTransferRequestUnprocessableResponse';
 export * from './policyWriteForbiddenResponse';
 export * from './problem';
