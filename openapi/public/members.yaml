@@ -111,12 +111,18 @@ info:
     copy, regenerate and turn off. It grants `member`, works for 1, 7 or 30 days after its
     creation or regeneration, and may be kept to one address domain ("Réservé aux adresses
     @ateliernord.fr, rôle Membre, valable 7 jours."). The link is
-    `<web application>/join#token=<token>`: the token is a secret, in the fragment so that it
-    reaches no server log, and the API takes it in a body only. The join page reads the
+    `<web application>/invite/link#token=<token>`: the token is a secret, in the fragment so that
+    it reaches no server log, and the API takes it in a body only. The path cannot collide with an
+    organization address, since `invite` is reserved (the `Slug` of
+    `openapi/public/organizations.yaml`), nor with an invitation, since `invite/<invitationId>`
+    takes a UUID (`invitationId`) and `link` is not one; the web application declares the route
+    `invite/link` before `invite/:invitationId`. The join page reads the
     organization of the link without a session (`POST /v1/invitation-links/inspection`), then
     the person signs in or signs up and joins (`POST /v1/invitation-links/acceptance`), which
-    emits `member.joined.v1` like the acceptance of an invitation. A regeneration or a
-    disabling stops the previous token at once; the people who joined stay members. A join takes
+    emits `member.joined.v1` like the acceptance of an invitation. A regeneration, a
+    replacement or a disabling stops the previous token at once, also for a join under way:
+    organization-service checks the link again, under the same lock as those changes, when it
+    commits the join. The people who joined stay members. A join takes
     a seat and nothing from the invitation email allowances, since no email is sent.
 
     **Later versions** add, without changing what is here: presence and last activity (realtime),
@@ -954,7 +960,7 @@ paths:
       description: |
         Returns the reusable invitation link of the current organization ("Lien d'invitation"),
         expired or not, with its token, so that the web application shows and copies
-        `<web application>/join#token=<token>` ("Copier", "Lien copié"). Without a link, never
+        `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
         created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
         only. Session only. The answer carries `Cache-Control: private, no-store`.
       tags: [invitation-link]
@@ -1129,12 +1135,12 @@ paths:
       operationId: inspectInvitationLink
       summary: Read the organization of an invitation link
       description: |
-        Tells the join page (`<web application>/join#token=<token>`) which organization a link
+        Tells the join page (`<web application>/invite/link#token=<token>`) which organization a link
         is for, with the role it grants, the domain it is kept to and its expiry, before the person
         signs in or signs up. The web application reads the token from the fragment of the link and
         sends it in the body, never in a URL of the API. Reading a link does not use it.
 
-        An unknown, malformed, replaced or disabled token answers `404 invitation-link.not-found`;
+        An unknown, malformed (empty or over-long included), replaced or disabled token answers `404 invitation-link.not-found`;
         an expired one `409 invitation-link.expired` with `details.expiresAt` and nothing about the
         organization. No session needed, and a session sent is ignored. The gateway counts these
         requests per client address, like the other routes without a session, so that tokens

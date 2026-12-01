@@ -140,6 +140,18 @@ function filterParams(
   return filteredParams;
 }
 
+function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: readonly string[]): T {
+  const joined: Record<string, unknown> = { ...params };
+  for (const key of keys) {
+    const value = joined[key];
+    if (Array.isArray(value)) {
+      joined[key] = value.join(',');
+    }
+  }
+  return joined as T;
+}
+
+
 
 
 
@@ -166,7 +178,7 @@ export class AuditLogService {
  listAuditLog<TData = AuditEntryPage>(params?: ListAuditLogParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   listAuditLog<TData = AuditEntryPage>(
     params?: ListAuditLogParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = joinFormArrays(filterParams({...params, ...options?.params}, new Set<string>([])), ['category']);
 
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -219,7 +231,7 @@ export class AuditLogService {
  exportAuditLog(params?: ExportAuditLogParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<string>>;
   exportAuditLog(
     params?: ExportAuditLogParams, options?: HttpClientObserveOptions): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = joinFormArrays(filterParams({...params, ...options?.params}, new Set<string>([])), ['category']);
 
     if (options?.observe === 'events') {
       return this.http.get(

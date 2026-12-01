@@ -644,7 +644,7 @@ export const RefuseInvitationResponse = zod.void()
 /**
  * Returns the reusable invitation link of the current organization ("Lien d'invitation"),
  * expired or not, with its token, so that the web application shows and copies
- * `<web application>/join#token=<token>` ("Copier", "Lien copié"). Without a link, never
+ * `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
  * created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
  * only. Session only. The answer carries `Cache-Control: private, no-store`.
  * @summary Read the invitation link of the current organization
@@ -656,14 +656,17 @@ export const GetInvitationLinkHeader = caseInsensitiveHeaders(zod.object({
   "If-Organization-Match": zod.uuid().regex(getInvitationLinkHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
 }))
 
-export const getInvitationLinkResponseTokenMax = 256;
+export const getInvitationLinkResponseTokenMin = 22;
+export const getInvitationLinkResponseTokenMax = 64;
 
+
+export const getInvitationLinkResponseTokenRegExp = new RegExp('^[A-Za-z0-9_-]+$');
 
 
 
 export const GetInvitationLinkResponse = zod.object({
   "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
-  "token": zod.string().min(1).max(getInvitationLinkResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "token": zod.string().min(getInvitationLinkResponseTokenMin).max(getInvitationLinkResponseTokenMax).regex(getInvitationLinkResponseTokenRegExp).describe('The secret of an invitation link, as organization-service issues it: at least 128 random\nbits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is\n`<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the\nAPI, and never logged.\n'),
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
@@ -710,14 +713,17 @@ export const CreateInvitationLinkBody = zod.object({
   "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkBodyAllowedEmailDomainOneMin).max(createInvitationLinkBodyAllowedEmailDomainOneMax).regex(createInvitationLinkBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Réservé aux\nadresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
 }).describe('The settings of a new link. A member left out takes its default: `role` `member`,\n`validityDays` `7`, `allowedEmailDomain` `null`.\n')
 
-export const createInvitationLinkResponseTokenMax = 256;
+export const createInvitationLinkResponseTokenMin = 22;
+export const createInvitationLinkResponseTokenMax = 64;
 
+
+export const createInvitationLinkResponseTokenRegExp = new RegExp('^[A-Za-z0-9_-]+$');
 
 
 
 export const CreateInvitationLinkResponse = zod.object({
   "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
-  "token": zod.string().min(1).max(createInvitationLinkResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "token": zod.string().min(createInvitationLinkResponseTokenMin).max(createInvitationLinkResponseTokenMax).regex(createInvitationLinkResponseTokenRegExp).describe('The secret of an invitation link, as organization-service issues it: at least 128 random\nbits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is\n`<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the\nAPI, and never logged.\n'),
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
@@ -769,14 +775,17 @@ export const RegenerateInvitationLinkBody = zod.object({
 
 }).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
 
-export const regenerateInvitationLinkResponseTokenMax = 256;
+export const regenerateInvitationLinkResponseTokenMin = 22;
+export const regenerateInvitationLinkResponseTokenMax = 64;
 
+
+export const regenerateInvitationLinkResponseTokenRegExp = new RegExp('^[A-Za-z0-9_-]+$');
 
 
 
 export const RegenerateInvitationLinkResponse = zod.object({
   "id": zod.uuid().describe('Id of the link, a UUID v7, new at each creation and regeneration; the\n`invitationLinkId` of `member.joined.v1`. Not a secret, unlike `token`.\n'),
-  "token": zod.string().min(1).max(regenerateInvitationLinkResponseTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n'),
+  "token": zod.string().min(regenerateInvitationLinkResponseTokenMin).max(regenerateInvitationLinkResponseTokenMax).regex(regenerateInvitationLinkResponseTokenRegExp).describe('The secret of an invitation link, as organization-service issues it: at least 128 random\nbits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is\n`<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the\nAPI, and never logged.\n'),
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
@@ -791,24 +800,20 @@ export const RegenerateInvitationLinkResponse = zod.object({
 
 
 /**
- * Tells the join page (`<web application>/join#token=<token>`) which organization a link
+ * Tells the join page (`<web application>/invite/link#token=<token>`) which organization a link
  * is for, with the role it grants, the domain it is kept to and its expiry, before the person
  * signs in or signs up. The web application reads the token from the fragment of the link and
  * sends it in the body, never in a URL of the API. Reading a link does not use it.
  *
- * An unknown, malformed, replaced or disabled token answers `404 invitation-link.not-found`;
+ * An unknown, malformed (empty or over-long included), replaced or disabled token answers `404 invitation-link.not-found`;
  * an expired one `409 invitation-link.expired` with `details.expiresAt` and nothing about the
  * organization. No session needed, and a session sent is ignored. The gateway counts these
  * requests per client address, like the other routes without a session, so that tokens
  * cannot be guessed (`429 rate-limit.exceeded`). Scopes: none.
  * @summary Read the organization of an invitation link
  */
-export const inspectInvitationLinkBodyTokenMax = 256;
-
-
-
 export const InspectInvitationLinkBody = zod.object({
-  "token": zod.string().min(1).max(inspectInvitationLinkBodyTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n')
+  "token": zod.string().describe('The token read from the fragment of the link, sent as it is. Any string is accepted\nhere: an empty, over-long or otherwise malformed token is not refused by the schema\nbut answers like an unknown one, `404 invitation-link.not-found`, so that the shape\nof a token tells nothing. organization-service compares only a well-formed token\n(`InvitationLinkToken`) and answers `404` for any other without looking it up. The\n1 MB limit of a JSON body bounds its size.\n')
 })
 
 
@@ -856,12 +861,8 @@ export const InspectInvitationLinkResponse = zod.object({
  * it.
  * @summary Join an organization with its invitation link
  */
-export const acceptInvitationLinkBodyTokenMax = 256;
-
-
-
 export const AcceptInvitationLinkBody = zod.object({
-  "token": zod.string().min(1).max(acceptInvitationLinkBodyTokenMax).describe('The secret of an invitation link, read from the fragment of\n`<web application>/join#token=<token>`. organization-service draws at least 128 random bits\nand writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body\nonly, never in a URL of the API, and never logged. A malformed token answers like an\nunknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells\nnothing.\n')
+  "token": zod.string().describe('The token read from the fragment of the link, sent as it is. Any string is accepted\nhere: an empty, over-long or otherwise malformed token is not refused by the schema\nbut answers like an unknown one, `404 invitation-link.not-found`, so that the shape\nof a token tells nothing. organization-service compares only a well-formed token\n(`InvitationLinkToken`) and answers `404` for any other without looking it up. The\n1 MB limit of a JSON body bounds its size.\n')
 })
 
 

@@ -1745,7 +1745,7 @@ components:
 
         The first path segments of the web application are reserved and answer
         `422 organization.slug-reserved`: its pages `login`, `signup`, `forgot`, `reset`, `invite`,
-        `join`, `auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`
+        `auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`
         and `media` that its web server may answer itself, and the language tags `en`, `fr` and
         `de`. Its page `f` is reserved too, but already shorter than an address can be. Later
         versions may reserve more; an organization keeps an address that became reserved after it

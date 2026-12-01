@@ -82,7 +82,7 @@ export class InvitationLinkService {
 /**
  * Returns the reusable invitation link of the current organization ("Lien d'invitation"),
  * expired or not, with its token, so that the web application shows and copies
- * `<web application>/join#token=<token>` ("Copier", "Lien copié"). Without a link, never
+ * `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
  * created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
  * only. Session only. The answer carries `Cache-Control: private, no-store`.
  * @summary Read the invitation link of the current organization
@@ -244,12 +244,12 @@ export class InvitationLinkService {
     );
   }
 /**
- * Tells the join page (`<web application>/join#token=<token>`) which organization a link
+ * Tells the join page (`<web application>/invite/link#token=<token>`) which organization a link
  * is for, with the role it grants, the domain it is kept to and its expiry, before the person
  * signs in or signs up. The web application reads the token from the fragment of the link and
  * sends it in the body, never in a URL of the API. Reading a link does not use it.
  *
- * An unknown, malformed, replaced or disabled token answers `404 invitation-link.not-found`;
+ * An unknown, malformed (empty or over-long included), replaced or disabled token answers `404 invitation-link.not-found`;
  * an expired one `409 invitation-link.expired` with `details.expiresAt` and nothing about the
  * organization. No session needed, and a session sent is ignored. The gateway counts these
  * requests per client address, like the other routes without a session, so that tokens

@@ -707,14 +707,13 @@ export interface AuditEntryPage {
 }
 
 /**
- * The secret of an invitation link, read from the fragment of
- * `<web application>/join#token=<token>`. organization-service draws at least 128 random bits
- * and writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body
- * only, never in a URL of the API, and never logged. A malformed token answers like an
- * unknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells
- * nothing.
- * @minLength 1
- * @maxLength 256
+ * The secret of an invitation link, as organization-service issues it: at least 128 random
+ * bits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is
+ * `<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the
+ * API, and never logged.
+ * @minLength 22
+ * @maxLength 64
+ * @pattern ^[A-Za-z0-9_-]+$
  */
 export type InvitationLinkToken = string;
 
@@ -820,7 +819,15 @@ export interface InvitationLinkCreation {
 }
 
 export interface InvitationLinkTokenRequest {
-  token: InvitationLinkToken;
+  /**
+     * The token read from the fragment of the link, sent as it is. Any string is accepted
+     * here: an empty, over-long or otherwise malformed token is not refused by the schema
+     * but answers like an unknown one, `404 invitation-link.not-found`, so that the shape
+     * of a token tells nothing. organization-service compares only a well-formed token
+     * (`InvitationLinkToken`) and answers `404` for any other without looking it up. The
+     * 1 MB limit of a JSON body bounds its size.
+     */
+  token: string;
 }
 
 /**

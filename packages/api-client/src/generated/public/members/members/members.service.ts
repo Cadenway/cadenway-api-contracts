@@ -143,6 +143,18 @@ function filterParams(
   return filteredParams;
 }
 
+function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: readonly string[]): T {
+  const joined: Record<string, unknown> = { ...params };
+  for (const key of keys) {
+    const value = joined[key];
+    if (Array.isArray(value)) {
+      joined[key] = value.join(',');
+    }
+  }
+  return joined as T;
+}
+
+
 
 
 
@@ -169,7 +181,7 @@ export class MembersService {
  listMembers<TData = MemberPage>(params?: ListMembersParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   listMembers<TData = MemberPage>(
     params?: ListMembersParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+    const filteredParams = joinFormArrays(filterParams({...params, ...options?.params}, new Set<string>([])), ['role']);
 
     if (options?.observe === 'events') {
       return this.http.get<TData>(

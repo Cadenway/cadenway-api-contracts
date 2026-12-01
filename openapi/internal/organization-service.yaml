@@ -83,9 +83,10 @@ info:
 
     **Cross-organization reads.** Listing the organizations of the actor and the invitations
     addressed to them read across organizations, with an explicit filter on the actor, outside a
-    tenant transaction. The inspection and the acceptance of an invitation link find the link
-    across organizations by a keyed digest of its token, outside a tenant transaction; the
-    acceptance then joins in the tenant transaction of the organization of the link.
+    tenant transaction. The inspection and the acceptance of an invitation link find the
+    organization of a token across organizations by a keyed digest of the token, outside a tenant
+    transaction; that read only locates the organization and decides nothing for the acceptance,
+    which validates the link again inside the tenant transaction (see "Invitation link").
 
     **Transfer of ownership.** organization-service keeps at most one pending transfer per
     organization (`openapi/public/organizations.yaml`), valid 7 days. In the transaction that
@@ -104,6 +105,16 @@ info:
     it again, encrypted at rest, and never writes it in a log, an event or the audit log; the
     audit log records the link by its `id`. A creation or a regeneration gives a new `id` and a
     new token and ends the previous ones in the same transaction.
+
+    Every write of the link (creation, replacement, regeneration, disabling) and every acceptance
+    takes the same lock first, in the tenant transaction of the organization: the row of the
+    organization's invitation link slot, `SELECT … FOR UPDATE`, which exists for each
+    organization whether a link is enabled or not. Under that lock the acceptance reads the
+    current link again and checks that it is enabled, that the digest of the token sent is that
+    of its current token and that it has not expired, then commits the membership in the same
+    transaction. A disabling, a replacement or a regeneration therefore stops the previous token
+    at once: an acceptance that commits after it answers `404 invitation-link.not-found`, and one
+    that committed before it is a join that the write could not have prevented.
 
     **User directory.** organization-service keeps the id, name, address and verification of
     every account from `user.signed-up.v1`, `user.email-verified.v1`, `user.profile-updated.v1`
@@ -1701,7 +1712,8 @@ paths:
       description: |
         Creates the invitation link of the organization of the token with a new random token and
         a new id, replacing any previous link, whose token stops working in the same transaction,
-        as `POST /v1/organization/invitation-link` says. Records `invitation-link.created` in the
+        as `POST /v1/organization/invitation-link` says. Takes the lock of the invitation link
+        slot first (see "Invitation link" above). Records `invitation-link.created` in the
         audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
         organization required.
       tags: [invitation-link]
@@ -1744,8 +1756,9 @@ paths:
       operationId: disableInvitationLinkInternal
       summary: Disable the invitation link of the organization of the token
       description: |
-        Removes the invitation link of the organization of the token, whose token stops working;
-        again answers `204`. Records `invitation-link.disabled` in the audit log when there was a
+        Removes the invitation link of the organization of the token, whose token stops working
+        for every acceptance that commits after it: it takes the lock of the invitation link slot
+        first (see "Invitation link" above). Again answers `204`. Records `invitation-link.disabled` in the audit log when there was a
         link; emits nothing. Owner and admins only. Internal token: actor `user`, organization
         required.
       tags: [invitation-link]
@@ -1766,7 +1779,8 @@ paths:
       summary: Give the invitation link of the organization of the token a new token
       description: |
         Gives the link a new token and a new id, keeps its role, domain and number of days, which
-        start again now, and stops the previous token in the same transaction;
+        start again now, and stops the previous token in the same transaction, under the lock of
+        the invitation link slot (see "Invitation link" above);
         `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
         the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
         organization required.
@@ -1853,12 +1867,17 @@ paths:
       operationId: acceptInvitationLinkInternal
       summary: Join an organization with its invitation link
       description: |
-        Makes the actor a member of the organization of the link, with its role, in the tenant
-        transaction of that organization, with the checks and their order of
-        `POST /v1/invitation-links/acceptance`: the working link (`404 invitation-link.not-found`,
-        `409 invitation-link.expired`); for a link kept to a domain, the actor's current verified
-        address resolved from Identity (`403 invitation-link.email-domain-mismatch`,
-        `503 upstream.unavailable` when Identity cannot answer); an actor already a member answers
+        Makes the actor a member of the organization of the link, with its role, with the checks
+        and their order of `POST /v1/invitation-links/acceptance`. The digest lookup outside a
+        tenant transaction only locates the organization of the token (`404
+        invitation-link.not-found` when none), and the actor's current verified address is
+        resolved from Identity before the transaction when that link is kept to a domain
+        (`503 upstream.unavailable` when Identity cannot answer). Then, in the tenant transaction
+        of the organization, under the lock of its invitation link slot (see "Invitation link"
+        above), the current link is read again and every link check runs on it: enabled and its
+        current token (`404 invitation-link.not-found`, also when it was disabled, replaced or
+        regenerated since the lookup), not expired (`409 invitation-link.expired`), the domain
+        (`403 invitation-link.email-domain-mismatch`). Then: an actor already a member answers
         `200` with that membership and changes nothing; the actor in the user directory
         (`404 user.not-synchronized`); the seat limit under the seat admission lock
         (`409 organization.seat-quota-exceeded`). Emits `member.joined.v1` with

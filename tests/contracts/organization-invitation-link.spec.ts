@@ -5,6 +5,7 @@ import {
   AcceptInvitationLinkBody,
   CreateInvitationLinkBody,
   GetInvitationLinkResponse,
+  InspectInvitationLinkBody,
 } from '../../packages/contracts/src/generated/validators/public/members';
 
 // Pins what organization-service, the gateway and the web application rely on in the reusable
@@ -71,6 +72,13 @@ describe('invitation link of an organization', () => {
     expect(GetInvitationLinkResponse.safeParse({ ...link, status: 'paused' }).success).toBe(true);
     expect(AcceptInvitationLinkBody.safeParse({ token: link['token'] }).success).toBe(true);
     expect(AcceptInvitationLinkBody.safeParse({}).success).toBe(false);
+    // A malformed token reaches organization-service, which answers 404 rather than 400.
+    expect(AcceptInvitationLinkBody.safeParse({ token: '' }).success).toBe(true);
+    expect(AcceptInvitationLinkBody.safeParse({ token: 'x'.repeat(300) }).success).toBe(true);
+    expect(InspectInvitationLinkBody.safeParse({ token: 'an-7Kq2fP' }).success).toBe(true);
+    expect(GetInvitationLinkResponse.safeParse({ ...link, token: 'an-7Kq2fP' }).success).toBe(
+      false,
+    );
   });
 
   it('names the link in member.joined.v1 and keeps the payloads without it valid', () => {

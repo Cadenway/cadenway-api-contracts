@@ -4,13 +4,12 @@
  */
 
 /**
- * The secret of an invitation link, read from the fragment of
- * `<web application>/join#token=<token>`. organization-service draws at least 128 random bits
- * and writes them in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. Sent in a body
- * only, never in a URL of the API, and never logged. A malformed token answers like an
- * unknown one, `404 invitation-link.not-found`, rather than `400`, so that its shape tells
- * nothing.
- * @minLength 1
- * @maxLength 256
+ * The secret of an invitation link, as organization-service issues it: at least 128 random
+ * bits written in 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `-` and `_`. The link is
+ * `<web application>/invite/link#token=<token>`. Sent in a body only, never in a URL of the
+ * API, and never logged.
+ * @minLength 22
+ * @maxLength 64
+ * @pattern ^[A-Za-z0-9_-]+$
  */
 export type InvitationLinkToken = string;
