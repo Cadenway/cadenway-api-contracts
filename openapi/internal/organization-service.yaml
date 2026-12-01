@@ -106,6 +106,19 @@ info:
     audit log records the link by its `id`. A creation or a regeneration gives a new `id` and a
     new token and ends the previous ones in the same transaction.
 
+    **Invitation link retries.** Creating and regenerating the link require `Idempotency-Key`,
+    which the gateway forwards as received, with the rules of "Invitation link retries" in
+    `openapi/public/members.yaml`. organization-service keeps one replay record per verified
+    organization, acting user, operation and key for 24 hours, written in the transaction that
+    rotates the token, under the lock of the invitation link slot, together with the audit entry;
+    it holds the original status and body, the token encrypted at rest. Under the same lock, a
+    replay first checks that the link of the record is still the current link (same `id`): if
+    so it returns the stored answer and rotates nothing; if not it answers
+    `409 invitation-link.replay-superseded`. A different body answers `422 idempotency.key-reused`,
+    a request with the key still running `409 idempotency.request-in-progress`; only `201` and
+    `200` answers are stored. Authorization and the organization of the token are checked again
+    before any replay.
+
     Every write of the link (creation, replacement, regeneration, disabling) and every acceptance
     takes the same lock first, in the tenant transaction of the organization: the row of the
     organization's invitation link slot, `SELECT … FOR UPDATE`, which exists for each
@@ -1713,10 +1726,13 @@ paths:
         Creates the invitation link of the organization of the token with a new random token and
         a new id, replacing any previous link, whose token stops working in the same transaction,
         as `POST /v1/organization/invitation-link` says. Takes the lock of the invitation link
-        slot first (see "Invitation link" above). Records `invitation-link.created` in the
+        slot first (see "Invitation link" above). Requires `Idempotency-Key` and replays as
+        "Invitation link retries" above says. Records `invitation-link.created` in the
         audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
         organization required.
       tags: [invitation-link]
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1752,6 +1768,10 @@ paths:
           $ref: '#/components/responses/RoleForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
     delete:
       operationId: disableInvitationLinkInternal
       summary: Disable the invitation link of the organization of the token
@@ -1780,11 +1800,14 @@ paths:
       description: |
         Gives the link a new token and a new id, keeps its role, domain and number of days, which
         start again now, and stops the previous token in the same transaction, under the lock of
-        the invitation link slot (see "Invitation link" above);
+        the invitation link slot (see "Invitation link" above); requires `Idempotency-Key` and
+        replays as "Invitation link retries" above says;
         `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
         the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
         organization required.
       tags: [invitation-link]
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1813,6 +1836,10 @@ paths:
           $ref: '#/components/responses/RoleForbidden'
         '404':
           $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
   /internal/v1/invitation-links/inspection:
     post:
       operationId: inspectInvitationLinkInternal
@@ -3587,6 +3614,32 @@ components:
           examples:
             invitationLinkExpired:
               $ref: '#/components/examples/InvitationLinkExpired'
+    InvitationLinkIdempotencyConflict:
+      description: |
+        - `invitation-link.replay-superseded`: the key replays an answer whose link was replaced
+          since, with `details.invitationLinkId`; nothing changed;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            replaySuperseded:
+              summary: The answered link was replaced since
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: invitation-link.replay-superseded
+                details:
+                  invitationLinkId: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
     InvitationLinkOrUserNotFound:
       description: |
         - `invitation-link.not-found`: the token is not that of a working link;

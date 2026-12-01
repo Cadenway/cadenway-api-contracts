@@ -126,8 +126,11 @@ export class InvitationLinkService {
  * until it is created again or regenerated. Creating it sends nothing and takes nothing from
  * the invitation email allowances.
  *
- * Owner and admins only. Session only. Emits nothing: organization-service records it in the
- * audit log (`invitation-link.created`). Answers `201` with `Location`.
+ * Owner and admins only. Session only. Requires `Idempotency-Key`; a retry with the same key
+ * replays the original answer and its token without rotating it again, or answers
+ * `409 invitation-link.replay-superseded` once a later change replaced that link (see
+ * "Invitation link retries"). Emits nothing: organization-service records it in the audit
+ * log (`invitation-link.created`). Answers `201` with `Location`.
  * @summary Create the invitation link of the current organization
  */
  createInvitationLink<TData = InvitationLink>(invitationLinkCreation: InvitationLinkCreation, options?: HttpClientBodyOptions): Observable<TData>;
@@ -205,9 +208,12 @@ export class InvitationLinkService {
  * Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
  * lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
  * days, which start again from now. The previous token stops working at once. Without a
- * link, `404 invitation-link.not-found`. Owner and admins only. Session only. An action:
- * answers `200` with the link. Emits nothing: organization-service records it in the audit
- * log (`invitation-link.regenerated`).
+ * link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
+ * `Idempotency-Key`; a retry with the same key replays the original answer and its token
+ * without rotating it again, or answers `409 invitation-link.replay-superseded` once a later
+ * change replaced that link (see "Invitation link retries"). An action: answers `200` with
+ * the link. Emits nothing: organization-service records it in the audit log
+ * (`invitation-link.regenerated`).
  * @summary Give the invitation link a new token
  */
  regenerateInvitationLink<TData = InvitationLink>(emptyRequest: EmptyRequest, options?: HttpClientBodyOptions): Observable<TData>;

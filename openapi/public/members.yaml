@@ -122,7 +122,34 @@ info:
     emits `member.joined.v1` like the acceptance of an invitation. A regeneration, a
     replacement or a disabling stops the previous token at once, also for a join under way:
     organization-service checks the link again, under the same lock as those changes, when it
-    commits the join. The people who joined stay members. A join takes
+    commits the join. The people who joined stay members.
+
+    **Invitation link retries.** Creating and regenerating the link each give it a new token, so
+    both require `Idempotency-Key`; a request without it answers `400 request.invalid` with an
+    issue on the header. The key is scoped to the verified organization, the acting user and the
+    operation: a creation and a regeneration never share a key, and the same key in another
+    organization or from another user never replays. Before any replay, the current owner or
+    admin authorization and the organization preconditions, `If-Organization-Match` included,
+    must pass again; otherwise the request answers as a fresh one would (`403`, `412`). Then,
+    within 24 hours of the original answer:
+
+    - the same key with an equivalent body replays the original status and body, the original
+      token included, and rotates nothing, as long as the link of that answer is still the
+      current link of the organization (same `id`);
+    - if a later creation, regeneration or disabling has replaced that link since, the replay
+      answers `409 invitation-link.replay-superseded` with `details.invitationLinkId`, the link it
+      had answered, and changes nothing: the original token no longer works, and the web
+      application reads `GET /v1/organization/invitation-link` for the current one. A replay
+      never answers a token that no longer works, and never rotates again;
+    - the same key with another body answers `422 idempotency.key-reused`;
+    - while the original request is still running, `409 idempotency.request-in-progress`.
+
+    Only a `201` or `200` answer is stored; an error is not, and the same key may run again. The
+    rotation of the token, the audit entry and the replay record commit in one transaction, under
+    the lock of the invitation link (see `openapi/internal/organization-service.yaml`), and the
+    stored answer, which holds the token, is kept encrypted like the link and never logged.
+    Two requests with different keys are two rotations: the one that commits last gives the
+    current token, and the other answer names a link already replaced. A join takes
     a seat and nothing from the invitation email allowances, since no email is sent.
 
     **Later versions** add, without changing what is here: presence and last activity (realtime),
@@ -1005,11 +1032,16 @@ paths:
         until it is created again or regenerated. Creating it sends nothing and takes nothing from
         the invitation email allowances.
 
-        Owner and admins only. Session only. Emits nothing: organization-service records it in the
-        audit log (`invitation-link.created`). Answers `201` with `Location`.
+        Owner and admins only. Session only. Requires `Idempotency-Key`; a retry with the same key
+        replays the original answer and its token without rotating it again, or answers
+        `409 invitation-link.replay-superseded` once a later change replaced that link (see
+        "Invitation link retries"). Emits nothing: organization-service records it in the audit
+        log (`invitation-link.created`). Answers `201` with `Location`.
       tags: [invitation-link]
       security:
         - sessionCookie: []
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1045,6 +1077,10 @@ paths:
           $ref: '#/components/responses/OrganizationWriteForbidden'
         '404':
           $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
         '412':
           $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
@@ -1090,12 +1126,17 @@ paths:
         Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
         lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
         days, which start again from now. The previous token stops working at once. Without a
-        link, `404 invitation-link.not-found`. Owner and admins only. Session only. An action:
-        answers `200` with the link. Emits nothing: organization-service records it in the audit
-        log (`invitation-link.regenerated`).
+        link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
+        `Idempotency-Key`; a retry with the same key replays the original answer and its token
+        without rotating it again, or answers `409 invitation-link.replay-superseded` once a later
+        change replaced that link (see "Invitation link retries"). An action: answers `200` with
+        the link. Emits nothing: organization-service records it in the audit log
+        (`invitation-link.regenerated`).
       tags: [invitation-link]
       security:
         - sessionCookie: []
+      parameters:
+        - $ref: '../../components/invitation-link.yaml#/components/parameters/InvitationLinkIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1124,6 +1165,10 @@ paths:
           $ref: '#/components/responses/OrganizationWriteForbidden'
         '404':
           $ref: '#/components/responses/InvitationLinkNotFound'
+        '409':
+          $ref: '#/components/responses/InvitationLinkIdempotencyConflict'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
         '412':
           $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
         '429':
@@ -1778,6 +1823,33 @@ components:
           examples:
             invitationLinkNotFound:
               $ref: '#/components/examples/InvitationLinkNotFound'
+    InvitationLinkIdempotencyConflict:
+      description: |
+        - `invitation-link.replay-superseded`: the key replays an answer whose link a later
+          creation, regeneration or disabling replaced; `details.invitationLinkId` is that link.
+          Nothing changed, and its token no longer works;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            replaySuperseded:
+              summary: The answered link was replaced since
+              value:
+                type: about:blank
+                title: 'Ce lien d’invitation a été remplacé entre-temps : rechargez la page.'
+                status: 409
+                code: invitation-link.replay-superseded
+                details:
+                  invitationLinkId: 019a6f40-2c3d-7e4f-8a5b-6c7d8e9f0a31
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
     InvitationLinkOrUserNotFound:
       description: |
         - `invitation-link.not-found`: the token is not that of a working link;

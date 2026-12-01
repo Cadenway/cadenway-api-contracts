@@ -743,6 +743,14 @@ export type InvitationNotPendingResponse = Problem;
 export type InvitationLinkNotFoundResponse = Problem;
 
 /**
+ * - `invitation-link.replay-superseded`: the key replays an answer whose link a later
+ *   creation, regeneration or disabling replaced; `details.invitationLinkId` is that link.
+ *   Nothing changed, and its token no longer works;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
+ */
+export type InvitationLinkIdempotencyConflictResponse = Problem;
+
+/**
  * - `invitation-link.not-found`: the token is not that of a working link;
  * - `user.not-synchronized`: organization-service has not applied the sign-up of the caller
  *   yet; it does within seconds, and the web application retries.

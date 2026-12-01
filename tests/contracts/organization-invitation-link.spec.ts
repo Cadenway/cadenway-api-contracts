@@ -4,9 +4,15 @@ import { eventSchemas } from '../../packages/contracts/src/generated/events/orga
 import {
   AcceptInvitationLinkBody,
   CreateInvitationLinkBody,
+  CreateInvitationLinkHeader,
   GetInvitationLinkResponse,
   InspectInvitationLinkBody,
+  RegenerateInvitationLinkHeader,
 } from '../../packages/contracts/src/generated/validators/public/members';
+import {
+  CreateInvitationLinkInternalHeader,
+  RegenerateInvitationLinkInternalHeader,
+} from '../../packages/contracts/src/generated/validators/internal/organization-service';
 
 // Pins what organization-service, the gateway and the web application rely on in the reusable
 // invitation link: the settings a creation accepts, the link its owners and admins read, and the
@@ -91,5 +97,22 @@ describe('invitation link of an organization', () => {
     expect(schema.safeParse({ ...JOINED_BY_LINK, invitationLinkId: 'an-7Kq2fP' }).success).toBe(
       false,
     );
+  });
+  it('requires an idempotency key on every rotation of the token', () => {
+    const headers: readonly { safeParse: (value: unknown) => { success: boolean } }[] = [
+      CreateInvitationLinkHeader,
+      RegenerateInvitationLinkHeader,
+      CreateInvitationLinkInternalHeader,
+      RegenerateInvitationLinkInternalHeader,
+    ];
+
+    for (const header of headers) {
+      expect(header.safeParse({}).success).toBe(false);
+      expect(header.safeParse({ 'Idempotency-Key': '' }).success).toBe(false);
+      expect(header.safeParse({ 'Idempotency-Key': 'clé avec espace' }).success).toBe(false);
+      expect(
+        header.safeParse({ 'idempotency-key': '9b2c4f1e-6a7d-4e3b-8c5f-2d1a0e9b7c64' }).success,
+      ).toBe(true);
+    }
   });
 });

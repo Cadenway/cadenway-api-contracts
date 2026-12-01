@@ -26,6 +26,7 @@ export * from './invitationLinkCreation';
 export * from './invitationLinkCreator';
 export * from './invitationLinkExpiredResponse';
 export * from './invitationLinkForbiddenResponse';
+export * from './invitationLinkIdempotencyConflictResponse';
 export * from './invitationLinkNotFoundResponse';
 export * from './invitationLinkOrganization';
 export * from './invitationLinkOrUserNotFoundResponse';

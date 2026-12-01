@@ -904,6 +904,7 @@ export type { InvitationLinkCreation } from './generated/public/members/model/in
 export type { InvitationLinkCreator } from './generated/public/members/model/invitationLinkCreator';
 export type { InvitationLinkExpiredResponse } from './generated/public/members/model/invitationLinkExpiredResponse';
 export type { InvitationLinkForbiddenResponse } from './generated/public/members/model/invitationLinkForbiddenResponse';
+export type { InvitationLinkIdempotencyConflictResponse } from './generated/public/members/model/invitationLinkIdempotencyConflictResponse';
 export type { InvitationLinkNotFoundResponse } from './generated/public/members/model/invitationLinkNotFoundResponse';
 export type { InvitationLinkOrganization } from './generated/public/members/model/invitationLinkOrganization';
 export type { InvitationLinkOrUserNotFoundResponse } from './generated/public/members/model/invitationLinkOrUserNotFoundResponse';

@@ -1236,11 +1236,22 @@ export const GetInvitationLinkInternalResponse = zod.object({
  * Creates the invitation link of the organization of the token with a new random token and
  * a new id, replacing any previous link, whose token stops working in the same transaction,
  * as `POST /v1/organization/invitation-link` says. Takes the lock of the invitation link
- * slot first (see "Invitation link" above). Records `invitation-link.created` in the
+ * slot first (see "Invitation link" above). Requires `Idempotency-Key` and replays as
+ * "Invitation link retries" above says. Records `invitation-link.created` in the
  * audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
  * organization required.
  * @summary Create the invitation link of the organization of the token
  */
+export const createInvitationLinkInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const createInvitationLinkInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const CreateInvitationLinkInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(createInvitationLinkInternalHeaderIdempotencyKeyMax).regex(createInvitationLinkInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation or regeneration of the invitation link, chosen by the client\n(a UUID for example) and sent again, unchanged, when the same request is retried. See\n"Invitation link retries" in `openapi/public/members.yaml`: the same key with an equivalent\nbody replays the original answer, its token included, for 24 hours without giving the\nlink another token, while that link is still the current one.\n')
+}))
+
 export const createInvitationLinkInternalBodyAllowedEmailDomainOneMin = 3;
 export const createInvitationLinkInternalBodyAllowedEmailDomainOneMax = 253;
 
@@ -1292,12 +1303,23 @@ export const DisableInvitationLinkInternalResponse = zod.void()
 /**
  * Gives the link a new token and a new id, keeps its role, domain and number of days, which
  * start again now, and stops the previous token in the same transaction, under the lock of
- * the invitation link slot (see "Invitation link" above);
+ * the invitation link slot (see "Invitation link" above); requires `Idempotency-Key` and
+ * replays as "Invitation link retries" above says;
  * `404 invitation-link.not-found` without a link. Records `invitation-link.regenerated` in
  * the audit log; emits nothing. Owner and admins only. Internal token: actor `user`,
  * organization required.
  * @summary Give the invitation link of the organization of the token a new token
  */
+export const regenerateInvitationLinkInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const regenerateInvitationLinkInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const RegenerateInvitationLinkInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(regenerateInvitationLinkInternalHeaderIdempotencyKeyMax).regex(regenerateInvitationLinkInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation or regeneration of the invitation link, chosen by the client\n(a UUID for example) and sent again, unchanged, when the same request is retried. See\n"Invitation link retries" in `openapi/public/members.yaml`: the same key with an equivalent\nbody replays the original answer, its token included, for 24 hours without giving the\nlink another token, while that link is still the current one.\n')
+}))
+
 export const RegenerateInvitationLinkInternalBody = zod.object({
 
 }).describe('Empty object `{}`, the body the public route carried.')

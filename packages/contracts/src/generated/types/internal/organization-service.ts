@@ -1567,6 +1567,13 @@ export type InvitationLinkNotFoundResponse = Problem;
 export type InvitationLinkExpiredResponse = Problem;
 
 /**
+ * - `invitation-link.replay-superseded`: the key replays an answer whose link was replaced
+ *   since, with `details.invitationLinkId`; nothing changed;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
+ */
+export type InvitationLinkIdempotencyConflictResponse = Problem;
+
+/**
  * - `invitation-link.not-found`: the token is not that of a working link;
  * - `user.not-synchronized`: the actor is not in the user directory yet;
  * - `user.not-found`: the `userId` of the path is not the actor.

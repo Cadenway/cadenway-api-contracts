@@ -15,6 +15,23 @@ info:
     name: Proprietary
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
 components:
+  parameters:
+    InvitationLinkIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required key of one creation or regeneration of the invitation link, chosen by the client
+        (a UUID for example) and sent again, unchanged, when the same request is retried. See
+        "Invitation link retries" in `openapi/public/members.yaml`: the same key with an equivalent
+        body replays the original answer, its token included, for 24 hours without giving the
+        link another token, while that link is still the current one.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+        examples: [9b2c4f1e-6a7d-4e3b-8c5f-2d1a0e9b7c64]
   schemas:
     InvitationLinkToken:
       type: string
