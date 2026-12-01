@@ -191,8 +191,8 @@ components:
             below the seats in use when Billing accepted it: Checkout buys the active seats (at
             least one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the
             renewal as the greater of the requested quantity and the active seats then, and
-            Billing raises the quantity, prorated from the renewal, if Organization admitted
-            more members before applying the lower limit. A
+            Billing raises the quantity, prorated from the start of the period, whenever
+            Organization admitted more members before applying the current limit. A
             quantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`
             accepts.
           example: 25

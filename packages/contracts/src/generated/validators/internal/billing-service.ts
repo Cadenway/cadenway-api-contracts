@@ -90,10 +90,14 @@ export const GetBillingSubscriptionInternalResponse = zod.object({
  * `503 billing.unavailable`.
  *
  * The version-zero snapshot keeps the former Free allowance of five seats and
- * 2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes: once
- * Organization and Storage accept a Free snapshot with those limits, Billing commits a
- * version-one Free snapshot with them for every organization still at version zero, and
- * for every later return to Free, and publishes `subscription.changed.v1` for each.
+ * 2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes. Once
+ * Organization and Storage accept a Free snapshot with those limits, Billing migrates every
+ * organization whose current entitlement is Free with the former limits, whether the
+ * version-zero baseline or a committed Free snapshot from an earlier return to Free: it
+ * commits a Free snapshot with the current limits at the next entitlement version (one
+ * more than the current version, so 1 from the baseline) and publishes
+ * `subscription.changed.v1`. Every return to Free likewise commits the next version, never
+ * a version already used, so consumers never discard it as older or repeated.
  *
  * Organization and Storage use this snapshot to recover from missing
  * `subscription.changed.v1` deliveries. Each consumer applies a newer version under its
@@ -202,7 +206,7 @@ export const GetBillingSubscriptionDetailsInternalResponse = zod.object({
   "seats": zod.object({
   "used": zod.int().min(getBillingSubscriptionDetailsInternalResponseSeatsUsedMin).max(getBillingSubscriptionDetailsInternalResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
   "limit": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseSeatsLimitMax).describe('Seat limit of the committed entitlement. On Free it is the plan\'s fixed allowance. On\nTeam it equals the billed `quantity` of the current period: there is no Free floor\nunder a paid quantity, and a scheduled decrease lowers it only at the renewal. On\nEnterprise it is set by contract. Seats available are `limit` minus `used`, at least\nzero.\n'),
-  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the\nrenewal as the greater of the requested quantity and the active seats then, and\nBilling raises the quantity, prorated from the renewal, if Organization admitted\nmore members before applying the lower limit. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
+  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the\nrenewal as the greater of the requested quantity and the active seats then, and\nBilling raises the quantity, prorated from the start of the period, whenever\nOrganization admitted more members before applying the current limit. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
 }),
   "price": zod.union([zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
@@ -282,17 +286,8 @@ export const GetBillingSubscriptionDetailsInternalResponse = zod.object({
  *   Billing reads the active seats from Organization again; if they exceed the quantity
  *   Stripe renewed with, it raises the quantity to them, prorated from the start of the
  *   period. Billing then commits the entitlement snapshot whose seat limit is that
- *   quantity and publishes `subscription.changed.v1`.
- *
- *   Organization keeps admitting members under the previous, higher limit until it
- *   applies that event, so the count can grow after Billing read it. The rule is a
- *   reconciliation: after a decrease has applied, whenever the seats in use that Billing
- *   measures from Organization's membership facts exceed the billed quantity of the
- *   period, Billing raises the quantity to the seats in use, prorated from the start of the
- *   period, commits the higher seat limit and publishes `subscription.changed.v1`. No
- *   member is removed, and the period is billed for at least every seat in use in it.
- *   Once Organization has applied the lower limit it admits no member above it, so the
- *   reconciliation ends.
+ *   quantity and publishes `subscription.changed.v1`. Members Organization admits under
+ *   the previous limit before applying it are covered by the seat coverage rule above.
  * - The current quantity removes a scheduled decrease and otherwise changes nothing.
  *
  * Billing replays the original response for 24 hours for the same actor, organization,
@@ -344,7 +339,7 @@ export const UpdateBillingSeatsInternalResponse = zod.object({
   "seats": zod.object({
   "used": zod.int().min(updateBillingSeatsInternalResponseSeatsUsedMin).max(updateBillingSeatsInternalResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
   "limit": zod.int().min(1).max(updateBillingSeatsInternalResponseSeatsLimitMax).describe('Seat limit of the committed entitlement. On Free it is the plan\'s fixed allowance. On\nTeam it equals the billed `quantity` of the current period: there is no Free floor\nunder a paid quantity, and a scheduled decrease lowers it only at the renewal. On\nEnterprise it is set by contract. Seats available are `limit` minus `used`, at least\nzero.\n'),
-  "quantity": zod.int().min(1).max(updateBillingSeatsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the\nrenewal as the greater of the requested quantity and the active seats then, and\nBilling raises the quantity, prorated from the renewal, if Organization admitted\nmore members before applying the lower limit. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
+  "quantity": zod.int().min(1).max(updateBillingSeatsInternalResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the\nrenewal as the greater of the requested quantity and the active seats then, and\nBilling raises the quantity, prorated from the start of the period, whenever\nOrganization admitted more members before applying the current limit. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
 }),
   "scheduledSeatChange": zod.union([zod.object({
   "requestedQuantity": zod.int().min(1).max(updateBillingSeatsInternalResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
@@ -580,8 +575,12 @@ export const ListBillingPlansInternalResponse = zod.object({
  * `billing-service` audience. The gateway confirms the current owner role before relaying
  * every call.
  *
- * Billing first looks for a request of the organization submitted in the last 7 days and
- * returns it when there is one. Otherwise it reads the current verified address of the
+ * Billing first checks the idempotency record of the `Idempotency-Key` for this actor and
+ * organization: the same key with an equivalent body replays the original response, with
+ * another body it answers `422 idempotency.key-reused`, and while the first request runs
+ * `409 idempotency.request-in-progress`. Only a new key goes on: Billing looks for a
+ * request of the organization submitted in the last 7 days and returns it when there is
+ * one, recording that answer for the key. Otherwise it reads the current verified address of the
  * token's actor from identity-service (`getVerifiedEmailInternal`, issuer
  * `billing-service`), outside any transaction: without one and without `contactEmail` it
  * answers `409 billing.contact-email-required`, and it answers `503 billing.unavailable`
@@ -635,6 +634,10 @@ export const SubmitBillingSalesRequestInternalResponse = zod.object({
  * `409 billing.price-unavailable`. It determines the seat quantity from current
  * organization state: the active seats, at least one. The interval is part of the
  * immutable Checkout request, so a replay with another interval is another request.
+ * Members can join while the owner pays: when the Checkout settles, Billing applies the
+ * seat coverage rule of this document before it commits the Team entitlement, raising the
+ * Stripe quantity to the active seats it reads then, prorated from the start of the
+ * subscription, and keeps covering admissions until Organization applies the new limit.
  *
  * The action returns a Stripe Checkout URL. Billing reconciles with the current Checkout
  * Session and subscription through authenticated reads from Stripe, either after a

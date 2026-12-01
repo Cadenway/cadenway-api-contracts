@@ -343,20 +343,25 @@ components:
         a reconciled Stripe change): at once for an increase, at the renewal for a decrease the
         owner scheduled. On Team the seat limit equals the billed quantity, without a Free floor.
         A scheduled decrease applies the greater of the requested quantity and the active seats
-        Billing reads from Organization at the renewal. A member Organization admits under the
-        previous limit before it applies this lower one is kept: Billing then measures more seats
-        in use than billed and publishes a newer version with the quantity and limit raised to
-        them, prorated from the renewal. Enable seat decreases after Organization applies a
-        lower Team seat limit under its seat admission lock.
+        Billing reads from Organization at the renewal, and a Checkout settles with at least the
+        active seats Billing reads then. A member Organization admits under its previous limit
+        before applying a newer one is kept: Billing then measures more seats in use than billed
+        and publishes a newer version with the quantity and limit raised to them, prorated from
+        the start of the period (the seat coverage rule of `openapi/internal/billing-service.yaml`).
+        Enable seat decreases after Organization applies a lower Team seat limit under its seat
+        admission lock.
         A scheduled Stripe cancellation, which the owner requests with
         `scheduleBillingPlanChangeInternal`, keeps the Team entitlement in effect until the end of
         the billing period. When the return
         to Free is enabled, Billing may emit a newer Free snapshot after an authenticated
         Stripe read confirms cancellation of the bound subscription. The Free limits are ten
         seats and 5,000,000,000 bytes ("Jusqu’à 10 membres", "5 Go de stockage"). Billing also
-        commits a Free snapshot with them for every organization still on the version-zero
-        baseline of five seats and 2,000,000,000 bytes. Enable these paths after both admission
-        owners accept a Free snapshot with the current Free limits.
+        migrates every organization whose current entitlement is Free with the former five seats
+        and 2,000,000,000 bytes, the version-zero baseline or a committed Free snapshot, by
+        committing a Free snapshot with the current limits at the next entitlement version. A
+        return to Free and this migration always take the next version, never one already
+        used. Enable these paths after both admission owners accept a Free snapshot with the
+        current Free limits.
 
         Organization and Storage compare the tenant's persisted entitlement version and apply only
         a newer snapshot under their respective admission locks. They persist the applied version
@@ -440,10 +445,12 @@ components:
       summary: Billing committed a change of an organization subscription, with who made it.
       description: |
         Billing emits one event for every new version of the organization's subscription
-        record: a change of plan, billed seat quantity, scheduled seat decrease, scheduled plan
-        change, price or billing period, including a change reconciled from Stripe. It carries the
-        complete state after the change, so a consumer that keeps a copy applies only a newer
-        `version`. `subscription.changed.v1` stays published, unchanged, for every entitlement
+        record: a change of plan, Stripe status, price, billing period, billed seat quantity,
+        entitlement, scheduled seat decrease or scheduled plan change, including a change
+        reconciled from Stripe. It carries every one of those members after the change, so a
+        consumer that keeps a copy applies only a newer `version`. The payment method and the
+        billing contact are not part of the record: Billing reads them from Stripe on request
+        and publishes no event for them. `subscription.changed.v1` stays published, unchanged, for every entitlement
         change; this version adds who made the change and the changes that leave the
         entitlement as it is, which v1 cannot carry because its payload is closed.
 
@@ -468,7 +475,7 @@ components:
         - `plan-change-scheduled`: `subscription.plan-change-scheduled` (`details.plan`,
           `details.effectiveAt`);
         - `plan-change-cancelled`: `subscription.plan-change-cancelled`;
-        - `reconciled` and later values: no entry.
+        - `renewed`, `status-changed`, `price-changed`, `reconciled` and later values: no entry.
 
         From then on it stops recording `subscription.changed` entries from v1. Around the switch
         a plan change can reach it through both versions, so it skips a v2 event only when all of
@@ -493,6 +500,9 @@ components:
             version,
             change,
             plan,
+            status,
+            price,
+            billingPeriod,
             seatQuantity,
             seatLimit,
             storageByteLimit,
@@ -527,8 +537,12 @@ components:
               subscription), `seats-increased`, `seat-decrease-scheduled`,
               `seat-decrease-cancelled`, `seats-decreased` (a scheduled decrease applied at the
               renewal), `plan-change-scheduled`, `plan-change-cancelled`, `plan-changed` (the
-              scheduled plan took effect) or `reconciled` (any other change read from Stripe).
-              Consumers ignore values they do not know.
+              scheduled plan took effect), `renewed` (a new billing period), `status-changed`
+              (`status`), `price-changed` (`price`) or `reconciled` (another change read from
+              Stripe). When one version changes several members, `change` names the first value
+              of this list that applies, so a plan or seat change is never hidden behind a
+              renewal or a status change. The members of the payload give the values after the
+              change in every case. Consumers ignore values they do not know.
             x-extensible-enum:
               [
                 subscribed,
@@ -539,10 +553,53 @@ components:
                 plan-change-scheduled,
                 plan-change-cancelled,
                 plan-changed,
+                renewed,
+                status-changed,
+                price-changed,
                 reconciled,
               ]
           plan:
             $ref: '../components/billing.yaml#/components/schemas/BillingPlan'
+          status:
+            type: string
+            description: |
+              Stripe status of the paid subscription: `active`, `trialing`, `past-due`,
+              `unpaid`, `paused` or `incomplete`; `none` without a paid subscription. Consumers
+              handle later values.
+            x-extensible-enum: [none, active, trialing, past-due, unpaid, paused, incomplete]
+          price:
+            type: [object, 'null']
+            additionalProperties: false
+            description: Price per seat of the paid subscription; `null` without one.
+            required: [interval, unitAmountMinorUnits, currency]
+            properties:
+              interval:
+                type: string
+                description: '`month` or `year`; consumers handle later values.'
+                x-extensible-enum: [month, year]
+              unitAmountMinorUnits:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Amount per seat for one interval, in the currency's smallest unit.
+              currency:
+                type: string
+                pattern: '^[A-Z]{3}$'
+                description: ISO 4217 currency code.
+          billingPeriod:
+            type: [object, 'null']
+            additionalProperties: false
+            description: Current billing period of the paid subscription; `null` without one.
+            required: [start, end]
+            properties:
+              start:
+                type: string
+                format: date-time
+                description: Start of the period.
+              end:
+                type: string
+                format: date-time
+                description: End of the period, the renewal.
           seatQuantity:
             type: [integer, 'null']
             minimum: 1
@@ -608,6 +665,14 @@ components:
             version: 8
             change: seat-decrease-scheduled
             plan: team
+            status: active
+            price:
+              interval: year
+              unitAmountMinorUnits: 6000
+              currency: EUR
+            billingPeriod:
+              start: '2026-03-01T00:00:00Z'
+              end: '2027-03-01T00:00:00Z'
             seatQuantity: 25
             seatLimit: 25
             storageByteLimit: 100000000000
@@ -629,6 +694,14 @@ components:
             version: 9
             change: seats-decreased
             plan: team
+            status: active
+            price:
+              interval: year
+              unitAmountMinorUnits: 6000
+              currency: EUR
+            billingPeriod:
+              start: '2027-03-01T00:00:00Z'
+              end: '2028-03-01T00:00:00Z'
             seatQuantity: 22
             seatLimit: 22
             storageByteLimit: 100000000000

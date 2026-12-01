@@ -185,12 +185,38 @@ export interface SubscriptionChangedV2 {
    * subscription), `seats-increased`, `seat-decrease-scheduled`,
    * `seat-decrease-cancelled`, `seats-decreased` (a scheduled decrease applied at the
    * renewal), `plan-change-scheduled`, `plan-change-cancelled`, `plan-changed` (the
-   * scheduled plan took effect) or `reconciled` (any other change read from Stripe).
-   * Consumers ignore values they do not know.
+   * scheduled plan took effect), `renewed` (a new billing period), `status-changed`
+   * (`status`), `price-changed` (`price`) or `reconciled` (another change read from
+   * Stripe). When one version changes several members, `change` names the first value
+   * of this list that applies, so a plan or seat change is never hidden behind a
+   * renewal or a status change. The members of the payload give the values after the
+   * change in every case. Consumers ignore values they do not know.
    */
   change: string;
   /** The organization's plan identifier. Consumers must handle later plan identifiers. */
   plan: string;
+  /**
+   * Stripe status of the paid subscription: `active`, `trialing`, `past-due`,
+   * `unpaid`, `paused` or `incomplete`; `none` without a paid subscription. Consumers
+   * handle later values.
+   */
+  status: string;
+  /** Price per seat of the paid subscription; `null` without one. */
+  price: {
+    /** `month` or `year`; consumers handle later values. */
+    interval: string;
+    /** Amount per seat for one interval, in the currency's smallest unit. */
+    unitAmountMinorUnits: number;
+    /** ISO 4217 currency code. */
+    currency: string;
+  } | null;
+  /** Current billing period of the paid subscription; `null` without one. */
+  billingPeriod: {
+    /** Start of the period. */
+    start: string;
+    /** End of the period, the renewal. */
+    end: string;
+  } | null;
   /** Seats billed for the current period; `null` without a paid subscription. */
   seatQuantity: number | null;
   /** Seat limit of the committed entitlement. */
@@ -229,6 +255,16 @@ export const subscriptionChangedV2Schema = zod.strictObject({
   version: zod.int().min(1).max(9007199254740991),
   change: zod.string(),
   plan: zod.string(),
+  status: zod.string(),
+  price: zod.strictObject({
+    interval: zod.string(),
+    unitAmountMinorUnits: zod.int().min(0).max(9007199254740991),
+    currency: zod.string().regex(new RegExp('^[A-Z]{3}$')),
+  }).nullable(),
+  billingPeriod: zod.strictObject({
+    start: zod.iso.datetime(),
+    end: zod.iso.datetime(),
+  }).nullable(),
   seatQuantity: zod.int().min(1).max(9007199254740991).nullable(),
   seatLimit: zod.int().min(1).max(9007199254740991),
   storageByteLimit: zod.int().min(1).max(9007199254740991),

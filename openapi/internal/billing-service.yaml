@@ -46,6 +46,20 @@ info:
     commits or resolves as in step 3 under its generation. Billing never resolves an uncertain
     reservation without a Stripe read showing whether the change applied, and a new mutation
     can reserve the record only after the reservation is resolved.
+
+    **Seat coverage.** Billing never bills a Team period for fewer seats than are in use. On Team
+    the seat limit equals the billed quantity, and Organization admits members under the limit
+    it has applied, which can be higher than a quantity Billing has just committed until it
+    applies the newer `subscription.changed.v1`: when a Checkout settles (the quantity was fixed
+    when the session was created) and when a scheduled decrease applies at the renewal. At those
+    two points Billing reads the active seats from Organization
+    (`getBillingActiveSeatCountInternal`) and commits at least that quantity. Afterwards, any
+    time the seats in use that Billing measures from Organization's membership facts exceed the
+    billed quantity, which can happen only until Organization has applied the current limit,
+    Billing raises the Stripe quantity to the seats in use, prorated from the start of the
+    current period, commits the higher seat limit and publishes `subscription.changed.v1` and
+    `subscription.changed.v2` (`seats-increased`, system actor). No member is removed. Each
+    raise is a subscription mutation, serialized as above.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -132,10 +146,14 @@ paths:
         `503 billing.unavailable`.
 
         The version-zero snapshot keeps the former Free allowance of five seats and
-        2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes: once
-        Organization and Storage accept a Free snapshot with those limits, Billing commits a
-        version-one Free snapshot with them for every organization still at version zero, and
-        for every later return to Free, and publishes `subscription.changed.v1` for each.
+        2,000,000,000 bytes. The Free plan now includes ten seats and 5,000,000,000 bytes. Once
+        Organization and Storage accept a Free snapshot with those limits, Billing migrates every
+        organization whose current entitlement is Free with the former limits, whether the
+        version-zero baseline or a committed Free snapshot from an earlier return to Free: it
+        commits a Free snapshot with the current limits at the next entitlement version (one
+        more than the current version, so 1 from the baseline) and publishes
+        `subscription.changed.v1`. Every return to Free likewise commits the next version, never
+        a version already used, so consumers never discard it as older or repeated.
 
         Organization and Storage use this snapshot to recover from missing
         `subscription.changed.v1` deliveries. Each consumer applies a newer version under its
@@ -161,7 +179,7 @@ paths:
                     storageByteLimit: 2000000000
                     version: 0
                 committedFree:
-                  summary: Atelier Nord after Billing committed the current Free allowance
+                  summary: Atelier Nord after Billing migrated its version-zero baseline to the current Free allowance
                   value:
                     plan: free
                     seatLimit: 10
@@ -252,17 +270,8 @@ paths:
           Billing reads the active seats from Organization again; if they exceed the quantity
           Stripe renewed with, it raises the quantity to them, prorated from the start of the
           period. Billing then commits the entitlement snapshot whose seat limit is that
-          quantity and publishes `subscription.changed.v1`.
-
-          Organization keeps admitting members under the previous, higher limit until it
-          applies that event, so the count can grow after Billing read it. The rule is a
-          reconciliation: after a decrease has applied, whenever the seats in use that Billing
-          measures from Organization's membership facts exceed the billed quantity of the
-          period, Billing raises the quantity to the seats in use, prorated from the start of the
-          period, commits the higher seat limit and publishes `subscription.changed.v1`. No
-          member is removed, and the period is billed for at least every seat in use in it.
-          Once Organization has applied the lower limit it admits no member above it, so the
-          reconciliation ends.
+          quantity and publishes `subscription.changed.v1`. Members Organization admits under
+          the previous limit before applying it are covered by the seat coverage rule above.
         - The current quantity removes a scheduled decrease and otherwise changes nothing.
 
         Billing replays the original response for 24 hours for the same actor, organization,
@@ -538,8 +547,12 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call.
 
-        Billing first looks for a request of the organization submitted in the last 7 days and
-        returns it when there is one. Otherwise it reads the current verified address of the
+        Billing first checks the idempotency record of the `Idempotency-Key` for this actor and
+        organization: the same key with an equivalent body replays the original response, with
+        another body it answers `422 idempotency.key-reused`, and while the first request runs
+        `409 idempotency.request-in-progress`. Only a new key goes on: Billing looks for a
+        request of the organization submitted in the last 7 days and returns it when there is
+        one, recording that answer for the key. Otherwise it reads the current verified address of the
         token's actor from identity-service (`getVerifiedEmailInternal`, issuer
         `billing-service`), outside any transaction: without one and without `contactEmail` it
         answers `409 billing.contact-email-required`, and it answers `503 billing.unavailable`
@@ -595,6 +608,10 @@ paths:
         `409 billing.price-unavailable`. It determines the seat quantity from current
         organization state: the active seats, at least one. The interval is part of the
         immutable Checkout request, so a replay with another interval is another request.
+        Members can join while the owner pays: when the Checkout settles, Billing applies the
+        seat coverage rule of this document before it commits the Team entitlement, raising the
+        Stripe quantity to the active seats it reads then, prorated from the start of the
+        subscription, and keeps covering admissions until Organization applies the new limit.
 
         The action returns a Stripe Checkout URL. Billing reconciles with the current Checkout
         Session and subscription through authenticated reads from Stripe, either after a
