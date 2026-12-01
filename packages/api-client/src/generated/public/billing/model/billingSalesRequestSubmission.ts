@@ -25,8 +25,8 @@ export interface BillingSalesRequestSubmission {
      */
   message?: string;
   /**
-     * Address the sales team answers. When absent, the sales team answers the requester's
-     * account address, which notification-service resolves when it sends the e-mail.
+     * Address the sales team answers. When absent, the sales team answers the current
+     * verified address of the requester's account, which Billing reads from identity-service.
      * @maxLength 254
      */
   contactEmail?: string;

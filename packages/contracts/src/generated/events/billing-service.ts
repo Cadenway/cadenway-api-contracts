@@ -87,8 +87,13 @@ export interface SalesRequestSubmittedV1 {
   teamSize: number | null;
   /** Free text for the sales team, `null` when not given. */
   message: string | null;
-  /** Address to answer; `null` to answer the account address of the requester. */
+  /** Address the requester gave to answer; `null` to answer `requesterEmail`. */
   contactEmail: string | null;
+  /**
+   * Current verified address of the requester's account when Billing recorded the
+   * request; `null` only when the account has none and `contactEmail` is given.
+   */
+  requesterEmail: string | null;
 }
 
 /** Validator of the payload of the event `sales-request.submitted.v1`. */
@@ -109,6 +114,7 @@ export const salesRequestSubmittedV1Schema = zod.strictObject({
   teamSize: zod.int().min(1).max(1000000).nullable(),
   message: zod.string().min(1).max(2000).nullable(),
   contactEmail: zod.email().max(254).nullable(),
+  requesterEmail: zod.email().max(254).nullable(),
 }) satisfies zod.ZodType<SalesRequestSubmittedV1>;
 
 /** Name of the event `subscription.changed.v1`. Billing committed a new effective entitlement snapshot for an organization. */

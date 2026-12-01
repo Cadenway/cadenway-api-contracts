@@ -144,8 +144,10 @@ export interface BillingSeatAllocation {
      * Seats billed for the current period, the Stripe subscription quantity. `null` without
      * a paid self-service subscription. On Team the billed quantity is never below one nor
      * below the seats in use when Billing accepted it: Checkout buys the active seats (at
-     * least one), `updateBillingSeats` refuses a lower quantity, and a decrease applies at
-     * the renewal as the greater of the requested quantity and the active seats then. A
+     * least one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the
+     * renewal as the greater of the requested quantity and the active seats then, and
+     * Billing raises the quantity, prorated from the renewal, if Organization admitted
+     * more members before applying the lower limit. A
      * quantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`
      * accepts.
      * @minimum 1
@@ -533,8 +535,8 @@ export interface BillingSalesRequestSubmission {
      */
   message?: string;
   /**
-     * Address the sales team answers. When absent, the sales team answers the requester's
-     * account address, which notification-service resolves when it sends the e-mail.
+     * Address the sales team answers. When absent, the sales team answers the current
+     * verified address of the requester's account, which Billing reads from identity-service.
      * @maxLength 254
      */
   contactEmail?: string;

@@ -168,7 +168,7 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
   "seats": zod.object({
   "used": zod.int().min(getBillingSubscriptionDetailsResponseSeatsUsedMin).max(getBillingSubscriptionDetailsResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
   "limit": zod.int().min(1).max(getBillingSubscriptionDetailsResponseSeatsLimitMax).describe('Seat limit of the committed entitlement. On Free it is the plan\'s fixed allowance. On\nTeam it equals the billed `quantity` of the current period: there is no Free floor\nunder a paid quantity, and a scheduled decrease lowers it only at the renewal. On\nEnterprise it is set by contract. Seats available are `limit` minus `used`, at least\nzero.\n'),
-  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, and a decrease applies at\nthe renewal as the greater of the requested quantity and the active seats then. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
+  "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the\nrenewal as the greater of the requested quantity and the active seats then, and\nBilling raises the quantity, prorated from the renewal, if Organization admitted\nmore members before applying the lower limit. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
 }),
   "price": zod.union([zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
@@ -247,8 +247,11 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
  *   active seats from Organization and applies the greater of the requested quantity and
  *   those active seats, so a member who joined meanwhile is never left without a seat;
  *   `scheduledSeatChange.quantity` shows that value in advance. Billing then commits the
- *   new limit and publishes `subscription.changed.v1`. Lowering the seats while the return
- *   to Free is scheduled answers `409 billing.seats-not-adjustable`.
+ *   new limit and publishes `subscription.changed.v1`. Until Organization applies it, a
+ *   member can still join under the previous limit: Billing then raises the quantity to
+ *   the seats in use, prorated from the renewal, so the new period is billed for every seat
+ *   in use. Lowering the seats while the return to Free is scheduled answers
+ *   `409 billing.seats-not-adjustable`.
  * - **The current quantity** cancels a scheduled decrease, like
  *   `cancelBillingSeatChange`, and otherwise changes nothing (`200` with the current
  *   version).
@@ -304,7 +307,7 @@ export const UpdateBillingSeatsResponse = zod.object({
   "seats": zod.object({
   "used": zod.int().min(updateBillingSeatsResponseSeatsUsedMin).max(updateBillingSeatsResponseSeatsUsedMax).describe('Active owners, administrators and members occupying a seat, from Billing\'s usage measurement.'),
   "limit": zod.int().min(1).max(updateBillingSeatsResponseSeatsLimitMax).describe('Seat limit of the committed entitlement. On Free it is the plan\'s fixed allowance. On\nTeam it equals the billed `quantity` of the current period: there is no Free floor\nunder a paid quantity, and a scheduled decrease lowers it only at the renewal. On\nEnterprise it is set by contract. Seats available are `limit` minus `used`, at least\nzero.\n'),
-  "quantity": zod.int().min(1).max(updateBillingSeatsResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, and a decrease applies at\nthe renewal as the greater of the requested quantity and the active seats then. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
+  "quantity": zod.int().min(1).max(updateBillingSeatsResponseSeatsQuantityMax).nullable().describe('Seats billed for the current period, the Stripe subscription quantity. `null` without\na paid self-service subscription. On Team the billed quantity is never below one nor\nbelow the seats in use when Billing accepted it: Checkout buys the active seats (at\nleast one), `updateBillingSeats` refuses a lower quantity, a decrease applies at the\nrenewal as the greater of the requested quantity and the active seats then, and\nBilling raises the quantity, prorated from the renewal, if Organization admitted\nmore members before applying the lower limit. A\nquantity set outside self-service can exceed the 10,000 seats `updateBillingSeats`\naccepts.\n')
 }),
   "scheduledSeatChange": zod.union([zod.object({
   "requestedQuantity": zod.int().min(1).max(updateBillingSeatsResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
@@ -559,8 +562,10 @@ export const ListBillingPlansResponse = zod.object({
  * `sales-request.submitted.v1`; notification-service e-mails the sales address of its
  * configuration (`SALES_CONTACT_EMAIL`, an operations variable of notification-service).
  * No CRM is involved for now, and the requester receives no confirmation e-mail: the
- * mockup shows the toast only. The route answers `202` once the request is recorded, before
- * the e-mail is sent.
+ * mockup shows the toast only. The sales team answers `contactEmail`, or the verified
+ * address of the requester's account, which Billing reads from identity-service;
+ * `409 billing.contact-email-required` when there is neither. The route answers `202` once
+ * the request is recorded, before the e-mail is sent.
  *
  * An organization has one open request per 7 days: a new request within 7 days of the
  * previous one, whatever its body, answers `202` with that previous request and sends no
@@ -593,7 +598,7 @@ export const SubmitBillingSalesRequestBody = zod.strictObject({
   "plan": zod.enum(['enterprise']).default(submitBillingSalesRequestBodyPlanDefault).describe('The plan the organization asks about.'),
   "teamSize": zod.int().min(1).max(submitBillingSalesRequestBodyTeamSizeMax).optional().describe('Expected number of members, when the requester gives it.'),
   "message": zod.string().min(1).max(submitBillingSalesRequestBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly; Billing keeps it until the e-mail is sent and for 30 days at most.\n'),
-  "contactEmail": zod.email().max(submitBillingSalesRequestBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the requester\'s\naccount address, which notification-service resolves when it sends the e-mail.\n')
+  "contactEmail": zod.email().max(submitBillingSalesRequestBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the current\nverified address of the requester\'s account, which Billing reads from identity-service.\n')
 }).describe('Organisation › Facturation sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
 
 export const SubmitBillingSalesRequestResponse = zod.object({

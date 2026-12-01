@@ -13,31 +13,39 @@ info:
     subscription and the same subscription record. Billing serializes them per organization:
 
     1. In one tenant transaction, Billing locks the subscription record row, checks `If-Match`
-       against its version, checks that no unexpired mutation reservation exists, and commits a
-       reservation on the record: the operation, the actor, a digest of the request key and
-       body, the target Stripe parameters, the provider idempotency key and a lease expiry. The
-       version check and the reservation happen under the same lock, so two writes from the
-       same version cannot both pass it.
+       against its version, checks that the record holds no unresolved mutation reservation,
+       and commits a reservation on the record: the operation, the actor, a digest of the
+       request key and body, the target Stripe parameters, the provider idempotency key, a
+       lease expiry and a fencing generation. The version check and the reservation happen
+       under the same lock, so two writes from the same version cannot both pass it.
     2. Billing calls Stripe outside any database transaction. The provider idempotency key is
        derived from the organization, the operation and the digest of the request's
        `Idempotency-Key`, so a retry of the same request sends the same Stripe request and
        Stripe applies it at most once.
     3. Billing reads the subscription back from Stripe and, in one tenant transaction that
-       locks the record and checks it still holds the reservation, commits the outcome (record
-       version, entitlement snapshot and outbox events when they change) and releases the
-       reservation. A definite Stripe refusal releases it without change.
+       locks the record and checks that the reservation and its generation are still the ones
+       it holds, commits the outcome (record version, entitlement snapshot and outbox events
+       when they change) and resolves the reservation. A definite Stripe refusal resolves it
+       without change.
 
-    While a reservation is unexpired, another write answers `409
-    billing.subscription-change-in-progress` before any Stripe call, and the same request
-    answers `409 idempotency.request-in-progress`. A Stripe subscription event for a reserved
-    organization stays in the webhook inbox (or answers `503` on the synchronous path) and is
-    reconciled after the reservation is released. When the Stripe outcome is uncertain
-    (timeout, connection loss, server error), the reservation stays: the original request
-    answers `503 billing.unavailable`; a retry with the same `Idempotency-Key`, or Billing's
-    recovery worker once the lease expires, sends the same Stripe request with the same
-    provider idempotency key while Stripe still accepts it, reads the subscription back and
-    commits or releases as above. Billing never releases an uncertain reservation without a
-    Stripe read showing whether the change applied.
+    A reservation blocks every other mutation until it is resolved, whether its lease has
+    expired or not: another write answers `409 billing.subscription-change-in-progress`
+    before any Stripe call, and the same request answers `409 idempotency.request-in-progress`
+    while its holder runs. A Stripe subscription event for a reserved organization stays in the
+    webhook inbox (or answers `503` on the synchronous path) and is reconciled after the
+    reservation is resolved.
+
+    The lease only says when the holder may be presumed gone. When the Stripe outcome is
+    uncertain (timeout, connection loss, server error), the reservation stays and the request
+    answers `503 billing.unavailable`. Only the recovery path resolves an expired reservation,
+    and one recoverer at a time: under the record lock it claims the reservation by
+    incrementing its generation and renewing its lease, which fences out the former holder
+    and any other recoverer. The recoverer is a retry with the same `Idempotency-Key` or
+    Billing's recovery worker. It sends the same Stripe request with the same provider
+    idempotency key while Stripe still accepts that key, reads the subscription back, then
+    commits or resolves as in step 3 under its generation. Billing never resolves an uncertain
+    reservation without a Stripe read showing whether the change applied, and a new mutation
+    can reserve the record only after the reservation is resolved.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -243,9 +251,18 @@ paths:
           to the seats in use it measures whenever they exceed it. When the new period starts,
           Billing reads the active seats from Organization again; if they exceed the quantity
           Stripe renewed with, it raises the quantity to them, prorated from the start of the
-          period. The quantity of the new period is thus the greater of the requested quantity
-          and the active seats at the renewal. Billing then commits the entitlement snapshot
-          whose seat limit is that quantity and publishes `subscription.changed.v1`.
+          period. Billing then commits the entitlement snapshot whose seat limit is that
+          quantity and publishes `subscription.changed.v1`.
+
+          Organization keeps admitting members under the previous, higher limit until it
+          applies that event, so the count can grow after Billing read it. The rule is a
+          reconciliation: after a decrease has applied, whenever the seats in use that Billing
+          measures from Organization's membership facts exceed the billed quantity of the
+          period, Billing raises the quantity to the seats in use, prorated from the start of the
+          period, commits the higher seat limit and publishes `subscription.changed.v1`. No
+          member is removed, and the period is billed for at least every seat in use in it.
+          Once Organization has applied the lower limit it admits no member above it, so the
+          reconciliation ends.
         - The current quantity removes a scheduled decrease and otherwise changes nothing.
 
         Billing replays the original response for 24 hours for the same actor, organization,
@@ -521,12 +538,17 @@ paths:
         `billing-service` audience. The gateway confirms the current owner role before relaying
         every call.
 
-        In one tenant transaction, Billing looks for a request of the organization submitted in
-        the last 7 days and returns it when there is one. Otherwise it records the request
-        (requester, plan, team size, message, contact address, current plan and billed seats)
-        and the `sales-request.submitted.v1` outbox event, and answers `202`. Billing erases the
-        message and the contact address 30 days after the request; the request itself stays
-        for the 7-day rule and the history of the organization. Billing replays the original
+        Billing first looks for a request of the organization submitted in the last 7 days and
+        returns it when there is one. Otherwise it reads the current verified address of the
+        token's actor from identity-service (`getVerifiedEmailInternal`, issuer
+        `billing-service`), outside any transaction: without one and without `contactEmail` it
+        answers `409 billing.contact-email-required`, and it answers `503 billing.unavailable`
+        when Identity cannot answer. Then, in one tenant transaction that checks the 7-day rule
+        again, it records the request (requester, plan, team size, message, contact address,
+        current plan and billed seats) and the `sales-request.submitted.v1` outbox event with
+        the requester's address, and answers `202`. Billing erases the message and both
+        addresses, from the request and from the outbox, 30 days after the request; the request
+        itself stays for the 7-day rule and the history of the organization. Billing replays the original
         response for 24 hours for the same actor, organization, key and equivalent body.
       tags: [billing]
       parameters:

@@ -145,11 +145,12 @@ components:
         request within 7 days of the previous one publishes nothing.
 
         notification-service sends one e-mail per event `id` to the sales address of its
-        configuration (`SALES_CONTACT_EMAIL`), with the organization's name and the requester's
-        name, which it resolves as for its other e-mails, the account address of the requester
-        when `contactEmail` is `null`, and the other members of the payload. It sends no
-        confirmation to the requester and no CRM receives the request. It keeps the payload no
-        longer than the delivery needs.
+        configuration (`SALES_CONTACT_EMAIL`) with the members of the payload; the address to
+        answer is `contactEmail`, or `requesterEmail` when it is `null`. Billing reads
+        `requesterEmail`, the requester's current verified address, from identity-service
+        (`getVerifiedEmailInternal`) when it records the request, so notification-service needs
+        no other lookup for it. It sends no confirmation to the requester and no CRM receives
+        the request. It keeps the payload no longer than the delivery needs.
       headers:
         $ref: '#/components/schemas/EventHeaders'
       payload:
@@ -170,6 +171,7 @@ components:
             teamSize,
             message,
             contactEmail,
+            requesterEmail,
           ]
         properties:
           id:
@@ -223,7 +225,14 @@ components:
             type: [string, 'null']
             format: email
             maxLength: 254
-            description: Address to answer; `null` to answer the account address of the requester.
+            description: Address the requester gave to answer; `null` to answer `requesterEmail`.
+          requesterEmail:
+            type: [string, 'null']
+            format: email
+            maxLength: 254
+            description: |
+              Current verified address of the requester's account when Billing recorded the
+              request; `null` only when the account has none and `contactEmail` is given.
       examples:
         - name: atelierNordEnterpriseRequest
           summary: The owner of Atelier Nord asks about the Enterprise plan in one click.
@@ -243,6 +252,7 @@ components:
             teamSize: null
             message: null
             contactEmail: null
+            requesterEmail: camille.martin@ateliernord.fr
     quotaThresholdReachedV1:
       name: quota.threshold-reached.v1
       title: Quota threshold reached
@@ -333,10 +343,11 @@ components:
         a reconciled Stripe change): at once for an increase, at the renewal for a decrease the
         owner scheduled. On Team the seat limit equals the billed quantity, without a Free floor.
         A scheduled decrease applies the greater of the requested quantity and the active seats
-        Billing reads from Organization at the renewal, so the lower limit is not below the seats
-        in use then; a member Organization admits in between is kept, like on the Free return.
-        Enable seat decreases after Organization applies a lower Team seat limit under its seat
-        admission lock.
+        Billing reads from Organization at the renewal. A member Organization admits under the
+        previous limit before it applies this lower one is kept: Billing then measures more seats
+        in use than billed and publishes a newer version with the quantity and limit raised to
+        them, prorated from the renewal. Enable seat decreases after Organization applies a
+        lower Team seat limit under its seat admission lock.
         A scheduled Stripe cancellation, which the owner requests with
         `scheduleBillingPlanChangeInternal`, keeps the Team entitlement in effect until the end of
         the billing period. When the return
@@ -459,9 +470,14 @@ components:
         - `plan-change-cancelled`: `subscription.plan-change-cancelled`;
         - `reconciled` and later values: no entry.
 
-        From then on it stops recording `subscription.changed` entries from v1, and it records no
-        v2 entry for an `entitlementVersion` that already produced one from v1, so the switch
-        neither loses nor repeats a plan change. It keeps applying the seat limit and the audit
+        From then on it stops recording `subscription.changed` entries from v1. Around the switch
+        a plan change can reach it through both versions, so it skips a v2 event only when all of
+        these hold: its `change` is `subscribed` or `plan-changed`, and an entry recorded from
+        `subscription.changed.v1` has the same entitlement version (the v1 `version`) and the
+        same `plan`. Every other v2 event is recorded, whatever its entitlement version: seat
+        changes, scheduled and cancelled changes, and a plan change that no v1 entry matches.
+        To decide, organization-service keeps the v1 `version` with each entry it records from
+        v1, outside the audit entry it serves. It keeps applying the seat limit and the audit
         retention from v1, or from `entitlementVersion` here under the same version check.
       headers:
         $ref: '#/components/schemas/EventHeaders'
