@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: Cadenway shared billing plan catalog components
+  version: 1.0.0
+  description: |
+    The plans an organization can be on, with their published limits, features and recurring
+    prices. Stripe Price identifiers stay inside Billing: a price is described by its billing
+    interval, amount, currency and tax behavior.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  headers:
+    BillingCatalogCache:
+      required: true
+      description: |
+        The catalog holds no organization data. The browser can keep it for five minutes;
+        shared caches must not store it.
+      schema:
+        type: string
+        const: private, max-age=300
+  schemas:
+    BillingInterval:
+      type: string
+      description: |
+        Recurrence of a price: `month` or `year`. Consumers must handle later intervals.
+      x-extensible-enum: [month, year]
+      examples: [year]
+    BillingPrice:
+      type: object
+      additionalProperties: false
+      required: [interval, unitAmountMinorUnits, monthlyUnitAmountMinorUnits, currency, taxBehavior]
+      description: A recurring price per seat, read from the active Stripe Price Billing configured.
+      properties:
+        interval:
+          $ref: '#/components/schemas/BillingInterval'
+        unitAmountMinorUnits:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Amount charged per seat for one interval, in the currency's smallest unit.
+          example: 6000
+        monthlyUnitAmountMinorUnits:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: |
+            Amount per seat and per month, in the currency's smallest unit, for display ("par
+            siège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
+            price, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.
+          example: 500
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 currency code.
+          example: EUR
+        taxBehavior:
+          type: string
+          description: |
+            Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),
+            `inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle
+            later values.
+          x-extensible-enum: [exclusive, inclusive, unspecified]
+          example: exclusive
+    BillingPlanAvailability:
+      type: string
+      description: |
+        How an organization gets the plan: `included` (the Free plan, without payment),
+        `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
+        ("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later
+        values.
+      x-extensible-enum: [included, self-service, contact-sales]
+      examples: [self-service]
+    BillingPlanFeature:
+      type: string
+      description: |
+        A capability the plan card lists. The web application turns each key into its copy:
+        `social-sign-in` ("Connexion Google, GitHub, e-mail"), `on-demand-seats` ("Sièges à la
+        demande"), `enforceable-two-step-verification` ("Vérification en deux étapes
+        imposable"), `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM") and
+        `priority-support` ("Assistance prioritaire"). Consumers must ignore keys they do not
+        know.
+      x-extensible-enum:
+        [
+          social-sign-in,
+          on-demand-seats,
+          enforceable-two-step-verification,
+          saml-sso,
+          scim-provisioning,
+          priority-support,
+        ]
+      examples: [on-demand-seats]
+    BillingPlanLimits:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          seatLimit,
+          storageByteLimit,
+          apiCallsPerMonth,
+          automationRunsPerMonth,
+          auditLogRetentionDays,
+        ]
+      description: |
+        Published allowances of the plan. `null` means the plan has no fixed published value:
+        Team seats are bought per seat and Enterprise allowances are set by contract. Billing
+        enforces seats and storage through the entitlement it publishes; the other values are
+        the published allowances of the plan card.
+      properties:
+        seatLimit:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: Seats for active owners, administrators and members ("5 membres" on Free).
+          example: 5
+        storageByteLimit:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: Storage allowance in decimal bytes for verified ready attachments.
+          example: 2000000000
+        apiCallsPerMonth:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: Public API calls included per calendar month.
+          example: 10000
+        automationRunsPerMonth:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: Automation runs included per calendar month.
+          example: 10000
+        auditLogRetentionDays:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 36500
+          description: Days the organization's audit log keeps an entry.
+          example: 90
+    BillingPlanOffer:
+      type: object
+      additionalProperties: false
+      required: [plan, availability, limits, features, prices, checkoutInterval]
+      properties:
+        plan:
+          $ref: './billing.yaml#/components/schemas/BillingPlan'
+        availability:
+          $ref: '#/components/schemas/BillingPlanAvailability'
+        limits:
+          $ref: '#/components/schemas/BillingPlanLimits'
+        features:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          description: Capabilities of the plan, in the order the plan card lists them.
+          items:
+            $ref: '#/components/schemas/BillingPlanFeature'
+        prices:
+          type: array
+          maxItems: 10
+          description: |
+            Recurring prices per seat Billing accepts for the plan, one per interval. Empty for
+            the Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no
+            active Stripe Price configured for the plan.
+          items:
+            $ref: '#/components/schemas/BillingPrice'
+        checkoutInterval:
+          oneOf:
+            - $ref: '#/components/schemas/BillingInterval'
+            - type: 'null'
+          description: |
+            Interval of the price `startBillingCheckout` subscribes the organization to, one of
+            `prices`; `null` when the plan is not available through Checkout.
+    BillingPlanCatalog:
+      type: object
+      additionalProperties: false
+      required: [plans]
+      properties:
+        plans:
+          type: array
+          maxItems: 20
+          description: Every plan, from the smallest to the largest, as Organisation › Facturation lists them.
+          items:
+            $ref: '#/components/schemas/BillingPlanOffer'
+  examples:
+    AtelierNordCatalog:
+      summary: Plans shown to Atelier Nord in Organisation › Facturation
+      value:
+        plans:
+          - plan: free
+            availability: included
+            limits:
+              seatLimit: 5
+              storageByteLimit: 2000000000
+              apiCallsPerMonth: 10000
+              automationRunsPerMonth: null
+              auditLogRetentionDays: 90
+            features: [social-sign-in]
+            prices: []
+            checkoutInterval: null
+          - plan: team
+            availability: self-service
+            limits:
+              seatLimit: null
+              storageByteLimit: 100000000000
+              apiCallsPerMonth: 500000
+              automationRunsPerMonth: 10000
+              auditLogRetentionDays: 90
+            features: [on-demand-seats, enforceable-two-step-verification]
+            prices:
+              - interval: month
+                unitAmountMinorUnits: 600
+                monthlyUnitAmountMinorUnits: 600
+                currency: EUR
+                taxBehavior: exclusive
+              - interval: year
+                unitAmountMinorUnits: 6000
+                monthlyUnitAmountMinorUnits: 500
+                currency: EUR
+                taxBehavior: exclusive
+            checkoutInterval: year
+          - plan: enterprise
+            availability: contact-sales
+            limits:
+              seatLimit: null
+              storageByteLimit: 1000000000000
+              apiCallsPerMonth: null
+              automationRunsPerMonth: null
+              auditLogRetentionDays: 730
+            features: [saml-sso, scim-provisioning, priority-support]
+            prices: []
+            checkoutInterval: null

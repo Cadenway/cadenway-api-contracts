@@ -128,6 +128,42 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/EntitlementUnavailable'
+  /internal/v1/billing/plans:
+    get:
+      operationId: listBillingPlansInternal
+      summary: List the plans with their limits, features and prices
+      description: |
+        Requires an `api-gateway` token with a `user` actor and the `billing-service` audience.
+        An organization claim is accepted and ignored: the catalog holds no organization data.
+        The operation accepts no query parameters.
+
+        Billing returns its plans from the smallest to the largest with their published limits
+        and feature keys. It reads the amount, currency, interval and tax behavior of each active
+        Stripe Price configured for a plan and never returns the Stripe Price identifier.
+        `checkoutInterval` is the interval of the price Checkout uses. Billing may serve recently
+        read prices and returns `503 billing.unavailable` when it cannot establish them.
+      tags: [billing]
+      responses:
+        '200':
+          description: The plan catalog.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing-plans.yaml#/components/headers/BillingCatalogCache'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-plans.yaml#/components/schemas/BillingPlanCatalog'
+              examples:
+                atelierNord:
+                  $ref: '../../components/billing-plans.yaml#/components/examples/AtelierNordCatalog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/UserTokenForbidden'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /internal/v1/billing/checkout:
     post:
       operationId: startBillingCheckoutInternal
@@ -341,6 +377,15 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     Unauthenticated:
       description: '`auth.token-missing` or `auth.token-invalid`.'
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    UserTokenForbidden:
+      description: '`auth.issuer-not-allowed` or `auth.actor-not-allowed`.'
       headers:
         Cache-Control:
           $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'

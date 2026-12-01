@@ -21,6 +21,7 @@ import type {
   BillingCheckoutRequest,
   BillingCheckoutSession,
   BillingInvoicePage,
+  BillingPlanCatalog,
   BillingSubscription,
   ListBillingInvoicesParams
 } from '../model';
@@ -192,6 +193,49 @@ export class BillingService {
     );
   }
 /**
+ * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
+ * Enterprise, with their published allowances, feature keys and recurring prices per seat.
+ * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
+ * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
+ * price. `checkoutInterval` names the price that `startBillingCheckout` uses.
+ *
+ * Any signed-in session can read the catalog: it holds no organization data, so the route
+ * needs no selected organization and no role. Compare `plan` with the subscription of the
+ * selected organization to mark the current plan. Billing may serve prices it read recently
+ * from Stripe and answers `503 billing.unavailable` when it cannot establish them.
+ * @summary List the plans with their limits, features and prices
+ */
+ listBillingPlans<TData = BillingPlanCatalog>( options?: HttpClientBodyOptions): Observable<TData>;
+ listBillingPlans<TData = BillingPlanCatalog>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ listBillingPlans<TData = BillingPlanCatalog>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  listBillingPlans<TData = BillingPlanCatalog>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/billing/plans`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/billing/plans`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/billing/plans`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * The gateway takes the organization from the browser session and verifies an active owner
  * membership with Organization on every request, including retries. The Team plan is
  * available through self-service checkout. Billing supplies the price, seat quantity and
@@ -327,6 +371,7 @@ export class BillingService {
 };
 
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
+export type ListBillingPlansClientResult = NonNullable<BillingPlanCatalog>
 export type StartBillingCheckoutClientResult = NonNullable<BillingCheckoutSession>
 export type ListBillingInvoicesClientResult = NonNullable<BillingInvoicePage>
 export type ReceiveStripeBillingWebhookClientResult = NonNullable<void>

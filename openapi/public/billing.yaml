@@ -78,6 +78,47 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/billing/plans:
+    get:
+      operationId: listBillingPlans
+      summary: List the plans with their limits, features and prices
+      description: |
+        Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
+        Enterprise, with their published allowances, feature keys and recurring prices per seat.
+        Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
+        Price identifiers are never returned. The Free plan and a plan sold on quotation have no
+        price. `checkoutInterval` names the price that `startBillingCheckout` uses.
+
+        Any signed-in session can read the catalog: it holds no organization data, so the route
+        needs no selected organization and no role. Compare `plan` with the subscription of the
+        selected organization to mark the current plan. Billing may serve prices it read recently
+        from Stripe and answers `503 billing.unavailable` when it cannot establish them.
+      tags: [billing]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The plan catalog.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing-plans.yaml#/components/headers/BillingCatalogCache'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing-plans.yaml#/components/schemas/BillingPlanCatalog'
+              examples:
+                atelierNord:
+                  $ref: '../../components/billing-plans.yaml#/components/examples/AtelierNordCatalog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/PaymentUnavailable'
   /v1/billing/checkout:
     parameters:
       - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
@@ -263,6 +304,15 @@ components:
       description: |
         `auth.api-token-not-accepted`, `organization.not-selected`, `organization.mfa-required`,
         or `organization.role-forbidden` when the current active membership lacks the owner role.
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    SessionRequired:
+      description: '`auth.api-token-not-accepted` when a personal API token calls a session-only route.'
       headers:
         Cache-Control:
           $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'

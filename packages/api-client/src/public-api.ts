@@ -545,20 +545,29 @@ export {
   BillingService,
   type GetBillingSubscriptionClientResult,
   type ListBillingInvoicesClientResult,
+  type ListBillingPlansClientResult,
   type ReceiveStripeBillingWebhookClientResult,
   type StartBillingCheckoutClientResult,
 } from './generated/public/billing/billing/billing.service';
 export type { BillingCheckoutRequest } from './generated/public/billing/model/billingCheckoutRequest';
 export { BillingCheckoutRequestPlan } from './generated/public/billing/model/billingCheckoutRequestPlan';
 export type { BillingCheckoutSession } from './generated/public/billing/model/billingCheckoutSession';
+export type { BillingInterval } from './generated/public/billing/model/billingInterval';
 export type { BillingInvoice } from './generated/public/billing/model/billingInvoice';
 export type { BillingInvoicePage } from './generated/public/billing/model/billingInvoicePage';
 export type { BillingPlan } from './generated/public/billing/model/billingPlan';
+export type { BillingPlanAvailability } from './generated/public/billing/model/billingPlanAvailability';
+export type { BillingPlanCatalog } from './generated/public/billing/model/billingPlanCatalog';
+export type { BillingPlanFeature } from './generated/public/billing/model/billingPlanFeature';
+export type { BillingPlanLimits } from './generated/public/billing/model/billingPlanLimits';
+export type { BillingPlanOffer } from './generated/public/billing/model/billingPlanOffer';
+export type { BillingPrice } from './generated/public/billing/model/billingPrice';
 export type { BillingSeats } from './generated/public/billing/model/billingSeats';
 export type { BillingStorage } from './generated/public/billing/model/billingStorage';
 export type { BillingSubscription } from './generated/public/billing/model/billingSubscription';
 export type { ListBillingInvoicesParams } from './generated/public/billing/model/listBillingInvoicesParams';
 export type { PaymentUnavailableResponse } from './generated/public/billing/model/paymentUnavailableResponse';
+export type { SessionRequiredResponse } from './generated/public/billing/model/sessionRequiredResponse';
 
 // openapi/public/documents.yaml
 export {

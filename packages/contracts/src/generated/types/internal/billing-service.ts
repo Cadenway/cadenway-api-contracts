@@ -116,6 +116,136 @@ export interface BillingSubscription {
 }
 
 /**
+ * Recurrence of a price: `month` or `year`. Consumers must handle later intervals.
+ */
+export type BillingInterval = string;
+
+/**
+ * A recurring price per seat, read from the active Stripe Price Billing configured.
+ */
+export interface BillingPrice {
+  interval: BillingInterval;
+  /**
+     * Amount charged per seat for one interval, in the currency's smallest unit.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  unitAmountMinorUnits: number;
+  /**
+     * Amount per seat and per month, in the currency's smallest unit, for display ("par
+     * siège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
+     * price, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  monthlyUnitAmountMinorUnits: number;
+  /**
+     * ISO 4217 currency code.
+     * @pattern ^[A-Z]{3}$
+     */
+  currency: string;
+  /**
+     * Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),
+     * `inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle
+     * later values.
+     */
+  taxBehavior: string;
+}
+
+/**
+ * How an organization gets the plan: `included` (the Free plan, without payment),
+ * `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
+ * ("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later
+ * values.
+ */
+export type BillingPlanAvailability = string;
+
+/**
+ * A capability the plan card lists. The web application turns each key into its copy:
+ * `social-sign-in` ("Connexion Google, GitHub, e-mail"), `on-demand-seats` ("Sièges à la
+ * demande"), `enforceable-two-step-verification` ("Vérification en deux étapes
+ * imposable"), `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM") and
+ * `priority-support` ("Assistance prioritaire"). Consumers must ignore keys they do not
+ * know.
+ */
+export type BillingPlanFeature = string;
+
+/**
+ * Published allowances of the plan. `null` means the plan has no fixed published value:
+ * Team seats are bought per seat and Enterprise allowances are set by contract. Billing
+ * enforces seats and storage through the entitlement it publishes; the other values are
+ * the published allowances of the plan card.
+ */
+export interface BillingPlanLimits {
+  /**
+     * Seats for active owners, administrators and members ("5 membres" on Free).
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  seatLimit: number | null;
+  /**
+     * Storage allowance in decimal bytes for verified ready attachments.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  storageByteLimit: number | null;
+  /**
+     * Public API calls included per calendar month.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  apiCallsPerMonth: number | null;
+  /**
+     * Automation runs included per calendar month.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  automationRunsPerMonth: number | null;
+  /**
+     * Days the organization's audit log keeps an entry.
+     * @minimum 1
+     * @maximum 36500
+     * @nullable
+     */
+  auditLogRetentionDays: number | null;
+}
+
+export interface BillingPlanOffer {
+  plan: BillingPlan;
+  availability: BillingPlanAvailability;
+  limits: BillingPlanLimits;
+  /**
+     * Capabilities of the plan, in the order the plan card lists them.
+     * @maxItems 50
+     */
+  features: BillingPlanFeature[];
+  /**
+     * Recurring prices per seat Billing accepts for the plan, one per interval. Empty for
+     * the Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no
+     * active Stripe Price configured for the plan.
+     * @maxItems 10
+     */
+  prices: BillingPrice[];
+  /**
+     * Interval of the price `startBillingCheckout` subscribes the organization to, one of
+     * `prices`; `null` when the plan is not available through Checkout.
+     */
+  checkoutInterval: BillingInterval | null;
+}
+
+export interface BillingPlanCatalog {
+  /**
+     * Every plan, from the smallest to the largest, as Organisation › Facturation lists them.
+     * @maxItems 20
+     */
+  plans: BillingPlanOffer[];
+}
+
+/**
  * The Team plan is available through self-service checkout.
  */
 export type BillingCheckoutRequestPlan = typeof BillingCheckoutRequestPlan[keyof typeof BillingCheckoutRequestPlan];
@@ -202,6 +332,11 @@ export type BadRequestResponse = Problem;
  * `auth.token-missing` or `auth.token-invalid`.
  */
 export type UnauthenticatedResponse = Problem;
+
+/**
+ * `auth.issuer-not-allowed` or `auth.actor-not-allowed`.
+ */
+export type UserTokenForbiddenResponse = Problem;
 
 /**
  * `auth.issuer-not-allowed`, `auth.actor-not-allowed` or `auth.organization-required`.

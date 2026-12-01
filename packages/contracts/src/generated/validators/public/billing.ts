@@ -83,6 +83,68 @@ export const GetBillingSubscriptionResponse = zod.object({
 
 
 /**
+ * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
+ * Enterprise, with their published allowances, feature keys and recurring prices per seat.
+ * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
+ * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
+ * price. `checkoutInterval` names the price that `startBillingCheckout` uses.
+ *
+ * Any signed-in session can read the catalog: it holds no organization data, so the route
+ * needs no selected organization and no role. Compare `plan` with the subscription of the
+ * selected organization to mark the current plan. Billing may serve prices it read recently
+ * from Stripe and answers `503 billing.unavailable` when it cannot establish them.
+ * @summary List the plans with their limits, features and prices
+ */
+export const listBillingPlansResponsePlansItemLimitsSeatLimitMax = 9007199254740991;
+
+export const listBillingPlansResponsePlansItemLimitsStorageByteLimitMax = 9007199254740991;
+
+export const listBillingPlansResponsePlansItemLimitsApiCallsPerMonthMax = 9007199254740991;
+
+export const listBillingPlansResponsePlansItemLimitsAutomationRunsPerMonthMax = 9007199254740991;
+
+export const listBillingPlansResponsePlansItemLimitsAuditLogRetentionDaysMax = 36500;
+
+export const listBillingPlansResponsePlansItemFeaturesMax = 50;
+
+export const listBillingPlansResponsePlansItemPricesItemUnitAmountMinorUnitsMin = 0;
+export const listBillingPlansResponsePlansItemPricesItemUnitAmountMinorUnitsMax = 9007199254740991;
+
+export const listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMin = 0;
+export const listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMax = 9007199254740991;
+
+export const listBillingPlansResponsePlansItemPricesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const listBillingPlansResponsePlansItemPricesMax = 10;
+
+export const listBillingPlansResponsePlansMax = 20;
+
+
+
+export const ListBillingPlansResponse = zod.object({
+  "plans": zod.array(zod.object({
+  "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
+  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan). Consumers must handle later\nvalues.\n'),
+  "limits": zod.object({
+  "seatLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members ("5 membres" on Free).'),
+  "storageByteLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments.'),
+  "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per calendar month.'),
+  "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per calendar month.'),
+  "auditLogRetentionDays": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAuditLogRetentionDaysMax).nullable().describe('Days the organization\'s audit log keeps an entry.')
+}).describe('Published allowances of the plan. `null` means the plan has no fixed published value:\nTeam seats are bought per seat and Enterprise allowances are set by contract. Billing\nenforces seats and storage through the entitlement it publishes; the other values are\nthe published allowances of the plan card.\n'),
+  "features": zod.array(zod.string().describe('A capability the plan card lists. The web application turns each key into its copy:\n`social-sign-in` ("Connexion Google, GitHub, e-mail"), `on-demand-seats` ("Sièges à la\ndemande"), `enforceable-two-step-verification` ("Vérification en deux étapes\nimposable"), `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM") and\n`priority-support` ("Assistance prioritaire"). Consumers must ignore keys they do not\nknow.\n')).max(listBillingPlansResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
+  "prices": zod.array(zod.object({
+  "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
+  "unitAmountMinorUnits": zod.int().min(listBillingPlansResponsePlansItemPricesItemUnitAmountMinorUnitsMin).max(listBillingPlansResponsePlansItemPricesItemUnitAmountMinorUnitsMax).describe('Amount charged per seat for one interval, in the currency\'s smallest unit.'),
+  "monthlyUnitAmountMinorUnits": zod.int().min(listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMin).max(listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMax).describe('Amount per seat and per month, in the currency\'s smallest unit, for display ("par\nsiège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly\nprice, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.\n'),
+  "currency": zod.string().regex(listBillingPlansResponsePlansItemPricesItemCurrencyRegExp).describe('ISO 4217 currency code.'),
+  "taxBehavior": zod.string().describe('Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),\n`inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle\nlater values.\n')
+}).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
+  "checkoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval of the price `startBillingCheckout` subscribes the organization to, one of\n`prices`; `null` when the plan is not available through Checkout.\n')
+})).max(listBillingPlansResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organisation › Facturation lists them.')
+})
+
+
+/**
  * The gateway takes the organization from the browser session and verifies an active owner
  * membership with Organization on every request, including retries. The Team plan is
  * available through self-service checkout. Billing supplies the price, seat quantity and
