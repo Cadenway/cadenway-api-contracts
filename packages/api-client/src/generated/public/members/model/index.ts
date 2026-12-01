@@ -36,6 +36,7 @@ export * from './member';
 export * from './memberNotFoundResponse';
 export * from './memberPage';
 export * from './memberPatch';
+export * from './memberReadUnavailableResponse';
 export * from './membersReadForbiddenResponse';
 export * from './nextCursor';
 export * from './organizationNotFoundResponse';

@@ -655,6 +655,17 @@ export type InvitationBatchUnavailableResponse = Problem;
 export type UnavailableResponse = Problem;
 
 /**
+ * A service the member read needs cannot answer: `upstream.unavailable`,
+ * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+ * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.
+ * `organization-service` when the members cannot be read; `identity-service` when the
+ * status messages of the members cannot be read
+ * (`POST /internal/v1/status-messages/lookup`), since the gateway answers no member without
+ * them rather than a page that looks as if nobody had a message.
+ */
+export type MemberReadUnavailableResponse = Problem;
+
+/**
  * `"<version>"` the change was made from, as the `ETag` gave it.
  */
 export type IfMatchParameter = string;

@@ -67,6 +67,23 @@ describe('status messages on the member routes', () => {
     );
   });
 
+  it('documents an identity-service failure as the 503 of the member reads', () => {
+    const reads = [
+      members.paths['/v1/members'].get,
+      members.paths['/v1/members'].query,
+      members.paths['/v1/members/{memberId}'].get,
+    ];
+
+    for (const operation of reads) {
+      const { examples } = operation.responses['503'].content['application/problem+json'];
+      expect(
+        Object.values(examples)
+          .map(({ value }) => value.details.service)
+          .sort(),
+      ).toEqual(['identity-service', 'organization-service']);
+    }
+  });
+
   it("bounds identity-service's lookup and requires a version per result", () => {
     const operation = identity.paths['/internal/v1/status-messages/lookup'].post;
     const result = operation.responses['200'].content['application/json'].example;

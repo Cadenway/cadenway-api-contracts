@@ -894,6 +894,7 @@ export type { Member } from './generated/public/members/model/member';
 export type { MemberNotFoundResponse } from './generated/public/members/model/memberNotFoundResponse';
 export type { MemberPage } from './generated/public/members/model/memberPage';
 export type { MemberPatch } from './generated/public/members/model/memberPatch';
+export type { MemberReadUnavailableResponse } from './generated/public/members/model/memberReadUnavailableResponse';
 export type { MembersReadForbiddenResponse } from './generated/public/members/model/membersReadForbiddenResponse';
 export type { OwnerProtectedResponse } from './generated/public/members/model/ownerProtectedResponse';
 export type { ReceivedInvitation } from './generated/public/members/model/receivedInvitation';

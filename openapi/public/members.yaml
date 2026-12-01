@@ -241,7 +241,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/MemberReadUnavailable'
     query:
       operationId: queryListMembers
       summary: List the members using a JSON query
@@ -278,7 +278,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/MemberReadUnavailable'
   /v1/members/{memberId}:
     parameters:
       - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
@@ -326,7 +326,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/MemberReadUnavailable'
     patch:
       operationId: changeMemberRole
       summary: Change the role of a member
@@ -1574,6 +1574,38 @@ components:
             code: upstream.unavailable
             details:
               service: organization-service
+    MemberReadUnavailable:
+      description: |
+        A service the member read needs cannot answer: `upstream.unavailable`,
+        `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+        `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.
+        `organization-service` when the members cannot be read; `identity-service` when the
+        status messages of the members cannot be read
+        (`POST /internal/v1/status-messages/lookup`), since the gateway answers no member without
+        them rather than a page that looks as if nobody had a message.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            organizationService:
+              summary: organization-service cannot list the members
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: upstream.unavailable
+                details:
+                  service: organization-service
+            identityService:
+              summary: identity-service cannot read the status messages of the members
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: upstream.timeout
+                details:
+                  service: identity-service
   schemas:
     ListMembersQuery:
       type: object
