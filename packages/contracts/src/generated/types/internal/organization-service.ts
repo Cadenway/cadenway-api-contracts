@@ -401,8 +401,10 @@ export const DeletedOrganizationDeletionStateStatus = {
 
 /**
  * An organization deleted for good, answered from its tombstone. It carries none of the
- * final-deletion data: a consumer keeps its stop and records the tombstone only from
- * `organization.deleted.v1` or `GET /internal/v1/deleted-organizations`.
+ * final-deletion data: a consumer keeps its stop and records a terminal fence that drops
+ * every later scheduling or cancellation event, whatever this sequence, `null` included, and
+ * records the tombstone only from `organization.deleted.v1` or
+ * `GET /internal/v1/deleted-organizations`.
  */
 export interface DeletedOrganizationDeletionState {
   organizationId: string;
