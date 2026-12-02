@@ -89,8 +89,14 @@ info:
     **Deletion of an organization (planned).** The plan never prevents the deletion of an
     organization (`POST /v1/organization/deletion` of `openapi/public/organizations.yaml`).
     Billing consumes `organization.deletion-scheduled.v1`, `organization.deletion-cancelled.v1`
-    and `organization.deleted.v1` (`asyncapi/organization-service.yaml`), applied by the version
-    of the organization, each as a subscription mutation serialized as above:
+    and `organization.deleted.v1` (`asyncapi/organization-service.yaml`), each as a subscription
+    mutation serialized as above. It applies them by `deletionId` (scheduled, then cancelled or
+    deleted), never discarding one because of a greater version of the organization: a
+    cancellation that arrives before its scheduling is recorded, and the late scheduling then
+    changes nothing, since billing has no irreversible effect at the scheduling;
+    `organization.deleted.v1` is final whatever came before. It recovers missed deletions from
+    `GET /internal/v1/deleted-organizations` of organization-service, which enables the deletion
+    only once billing-service consumes the three events:
 
     - On the scheduling, it sets the Stripe subscription to cancel at the end of its current
       period (`cancel_at_period_end`) and releases a pending scheduled change; from then on, a

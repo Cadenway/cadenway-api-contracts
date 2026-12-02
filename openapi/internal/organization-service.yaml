@@ -185,20 +185,29 @@ info:
       have not expired can be accepted again; the invitation link stays disabled and the
       cancelled transfer stays cancelled.
     - **Final deletion.** At `deleteAt`, a job of `@cadenway/nest-jobs` claims each due deletion
-      and, in one tenant transaction, ends it, moves the version of the organization by one and
-      appends `organization.deleted.v1` with the actor `{ type: 'system', id: 'organization-service' }`,
-      the last event of the organization; no `member.removed.v1` or other event of it follows. A
-      cancellation and the claim serialize on the row of the deletion: whichever commits first
-      wins, and the other answers `404 organization-deletion.not-found` or finds nothing to do.
-      The job then erases the tenant data in idempotent, resumable batches: the members, the
-      invitations and the invitation link, the transfers, the audit log, the replay records, the
-      logo reference and the organization itself. It keeps a tombstone (the organization id and
-      when it was deleted, nothing else) for `GET /internal/v1/deleted-organizations`, and frees
-      the address. The pending deletion of an organization still counts as an ownership of its
-      owner until then (`409 account.organization-owner` of the account deletion reservation).
+      and, in one transaction, ends it, moves the version of the organization by one, writes the
+      tombstone of the organization (its id and when it was deleted, nothing else), records the
+      durable erasure work it owns, and appends `organization.deleted.v1` with the actor
+      `{ type: 'system', id: 'organization-service' }`, the last event of the organization; no
+      `member.removed.v1` or other event of it follows. Since the tombstone commits with the end
+      of the deletion and its event, `GET /internal/v1/deleted-organizations`, which reads the
+      tombstones, never misses a committed deletion, and a crash after the commit loses no
+      erasure. A cancellation and the claim serialize on the row of the deletion: whichever
+      commits first wins, and the other answers `404 organization-deletion.not-found` or finds
+      nothing to do. The recorded erasure work then erases the tenant data in idempotent,
+      resumable batches, resumed after a restart: the members, the invitations and the
+      invitation link, the transfers, the audit log, the replay records, the logo reference and
+      the organization itself; it frees the address. The tombstone is never removed. The pending
+      deletion of an organization still counts as an ownership of its owner until then
+      (`409 account.organization-owner` of the account deletion reservation).
     - **Other services** erase their own data of the organization on `organization.deleted.v1`
-      and keep a tombstone of it (`asyncapi/organization-service.yaml`). A consumer that starts
-      late or rebuilds a projection reads `GET /internal/v1/deleted-organizations` first.
+      and keep a tombstone of it (`asyncapi/organization-service.yaml`). They apply the three
+      deletion events by `deletionId`, never by the version of the organization, and
+      `organization.deleted.v1` is final ("Ordering of the deletion events" there). Each recovers
+      missed deletions, and each rebuild starts, from `GET /internal/v1/deleted-organizations`.
+      organization-service enables the scheduling only once every affected deployed service
+      consumes the three events and that recovery (see "Rollout of the deletion" in the public
+      document).
 
     **User directory.** organization-service keeps the id, name, address and verification of
     every account from `user.signed-up.v1`, `user.email-verified.v1`, `user.profile-updated.v1`
@@ -266,31 +275,31 @@ info:
         before signing a recipient proof for an automation rule. Planned, relays the deletion
         routes and reads the member counts of the deletion impact.
     - repository: cadenway-search-service
-      uses: Enumerates organization IDs for rebuilds and checks the current signed user's membership before disclosing search results. Planned, reads the deleted organizations before a rebuild.
+      uses: Enumerates organization IDs for rebuilds and checks the current signed user's membership before disclosing search results. Planned, reads the deleted organizations before a rebuild and, required before the deletion is enabled, to recover missed deletions.
     - repository: cadenway-identity-service
       uses: >-
         Verifies current membership during token introspection, rebuilds the membership projection,
         and reserves accounts for final deletion after Organization checks ownership. Planned,
-        reads the deleted organizations before a rebuild.
+        reads the deleted organizations before a rebuild and, required before the deletion is enabled, to recover missed deletions.
     - repository: cadenway-billing-service
       uses: >-
         Enumerates organization IDs and reads active membership roles and removal versions to
         rebuild its seat usage projection. Reads the current active seat count for Checkout.
-        Planned, reads the deleted organizations before a rebuild.
+        Planned, reads the deleted organizations before a rebuild and, required before the deletion is enabled, to recover missed deletions.
     - repository: cadenway-notification-service
-      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, reads the deleted organizations when it starts erasing them.
+      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-task-service
-      uses: Checks the current membership of the author and recipient of authorized Git and Automation actions. Planned, reads the deleted organizations when it starts erasing them.
+      uses: Checks the current membership of the author and recipient of authorized Git and Automation actions. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-realtime-gateway
-      uses: Revalidates the membership bound to an authenticated connection, and lists the memberships of an account to relay a change of its status message to each of its organizations. Planned, reads the deleted organizations when it starts dropping them.
+      uses: Revalidates the membership bound to an authenticated connection, and lists the memberships of an account to relay a change of its status message to each of its organizations. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-storage-service
-      uses: Planned, reads the deleted organizations when it starts erasing their objects.
+      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-document-service
-      uses: Planned, reads the deleted organizations when it starts erasing their documents.
+      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-automation-service
-      uses: Planned, reads the deleted organizations when it starts erasing their rules.
+      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-integration-service
-      uses: Planned, reads the deleted organizations when it starts erasing their connections.
+      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
 servers:
   - url: http://organization-service:3011
     description: organization-service on the internal network of each environment (`ORGANIZATION_SERVICE_URL`).
@@ -2762,11 +2771,14 @@ paths:
       summary: List the organizations deleted for good
       description: |
         Lists the tombstones of the organizations deleted for good (`organization.deleted.v1`),
-        in the order of their deletion (`deletedAt`, then id), for a consumer that starts erasing
-        late, missed events, or rebuilds a projection: it records each organization as deleted,
-        erases what it still holds of it and ignores any later event of it. A tombstone holds
-        the organization id and its deletion time only, and is never removed. An organization
-        whose deletion is only scheduled is not listed: it may still be cancelled.
+        in the order of their deletion (`deletedAt`, then id), for a consumer that recovers missed
+        events or rebuilds a projection: it records each organization as deleted, erases what it
+        still holds of it and ignores any later event of it. organization-service writes each
+        tombstone in the transaction that ends the deletion and appends its
+        `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
+        commit. A tombstone holds the organization id and its deletion time only, and is never
+        removed. An organization whose deletion is only scheduled is not listed: it may still be
+        cancelled.
 
         Requires a `system` actor whose id is the issuer, one of `identity-service`,
         `task-service`, `storage-service`, `document-service`, `notification-service`,
@@ -2779,8 +2791,9 @@ paths:
         the next page starts strictly after it, so a deletion committed meanwhile appears on a
         later page. An invalid cursor answers `400 request.invalid`. Only `nextCursor: null` marks
         the end of the tombstones known at the time of the read. A consumer subscribes to
-        `organization.deleted.v1` before its first page, so that no deletion falls between the
-        two. Emits nothing.
+        `organization.deleted.v1` before its first page, so that a deletion that commits during
+        the scan, including one whose `deletedAt` sorts before the cursor, reaches it as an event.
+        Emits nothing.
       tags: [organization-deletion]
       parameters:
         - $ref: '#/components/parameters/IdentityMembershipCursor'

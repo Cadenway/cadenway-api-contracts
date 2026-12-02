@@ -301,7 +301,10 @@ export interface OrganizationDeletedV1 {
     /** Id of the user, the automation rule, the Git integration or the service. */
     id: string;
   };
-  /** Version of the organization after the deletion, its last. */
+  /**
+   * Version of the organization after the deletion, its last, for information: the event
+   * is final whatever version a consumer applied before.
+   */
   version: number;
   /** The deletion that was carried out. */
   deletionId: string;
@@ -337,7 +340,10 @@ export interface OrganizationDeletionCancelledV1 {
     /** Id of the user, the automation rule, the Git integration or the service. */
     id: string;
   };
-  /** Version of the organization after the cancellation. */
+  /**
+   * Version of the organization after the cancellation, for information: a consumer
+   * orders the deletion events by `deletionId`, not by this version.
+   */
   version: number;
   /** The deletion that was cancelled. */
   deletionId: string;
@@ -374,7 +380,10 @@ export interface OrganizationDeletionScheduledV1 {
     /** Id of the user, the automation rule, the Git integration or the service. */
     id: string;
   };
-  /** Version of the organization after the scheduling. */
+  /**
+   * Version of the organization after the scheduling, for information: a consumer orders
+   * the deletion events by `deletionId`, not by this version.
+   */
   version: number;
   /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
   deletionId: string;

@@ -218,16 +218,22 @@ info:
     introspection then gives no context in it, to a session or a personal API token, whatever
     the projection says. identity-service consumes `organization.deletion-scheduled.v1`,
     `organization.deletion-cancelled.v1` and `organization.deleted.v1`
-    (`asyncapi/organization-service.yaml`), applied by the version of the organization. On the
+    (`asyncapi/organization-service.yaml`), applied by `deletionId` (scheduled, then cancelled
+    or deleted), never discarded because of a greater version of the organization. On the
     scheduling, it withholds the organization from its copy of the memberships (the choice of
     the organization answers `404 organization.not-found`), clears it from every session whose
     current organization it is, each with `session.organization-changed.v1` so that the realtime
     gateway evicts its sockets, and revokes the personal API tokens created in it. On the
     cancellation, it gives the memberships back; sessions choose the organization again, and the
-    revoked tokens stay revoked. On the final deletion, it erases the memberships, the
-    authentication policy and the tokens of the organization and keeps a tombstone of the
-    organization, so that a later membership event of it changes nothing. The owner's membership
-    still counts as an ownership while the deletion is pending (see "Ownership").
+    revoked tokens stay revoked. A cancellation that arrives before its scheduling is recorded:
+    the late scheduling then only revokes the tokens, its irreversible effect, and neither
+    withholds the memberships nor clears the sessions. The final deletion is final whatever came
+    before: it erases the memberships, the authentication policy and the tokens of the
+    organization and keeps a tombstone of the organization, so that a later event of it changes
+    nothing. It recovers missed deletions from `GET /internal/v1/deleted-organizations` of
+    organization-service; organization-service enables the deletion only once identity-service
+    does. The owner's membership still counts as an ownership while the deletion is pending (see
+    "Ownership").
 
     **Errors.** The codes are those of the public routes; the gateway forwards the `code` and the
     `details`, answers the French `title` of `openapi/public/auth.yaml`, and derives `Retry-After`

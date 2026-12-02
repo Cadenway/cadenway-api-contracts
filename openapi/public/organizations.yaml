@@ -120,8 +120,13 @@ info:
     erases the log with the rest.
 
     **Rollout of the deletion.** organization-service enables the four deletion routes only once
-    identity-service, billing-service and notification-service consume
-    `organization.deletion-scheduled.v1` and `organization.deletion-cancelled.v1`
+    every deployed service affected by a deletion consumes `organization.deletion-scheduled.v1`,
+    `organization.deletion-cancelled.v1` and `organization.deleted.v1` with its scheduling,
+    cancellation and deletion handlers, and recovers missed deletions through
+    `GET /internal/v1/deleted-organizations`: identity-service, billing-service,
+    notification-service, task-service (intake stop and erasure), automation-service (runs stop
+    and erasure), integration-service (inbound webhooks stop and erasure), storage-service,
+    document-service, search-service and realtime-gateway (erasure)
     (`asyncapi/organization-service.yaml`). A release of organization-service that has not enabled
     them does not serve them, and the gateway answers `503 upstream.unavailable` with
     `details.service: organization-service`; the web application keeps the action unavailable.

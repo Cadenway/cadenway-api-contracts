@@ -2016,11 +2016,14 @@ export const ReserveAccountDeletionInternalResponse = zod.void()
 
 /**
  * Lists the tombstones of the organizations deleted for good (`organization.deleted.v1`),
- * in the order of their deletion (`deletedAt`, then id), for a consumer that starts erasing
- * late, missed events, or rebuilds a projection: it records each organization as deleted,
- * erases what it still holds of it and ignores any later event of it. A tombstone holds
- * the organization id and its deletion time only, and is never removed. An organization
- * whose deletion is only scheduled is not listed: it may still be cancelled.
+ * in the order of their deletion (`deletedAt`, then id), for a consumer that recovers missed
+ * events or rebuilds a projection: it records each organization as deleted, erases what it
+ * still holds of it and ignores any later event of it. organization-service writes each
+ * tombstone in the transaction that ends the deletion and appends its
+ * `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
+ * commit. A tombstone holds the organization id and its deletion time only, and is never
+ * removed. An organization whose deletion is only scheduled is not listed: it may still be
+ * cancelled.
  *
  * Requires a `system` actor whose id is the issuer, one of `identity-service`,
  * `task-service`, `storage-service`, `document-service`, `notification-service`,
@@ -2033,8 +2036,9 @@ export const ReserveAccountDeletionInternalResponse = zod.void()
  * the next page starts strictly after it, so a deletion committed meanwhile appears on a
  * later page. An invalid cursor answers `400 request.invalid`. Only `nextCursor: null` marks
  * the end of the tombstones known at the time of the read. A consumer subscribes to
- * `organization.deleted.v1` before its first page, so that no deletion falls between the
- * two. Emits nothing.
+ * `organization.deleted.v1` before its first page, so that a deletion that commits during
+ * the scan, including one whose `deletedAt` sorts before the cursor, reaches it as an event.
+ * Emits nothing.
  * @summary List the organizations deleted for good
  */
 export const listDeletedOrganizationsInternalQueryCursorTwoMax = 1024;
