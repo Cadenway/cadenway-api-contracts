@@ -324,9 +324,14 @@ paths:
         limit, that is at 100%. A metric whose allowance is `unlimited` or `contract` is never
         exceeded. The allowance is that of the current plan, so an upgrade that raises it ends
         the refusal at once for the callers that read the status again, and the next month
-        starts again from zero. The counters are a lower bound and their source events can
-        still be in delivery, so a caller can let a few calls or runs through past the limit;
-        that overrun is accepted and is not billed.
+        starts again from zero.
+
+        Enforcement is best effort on a lower-bound count. API calls whose windows an api-gateway
+        instance dropped or lost (a broker outage beyond its bounds, a restart or a crash) never
+        reach Billing, and calls or runs whose events are still in delivery are not counted yet.
+        Billing may then report `exceeded: false` although the real usage has passed the
+        allowance, so requests are admitted and executions run beyond it by the uncounted calls
+        or runs. This favours the customer and is accepted; overage is not billed.
 
         The callers enforce the status:
 

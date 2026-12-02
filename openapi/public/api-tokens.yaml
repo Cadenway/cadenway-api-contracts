@@ -75,8 +75,11 @@ info:
     start of the next UTC month, until then or until an upgrade raises the allowance. A refused
     request is not counted. Session requests are never refused, an Enterprise allowance set by
     contract is never enforced, and the gateway serves the request when Billing cannot say
-    whether the allowance is used up. Each public operation that accepts a token declares the
-    code in its `429` response.
+    whether the allowance is used up. Enforcement is best effort on a lower-bound count: when
+    calls were lost (broker outage, gateway restart), Billing may report the allowance as not
+    used up although the real calls have passed it, so requests are admitted beyond it by the
+    uncounted calls; this favours the customer and is accepted, and overage is not billed. Each
+    public operation that accepts a token declares the code in its `429` response.
 
     **Later versions** add new scopes without changing what is here.
   contact:

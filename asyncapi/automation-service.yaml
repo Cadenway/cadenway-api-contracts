@@ -22,9 +22,23 @@ info:
     so the skip is neither counted nor listed among the recent executions. Automation-service
     records the skip with the reason `quota.automation-runs-exceeded` in its logs and metrics
     only: no contract carries skipped executions, since the recent executions list only applied
-    ones. A trigger skipped this way is not run again later, after an upgrade or the start of
-    the next month. An `unlimited` or `contract` allowance is never enforced, and when Billing
-    cannot answer, automation-service fails open and runs the execution.
+    ones. An `unlimited` or `contract` allowance is never enforced, and when Billing cannot
+    answer, automation-service fails open and runs the execution.
+
+    **A skip is durable.** Automation-service persists the skip decision keyed exactly like an
+    execution (organization, rule and triggering event), in the same idempotent store it uses to
+    reuse successful executions, and commits it before acknowledging the trigger. On every
+    redelivery or replay of the trigger it consults that store before applying an action: a
+    recorded skip, like a recorded execution, ends the handling without a new quota read and
+    without an action. A skipped trigger therefore never runs later, whether the month rolls
+    over, the organization upgrades or its plan changes. The skip stays internal to
+    automation-service and no read route exposes it.
+
+    **Best effort on a lower bound.** The automation run counter is a lower bound: runs whose
+    `automation.executed.v1` has not reached Billing yet are not counted. Billing can then
+    report `automationRuns.exceeded` as `false` although the real runs have reached the
+    allowance, and executions run beyond it by the uncounted runs. This favours the customer and
+    is accepted; overage is not billed.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
