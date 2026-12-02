@@ -1,5 +1,11 @@
 # @cadenway/api-client
 
+## 1.15.0
+
+### Minor Changes
+
+- 9ebb468: Add the contract of the deletion of an organization (owner only, 30-day grace period, restore by the owner). Public routes in `openapi/public/organizations.yaml`: `POST /v1/organization/deletion` (`scheduleOrganizationDeletion`, recent authentication, required `Idempotency-Key`, optional `If-Match`, body `{ confirmationName }`, `202 { id, deleteAt }`, `409 organization.deletion-scheduled`, `422 organization.deletion-confirmation-mismatch`), `GET /v1/organization/deletion-impact` (`getOrganizationDeletionImpact`, `{ members, guests, spaces, tasks, storageBytes, partial }`), `GET /v1/me/organization-deletions` (`listOwnedOrganizationDeletions`) and `POST /v1/me/organization-deletions/{deletionId}/cancellation` (`cancelOrganizationDeletion`, `404 organization-deletion.not-found`); `MyOrganization` gains the optional `deletion` (`{ id, deleteAt } | null`) on the owner's entry. Internal routes on organization-service (scheduling, member counts, owned deletions, cancellation and the `GET /internal/v1/deleted-organizations` tombstone export) and task-service (`GET /internal/v1/organizations/current/counts`, `getOrganizationCountsInternal`). New events `organization.deletion-scheduled.v1`, `organization.deletion-cancelled.v1` and `organization.deleted.v1`, the last event of an organization, which consumers keep as a tombstone; the three carry an organization-wide `deletionSequence` that orders the deletion state, the final deletion carries `ownerUserId` and `organization.name` for the last email, which the tombstones of the export carry too; the membership proof of organization-service (`SearchMembership`) gains the optional `apiTokenGeneration` (integer, default 0), incremented by each cancellation, against which identity-service refuses a personal API token stored with a lower generation; the exports for projection rebuilds leave out only the organizations deleted for good; new audit actions `organization.deletion-scheduled` and `organization.deletion-cancelled` with `details.deleteAt`, and the transfer cancellation reason `organization-deletion-scheduled`. Identity, billing, notification and the erasing services are described as planned consumers. All additions are compatible.
+
 ## 1.14.0
 
 ### Minor Changes
