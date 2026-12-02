@@ -1,6 +1,7 @@
 # Events of identity-service: accounts, their verified address, profile, status message, password,
-# address change, two-step verification and deletion, sessions, and the restricted events that carry
-# a single-use code or link to cadenway-notification-service only.
+# address change, two-step verification and deletion, their activity in each organization, sessions,
+# and the restricted events that carry a single-use code or link to cadenway-notification-service
+# only.
 asyncapi: 3.0.0
 info:
   title: identity-service events
@@ -10,9 +11,10 @@ info:
     through the outbox of `@cadenway/nest-messaging` once its change is committed, at least once:
     a consumer deduplicates on `id` and ignores a `version` of the aggregate it has already applied.
 
-    None of these events belongs to an organization. `organizationId` is always `null`, including
-    session events about a session that acts on an organization. The events are appended in a
-    system transaction.
+    None of these events belongs to an organization, except `user.activity-recorded.v1`, the
+    activity of an account in one organization, whose `organizationId` names it. For every other
+    event `organizationId` is always `null`, including session events about a session that acts
+    on an organization. The events are appended in a system transaction.
 
     **Aggregates.** An event of the account (`user.*`) carries the version of the account, which
     the sign-up, the verification, a change of the profile, of the password, of the address or of
@@ -20,8 +22,12 @@ info:
     deletion each move to the next one. Avatar events track the image generation or the
     terminal upload reservation version independently of the account profile. Status message
     events carry the version of the status message of the account, independently of the account
-    version, as avatar events do. An event of a session (`session.*`) carries the version of the
-    session. A consumer that keeps
+    version, as avatar events do. `user.activity-recorded.v1` carries a version stream of its own,
+    keyed by `memberId`: the version of the activity record of that membership, which only the
+    windows of that membership move. It is neither the version of the account nor of any other
+    part of it: a consumer keeps it under its own key (the membership) and never compares it with
+    the version of another `user.*` event, nor applies the account version to it. An event of a
+    session (`session.*`) carries the version of the session. A consumer that keeps
     several parts of the account, as the directory of organization-service keeps the name and the
     address, orders each part by the versions of the events that carry it.
 
@@ -62,7 +68,7 @@ info:
     - repository: cadenway-realtime-gateway
       uses: Planned, session.revoked.v1 and session.organization-changed.v1, to close revoked sockets and sockets bound to a previous organization context. Planned, user.status-message-changed.v1, relayed with the same version as the empty notice user.status-message-changed.v1 to the personal room of every ready connection of the account, so that the other tabs and devices of the person read the message again, and as member.status-message-changed.v1, naming only the local membership, to the room of each organization of the account, so that its colleagues read the member again.
     - repository: cadenway-organization-service
-      uses: user.signed-up.v1, user.email-verified.v1, user.profile-updated.v1 and user.email-changed.v1, for its user directory (names and addresses of the members, invitations matched with the account that verified their address); user.two-step-verification-changed.v1, for the column "Deux étapes" of its member list; user.deleted.v1, to remove the memberships of a deleted account. Planned, user.avatar-changed.v1 for the directory's avatar hint.
+      uses: user.signed-up.v1, user.email-verified.v1, user.profile-updated.v1 and user.email-changed.v1, for its user directory (names and addresses of the members, invitations matched with the account that verified their address); user.two-step-verification-changed.v1, for the column "Deux étapes" of its member list; user.activity-recorded.v1, for the column "Activité" of its member list (lastActiveAt, owner and admins only); user.deleted.v1, to remove the memberships of a deleted account. Planned, user.avatar-changed.v1 for the directory's avatar hint.
     - repository: cadenway-storage-service
       uses: Planned in P4, user.avatar-changed.v1 and user.avatar-upload-abandoned.v1 to reconcile private image assets, and user.deleted.v1 to discard all avatars and reservations for a deleted account.
 servers:
@@ -170,6 +176,15 @@ channels:
     messages:
       userDeletedV1:
         $ref: '#/components/messages/userDeletedV1'
+  userActivityRecordedV1:
+    address: evt.user.activity-recorded.v1
+    description: |
+      A member activity request of an account, with a session, fell in a five-minute window not
+      recorded yet for that membership. Emitted by identity-service, at most once per membership
+      every 5 minutes. Consumer: cadenway-organization-service.
+    messages:
+      userActivityRecordedV1:
+        $ref: '#/components/messages/userActivityRecordedV1'
   sessionOpenedOnNewDeviceV1:
     address: evt.session.opened-on-new-device.v1
     description: |
@@ -308,6 +323,16 @@ operations:
       $ref: '#/channels/userDeletedV1'
     messages:
       - $ref: '#/channels/userDeletedV1/messages/userDeletedV1'
+  publishUserActivityRecordedV1:
+    action: send
+    summary: identity-service publishes a new five-minute window of activity of a membership.
+    description: |
+      Appended to the outbox in the transaction that records the window during an active
+      introspection; an introspection in a window already recorded appends nothing.
+    channel:
+      $ref: '#/channels/userActivityRecordedV1'
+    messages:
+      - $ref: '#/channels/userActivityRecordedV1/messages/userActivityRecordedV1'
   publishSessionOpenedOnNewDeviceV1:
     action: send
     summary: identity-service publishes a sign-in on a new device.
@@ -1700,6 +1725,112 @@ components:
             actor: { type: system, id: identity-service }
             version: 7
             userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+    userActivityRecordedV1:
+      name: user.activity-recorded.v1
+      title: User activity recorded
+      summary: An account acted on an organization during a new five-minute window.
+      description: |
+        The last activity of a member, for the column "Activité" of Organisation › Membres
+        (`lastActiveAt` of `openapi/public/members.yaml`). Activity is a member activity request:
+        a request of the web application, with the session cookie, to a public route that acts
+        on the current organization, reads included. The gateway marks it with
+        `recordActivity: true` on the session introspection (`POST /internal/v1/tokens/introspect`),
+        from the route it matched, and identity-service records nothing without that marker.
+        These never count (see "Member activity" in `openapi/internal/identity-service.yaml`):
+        the routes without an organization (`/v1/auth/…`, `/v1/me` and below, `/v1/sessions…`,
+        `PUT /v1/session/organization`, `GET /v1/organizations`, `/v1/invitation-links/…`), the
+        realtime ticket (`POST /v1/realtime/tickets`), the read of the current organization
+        (`GET /v1/organization`), the personal API tokens routes (`/v1/api-tokens…`), any request
+        of a personal API token (its own use is `lastUsedAt` of the token, and a script that runs
+        every minute would hide that its person is gone), a session without a current
+        organization or whose organization is withheld for want of two-step verification, and a
+        refused or inactive credential. A read the web application makes again after a realtime
+        notice is an organization request and counts.
+
+        **Throttle.** identity-service keeps, per membership (`memberId` of the current
+        membership proof `GET /internal/v1/search-membership` it already obtains for the
+        introspection), the last five-minute UTC window it recorded. A marked active
+        introspection in a later window records the new window, with this event in the outbox, in
+        the same transaction as the session's own activity (the start of its inactivity period);
+        one in a window already recorded writes nothing for the membership and emits nothing. So
+        a member costs at most one write and one event per organization every 5 minutes, whatever
+        the number of requests, sessions and tabs; concurrent introspections of one window record
+        it once. The window, the event and the session's activity commit together or not at all:
+        a window counts as recorded only once committed, so after a failed transaction the next
+        marked request of the membership records it again, and a committed window always reaches
+        its consumer through the outbox. Nothing is dropped silently.
+
+        **Precision.** `lastActiveAt` is the start of the window, a multiple of 5 minutes in UTC:
+        the member acted at some instant between `lastActiveAt` and 5 minutes later. No finer
+        instant, session, device, address or route leaves identity-service, and neither service
+        keeps a history: each keeps the latest window of each membership only.
+
+        - organization-service applies it to the membership `memberId` of `organizationId` when
+          that membership is still active, deduplicates on `id`, keeps the greatest `lastActiveAt`
+          (a late or repeated event never moves it back), changes neither the `version` of the
+          membership nor its `ETag`, and emits nothing. An event of a membership that was removed,
+          or of an organization it no longer knows, changes nothing. Members answer it as
+          `lastActiveAt` to the owner and the admins only.
+
+        The actor is the account of the session. Personal data: the account, the membership and
+        the five-minute window; nothing else.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required: [id, occurredAt, organizationId, actor, version, userId, memberId, lastActiveAt]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the window was recorded, within that window.
+          organizationId:
+            type: string
+            format: uuid
+            description: |
+              The organization the session acted on, the one of the membership. Unlike the other
+              events of identity-service, this fact belongs to an organization.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 1
+            description: |
+              Version of the activity record of the membership: 1 for its first window, one more at
+              each later window, independent of the version of the account. A consumer may ignore a
+              version of `memberId` it has already applied.
+          userId:
+            type: string
+            format: uuid
+            description: Account of the session.
+          memberId:
+            type: string
+            format: uuid
+            description: |
+              Id of the membership, as the current membership proof of organization-service gave
+              it; a membership after a removal and a new join has another id.
+          lastActiveAt:
+            type: string
+            format: date-time
+            description: |
+              Start of the five-minute UTC window of the activity (`hh:m0:00Z` or `hh:m5:00Z`),
+              never later than `occurredAt`.
+      examples:
+        - name: recorded
+          summary: Inès Robert reads the tasks of Atelier Nord at 08:12 on 24 November
+          payload:
+            id: 019ab8c1-2d3e-7f4a-8b5c-6d7e8f9a0b12
+            occurredAt: '2026-11-24T08:12:31Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31 }
+            version: 214
+            userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
+            memberId: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
+            lastActiveAt: '2026-11-24T08:10:00Z'
     sessionOpenedOnNewDeviceV1:
       name: session.opened-on-new-device.v1
       title: Session opened on a new device

@@ -85,6 +85,41 @@ info:
     for its directory, within seconds of the change. A member, a guest or a personal API token of
     one does not see it: `twoStepVerificationEnabled` is absent from their answers.
 
+    **Last activity.** The member list also tells the owner and the admins when each member last
+    used Cadenway in this organization (column "Activité": "Il y a 5 min", "Hier", "Il y a 3
+    semaines"), in `lastActiveAt`: the start of the last five-minute UTC window in which the
+    person made a member activity request, a request with a session to a route of this
+    organization, reads included. The gateway marks those requests when it has the session
+    introspected, and identity-service records the window, at most once per member every 5
+    minutes, in the same transaction as the session's own activity; organization-service learns
+    it from `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`) within seconds. A
+    window is recorded or the next request records it again, never dropped, so the value trails
+    the last recorded request by at most 5 minutes and the delivery. These never count
+    ("Member activity" in `openapi/internal/identity-service.yaml`): activity in another
+    organization of the same account; the routes that need no organization, such as
+    `/v1/auth/…`, `/v1/me` and everything below it, `/v1/sessions…`,
+    `PUT /v1/session/organization` and `GET /v1/organizations`; the requests the web application
+    makes on its own or for the account rather than the organization, `POST /v1/realtime/tickets`
+    (at every reconnection), `GET /v1/organization` (at start-up and at every recovery) and
+    `/v1/api-tokens…`; the requests of a personal API token (their own trace is the `lastUsedAt`
+    of the token); and a session whose organization is withheld for want of two-step
+    verification. A read the web application makes again after a realtime notice counts, so a
+    page left open while colleagues work keeps its person recent.
+    `lastActiveAt` is `null` when no activity of the membership has been recorded: the person
+    has not acted on the organization since they joined, or since the gateway, identity-service
+    and organization-service run this version (nothing earlier is recovered). The web
+    application shows `null` as "Jamais", a window that started less than 5 minutes ago and the
+    reader's own row as "Maintenant", and older windows relative to now.
+
+    Privacy, by default and with no setting in this version (the mockup has none): only the
+    owner and the admins see `lastActiveAt`, as they see "Deux étapes"; a member, a guest or a
+    personal API token of one does not, and the field is absent from their answers. A person
+    cannot hide their own activity, and the presence "Invisible" hides the live presence only,
+    not this column. Only the latest window of each membership is kept: no history, session,
+    device, address or route. The list stays sorted by name, with no sort or filter by activity
+    (the mockup has none). Recording an activity moves neither the `version` nor the `ETag` of
+    the member and sends no realtime notice: an open list shows a newer value at its next read.
+
     **Status messages.** The status message of each member's account ("Message de statut",
     "Visible à côté de votre nom dans l'organisation") is shown next to the member's name in the
     places that show members with their presence: the member list of Organisation › Membres and
@@ -152,7 +187,7 @@ info:
     current token, and the other answer names a link already replaced. A join takes
     a seat and nothing from the invitation email allowances, since no email is sent.
 
-    **Later versions** add, without changing what is here: presence and last activity (realtime),
+    **Later versions** add, without changing what is here: presence (realtime),
     verified domains (to which a link could then be restricted), auto-join, and roles other than
     `member` for the invitation link. The transfer of ownership is in
     `openapi/public/organizations.yaml`.
@@ -166,7 +201,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/organization-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (settings "Membres" with its column "Deux étapes", the members' status messages and the "Lien d'invitation" section, invite dialog, pending invitations, picker "Invitation en attente", the join page of an invitation link, the people of the share dialog).
+      uses: Calls every route through @cadenway/api-client (settings "Membres" with its columns "Deux étapes" and "Activité", the members' status messages and the "Lien d'invitation" section, invite dialog, pending invitations, picker "Invitation en attente", the join page of an invitation link, the people of the share dialog).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -194,7 +229,8 @@ paths:
         personnes"; `counts` counts every member by role, whatever the filters, for the tabs and
         the summary. Owner, admins and members only: a guest gets
         `403 organization.role-forbidden`. For the owner and the admins, each member carries
-        `twoStepVerificationEnabled` (column "Deux étapes"). Each member carries its status
+        `twoStepVerificationEnabled` (column "Deux étapes") and `lastActiveAt` (column
+        "Activité", see "Last activity"); the order stays by name. Each member carries its status
         message and its version (see "Status messages").
 
         Scope `members:read` for a personal API token.
@@ -247,6 +283,7 @@ paths:
                     joinedAt: '2026-03-02T09:00:00Z'
                     version: 1
                     twoStepVerificationEnabled: true
+                    lastActiveAt: '2026-11-24T09:10:00Z'
                     statusMessage:
                       icon: users
                       text: En réunion
@@ -261,6 +298,7 @@ paths:
                     joinedAt: '2026-03-03T10:12:00Z'
                     version: 2
                     twoStepVerificationEnabled: true
+                    lastActiveAt: '2026-11-24T09:05:00Z'
                     statusMessage:
                       icon: headphones
                       text: Concentration
@@ -275,6 +313,7 @@ paths:
                     joinedAt: '2026-03-03T09:40:00Z'
                     version: 2
                     twoStepVerificationEnabled: true
+                    lastActiveAt: '2026-11-24T08:10:00Z'
                     statusMessage: null
                     statusMessageVersion: 0
                 nextCursor: null
@@ -345,9 +384,11 @@ paths:
       description: |
         Returns one member of the current organization. A member of another organization, or an
         unknown id, answers `404 member.not-found`. Owner, admins and members only: a guest gets
-        `403 organization.role-forbidden`. The member carries its status message and its version
-        (see "Status messages"): the web application reads a member again here when
-        `member.status-message-changed.v1` names it with a greater version.
+        `403 organization.role-forbidden`. For the owner and the admins, the member carries
+        `twoStepVerificationEnabled` and `lastActiveAt`, as in the list. The member carries its
+        status message and its version (see "Status messages"): the web application reads a
+        member again here when `member.status-message-changed.v1` names it with a greater
+        version.
 
         Scope `members:read` for a personal API token.
       tags: [members]
@@ -1360,7 +1401,8 @@ components:
         Version of the membership, `"<version>"`: the concurrency token of `If-Match` on
         `PATCH /v1/members/{memberId}`, not a validator of the representation. It does not cover
         `statusMessage`, whose version is `statusMessageVersion`, so it stays the same when the
-        status message changes or expires. The member reads ignore `If-None-Match` and
+        status message changes or expires, nor `lastActiveAt`, so it stays the same when an
+        activity is recorded. The member reads ignore `If-None-Match` and
         `If-Modified-Since`, never answer `304` and carry `Cache-Control: private, no-store`.
       schema:
         type: string
@@ -1422,6 +1464,7 @@ components:
         joinedAt: '2026-03-03T09:40:00Z'
         version: 2
         twoStepVerificationEnabled: true
+        lastActiveAt: '2026-11-24T08:10:00Z'
     InesRobertRead:
       summary: Inès Robert, admin of Atelier Nord, in a meeting, read by an admin
       value:
@@ -1433,6 +1476,7 @@ components:
         joinedAt: '2026-03-03T09:40:00Z'
         version: 2
         twoStepVerificationEnabled: true
+        lastActiveAt: '2026-11-24T08:10:00Z'
         statusMessage:
           icon: users
           text: En réunion
@@ -1574,6 +1618,7 @@ components:
                 joinedAt: '2026-03-02T09:00:00Z'
                 version: 1
                 twoStepVerificationEnabled: true
+                lastActiveAt: '2026-11-24T09:10:00Z'
                 statusMessage:
                   icon: users
                   text: En réunion
@@ -1588,6 +1633,7 @@ components:
                 joinedAt: '2026-03-03T10:12:00Z'
                 version: 2
                 twoStepVerificationEnabled: true
+                lastActiveAt: '2026-11-24T09:05:00Z'
               - id: 019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41
                 userId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
                 name: Inès Robert
@@ -1596,6 +1642,7 @@ components:
                 joinedAt: '2026-03-03T09:40:00Z'
                 version: 2
                 twoStepVerificationEnabled: true
+                lastActiveAt: null
             nextCursor: null
             total: 3
             counts:
@@ -2290,6 +2337,19 @@ components:
             `statusMessage` is. The realtime notice `member.status-message-changed.v1` carries
             the version of a change: a client reads the member again only when that version is
             greater than this one.
+        lastActiveAt:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            When the person last used Cadenway in this organization ("Activité"): the start of
+            the last five-minute UTC window, a multiple of 5 minutes, in which they made a member
+            activity request to it (see "Last activity"); `null` ("Jamais") while no activity of the
+            membership has been recorded. Updated at most once every 5 minutes per member, within
+            seconds. Present for the owner and the admins only, absent for a member, a guest or a
+            personal API token of one, so that only those who manage the seats learn when each
+            person was last there. Absent until the gateway and organization-service run this
+            version of the contracts.
+          examples: ['2026-11-24T08:10:00Z']
     RoleCounts:
       type: object
       required: [owner, admin, member, guest]

@@ -172,7 +172,8 @@ export class MembersService {
  * personnes"; `counts` counts every member by role, whatever the filters, for the tabs and
  * the summary. Owner, admins and members only: a guest gets
  * `403 organization.role-forbidden`. For the owner and the admins, each member carries
- * `twoStepVerificationEnabled` (column "Deux étapes"). Each member carries its status
+ * `twoStepVerificationEnabled` (column "Deux étapes") and `lastActiveAt` (column
+ * "Activité", see "Last activity"); the order stays by name. Each member carries its status
  * message and its version (see "Status messages").
  *
  * Scope `members:read` for a personal API token.
@@ -251,9 +252,11 @@ export class MembersService {
 /**
  * Returns one member of the current organization. A member of another organization, or an
  * unknown id, answers `404 member.not-found`. Owner, admins and members only: a guest gets
- * `403 organization.role-forbidden`. The member carries its status message and its version
- * (see "Status messages"): the web application reads a member again here when
- * `member.status-message-changed.v1` names it with a greater version.
+ * `403 organization.role-forbidden`. For the owner and the admins, the member carries
+ * `twoStepVerificationEnabled` and `lastActiveAt`, as in the list. The member carries its
+ * status message and its version (see "Status messages"): the web application reads a
+ * member again here when `member.status-message-changed.v1` names it with a greater
+ * version.
  *
  * Scope `members:read` for a personal API token.
  * @summary Read a member
