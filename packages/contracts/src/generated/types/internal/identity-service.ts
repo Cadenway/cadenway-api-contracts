@@ -534,6 +534,17 @@ export interface IntrospectionRequest {
      * @maxLength 256
      */
   token: string;
+  /**
+     * `true` when the request the gateway authenticates is a member activity request: a
+     * request of the web application to a public route that acts on the current
+     * organization (one the gateway declares with an organization), other than those
+     * listed as never counting in "Member activity". The gateway sets it from the route it
+     * matched, before the route runs, and leaves it out (`false`) for every other
+     * request. identity-service records the activity of the membership only when it is
+     * `true`; it changes nothing else in the answer. An identity-service that does not know
+     * it yet ignores it.
+     */
+  recordActivity?: boolean;
 }
 
 /**

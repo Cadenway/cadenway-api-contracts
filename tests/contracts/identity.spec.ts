@@ -270,6 +270,7 @@ describe('events of identity-service', () => {
       'session.opened-on-new-device.v1',
       'session.organization-changed.v1',
       'session.revoked.v1',
+      'user.activity-recorded.v1',
       'user.avatar-changed.v1',
       'user.avatar-upload-abandoned.v1',
       'user.deleted.v1',
