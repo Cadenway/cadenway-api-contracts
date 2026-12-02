@@ -1,5 +1,11 @@
 # @cadenway/api-client
 
+## 1.18.0
+
+### Minor Changes
+
+- 1325e75: Add the sign-in providers linked to an account (gap B8), provider-agnostic over `google`, `github`, `microsoft` and `gitlab`. Public routes in `openapi/public/auth.yaml`, tag `sign-in-providers`: `GET /v1/auth/sign-in-providers` (`listEnabledSignInProviders`, no session, the providers configured in this deployment), `GET /v1/me/sign-in-providers` (`listLinkedSignInProviders`, `{ items: [{ provider, accountLabel, enabled, linkedAt, lastUsedAt }], hasPassword }`), `POST /v1/me/sign-in-providers/linking` (`startSignInProviderLink`, recent authentication, `409 auth.provider-not-enabled` or `auth.provider-already-linked`), `POST /v1/me/sign-in-providers/linking/finish` (`finishSignInProviderLink`, `201` with `Location`, `409 auth.provider-account-linked-elsewhere`, `422 auth.provider-link-expired`, `auth.provider-link-cancelled` or `auth.provider-link-failed`) and `DELETE /v1/me/sign-in-providers/{provider}` (`unlinkSignInProvider`, recent authentication, `404 sign-in-provider.not-found`, `409 auth.last-sign-in-method`). The link reuses the federated flow and its provider callback with a `link` intent and a fixed link continuation page. The enabled providers are for the sign-in screen and the account page; the sign-up screen shows no provider button until a federated registration flow exists. Internal identity-service routes behind them, and the optional `intent` of the federated callback receipt, sent only for link flows (`link`) and without a schema default, so a gateway that predates linking receives sign-in receipts unchanged and reads an absent intent as sign-in. The last-method rule counts a SAML link only while its originating organization membership is active, and fails closed (`503`) when that membership cannot be verified. Rollout: gateway first on every instance (new routes answer `503` until identity serves them), then identity, then the webapp. New events `user.sign-in-provider-linked.v1` and `user.sign-in-provider-unlinked.v1` for the security emails of notification-service (planned). All additions are compatible.
+
 ## 1.17.0
 
 ### Minor Changes
