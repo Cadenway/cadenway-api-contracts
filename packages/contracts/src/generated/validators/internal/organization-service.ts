@@ -1594,8 +1594,9 @@ export const AcceptInvitationLinkInternalResponse = zod.object({
  * the issuer. The internal token has no organization claim. Identity carries no delegated
  * role or scopes. Every response carries `Cache-Control: private, no-store`.
  * Returns only organization IDs. Both callers sign each owner's export request with the
- * organization of that export. An organization whose deletion is pending or done is left
- * out (see "Deletion of an organization").
+ * organization of that export. An organization deleted for good is left out; one whose
+ * deletion is pending is still listed, its access being cut by the membership proof (see
+ * "Deletion of an organization").
  *
  * The first page fixes an upper organization ID in its read snapshot. Independent pages
  * read ascending immutable IDs up to that inclusive upper bound. The opaque cursor binds
@@ -1632,7 +1633,8 @@ export const ListSearchOrganizationsInternalResponse = zod.object({
  * and a null organization claim in the verified internal token. Every response carries
  * `Cache-Control: private, no-store`. Only organization IDs are returned. IDs may use
  * historical UUID versions. Billing signs a separate token for each tenant export. An
- * organization whose deletion is pending or done is left out (see "Deletion of an
+ * organization deleted for good is left out, one whose deletion is pending is still listed
+ * (see "Deletion of an
  * organization").
  *
  * The first page fixes an inclusive upper organization ID in its read snapshot. Each page
@@ -1853,10 +1855,9 @@ export const LookupQuotaNotificationRecipientsInternalResponse = zod.object({
  * The membership ID changes after removal and rejoining. The version is the version of
  * that membership, independent of the organization's version. An unknown organization,
  * an organization whose deletion is pending or done, or an absent active membership yields
- * the same `404 organization.not-found`. `apiTokensValidFrom` is the commit instant of the
- * latest cancellation of a deletion of the organization, or `null`: identity-service treats
- * a personal API token of the organization created before it as inactive (see "Deletion of
- * an organization"). Search uses this
+ * the same `404 organization.not-found`. `apiTokenGeneration` counts the cancellations of a deletion of the
+ * organization: identity-service treats a personal API token of the organization stored
+ * with a lower generation as inactive (see "Deletion of an organization"). Search uses this
  * proof to check that Task evaluates candidate access against the same membership identity
  * and version. Identity uses the current role and compares the membership ID before exposing
  * a session's selected organization. Task checks the current membership before applying
@@ -1866,13 +1867,17 @@ export const LookupQuotaNotificationRecipientsInternalResponse = zod.object({
  */
 export const getSearchMembershipInternalResponseVersionMax = 9007199254740991;
 
+export const getSearchMembershipInternalResponseApiTokenGenerationDefault = 0;
+export const getSearchMembershipInternalResponseApiTokenGenerationMin = 0;
+export const getSearchMembershipInternalResponseApiTokenGenerationMax = 9007199254740991;
+
 
 
 export const GetSearchMembershipInternalResponse = zod.object({
   "memberId": zod.uuid(),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
   "version": zod.int().min(1).max(getSearchMembershipInternalResponseVersionMax).describe('Version of the active membership.'),
-  "apiTokensValidFrom": zod.iso.datetime({"offset":true}).nullish().describe('The instant from which personal API tokens created in the organization are valid: the\ncommit of the latest cancellation of a deletion of the organization, `null` when no\ndeletion was ever cancelled. identity-service treats a token created before it as\ninactive when it introspects the token. A release of organization-service from before\nthe deletion leaves it out; a caller reads it as `null`. Other callers ignore it.\n')
+  "apiTokenGeneration": zod.int().min(getSearchMembershipInternalResponseApiTokenGenerationMin).max(getSearchMembershipInternalResponseApiTokenGenerationMax).default(getSearchMembershipInternalResponseApiTokenGenerationDefault).describe('Generation of the personal API tokens of the organization: `0` until a deletion of the\norganization is cancelled, then one more in the transaction of each cancellation.\nidentity-service stores, with each new token, the generation of the proof that\nauthorized its creation, and treats a token whose stored generation is lower than the\ncurrent one as inactive. A release of organization-service from before the deletion\nleaves it out; a caller reads it as `0`. Other callers ignore it.\n')
 })
 
 

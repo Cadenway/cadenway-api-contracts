@@ -169,33 +169,39 @@ info:
     - **Access cut.** From that commit, every route of this document that acts on the
       organization of the token answers `404 organization.not-found`, whoever the actor: the
       current membership proof (`GET /internal/v1/search-membership`), so that identity-service,
-      task-service and realtime-gateway refuse it at once, the gateway routes, the per-tenant
-      exports and the quota recipient routes. The acceptance of an invitation, of an invitation
+      task-service and realtime-gateway refuse it at once, every request with that organization
+      context is refused, the gateway routes and the quota recipient routes. This synchronous
+      refusal is the access cut; what consumers do on `organization.deletion-scheduled.v1` is
+      housekeeping or stops of their own work. The acceptance of an invitation, of an invitation
       link and of a transfer of ownership of the organization answers their not-found code
       (`404 invitation.not-found`, `404 invitation-link.not-found`,
       `404 ownership-transfer.not-found`), under the locks they already take. The organization
       leaves the lists of its members (`GET /internal/v1/organizations`), except the owner's,
-      where it carries `deletion`, and the received invitations. The organization ID exports
-      (`GET /internal/v1/search-organizations`, `GET /internal/v1/billing-organizations`) leave
-      out the organizations whose deletion is pending or done, so that a rebuilt projection does
-      not bring them back. A membership that ends meanwhile (`user.deleted.v1` of a member)
+      where it carries `deletion`, and the received invitations. The exports for projection
+      rebuilds (`GET /internal/v1/search-organizations`, `GET /internal/v1/billing-organizations`,
+      `GET /internal/v1/identity-memberships`, `GET /internal/v1/billing-memberships`) keep serving
+      an organization whose deletion is pending and leave out only the organizations deleted for
+      good: a rebuild during the grace period keeps the tenant, so a cancellation needs no
+      reimport, and the access stays cut by the membership proof meanwhile. A membership that ends meanwhile (`user.deleted.v1` of a member)
       still emits `member.removed.v1`.
     - **Cancellation** (`POST /internal/v1/users/{userId}/organization-deletions/{deletionId}/cancellation`):
       by the owner before `deleteAt` only, in one tenant transaction that ends the deletion, moves
-      the version of the organization by one, increments its `deletionSequence`, sets
-      `apiTokensValidFrom` of the organization to the instant of its commit, records the audit
+      the version of the organization by one, increments its `deletionSequence`, increments the
+      `apiTokenGeneration` of the organization, records the audit
       entry `organization.deletion-cancelled` and appends `organization.deletion-cancelled.v1`.
-      The routes, the proof and the exports serve the organization again; the pending invitations that
+      The routes and the proof serve the organization again; the pending invitations that
       have not expired can be accepted again; the invitation link stays disabled and the
       cancelled transfer stays cancelled.
     - **Personal API tokens.** The current membership proof (`GET /internal/v1/search-membership`)
-      carries `apiTokensValidFrom`, and identity-service checks it synchronously at every
-      introspection of a personal API token: a token created before it is inactive
-      (`401 auth.api-token-invalid` at the gateway). Since nobody has the context of the
-      organization while its deletion is pending, every token created before the cancellation
-      commit, an in-flight creation included, is invalid, and a token created after it works. This
-      check is the guarantee; identity-service may also revoke those tokens when it applies the
-      events, as housekeeping only.
+      carries `apiTokenGeneration`, `0` until the first cancellation, one more at each. The
+      creation of a token already requires a current proof of the creating session's
+      organization; identity-service stores that proof's generation with the token, and at every
+      introspection refuses a token whose stored generation is lower than the current one
+      (`active: false`, `401 auth.api-token-invalid` at the gateway). A creation authorized
+      before the scheduling, even one still in flight, carries the old generation and is refused
+      after the cancellation; a token created after the cancellation carries the new one and
+      works. This check is the guarantee; identity-service may also revoke those tokens when it
+      applies the events, as housekeeping only.
     - **Final deletion.** At `deleteAt`, a job of `@cadenway/nest-jobs` claims each due deletion
       and, in one transaction, ends it, moves the version of the organization by one, increments
       its `deletionSequence`, writes the
@@ -2264,8 +2270,9 @@ paths:
         the issuer. The internal token has no organization claim. Identity carries no delegated
         role or scopes. Every response carries `Cache-Control: private, no-store`.
         Returns only organization IDs. Both callers sign each owner's export request with the
-        organization of that export. An organization whose deletion is pending or done is left
-        out (see "Deletion of an organization").
+        organization of that export. An organization deleted for good is left out; one whose
+        deletion is pending is still listed, its access being cut by the membership proof (see
+        "Deletion of an organization").
 
         The first page fixes an upper organization ID in its read snapshot. Independent pages
         read ascending immutable IDs up to that inclusive upper bound. The opaque cursor binds
@@ -2309,7 +2316,8 @@ paths:
         and a null organization claim in the verified internal token. Every response carries
         `Cache-Control: private, no-store`. Only organization IDs are returned. IDs may use
         historical UUID versions. Billing signs a separate token for each tenant export. An
-        organization whose deletion is pending or done is left out (see "Deletion of an
+        organization deleted for good is left out, one whose deletion is pending is still listed
+        (see "Deletion of an
         organization").
 
         The first page fixes an inclusive upper organization ID in its read snapshot. Each page
@@ -2566,10 +2574,9 @@ paths:
         The membership ID changes after removal and rejoining. The version is the version of
         that membership, independent of the organization's version. An unknown organization,
         an organization whose deletion is pending or done, or an absent active membership yields
-        the same `404 organization.not-found`. `apiTokensValidFrom` is the commit instant of the
-        latest cancellation of a deletion of the organization, or `null`: identity-service treats
-        a personal API token of the organization created before it as inactive (see "Deletion of
-        an organization"). Search uses this
+        the same `404 organization.not-found`. `apiTokenGeneration` counts the cancellations of a deletion of the
+        organization: identity-service treats a personal API token of the organization stored
+        with a lower generation as inactive (see "Deletion of an organization"). Search uses this
         proof to check that Task evaluates candidate access against the same membership identity
         and version. Identity uses the current role and compares the membership ID before exposing
         a session's selected organization. Task checks the current membership before applying

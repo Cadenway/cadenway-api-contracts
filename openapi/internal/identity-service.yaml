@@ -216,27 +216,31 @@ info:
     **Deletion of an organization (planned).** organization-service's membership proof refuses an
     organization whose deletion is scheduled, from the commit of the scheduling: the
     introspection then gives no context in it, to a session or a personal API token, whatever
-    the projection says. identity-service consumes `organization.deletion-scheduled.v1`,
+    the projection says. Every request with that organization context is refused at once, so
+    the access cut needs no event. identity-service consumes `organization.deletion-scheduled.v1`,
     `organization.deletion-cancelled.v1` and `organization.deleted.v1`
-    (`asyncapi/organization-service.yaml`). It keeps, per organization, the highest
-    `deletionSequence` it applied, and applies the state effects of a scheduling or a
-    cancellation only when its sequence is greater; an older one changes no state. The version
-    of the organization never orders them. On the scheduling, it withholds the organization from
-    its copy of the memberships (the choice of the organization answers
-    `404 organization.not-found`) and clears it from every session whose current organization it
-    is, each with `session.organization-changed.v1` so that the realtime gateway evicts its
-    sockets. On the cancellation, it gives the memberships back; sessions choose the
-    organization again.
+    (`asyncapi/organization-service.yaml`); the version of the organization never orders them,
+    and its copy of the memberships keeps the organization while the deletion is pending.
+
+    **Session contexts (housekeeping).** Whenever it sees a scheduling, whatever the
+    `deletionSequence` it applied, identity-service clears the organization from every session
+    whose current organization it is, idempotently per `deletionId`, each with
+    `session.organization-changed.v1` so that the realtime gateway evicts its sockets. It never
+    restores anything: on a cancellation, a person selects the organization again only if their
+    session context was cleared; a session whose context was not cleared yet works again at once.
 
     **Personal API tokens of an organization whose deletion was cancelled.** The guarantee is
     synchronous and owned by organization-service: the current membership proof carries
-    `apiTokensValidFrom`, the commit instant of the latest cancellation of a deletion of the
-    organization, and `POST /internal/v1/api-tokens/introspect` answers `active: false` for a
-    token created before it, which the gateway answers `401 auth.api-token-invalid`. Since nobody
-    has the context of the organization while its deletion is pending, every token created
-    before the cancellation commit, an in-flight creation included, is invalid, and a token
-    created after it works. identity-service may also revoke those tokens when it applies the
-    events, as housekeeping only; it never relies on the order of the events for it. The final
+    `apiTokenGeneration`, `0` until the first cancellation of a deletion of the organization and
+    one more at each, incremented in the cancellation transaction. Creating a token
+    (`POST /internal/v1/api-tokens`) already requires a current proof of the session's
+    organization; identity-service stores that proof's generation with the token, and
+    `POST /internal/v1/api-tokens/introspect` answers `active: false` for a token whose stored
+    generation is lower than the current one, which the gateway answers
+    `401 auth.api-token-invalid`. A creation authorized before the scheduling, even one still in
+    flight, carries the old generation and is refused after the cancellation; a token created
+    after it works. A proof without the field counts as generation `0`. identity-service may
+    also revoke those tokens when it applies the events, as housekeeping only. The final
     deletion is final and wins regardless: it erases the memberships, the authentication policy and the tokens of the
     organization and keeps a tombstone of the organization, so that a later event of it changes
     nothing. It recovers missed deletions from `GET /internal/v1/deleted-organizations` of
@@ -3172,6 +3176,10 @@ paths:
         organization of the session, as `POST /v1/api-tokens` says, and returns its secret once:
         `cw_pat_`, 30 base62 characters from `node:crypto`, then 6 characters of CRC32 check.
         identity-service keeps its SHA-256 hash and its first 11 characters, never the secret.
+        The creation requires a current membership proof of the organization from
+        organization-service, like the introspection of the session; identity-service stores the
+        `apiTokenGeneration` of that proof with the token (see "Personal API tokens of an
+        organization whose deletion was cancelled").
 
         Requires a recent authentication of `sessionId`, the session of the public request: a
         session without one in the last 10 minutes, or a request without `sessionId`, answers
@@ -3298,9 +3306,9 @@ paths:
         its context from it, as for a session.
 
         A token is active when it is known by its hash, neither revoked nor expired, and
-        organization-service confirms its user's current membership and role, and, when the
-        proof carries `apiTokensValidFrom`, it was created at or after that instant (see
-        "Personal API tokens of an organization whose deletion was cancelled"). A token of a removed
+        organization-service confirms its user's current membership and role, and the generation
+        stored with it is not lower than the `apiTokenGeneration` of that proof (see "Personal API
+        tokens of an organization whose deletion was cancelled"). A token of a removed
         member is inactive while the person is not a member, and active again, until revoked or
         expired, once they join the organization again with a new membership. Any other token,
         malformed ones and session tokens included, answers `200` with `active: false`, never an

@@ -262,6 +262,10 @@ export const ResolveTaskSearchProjectionsInternalResponse = zod.object({
  */
 export const resolveTaskSearchAccessInternalBodyMembershipVersionMax = 9007199254740991;
 
+export const resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationDefault = 0;
+export const resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMin = 0;
+export const resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMax = 9007199254740991;
+
 export const resolveTaskSearchAccessInternalBodyCandidatesItemOneIdRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 export const resolveTaskSearchAccessInternalBodyCandidatesItemTwoIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const resolveTaskSearchAccessInternalBodyCandidatesItemThreeIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
@@ -274,7 +278,7 @@ export const ResolveTaskSearchAccessInternalBody = zod.strictObject({
   "memberId": zod.uuid(),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
   "version": zod.int().min(1).max(resolveTaskSearchAccessInternalBodyMembershipVersionMax).describe('Version of the active membership.'),
-  "apiTokensValidFrom": zod.iso.datetime({"offset":true}).nullish().describe('The instant from which personal API tokens created in the organization are valid: the\ncommit of the latest cancellation of a deletion of the organization, `null` when no\ndeletion was ever cancelled. identity-service treats a token created before it as\ninactive when it introspects the token. A release of organization-service from before\nthe deletion leaves it out; a caller reads it as `null`. Other callers ignore it.\n')
+  "apiTokenGeneration": zod.int().min(resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMin).max(resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMax).default(resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationDefault).describe('Generation of the personal API tokens of the organization: `0` until a deletion of the\norganization is cancelled, then one more in the transaction of each cancellation.\nidentity-service stores, with each new token, the generation of the proof that\nauthorized its creation, and treats a token whose stored generation is lower than the\ncurrent one as inactive. A release of organization-service from before the deletion\nleaves it out; a caller reads it as `0`. Other callers ignore it.\n')
 }),
   "candidates": zod.array(zod.union([zod.object({
   "kind": zod.literal("task"),

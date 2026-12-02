@@ -40,19 +40,28 @@ info:
     in the transaction of the transition, whatever the `deletionId`. A consumer keeps, per
     organization, the highest `deletionSequence` it applied to its deletion state:
 
-    - **State effects** (cutting or giving back the access, stopping or starting intake, runs,
-      webhooks, reminders) apply only when the event's `deletionSequence` is
-      greater than the one kept; the consumer then keeps it. An older event changes no state:
-      a cancellation of deletion A that arrives after the scheduling of deletion B, or a
-      scheduling that arrives after its own cancellation, is ignored for state.
-    - **No effect depends on the order of a scheduling and a cancellation.** The personal API
-      tokens are not an effect of these events: the cancellation sets `apiTokensValidFrom` of the
-      organization in its transaction, and identity-service refuses a token created before it at
-      every introspection, from organization-service's membership proof
-      (`openapi/internal/identity-service.yaml`). Every token created before the cancellation
-      commit, an in-flight creation included, is invalid; a token created after it works.
-      identity-service may revoke such tokens on the events, as housekeeping only.
-      billing-service does nothing on the scheduling or the cancellation.
+    - **The access is not an effect of these events.** organization-service's membership proof
+      refuses an organization whose deletion is pending from the commit of the scheduling, so
+      every request with that organization context is refused synchronously, and accepts it
+      again from the commit of the cancellation.
+    - **State effects** (stopping or starting intake, runs, webhooks, reminders) apply only when
+      the event's `deletionSequence` is greater than the one kept; the consumer then keeps it. An
+      older event changes no state: a cancellation of deletion A that arrives after the
+      scheduling of deletion B, or a scheduling that arrives after its own cancellation, is
+      ignored for state.
+    - **Housekeeping** does not follow the sequence: whenever identity-service sees a scheduling,
+      whatever the sequence it applied, it clears the organization from the session contexts
+      that hold it, idempotently per `deletionId`, with `session.organization-changed.v1`, so that
+      realtime-gateway evicts the sockets. Nothing is ever restored: after a cancellation, a person
+      selects the organization again only if their session context was cleared.
+    - **The personal API tokens are not an effect of these events either.** The cancellation
+      increments `apiTokenGeneration` of the organization in its transaction; identity-service
+      stores with each token the generation of the proof that authorized its creation, and
+      refuses at every introspection a token whose stored generation is lower than the current
+      one (`openapi/internal/identity-service.yaml`). A creation authorized before the
+      scheduling, even one still in flight, is refused after the cancellation; a token created
+      after it works. identity-service may revoke such tokens on the events, as housekeeping
+      only. billing-service does nothing on the scheduling or the cancellation.
     - **`organization.deleted.v1` is final** and wins regardless of the kept sequence: once it
       is applied, every later event of the organization, whatever its subject, version or
       sequence, is dropped. The consumer keeps a tombstone of the organization, then erases its
@@ -94,7 +103,7 @@ info:
       description: Invitations to join an organization.
   x-consumers:
     - repository: cadenway-identity-service
-      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, for its copy of the memberships (choice of the current organization, introspection of sessions and personal API tokens); planned, organization.ownership-transferred.v1 for the same copy, required before organization-service enables transfers of ownership. Planned, required before organization-service enables the deletion, organization.deletion-scheduled.v1 (withhold the organization from its copy of the memberships, clear it from every session whose current organization it is, each with session.organization-changed.v1 so that realtime-gateway evicts the sockets), organization.deletion-cancelled.v1 (give the memberships back) and organization.deleted.v1 (erase the memberships, the authentication policy and the tokens of the organization and keep its tombstone); the owner's membership still counts as an ownership for account deletion until organization.deleted.v1. The personal API tokens do not depend on these events. At every introspection it refuses a token created before apiTokensValidFrom, which the membership proof of organization-service carries (the commit instant of the latest cancellation), so every token created before the cancellation is invalid and a later one works; it may revoke such tokens on the events, as housekeeping only. It applies the state effects of the three events only for a deletionSequence greater than the highest it applied for the organization, and ignores an older event for state (a cancellation of one deletion after the scheduling of a newer one changes nothing); organization.deleted.v1 is final and wins regardless, dropping every later event of the organization. It recovers missed deletions through GET /internal/v1/deleted-organizations.
+      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, for its copy of the memberships (choice of the current organization, introspection of sessions and personal API tokens); planned, organization.ownership-transferred.v1 for the same copy, required before organization-service enables transfers of ownership. Planned, required before organization-service enables the deletion, organization.deletion-scheduled.v1 (housekeeping, since the membership proof already refuses the organization; whenever it sees a scheduling, whatever the deletionSequence it applied, it clears the organization from every session whose current organization it is, idempotently per deletionId, each with session.organization-changed.v1 so that realtime-gateway evicts the sockets), organization.deletion-cancelled.v1 (nothing to restore; a person selects the organization again only if their session context was cleared) and organization.deleted.v1 (erase the memberships, the authentication policy and the tokens of the organization and keep its tombstone); the owner's membership still counts as an ownership for account deletion until organization.deleted.v1. The personal API tokens do not depend on these events. It stores with each new token the apiTokenGeneration of the membership proof that authorized its creation and, at every introspection, refuses a token whose stored generation is lower than the current one, so a token created before a cancellation, even one in flight at the scheduling, is invalid and a later one works; it may revoke such tokens on the events, as housekeeping only. organization.deleted.v1 is final and wins regardless, dropping every later event of the organization. It recovers missed deletions through GET /internal/v1/deleted-organizations.
     - repository: cadenway-notification-service
       uses: invitation.issued.v1, to send the invitation email; planned, organization.ownership-transfer-requested.v1, to tell the proposed owner, and organization.ownership-transfer-cancelled.v1 and organization.ownership-transferred.v1, to tell the owner of the answer. Planned, required before organization-service enables the deletion, organization.deletion-scheduled.v1, organization.deletion-cancelled.v1 and organization.deleted.v1, to email the owner at each step (the actor of the scheduling and of the cancellation, ownerUserId of the final deletion, with organization.name of the scheduling and of the final deletion; when it discovers a final deletion through GET /internal/v1/deleted-organizations, it takes the owner and the name from the tombstone and still sends the last email); it stops the reminders and digests of the organization at the scheduling, starts them again at a cancellation, and at organization.deleted.v1 erases the inbox items, reminders, preferences and send log of the organization, keeping a tombstone. An event older than the applied deletionSequence sends no email and changes nothing, except organization.deleted.v1, whose email always goes out. It applies the state effects of the three events only for a deletionSequence greater than the highest it applied for the organization, and ignores an older event for state (a cancellation of one deletion after the scheduling of a newer one changes nothing); organization.deleted.v1 is final and wins regardless, dropping every later event of the organization. It recovers missed deletions through GET /internal/v1/deleted-organizations.
     - repository: cadenway-billing-service
@@ -1255,21 +1264,24 @@ components:
         person who may cancel it.
 
         From this event, nobody has access to the organization: organization-service already
-        refuses it in its membership proof. A consumer withholds it, as the `x-consumers` of this
-        document say: identity-service from its memberships, sessions and personal API tokens,
-        task-service from its public intake forms, integration-service from its inbound webhooks,
-        automation-service from its runs, notification-service from its reminders and digests.
+        refuses it in its membership proof, synchronously for every request with that
+        organization context. A consumer stops its own work for it, as the `x-consumers` of this
+        document say: identity-service clears the session contexts (housekeeping),
+        task-service its public intake forms, integration-service its inbound webhooks,
+        automation-service its runs, notification-service its reminders and digests.
         Nothing is erased before `organization.deleted.v1`. notification-service sends the owner
         an email (English source copy): the organization will be deleted on `deleteAt`, with a
         link "Cancel deletion" to the organization picker of the web application, where the
         owner cancels it.
 
-        **Order.** Its state effects (the access cut, the stops, the email) apply only when its
+        **Order.** Its state effects (the stops, the email) apply only when its
         `deletionSequence` is greater than the highest the consumer applied for the organization
         (see "Ordering of the deletion events"); an older one, such as a scheduling that arrives
-        after its own cancellation, changes no state. No effect of it is irreversible: the
-        personal API tokens are refused synchronously from `apiTokensValidFrom`, which the
-        cancellation sets, not by this event, and billing-service ignores it. When
+        after its own cancellation, changes no state. The clearing of session contexts by
+        identity-service is housekeeping and runs whenever it sees a scheduling, whatever the
+        sequence, idempotently per `deletionId`. No effect of it is irreversible: the personal API
+        tokens are refused synchronously from `apiTokenGeneration`, which the cancellation
+        increments, not by this event, and billing-service ignores it. When
         `organization.deleted.v1` of the organization was applied, the consumer drops it.
 
         Personal data: none beyond the ids. `organization.name` is the name the emails of the
@@ -1358,13 +1370,15 @@ components:
         Emitted when the owner cancels a pending deletion
         (`POST /v1/me/organization-deletions/{deletionId}/cancellation`), before `deleteAt`, in
         the transaction that ends it, moves the version of the organization by one, increments
-        its `deletionSequence` and sets `apiTokensValidFrom` of the organization to its commit
-        instant. `actor` is the owner. Access comes back: a consumer gives the organization back
-        as it was before the scheduling, except what the scheduling ended for good (the cancelled
-        transfer of ownership, the disabled invitation link). Every personal API token created
-        before the cancellation stays invalid: identity-service refuses it synchronously from the
-        `apiTokensValidFrom` of organization-service's membership proof, whatever the order in
-        which these events arrive. notification-service tells the owner that the deletion is
+        its `deletionSequence` and increments the `apiTokenGeneration` of the organization.
+        `actor` is the owner. Access comes back at the commit, through the membership proof; a
+        consumer starts its own work again (intake, runs, webhooks, reminders), except what the
+        scheduling ended for good (the cancelled transfer of ownership, the disabled invitation
+        link). Nothing is restored in the sessions: a person selects the organization again only if
+        their session context was cleared. Every personal API token created before the
+        cancellation stays invalid: identity-service refuses a token whose stored generation is
+        lower than the `apiTokenGeneration` of organization-service's membership proof, whatever
+        the order in which these events arrive. notification-service tells the owner that the deletion is
         cancelled.
 
         **Order.** Its state effects apply only when its `deletionSequence` is greater than the

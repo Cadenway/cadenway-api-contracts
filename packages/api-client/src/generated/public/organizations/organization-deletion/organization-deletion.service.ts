@@ -230,7 +230,10 @@ export class OrganizationDeletionService {
  * pending invitations unacceptable, records the audit entry
  * `organization.deletion-scheduled` and appends `organization.deletion-scheduled.v1` to its
  * outbox. From the commit, its membership proof refuses the organization, so the
- * introspection of every session and personal API token gives no context in it.
+ * introspection of every session and personal API token gives no context in it: the access
+ * is cut synchronously. The exports for projection rebuilds keep the organization until its
+ * final deletion, so a rebuild during the grace period keeps it and a cancellation needs no
+ * reimport.
  *
  * **Billing.** The plan never prevents the deletion, and the scheduling changes nothing in
  * billing: the paid subscription runs on during the 30 days of grace, so a renewal can occur
@@ -340,14 +343,15 @@ export class OrganizationDeletionService {
   }
 /**
  * Cancels a pending deletion ("Annuler la suppression") and gives the organization back to
- * its members and guests at once: it is in their list again, and they choose it as before,
- * once identity-service has applied the cancellation, within seconds (the web application
- * retries `PUT /v1/session/organization` for a few seconds, as after a creation). Pending
+ * its members and guests at once, from the commit: organization-service's membership proof
+ * accepts it again, and it is in their list again. Nothing is restored in the sessions: a
+ * person selects it again (`PUT /v1/session/organization`) only if their session context was
+ * cleared meanwhile; a session whose context was not cleared works again at once. Pending
  * invitations that have not expired can be accepted again. The invitation link stays
  * disabled, the cancelled transfer of ownership stays cancelled, and every personal API token
  * created before the cancellation stays invalid (`401 auth.api-token-invalid`): the
- * cancellation records its commit instant, `apiTokensValidFrom`, which identity-service
- * checks at every request. Billing is unchanged by the scheduling and the cancellation.
+ * cancellation increments `apiTokenGeneration` of the organization, and identity-service
+ * refuses a token created under an older generation at every request. Billing is unchanged by the scheduling and the cancellation.
  *
  * Owner only, and from outside the organization: it needs no current organization and no
  * recent authentication. A deletion that does not exist, of an organization the caller does

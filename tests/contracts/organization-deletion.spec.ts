@@ -205,7 +205,7 @@ describe('deletion of an organization', () => {
     ).toBe(false);
   });
 
-  it('proves a membership with the instant from which API tokens of the organization are valid', () => {
+  it('proves a membership with the API token generation of the organization', () => {
     const proof: Record<string, unknown> = {
       memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40',
       role: 'owner',
@@ -214,17 +214,19 @@ describe('deletion of an organization', () => {
 
     expect(GetSearchMembershipInternalResponse.safeParse(proof).success).toBe(true);
     expect(
-      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokensValidFrom: null }).success,
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokenGeneration: 0 }).success,
     ).toBe(true);
     expect(
-      GetSearchMembershipInternalResponse.safeParse({
-        ...proof,
-        apiTokensValidFrom: '2026-12-05T08:30:00Z',
-      }).success,
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokenGeneration: 3 }).success,
     ).toBe(true);
     expect(
-      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokensValidFrom: 'yesterday' })
-        .success,
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokenGeneration: -1 }).success,
+    ).toBe(false);
+    expect(
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokenGeneration: 1.5 }).success,
+    ).toBe(false);
+    expect(
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokenGeneration: null }).success,
     ).toBe(false);
   });
 

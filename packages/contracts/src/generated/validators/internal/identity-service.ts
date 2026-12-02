@@ -2558,6 +2558,10 @@ export const RedeemRealtimeTicketInternalResponse = zod.object({
  * organization of the session, as `POST /v1/api-tokens` says, and returns its secret once:
  * `cw_pat_`, 30 base62 characters from `node:crypto`, then 6 characters of CRC32 check.
  * identity-service keeps its SHA-256 hash and its first 11 characters, never the secret.
+ * The creation requires a current membership proof of the organization from
+ * organization-service, like the introspection of the session; identity-service stores the
+ * `apiTokenGeneration` of that proof with the token (see "Personal API tokens of an
+ * organization whose deletion was cancelled").
  *
  * Requires a recent authentication of `sessionId`, the session of the public request: a
  * session without one in the last 10 minutes, or a request without `sessionId`, answers
@@ -2658,9 +2662,9 @@ export const RevokeApiTokenInternalResponse = zod.void()
  * its context from it, as for a session.
  *
  * A token is active when it is known by its hash, neither revoked nor expired, and
- * organization-service confirms its user's current membership and role, and, when the
- * proof carries `apiTokensValidFrom`, it was created at or after that instant (see
- * "Personal API tokens of an organization whose deletion was cancelled"). A token of a removed
+ * organization-service confirms its user's current membership and role, and the generation
+ * stored with it is not lower than the `apiTokenGeneration` of that proof (see "Personal API
+ * tokens of an organization whose deletion was cancelled"). A token of a removed
  * member is inactive while the person is not a member, and active again, until revoked or
  * expired, once they join the organization again with a new membership. Any other token,
  * malformed ones and session tokens included, answers `200` with `active: false`, never an
