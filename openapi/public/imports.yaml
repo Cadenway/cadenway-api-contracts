@@ -1,0 +1,941 @@
+# Public routes of imports: upload a Trello board JSON export, a Jira CSV export or a generic CSV
+# file, analyze it, start the import into a space with a mapping, follow it, cancel it and read its
+# report. Served by cadenway-api-gateway, which calls openapi/internal/task-service.yaml and
+# openapi/internal/storage-service.yaml.
+openapi: 3.1.0
+info:
+  title: Cadenway imports
+  version: 1.0.0
+  description: |
+    Imports bring the work of another tool into a space of the current organization: the
+    "Import" step of the first-launch wizard ("Importez vos projets existants", "Vos tâches,
+    commentaires et pièces jointes arrivent dans le nouvel espace.") offers `Trello`, `Jira` and
+    `Fichier CSV`. The person exports a file from the tool and uploads it: no account of the other
+    tool is connected and nothing is fetched from it. Task-service owns imports; Storage keeps
+    the uploaded file until the import no longer needs it.
+
+    **Flow.**
+
+    1. `POST /v1/import-uploads` declares the file; the gateway reserves it with task-service,
+       then has Storage sign a five-minute multipart transfer, as for attachments.
+    2. The client sends the file to the returned URL with the returned fields.
+    3. `POST /v1/imports` creates the import in `analyzing` for a space the caller can edit. The
+       file goes through Storage, not through the gateway, because a Trello export routinely
+       exceeds the 1 MB JSON body limit of public routes and the 10 s budget of a route.
+    4. Task-service reads the file from Storage and reports `analysis` in `ready`: counts, lists
+       to create, source statuses with a suggested status, source people and, for CSV files,
+       the columns with the field recognized from each header and three sample cells.
+    5. Only to read a `jira` or `csv` file with other columns:
+       `POST /v1/imports/{importId}/columns` sends the import back to `analyzing`, and the next
+       `ready` lists the statuses and people of the columns now read as `status` and
+       `assignees`. Repeat as needed; the 24-hour deadline of the first analysis stays.
+    6. `POST /v1/imports/{importId}/start` with the status and member mapping (all optional:
+       the web application sends its proposals without a screen in the wizard). Only values of
+       the current analysis can be mapped. The import runs in `queued` then
+       `running`, and writes everything in one transaction: it ends `completed` with `result`,
+       or `failed` with nothing written.
+    7. The client polls `GET /v1/imports/{importId}` (every 2 seconds is enough) and opens the
+       first list of `result.lists`. `GET /v1/imports/{importId}/report` gives every item.
+
+    **Bounds.** A file of 20 MiB at most, UTF-8; 5,000 tasks and subtasks, 20 lists and 100
+    columns at most per import (`failure.code` `task-limit-exceeded`, `list-limit-exceeded`,
+    `column-limit-exceeded`); 20,000 comments per import, the rest dropped with
+    `comment-limit`. One import at a time per person and organization outside the terminal
+    states (`409 import.already-active`). A `ready` import expires after 24 hours; an analysis
+    or a run longer than 10 minutes fails with `timed-out`. Each task respects the ordinary
+    limits of `openapi/public/tasks.yaml`, and the import adjusts an item rather than refusing it
+    (see `ImportIssueCode`).
+
+    **What is written.** One new list per source list (see below) at the end of the space, with
+    the defaults of `POST /v1/spaces/{spaceId}/lists`; tasks in source order with the next keys
+    of the space, each parent before its subtasks; their checklists and comments. The caller is
+    the actor of every creation, recorded as such in the activity logs. Imported tasks do not
+    complete the first-task marker of `GET /v1/me/onboarding`. Nothing else changes: no space,
+    status, member, invitation, custom field, attachment or automation is created, so the
+    import consumes no seat and no storage quota (Storage does not count the import file, which
+    it deletes once the import ends, at the latest 48 hours after the transfer). The space's
+    existing lists, the preset ones included, stay as they are.
+
+    **Facts.** Each list emits `list.created.v1` and each task `task.created.v1`, both carrying
+    the optional `importId`, so that a consumer reacting to creations can tell an import from a
+    manual creation. An import emits no `task.assigned.v1` and no `comment.created.v1`: importing a
+    board neither notifies its assignees nor fires assignment rules.
+
+    **Statuses.** A source status maps to one of the ten status keys. The analysis suggests one
+    by comparing the value, without regard to case, accents and surrounding spaces, with the
+    names the space shows (renamed or default French names), the keys, and these English names:
+    `triage`, `new` to `triage`; `backlog` to `backlog`; `to do`, `todo`, `open`, `selected for
+    development` to `todo`; `in progress`, `doing`, `ongoing` to `progress`; `review`, `in
+    review`, `code review` to `review`; `testing`, `qa`, `in test` to `testing`; `waiting`, `on
+    hold` to `waiting`; `blocked` to `blocked`; `done`, `closed`, `resolved`, `complete` to
+    `done`; `cancelled`, `canceled`, `won't do` to `cancelled`. A status the space no longer uses
+    is never suggested, and `start` refuses a mapping to one (`422 import.status-hidden`). An
+    unmatched value with no mapping creates the task in `todo` with the value as a label
+    (`status-unmatched`). The write transaction reads the space's statuses again: a task whose
+    mapped or suggested status was hidden in the meantime is created in `todo`, always used by
+    a space, with the source value as a label (`status-hidden`). A task created in `cancelled` takes the reason
+    `duplicate` for the Jira resolution `Duplicate`, `wontdo` for `Won't Do` or `Won't Fix`,
+    and `obsolete` otherwise. A task created in `done` gets `completedAt` at the import.
+
+    **People.** Task-service never reads names or addresses of members. The analysis lists the
+    source people; the web application proposes a member for each from `GET /v1/members` (the
+    same e-mail address first, then a unique member with the same name) and sends the pairs in
+    `memberMapping`. A person without a pair leaves the task unassigned (`member-unmatched`):
+    the import invites no one and keeps no trace of the person except in the report and in
+    comment headers. Mapped accounts must be current members other than guests at `start`
+    (`422 import.member-invalid`) and again in the write transaction, which reads
+    task-service's membership state: an account that left the organization or became a guest
+    meanwhile is not assigned (`member-no-longer-eligible`) and the import goes on; if that
+    state cannot be read, the import fails closed (`membership-unavailable`) with nothing
+    written.
+
+    **Comments.** A comment is created by the caller, in source order, its body starting with a
+    header line `**<source author>**, <YYYY-MM-DD>:` (the date in `timeZone`) followed by an
+    empty line and the source text, cut to 5,000 characters. A source `@name` stays text and
+    mentions no one.
+
+    **Trello (`trello`).** The JSON export of one board ("Menu", "Imprimer, exporter et
+    partager", "Exporter au format JSON").
+
+    | Trello | Cadenway |
+    | --- | --- |
+    | Board | One list named after the board (80 characters) |
+    | List (column) | A status value of `analysis.statuses`, in board order |
+    | Card | A task, in list then card position order |
+    | Card name, description (Markdown) | Name (300 characters), description (50,000) |
+    | Labels | Labels; an unnamed label takes its color name (`green`); 20 at most, 32 characters |
+    | Members of the card | Assignees through `memberMapping` (`value` = `username`, `displayName` = full name) |
+    | Due date, start date | `dueDate`, `startDate`, calendar dates in `timeZone` |
+    | Checklists | One checklist, the items of every checklist in order, ticked when complete; 100 items of 300 characters |
+    | Comments (`commentCard` actions) | Comments, oldest first |
+    | Archived card, card of an archived list | Skipped (`archived`) |
+    | Attachments | Not copied (`attachment-dropped`): the export holds links only |
+
+    Dropped: the due-date completion mark (the column decides the status), custom fields,
+    stickers, votes, cover, Power-Up data, card links and the board's members who hold no card.
+    A Trello export holds at most the board's latest 1,000 actions, so older comments are absent
+    from the file and cannot be imported. Cards carry no priority: every task is `moyenne`.
+
+    **Jira (`jira`).** The CSV export of a filter or a board ("Exporter", "Exporter Excel CSV
+    (tous les champs)"), with English headers. Every column is recognized by header as a field
+    of `ImportField`, the Jira-only ones included, and shown in `analysis.columns`; repeated
+    `Labels` and `Comment` columns all carry their field. `POST /v1/imports/{importId}/columns`
+    replaces the whole set, so a remapping that sends back the other columns unchanged keeps
+    their Jira reading, and a column it leaves out is ignored.
+
+    | Jira column | Field | Cadenway |
+    | --- | --- | --- |
+    | `Project name` (else `Project key`) | `list` | One list per project, in order of first appearance |
+    | `Summary` | `name` | Name (required column) |
+    | `Issue id` | `sourceId` | Identity of the parent links |
+    | `Issue key` | `reference` | `sourceRef` of the report |
+    | `Parent id` (else `Parent`) | `parentSourceId` | Parent: sub-tasks, and children of an epic, become subtasks of that task |
+    | `Status` | `status` | Status through `statusMapping` |
+    | `Status Category` | `statusCategory` | `To Do`, `In Progress`, `Done` refine the suggestion of an unmatched status |
+    | `Resolution` | `resolution` | Cancel reason of a task mapped to `cancelled` |
+    | `Priority` | `priority` | `Highest`, `Blocker`, `Critical` to `urgente`; `High`, `Major` to `haute`; `Medium`, `Normal` to `moyenne`; `Low`, `Lowest`, `Minor`, `Trivial` to `basse` |
+    | `Assignee Id` (else `Assignee`) | `assignees` | The assignee through `memberMapping` |
+    | `Assignee` (beside `Assignee Id`) | `assigneeName` | `displayName` of the person in the analysis |
+    | `Labels` | `labels` | Labels |
+    | `Due date`, `Start date` | `dueDate`, `startDate` | Calendar dates |
+    | `Original Estimate` | `estimate` | Seconds rounded up to minutes, 60,000 at most |
+    | `Description` | `description` | Description (Jira wiki markup is kept as text) |
+    | `Comment` | `comment` | Comments: `<date>;<author account id>;<text>` |
+
+    Read as no field, hence dropped: `Issue Type` (only its parent link counts), `Project key`
+    beside `Project name`, `Reporter`, `Sprint` (no sprint list is created), `Fix Version/s`, `Component/s`, story points, watchers, links between issues,
+    attachments (`attachment-dropped`) and every custom field. A subtask follows its parent's
+    list; three levels at most (`depth-exceeded`) and 25 direct subtasks (`subtask-limit`).
+
+    **Generic CSV (`csv`).** Any CSV file with a header row: the delimiter (`,`, `;` or tab) is
+    detected, quoting follows RFC 4180, rows of up to 50,000 characters per cell. The analysis
+    recognizes each header, without regard to case and accents, and
+    `POST /v1/imports/{importId}/columns` may replace the whole set (it also applies to `jira`):
+
+    | Field | Headers recognized |
+    | --- | --- |
+    | `name` | name, title, task, summary, nom, titre, tâche, intitulé |
+    | `description` | description, details, détails, notes |
+    | `status` | status, state, statut, état |
+    | `priority` | priority, priorité; values as for Jira plus urgente, haute, moyenne, basse |
+    | `assignees` | assignee, assignees, assigned to, owner, assigné, assignés, responsable; several separated by `,` or `;` |
+    | `labels` | labels, label, tags, tag, étiquettes, étiquette; several separated by `,` or `;` |
+    | `dueDate` | due, due date, deadline, échéance, date d’échéance |
+    | `startDate` | start, start date, début, date de début |
+    | `estimate` | estimate, estimation, temps estimé; minutes (`90`) or hours and minutes (`1h30`, `2 h`, `45 min`) |
+    | `list` | list, liste, group, groupe; one list per distinct value |
+    | `sourceId` | id, identifier, identifiant, key, clé |
+    | `parentSourceId` | parent, parent id, tâche parente |
+    | `reference` | reference, référence, ref; the report shows `sourceId` without it |
+
+    The Jira-only fields (`statusCategory`, `resolution`, `assigneeName`, `comment`) are refused
+    for a `csv` import.
+
+    Without a `list` column, the import creates one list named after the file without its
+    extension. Unrecognized columns are ignored (custom fields are not created). Dates are ISO
+    8601 or numeric in `dateOrder`; an unreadable cell leaves the field empty
+    (`date-unreadable`). A row without a name is skipped (`name-missing`).
+
+    **Credentials.** Session only: imports run with the person's own rights in the web
+    application, so a personal API token is refused (`403 auth.api-token-not-accepted`).
+    Every write takes `If-Organization-Match`; creations take an `Idempotency-Key`, replayed for
+    24 hours. The rate limit of `openapi/public/spaces.yaml` applies.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+  x-consumers:
+    - repository: cadenway-api-gateway
+      uses: >-
+        Serves every route through openapi/internal/task-service.yaml and signs the file transfer
+        through openapi/internal/storage-service.yaml. Checks If-Organization-Match before
+        forwarding.
+    - repository: cadenway-webapp
+      uses: >-
+        The "Import" step of the first-launch wizard: uploads the file, proposes the member and
+        status mapping, starts the import into the provisioned space, follows it and opens the
+        first imported list.
+servers:
+  - url: https://api.cadenway.com
+    description: Production.
+  - url: https://api.staging.cadenway.com
+    description: Staging. The local stack of cadenway-ops serves the same routes on `api.<DOMAIN>`.
+tags:
+  - name: imports
+    description: Imports from Trello, Jira and CSV files.
+paths:
+  /v1/import-uploads:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: startImportUpload
+      summary: Reserve the upload of an import file
+      description: |
+        Reserves one temporary upload of the declared file for the caller in the current
+        organization and returns the signed transfer. Every member but the guests may import
+        (`403 organization.role-forbidden`). A person holds 5 unused reservations at most
+        (`409 import.upload-limit-reached`); a reservation is unused until an import is created
+        from it, and lapses one hour after it was made. The same Idempotency-Key and body replay
+        the original response and Location for 24 hours, with the original expiry. All responses
+        carry `Cache-Control: no-store`.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/IdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/StartImportUpload'
+            example:
+              {
+                source: trello,
+                fileName: produit.json,
+                contentType: application/json,
+                sizeBytes: 2457600,
+              }
+      responses:
+        '201':
+          description: The reservation and its short-lived upload capability.
+          headers:
+            Location:
+              required: true
+              description: Identifier of the upload reservation.
+              schema:
+                type: string
+                examples: [/v1/import-uploads/019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50]
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/ImportUpload'
+              example:
+                uploadId: 019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50
+                method: POST
+                url: https://files.example.com/fixtures/import-upload
+                fields: { ticket: fixture-ticket }
+                expiresAt: '2026-11-08T10:15:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/UploadConflict'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '422':
+          $ref: '#/components/responses/UploadRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/imports:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: createImport
+      summary: Create an import from an uploaded file
+      description: |
+        Creates an import of the caller's uploaded file into a space on which the caller has
+        `edit` (`403 access.role-insufficient`; a space the caller does not see answers
+        `404 space.not-found`), in `analyzing`. Writes nothing into the space. The upload must be
+        the caller's own unused reservation in this organization (`404 import.upload-not-found`
+        for an unknown, lapsed or foreign one; `409 import.upload-used` when an import already
+        came from it). A missing or incomplete transfer is not refused here: the analysis fails
+        with `file-missing`. A second import while one of the caller's imports is not terminal
+        answers `409 import.already-active` with `details.importId`. A matching Idempotency-Key
+        replay within 24 hours returns the original response.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/IdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportCreation'
+            example:
+              uploadId: 019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50
+              spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
+              timeZone: Europe/Paris
+      responses:
+        '201':
+          description: The import exists, in `analyzing`.
+          headers:
+            Location:
+              $ref: '#/components/headers/ImportLocation'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+              example:
+                id: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
+                source: trello
+                fileName: produit.json
+                sizeBytes: 2457600
+                spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
+                status: analyzing
+                analysis: null
+                mapping: null
+                progress: null
+                result: null
+                failure: null
+                createdAt: '2026-11-08T10:12:00Z'
+                updatedAt: '2026-11-08T10:12:00Z'
+                expiresAt: '2026-11-08T10:22:00Z'
+                version: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SpaceWriteForbidden'
+        '404':
+          $ref: '#/components/responses/CreationTargetNotFound'
+        '409':
+          $ref: '#/components/responses/CreationConflict'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '422':
+          $ref: '../../components/http.yaml#/components/responses/IdempotencyKeyReused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    get:
+      operationId: listImports
+      summary: List the caller's imports
+      description: |
+        Lists the caller's own imports in the current organization, newest first, those ended more
+        than 30 days ago excepted. The web application reads the first page after a reload to
+        resume following an import that is not terminal.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of imports.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/ImportPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ReadForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getImport
+      summary: Read an import
+      description: |
+        Reads one of the caller's imports: its state, analysis, progress, result or failure.
+        Another person's import, or one ended more than 30 days ago, answers
+        `404 import.not-found`.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The import.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ReadForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/imports/{importId}/columns:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: remapImportColumns
+      summary: Analyze a ready CSV or Jira import again with other columns
+      description: |
+        Sends a `ready` `jira` or `csv` import back to `analyzing` with the given fields and
+        answers `202`. The next `ready` replaces `analysis`: `columns[].field` shows the given
+        fields, and `statuses` and `members` list the distinct values (the 200 most used of each,
+        with `statusesOmitted` and `membersOmitted` for the rest) of the columns now read as
+        `status` and `assignees`, so that `start` can map them. The deadline of the first analysis
+        stays. The fields the analysis already uses answer `202` with the import unchanged.
+        `409 import.not-ready` while `analyzing`, `409 import.already-started` once started,
+        `409 import.ended` with `details.status` once `failed`, `cancelled` or `expired`;
+        `422 import.mapping-invalid` with `details.issues` (see `ImportColumns`). `If-Match`
+        optionally carries the version read.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportColumns'
+            example:
+              columnMapping:
+                - { index: 0, field: name }
+                - { index: 1, field: status }
+                - { index: 3, field: assignees }
+      responses:
+        '202':
+          description: The import, analyzing the file again, or unchanged.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/StartConflict'
+        '412':
+          $ref: '#/components/responses/VersionOrOrganizationChanged'
+        '422':
+          $ref: '#/components/responses/ColumnMappingRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/imports/{importId}/start:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: startImport
+      summary: Start a ready import with its mapping
+      description: |
+        Starts a `ready` import with the given mapping and answers `202` in `queued`; the run then
+        writes everything in one transaction (see "Flow"). Rechecks `edit` on the space
+        (`403 access.role-insufficient`) and that every mapped account is a current member other
+        than a guest (`422 import.member-invalid` with `details.userIds`), and that no mapped
+        status is one the space no longer uses (`422 import.status-hidden` with
+        `details.statuses` and `details.values`); the write transaction checks members and
+        statuses again (see "People" and "Statuses"). The same body again,
+        while `queued`, `running` or `completed`, answers `202` with the current import;
+        another body answers `409 import.already-started`. Before the analysis ends it answers
+        `409 import.not-ready`; once `failed`, `cancelled` or `expired`, `409 import.ended` with
+        `details.status`. `If-Match` optionally carries the version read.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportStart'
+            example:
+              statusMapping:
+                - { value: À faire, status: todo }
+                - { value: En cours, status: progress }
+                - { value: Terminé, status: done }
+              memberMapping:
+                - { value: camillemartin, userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+      responses:
+        '202':
+          description: The import is queued, or was already started with this body.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SpaceWriteForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/StartConflict'
+        '412':
+          $ref: '#/components/responses/VersionOrOrganizationChanged'
+        '422':
+          $ref: '#/components/responses/MappingRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/imports/{importId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: cancelImport
+      summary: Cancel an import before it writes
+      description: |
+        Cancels an import in `analyzing`, `ready`, `queued` or `running` before its write begins,
+        and answers it in `cancelled`: nothing was written into the space, and Storage deletes the
+        file. Cancelling a cancelled import answers `200` again. Once the write has begun, or
+        once `completed`, `failed` or `expired`, it answers `409 import.not-cancellable` with
+        `details.status`; tasks already imported are removed like any other, through the trash.
+        Takes the empty object `{}`. `If-Match` optionally carries the version read.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The import, cancelled.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/NotCancellable'
+        '412':
+          $ref: '#/components/responses/VersionOrOrganizationChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/imports/{importId}/report:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getImportReport
+      summary: Download the report of a completed import
+      description: |
+        Streams the report of a `completed` import as a UTF-8 CSV file with a byte order mark,
+        `;` separated, one row per source item in source order, under the header
+        `sourceRef;line;outcome;code;taskKey`: `outcome` is `created`, `adjusted` or `skipped`;
+        an item with several issues has one row per issue; `taskKey` maps each source item to
+        its new key. `Content-Disposition` names it `import-<importId>.csv`. Any other state
+        answers `409 import.report-unavailable` with `details.status`.
+
+        **Spreadsheet-safe cells.** `sourceRef` copies text from the uploaded file (a CSV
+        `sourceId` can be anything), so the report neutralizes it before a spreadsheet opens it.
+        Each `sourceRef` cell, cut to 255 characters first, is encoded in this order:
+
+        1. remove the control characters U+0000 to U+001F, U+007F and U+0080 to U+009F, except
+           tab (U+0009) and carriage return (U+000D);
+        2. when the text starts with `=`, `+`, `-`, `@`, tab or carriage return, prefix it with
+           one single quote `'`;
+        3. remove the remaining tabs and carriage returns;
+        4. enclose it in double quotes, doubling every double quote inside (RFC 4180).
+
+        Removing the other control characters first means that a hidden leading character
+        (`\u0000=cmd`) cannot hide a formula from step 2. The other cells (`line`, `outcome`,
+        `code`, `taskKey`) come from closed sets Cadenway produces and are written bare.
+        `x-cadenway-cell-encoding-examples` lists adversarial inputs, JSON-escaped, with the cell
+        written for each; the `adversarial` example shows them in a report.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      x-cadenway-cell-encoding-examples:
+        - {
+            input: '=HYPERLINK("https://example.com","clic")',
+            output: '"''=HYPERLINK(""https://example.com"",""clic"")"',
+          }
+        - { input: '+33 6 12 34 56 78', output: '"''+33 6 12 34 56 78"' }
+        - { input: '-2+3', output: '"''-2+3"' }
+        - { input: '@SUM(A1:A9)', output: '"''@SUM(A1:A9)"' }
+        - { input: "\t=1+1", output: '"''=1+1"' }
+        - { input: "\r=1+1", output: '"''=1+1"' }
+        - { input: "\u0000=cmd|' /C calc'!A0", output: '"''=cmd|'' /C calc''!A0"' }
+        - { input: "CAD-12;x\ny", output: '"CAD-12;xy"' }
+        - { input: 'Abc12345', output: '"Abc12345"' }
+      responses:
+        '200':
+          description: The report.
+          headers:
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+                examples: ['attachment; filename="import-019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60.csv"']
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            text/csv:
+              schema:
+                type: string
+              examples:
+                trello:
+                  summary: A Trello board import
+                  value: "﻿sourceRef;line;outcome;code;taskKey\n\"Abc12345\";;created;;PRO-4\n\"KdP0qL2x\";;adjusted;member-unmatched;PRO-5\n\"Zx81mN0a\";;skipped;archived;\n"
+                adversarial:
+                  summary: A CSV import whose sourceId cells try to inject formulas
+                  value: "﻿sourceRef;line;outcome;code;taskKey\n\"'=HYPERLINK(\"\"https://example.com\"\",\"\"clic\"\")\";2;created;;PRO-6\n\"'+33 6 12 34 56 78\";3;created;;PRO-7\n\"'-2+3\";4;created;;PRO-8\n\"'@SUM(A1:A9)\";5;created;;PRO-9\n\"'=1+1\";6;created;;PRO-10\n\"'=1+1\";7;skipped;duplicate-source-id;\n\"'=cmd|' /C calc'!A0\";8;created;;PRO-11\n\"CAD-12;xy\";9;skipped;name-missing;\n"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ReadForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/ReportUnavailable'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-cw_session
+      description: Session held by the caller's browser.
+  parameters:
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      description: Id of one of the caller's imports.
+      schema:
+        $ref: '../../components/imports.yaml#/components/schemas/ImportId'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: Strong ETag of the import version read.
+      schema:
+        type: string
+        pattern: '^"[1-9][0-9]*"$'
+        examples: ['"2"']
+  headers:
+    NoStore:
+      required: true
+      description: Prevents HTTP caches from storing a response that carries a signed URL.
+      schema: { type: string, const: no-store }
+    ETag:
+      required: true
+      description: Strong ETag of the import version.
+      schema: { type: string, examples: ['"2"'] }
+    ImportLocation:
+      required: true
+      description: Relative URL `/v1/imports/<importId>` of the import.
+      schema:
+        type: string
+        examples: [/v1/imports/019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60]
+  responses:
+    BadRequest:
+      description: |
+        `request.invalid` with `details.issues`, including an unknown `timeZone`, a malformed
+        cursor, or an unknown parameter.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    Unauthenticated:
+      description: |
+        `auth.session-required` or `auth.session-expired`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ReadForbidden:
+      description: |
+        `auth.api-token-not-accepted`, `organization.not-selected` or `organization.mfa-required`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    WriteForbidden:
+      description: |
+        `auth.api-token-not-accepted`, `auth.csrf-rejected`, `organization.not-selected`,
+        `organization.mfa-required` or `organization.role-forbidden` for a guest.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    SpaceWriteForbidden:
+      description: |
+        `access.role-insufficient` without `edit` on the space, or one of the codes of a write:
+        `auth.api-token-not-accepted`, `auth.csrf-rejected`, `organization.not-selected`,
+        `organization.mfa-required`, `organization.role-forbidden` for a guest.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Vous n’avez pas les droits nécessaires.
+            status: 403
+            code: access.role-insufficient
+    OrganizationNotFound:
+      description: |
+        `organization.not-found` while task-service does not know the caller as a member yet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportNotFound:
+      description: |
+        `import.not-found` for an unknown import, another person's, or one ended more than 30 days
+        ago; `organization.not-found` for an inactive membership.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Import introuvable.
+            status: 404
+            code: import.not-found
+    CreationTargetNotFound:
+      description: |
+        `space.not-found` for a space the caller does not see, `import.upload-not-found` for an
+        unknown, lapsed or foreign upload, or `organization.not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    UploadConflict:
+      description: |
+        `idempotency.request-in-progress`, or `import.upload-limit-reached` when the caller already
+        holds 5 unused reservations.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    UploadRefused:
+      description: |
+        `import.file-too-large` above 20,971,520 bytes, `import.file-type-unsupported` for an
+        extension or a media type that does not fit the source, or `idempotency.key-reused`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Ce fichier dépasse 20 Mo.
+            status: 422
+            code: import.file-too-large
+    CreationConflict:
+      description: |
+        `idempotency.request-in-progress`, `import.upload-used` when an import already came from
+        this upload, or `import.already-active` with `details.importId` when another import of
+        the caller is not terminal.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Un import est déjà en cours.
+            status: 409
+            code: import.already-active
+            details:
+              importId: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
+    StartConflict:
+      description: |
+        `import.not-ready` while `analyzing`, `import.already-started` once started (for `start`,
+        only with another body), or `import.ended` with `details.status` once `failed`,
+        `cancelled` or `expired`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    NotCancellable:
+      description: |
+        `import.not-cancellable` with `details.status` once the write has begun or the import is
+        `completed`, `failed` or `expired`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: L’import ne peut plus être annulé.
+            status: 409
+            code: import.not-cancellable
+            details:
+              status: completed
+    ReportUnavailable:
+      description: '`import.report-unavailable` with `details.status` for an import not `completed`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    MappingRefused:
+      description: |
+        `import.mapping-invalid` with `details.issues` (see `ImportStart`),
+        `import.member-invalid` with `details.userIds`, or `import.status-hidden` with
+        `details.statuses` and `details.values` for a mapping to a status the space no longer
+        uses.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ColumnMappingRefused:
+      description: '`import.mapping-invalid` with `details.issues` (see `ImportColumns`).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    VersionOrOrganizationChanged:
+      description: |
+        `request.version-mismatch` when `If-Match` is stale, or `organization.context-changed`
+        when `If-Organization-Match` differs from the verified organization.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            organizationContextChanged:
+              $ref: '../../components/http.yaml#/components/examples/OrganizationContextChanged'
+    RateLimited:
+      description: '`rate-limit.exceeded`. Retry after the delay in `Retry-After`.'
+      headers:
+        Retry-After:
+          required: true
+          description: Whole seconds before the caller can retry.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    Unavailable:
+      description: |
+        `storage.unavailable`, or `upstream.unavailable`, `upstream.unreachable`,
+        `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
+        `upstream.deadline-exceeded`, with `details.service`, when task-service or storage-service
+        cannot answer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'

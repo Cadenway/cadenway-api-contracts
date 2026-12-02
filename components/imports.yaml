@@ -1,0 +1,866 @@
+# The public and internal import routes use the same declarations, mappings and results.
+openapi: 3.1.0
+info:
+  title: Cadenway shared import components
+  version: 1.0.0
+  description: |
+    Import of a Trello board JSON export, a Jira CSV export or a generic CSV file into a space:
+    the upload declaration, the import resource with its analysis, the mapping chosen before the
+    run and the result. The mapping rules of each source are in `openapi/public/imports.yaml`.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  schemas:
+    ImportId:
+      type: string
+      format: uuid
+      description: UUID v7 of an import.
+      examples: [019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60]
+    ImportUploadId:
+      type: string
+      format: uuid
+      description: |
+        UUID v7 allocated by task-service for one upload reservation of an import file. Storage
+        uses it as the identifier of the temporary source object. Knowing it grants no access.
+      examples: [019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50]
+    ImportSource:
+      type: string
+      enum: [trello, jira, csv]
+      description: |
+        Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),
+        `jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header
+        row). A closed input set: a later version adds a source as a new value of
+        `ImportSourceValue` first.
+    ImportSourceValue:
+      type: string
+      x-extensible-enum: [trello, jira, csv]
+      description: Source of an import as a response reports it; a later version may add sources.
+    ImportFileName:
+      type: string
+      minLength: 5
+      maxLength: 255
+      description: |
+        Name of the file as the person chose it, without a path; surrounding spaces are removed.
+        `trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring
+        case (`422 import.file-type-unsupported` otherwise).
+      examples: [export-projets.csv]
+    ImportContentType:
+      type: string
+      enum: [application/json, text/csv]
+      description: |
+        Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.
+        Any other pairing answers `422 import.file-type-unsupported`.
+    ImportFileSize:
+      type: integer
+      minimum: 1
+      maximum: 20971520
+      description: |
+        Exact length of the file in bytes, 20,971,520 (20 MiB) at most
+        (`422 import.file-too-large` above). The transfer must send exactly this length.
+      examples: [184320]
+    StartImportUpload:
+      type: object
+      additionalProperties: false
+      required: [source, fileName, contentType, sizeBytes]
+      description: Declaration of the file to upload before an import is created from it.
+      properties:
+        source: { $ref: '#/components/schemas/ImportSource' }
+        fileName: { $ref: '#/components/schemas/ImportFileName' }
+        contentType: { $ref: '#/components/schemas/ImportContentType' }
+        sizeBytes: { $ref: '#/components/schemas/ImportFileSize' }
+      examples:
+        - source: csv
+          fileName: export-projets.csv
+          contentType: text/csv
+          sizeBytes: 184320
+    ImportUploadReservation:
+      type: object
+      additionalProperties: false
+      required: [uploadId, source, fileName, contentType, sizeBytes, expiresAt]
+      description: |
+        Reservation allocated by task-service for the verified caller and organization, before the
+        gateway asks Storage to sign the transfer. Replays keep the same id and expiry.
+      properties:
+        uploadId: { $ref: '#/components/schemas/ImportUploadId' }
+        source: { $ref: '#/components/schemas/ImportSource' }
+        fileName: { $ref: '#/components/schemas/ImportFileName' }
+        contentType: { $ref: '#/components/schemas/ImportContentType' }
+        sizeBytes: { $ref: '#/components/schemas/ImportFileSize' }
+        expiresAt:
+          type: string
+          format: date-time
+          description: Exclusive expiry of the transfer, five minutes after the reservation.
+    SignImportSourceTransfer:
+      type: object
+      additionalProperties: false
+      required: [expiresAt, fileName, contentType, sizeBytes]
+      description: |
+        Trusted declaration the gateway copies from the task-service reservation when it asks
+        Storage to sign the transfer of the same upload id.
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+          description: Expiry of the task-service reservation; the signed transfer never outlives it.
+        fileName: { $ref: '#/components/schemas/ImportFileName' }
+        contentType: { $ref: '#/components/schemas/ImportContentType' }
+        sizeBytes: { $ref: '#/components/schemas/ImportFileSize' }
+      examples:
+        - expiresAt: '2026-11-08T08:10:00Z'
+          fileName: export-projets.csv
+          contentType: text/csv
+          sizeBytes: 184320
+    ImportUpload:
+      type: object
+      required: [uploadId, method, url, fields, expiresAt]
+      description: |
+        Short-lived capability to send the file to Storage. Append every form field unchanged,
+        then the file as the final part named `file`, and send the multipart POST without
+        application credentials. Keep the URL and the fields out of logs.
+      properties:
+        uploadId: { $ref: '#/components/schemas/ImportUploadId' }
+        method: { const: POST }
+        url:
+          type: string
+          format: uri
+          description: Signed multipart destination, valid for at most five minutes.
+        fields:
+          type: object
+          minProperties: 1
+          additionalProperties: { type: string }
+          description: Signed form fields to append unchanged before the file part.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Exclusive expiry of the signed transfer.
+    ImportDateOrder:
+      type: string
+      enum: [day-first, month-first]
+      description: |
+        How a numeric date such as `03/11/2026` of a `jira` or `csv` file is read: `day-first`
+        (3 November, the default) or `month-first` (11 March). ISO 8601 dates and Jira dates with a
+        month name are unambiguous and ignore it. A `trello` file carries ISO 8601 instants only.
+    ImportCreation:
+      type: object
+      additionalProperties: false
+      required: [uploadId, spaceId, timeZone]
+      description: |
+        Creates an import from an uploaded file into an existing space. The analysis starts at
+        once; nothing is written into the space before `POST /v1/imports/{importId}/start`.
+      properties:
+        uploadId: { $ref: '#/components/schemas/ImportUploadId' }
+        spaceId:
+          type: string
+          format: uuid
+          description: |
+            Space that receives the lists and tasks: the caller needs `edit` on it, as to create
+            a list. The first-launch wizard passes the space `finishOnboarding` provisioned.
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            IANA time zone of the person (`Europe/Paris`), used to turn source instants (Trello
+            due dates, Jira dates with a time) into calendar dates and to date comment headers.
+            An unknown zone answers `400 request.invalid`.
+          examples: [Europe/Paris]
+        dateOrder:
+          $ref: '#/components/schemas/ImportDateOrder'
+      examples:
+        - uploadId: 019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50
+          spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
+          timeZone: Europe/Paris
+    ImportStatus:
+      type: string
+      x-extensible-enum: [analyzing, ready, queued, running, completed, failed, cancelled, expired]
+      description: |
+        - `analyzing`: task-service reads and checks the file; nothing is written yet.
+        - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most
+          after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`
+          import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.
+        - `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.
+        - `completed`: everything was written in one transaction; `result` says what.
+        - `failed`: `failure` says why; nothing was written into the space.
+        - `cancelled`: cancelled before its write; nothing was written into the space.
+        - `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.
+
+        `completed`, `failed`, `cancelled` and `expired` are terminal.
+    ImportField:
+      type: string
+      enum:
+        [
+          name,
+          description,
+          status,
+          priority,
+          assignees,
+          labels,
+          dueDate,
+          startDate,
+          estimate,
+          list,
+          sourceId,
+          parentSourceId,
+          reference,
+          statusCategory,
+          resolution,
+          assigneeName,
+          comment,
+        ]
+      description: |
+        What a column of a `jira` or `csv` file is read as:
+
+        - every source: `name` (required, once), `description`, `status`, `priority`,
+          `assignees`, `labels`, `dueDate`, `startDate`, `estimate` (seconds for `jira`, minutes
+          or hours and minutes for `csv`), `list` (the list of the row, the project for `jira`),
+          `sourceId` (the row's own identifier, the `Issue id` for `jira`), `parentSourceId`
+          (the identifier of its parent row, which makes it a subtask) and `reference` (the
+          identifier shown in the report as `sourceRef`, the `Issue key` for `jira`; `sourceId`
+          when no column carries it);
+        - `jira` only (`422 import.mapping-invalid` for `csv`): `statusCategory` (refines the
+          suggested status), `resolution` (the cancel reason of a task mapped to `cancelled`),
+          `assigneeName` (the display name paired with `assignees`, shown as
+          `analysis.members[].displayName`) and `comment` (`<date>;<author account id>;<text>`).
+
+        `labels` and `comment` may be given to several columns, whose values are combined in
+        column order, as Jira repeats them; every other field goes to one column at most.
+    ImportFieldValue:
+      type: string
+      x-extensible-enum:
+        [
+          name,
+          description,
+          status,
+          priority,
+          assignees,
+          labels,
+          dueDate,
+          startDate,
+          estimate,
+          list,
+          sourceId,
+          parentSourceId,
+          reference,
+          statusCategory,
+          resolution,
+          assigneeName,
+          comment,
+        ]
+      description: Field a column is read as (see `ImportField`); a later version may add fields.
+    ImportAnalysisList:
+      type: object
+      required: [sourceRef, name, taskCount]
+      description: A list the import will create, in creation order.
+      properties:
+        sourceRef:
+          type: string
+          description: The board id, the Jira project key or the value of the CSV `list` column.
+        name:
+          $ref: './task.yaml#/components/schemas/ListName'
+        taskCount:
+          type: integer
+          minimum: 0
+          description: Tasks and subtasks the list will receive, skipped items excluded.
+    ImportSourceStatus:
+      type: object
+      required: [value, taskCount, suggestedStatus]
+      description: A distinct status of the source, with the Cadenway status proposed for it.
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Trello list name, Jira status or CSV status cell, as found (trimmed).
+        taskCount:
+          type: integer
+          minimum: 0
+        suggestedStatus:
+          description: |
+            Status proposed from the name, never one the target space no longer uses, or `null`
+            when none matches; the run then uses `todo` and adds the value as a label
+            (`status-unmatched`).
+          oneOf:
+            - $ref: './task.yaml#/components/schemas/StatusKey'
+            - type: 'null'
+    ImportSourceMember:
+      type: object
+      required: [value, displayName, email, taskCount, commentCount]
+      description: |
+        A distinct person of the source. task-service never matches people itself: the web
+        application proposes a member for each from the member directory (e-mail address first,
+        then a unique exact name) and sends the confirmed pairs in `memberMapping`.
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: |
+            Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or
+            the display name when the export has no id), or the CSV cell value.
+        displayName:
+          type: [string, 'null']
+          maxLength: 255
+          description: Name shown in the source, when the file gives one.
+        email:
+          type: [string, 'null']
+          maxLength: 254
+          description: E-mail address, only when the file itself contains one (a CSV cell).
+        taskCount:
+          type: integer
+          minimum: 0
+          description: Tasks this person is assigned to in the source.
+        commentCount:
+          type: integer
+          minimum: 0
+          description: Comments this person wrote in the source.
+    ImportSourceColumn:
+      type: object
+      required: [index, header, field, samples]
+      description: |
+        A column of a `jira` or `csv` file, with the field the analysis read it as: recognized
+        from its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.
+        `analysis.statuses` and `analysis.members` come from the columns read as `status` and
+        `assignees` here, so they always match the fields the run will use.
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          maximum: 99
+          description: Zero-based position of the column.
+        header:
+          type: string
+          maxLength: 255
+          description: Header cell, trimmed.
+        field:
+          description: Field the analysis read the column as, or `null` when the column is ignored.
+          oneOf:
+            - $ref: '#/components/schemas/ImportFieldValue'
+            - type: 'null'
+        samples:
+          type: array
+          maxItems: 3
+          description: The first three non-empty cells of the column, each cut to 100 characters.
+          items:
+            type: string
+            maxLength: 100
+    ImportAnalysis:
+      type: object
+      required:
+        [
+          taskCount,
+          subtaskCount,
+          commentCount,
+          checklistItemCount,
+          skippedCount,
+          attachmentCount,
+          lists,
+          statuses,
+          statusesOmitted,
+          members,
+          membersOmitted,
+          columns,
+        ]
+      description: |
+        What the file holds, read without writing anything. Counts already exclude the items the
+        run will skip (archived cards, rows without a name).
+      properties:
+        taskCount:
+          type: integer
+          minimum: 0
+          description: Top-level tasks to create.
+        subtaskCount:
+          type: integer
+          minimum: 0
+          description: Subtasks to create.
+        commentCount:
+          type: integer
+          minimum: 0
+        checklistItemCount:
+          type: integer
+          minimum: 0
+        skippedCount:
+          type: integer
+          minimum: 0
+          description: Source items that will not become tasks; the report gives each reason.
+        attachmentCount:
+          type: integer
+          minimum: 0
+          description: Attachments referenced by the source, which are never copied.
+        lists:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/ImportAnalysisList' }
+        statuses:
+          type: array
+          maxItems: 200
+          description: |
+            The 200 most used distinct source statuses, most used first: Trello lists, the Jira
+            `Status` column, or the CSV column read as `status`.
+          items: { $ref: '#/components/schemas/ImportSourceStatus' }
+        statusesOmitted:
+          type: integer
+          minimum: 0
+          description: |
+            Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created
+            in `todo` with the value as a label (`status-unmatched`).
+        members:
+          type: array
+          maxItems: 200
+          description: |
+            The 200 most used distinct source people, most used first: Trello card members and
+            comment authors, Jira assignees and comment authors, or the values of the CSV column
+            read as `assignees`, split on `,` and `;`.
+          items: { $ref: '#/components/schemas/ImportSourceMember' }
+        membersOmitted:
+          type: integer
+          minimum: 0
+          description: People beyond the first 200, who cannot be mapped and stay unassigned.
+        columns:
+          type: array
+          maxItems: 100
+          description: The columns of a `jira` or `csv` file in order; empty for `trello`.
+          items: { $ref: '#/components/schemas/ImportSourceColumn' }
+    ImportStatusMapping:
+      type: object
+      additionalProperties: false
+      required: [value, status]
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: A `value` of `analysis.statuses`.
+        status:
+          $ref: './task.yaml#/components/schemas/StatusKey'
+    ImportMemberMapping:
+      type: object
+      additionalProperties: false
+      required: [value, userId]
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: A `value` of `analysis.members`.
+        userId:
+          type: string
+          format: uuid
+          description: |
+            Account of a current member of the organization other than a guest
+            (`422 import.member-invalid` otherwise, with `details.userIds`). The write
+            transaction checks every mapped account again against task-service's membership
+            state, read in that transaction: an account no longer an active member, or now a
+            guest, is not assigned (`member-no-longer-eligible`) and the import continues; when
+            that state cannot be read, the import fails with `membership-unavailable` and writes
+            nothing.
+    ImportColumnMapping:
+      type: object
+      additionalProperties: false
+      required: [index, field]
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          maximum: 99
+          description: An `index` of `analysis.columns`.
+        field:
+          $ref: '#/components/schemas/ImportField'
+    ImportColumns:
+      type: object
+      additionalProperties: false
+      required: [columnMapping]
+      description: |
+        Reads a `jira` or `csv` file again with these fields. Replaces the fields of the current
+        analysis entirely, for both sources: the columns not listed are ignored. The first
+        analysis of a `jira` file reads every Jira column, the Jira-only ones included
+        (`Status Category`, `Resolution`, `Assignee`, `Comment`, `Issue key`, `Project name`), as
+        a field of `ImportField`, so sending back `analysis.columns` with one change keeps every
+        other reading; a Jira column left out is ignored like any other. Exactly one column
+        carries `name`; only `labels` and `comment` go to several columns. Refusals answer
+        `422 import.mapping-invalid` with `details.issues`: an index absent from
+        `analysis.columns`, an index given twice, another field given to two columns, no `name`,
+        a `jira`-only field for a `csv` import, or any column mapping for a `trello` import.
+      properties:
+        columnMapping:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/ImportColumnMapping' }
+      examples:
+        - columnMapping:
+            - { index: 0, field: name }
+            - { index: 1, field: status }
+            - { index: 2, field: dueDate }
+            - { index: 3, field: assignees }
+    ImportStart:
+      type: object
+      additionalProperties: false
+      description: |
+        The status and member mapping the run applies to the current analysis. Every member is
+        optional: an omitted status takes its `suggestedStatus`, an omitted person stays
+        unassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes
+        the file again first, so that `analysis.statuses` and `analysis.members` list the values
+        of the columns the run will read. Refusals answer `422 import.mapping-invalid` with
+        `details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a
+        value given twice. A status the target space no longer uses answers
+        `422 import.status-hidden` with `details.statuses` (the hidden keys) and
+        `details.values` (the source values mapped to them); a suggested status hidden since the
+        analysis is not refused: like any status hidden before the write, it falls back to `todo`
+        (`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again
+        in the write transaction.
+      properties:
+        statusMapping:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/ImportStatusMapping' }
+        memberMapping:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/ImportMemberMapping' }
+      examples:
+        - statusMapping:
+            - { value: À faire, status: todo }
+            - { value: En cours, status: progress }
+            - { value: Terminé, status: done }
+          memberMapping:
+            - { value: camille.martin@ateliernord.fr, userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+    ImportProgress:
+      type: object
+      required: [done, total]
+      description: Tasks prepared so far during `queued` and `running`; the write happens at the end.
+      properties:
+        done:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+    ImportCreatedList:
+      type: object
+      required: [listId, name]
+      properties:
+        listId:
+          type: string
+          format: uuid
+        name:
+          $ref: './task.yaml#/components/schemas/ListName'
+    ImportIssueCode:
+      type: string
+      x-extensible-enum:
+        [
+          archived,
+          name-missing,
+          row-malformed,
+          duplicate-source-id,
+          parent-missing,
+          depth-exceeded,
+          subtask-limit,
+          status-unmatched,
+          status-hidden,
+          priority-unmatched,
+          member-unmatched,
+          member-no-longer-eligible,
+          date-unreadable,
+          estimate-unreadable,
+          name-truncated,
+          description-truncated,
+          label-truncated,
+          label-limit,
+          assignee-limit,
+          checklist-limit,
+          checklist-item-truncated,
+          comment-truncated,
+          comment-limit,
+          attachment-dropped,
+        ]
+      description: |
+        Why a source item was skipped or adjusted:
+
+        - skipped: `archived` (archived Trello card, or card of an archived Trello list),
+          `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not
+          parse), `duplicate-source-id` (a second row with the same `sourceId`);
+        - adjusted: `parent-missing` (parent absent or in a cycle: created top-level),
+          `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct
+          subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the
+          source value added as a label), `status-hidden` (its mapped or suggested status was
+          hidden in the space before the write: created as `todo`, the source value added as a
+          label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left
+          unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active
+          member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field
+          left empty), `name-truncated` (300 characters), `description-truncated` (50,000),
+          `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`
+          (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),
+          `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`
+          (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not
+          copied).
+    ImportIssueOutcome:
+      type: string
+      x-extensible-enum: [skipped, adjusted]
+      description: '`skipped`: no task was created for the item; `adjusted`: created with a change.'
+    ImportIssue:
+      type: object
+      required: [sourceRef, line, outcome, code, taskKey]
+      description: One skipped or adjusted source item.
+      properties:
+        sourceRef:
+          type: string
+          maxLength: 255
+          description: Trello card short link, Jira issue key, or the CSV `sourceId` of the row.
+        line:
+          type: [integer, 'null']
+          minimum: 1
+          description: One-based line of the row in a `jira` or `csv` file; `null` for `trello`.
+        outcome: { $ref: '#/components/schemas/ImportIssueOutcome' }
+        code: { $ref: '#/components/schemas/ImportIssueCode' }
+        taskKey:
+          description: Key of the task created for the item; `null` when it was skipped.
+          oneOf:
+            - $ref: './task.yaml#/components/schemas/TaskKey'
+            - type: 'null'
+    ImportResult:
+      type: object
+      required:
+        [
+          lists,
+          tasksCreated,
+          subtasksCreated,
+          commentsCreated,
+          checklistItemsCreated,
+          skippedCount,
+          adjustedCount,
+          issues,
+          issuesOmitted,
+        ]
+      description: What a completed import wrote, in the order of the source.
+      properties:
+        lists:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: The lists created, in creation order; the first opens after the import.
+          items: { $ref: '#/components/schemas/ImportCreatedList' }
+        tasksCreated:
+          type: integer
+          minimum: 0
+          description: Top-level tasks created.
+        subtasksCreated:
+          type: integer
+          minimum: 0
+        commentsCreated:
+          type: integer
+          minimum: 0
+        checklistItemsCreated:
+          type: integer
+          minimum: 0
+        skippedCount:
+          type: integer
+          minimum: 0
+          description: Source items for which no task was created ("ligne ignorée").
+        adjustedCount:
+          type: integer
+          minimum: 0
+          description: Tasks created with at least one adjustment.
+        issues:
+          type: array
+          maxItems: 50
+          description: The first 50 issues, skipped first; the report lists all of them.
+          items: { $ref: '#/components/schemas/ImportIssue' }
+        issuesOmitted:
+          type: integer
+          minimum: 0
+          description: Issues beyond the first 50, available in the report.
+    ImportFailureCode:
+      type: string
+      x-extensible-enum:
+        [
+          file-missing,
+          file-unreadable,
+          format-unrecognized,
+          task-limit-exceeded,
+          list-limit-exceeded,
+          column-limit-exceeded,
+          space-unavailable,
+          membership-unavailable,
+          timed-out,
+          internal-error,
+        ]
+      description: |
+        - `file-missing`: the transfer never reached Storage before the reservation expired, or
+          the stored file no longer matches its declaration.
+        - `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV
+          that does not parse.
+        - `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a
+          header row or, for `jira`, without a `Summary` column.
+        - `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;
+          the person splits the file).
+        - `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).
+        - `column-limit-exceeded`: more than 100 columns.
+        - `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left
+          the organization, before the write.
+        - `membership-unavailable`: the write transaction could not read the membership state
+          needed to check the mapped accounts; it fails closed and writes nothing. The person may
+          start a new import.
+        - `timed-out`: the analysis or the run exceeded 10 minutes.
+        - `internal-error`: anything else; the person may start a new import.
+    ImportFailure:
+      type: object
+      required: [code]
+      properties:
+        code: { $ref: '#/components/schemas/ImportFailureCode' }
+    Import:
+      type: object
+      required:
+        [
+          id,
+          source,
+          fileName,
+          sizeBytes,
+          spaceId,
+          status,
+          analysis,
+          mapping,
+          progress,
+          result,
+          failure,
+          createdAt,
+          updatedAt,
+          expiresAt,
+          version,
+        ]
+      description: |
+        An import of the caller in the current organization. Only the person who created it
+        reads, starts or cancels it. It stays readable for 30 days after it ends.
+      properties:
+        id: { $ref: '#/components/schemas/ImportId' }
+        source: { $ref: '#/components/schemas/ImportSourceValue' }
+        fileName: { $ref: '#/components/schemas/ImportFileName' }
+        sizeBytes: { $ref: '#/components/schemas/ImportFileSize' }
+        spaceId:
+          type: string
+          format: uuid
+          description: Space that receives the import.
+        status: { $ref: '#/components/schemas/ImportStatus' }
+        analysis:
+          description: Available from `ready` on; `null` while `analyzing` or after a failed analysis.
+          oneOf:
+            - $ref: '#/components/schemas/ImportAnalysis'
+            - type: 'null'
+        mapping:
+          description: The body of `start`, from `queued` on; `null` before.
+          oneOf:
+            - $ref: '#/components/schemas/ImportStart'
+            - type: 'null'
+        progress:
+          description: During `queued` and `running`; `null` otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/ImportProgress'
+            - type: 'null'
+        result:
+          description: When `completed`; `null` otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/ImportResult'
+            - type: 'null'
+        failure:
+          description: When `failed`; `null` otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/ImportFailure'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: |
+            While `ready`, when it expires unstarted; once terminal, when it stops being readable
+            (30 days after it ended). In the other states, the deadline of the current phase.
+        version:
+          type: integer
+          minimum: 1
+          description: Version of the import, returned as `ETag`; every change of state increments it.
+      examples:
+        - id: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
+          source: csv
+          fileName: export-projets.csv
+          sizeBytes: 184320
+          spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
+          status: completed
+          analysis:
+            taskCount: 214
+            subtaskCount: 0
+            commentCount: 0
+            checklistItemCount: 0
+            skippedCount: 0
+            attachmentCount: 0
+            lists:
+              - { sourceRef: export-projets, name: export-projets, taskCount: 214 }
+            statuses:
+              - { value: À faire, taskCount: 120, suggestedStatus: todo }
+              - { value: En cours, taskCount: 58, suggestedStatus: progress }
+              - { value: Terminé, taskCount: 36, suggestedStatus: done }
+            members:
+              - value: camille.martin@ateliernord.fr
+                displayName: null
+                email: camille.martin@ateliernord.fr
+                taskCount: 74
+                commentCount: 0
+            statusesOmitted: 0
+            membersOmitted: 0
+            columns:
+              - {
+                  index: 0,
+                  header: Titre,
+                  field: name,
+                  samples: [Refondre l’écran de connexion SSO],
+                }
+              - { index: 1, header: Statut, field: status, samples: [En cours] }
+              - { index: 2, header: Échéance, field: dueDate, samples: ['2026-11-12'] }
+              - {
+                  index: 3,
+                  header: Assigné,
+                  field: assignees,
+                  samples: [camille.martin@ateliernord.fr],
+                }
+              - { index: 4, header: Client, field: null, samples: [Studio Pixel] }
+          mapping:
+            statusMapping: []
+            memberMapping:
+              - {
+                  value: camille.martin@ateliernord.fr,
+                  userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30,
+                }
+          progress: null
+          result:
+            lists:
+              - { listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31, name: export-projets }
+            tasksCreated: 214
+            subtasksCreated: 0
+            commentsCreated: 0
+            checklistItemsCreated: 0
+            skippedCount: 0
+            adjustedCount: 0
+            issues: []
+            issuesOmitted: 0
+          failure: null
+          createdAt: '2026-11-08T10:20:00Z'
+          updatedAt: '2026-11-08T10:21:10Z'
+          expiresAt: '2026-12-08T10:21:10Z'
+          version: 5
+    ImportPage:
+      type: object
+      required: [items, nextCursor]
+      description: The caller's imports in the current organization, newest first by `(createdAt,id)`.
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Import' }
+        nextCursor:
+          $ref: './http.yaml#/components/schemas/NextCursor'

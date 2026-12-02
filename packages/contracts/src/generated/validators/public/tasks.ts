@@ -3689,7 +3689,7 @@ export const GetOnboardingResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(getOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(getOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -3732,7 +3732,7 @@ export const updateOnboardingBodyPrefixOneRegExp = new RegExp('^[A-Z]{2,5}$');
 
 
 export const UpdateOnboardingBody = zod.strictObject({
-  "step": zod.enum(['space', 'preset', 'team', 'import']).optional().describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).optional().describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).optional().describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingBodyNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).optional().describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingBodyPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).optional().describe('Explicit space prefix in the draft, or null when unset.'),
@@ -3750,7 +3750,7 @@ export const UpdateOnboardingResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -3805,7 +3805,7 @@ export const UpdateOnboardingChecklistResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingChecklistResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingChecklistResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -3830,7 +3830,8 @@ export const UpdateOnboardingChecklistResponse = zod.object({
  * as for `POST /v1/spaces`. The prefix is explicit and subject to the ordinary reservation
  * rules. Each created list and task uses the normal creation policies and keys, and the
  * command emits the ordinary space, list and task creation facts. Invitations use the
- * organization invitation route. Import is deferred.
+ * organization invitation route. An import of the wizard's `import` step targets the
+ * provisioned space afterwards, through `POST /v1/imports` (`openapi/public/imports.yaml`).
  *
  * | Preset | Lists in creation order | Example task names |
  * | --- | --- | --- |
@@ -3886,7 +3887,7 @@ export const FinishOnboardingResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(finishOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(finishOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),

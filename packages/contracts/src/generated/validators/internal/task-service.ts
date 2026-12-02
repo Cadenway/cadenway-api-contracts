@@ -5480,7 +5480,7 @@ export const GetOnboardingInternalResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(getOnboardingInternalResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(getOnboardingInternalResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -5520,7 +5520,7 @@ export const updateOnboardingInternalBodyPrefixOneRegExp = new RegExp('^[A-Z]{2,
 
 
 export const UpdateOnboardingInternalBody = zod.strictObject({
-  "step": zod.enum(['space', 'preset', 'team', 'import']).optional().describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).optional().describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).optional().describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingInternalBodyNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).optional().describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingInternalBodyPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).optional().describe('Explicit space prefix in the draft, or null when unset.'),
@@ -5538,7 +5538,7 @@ export const UpdateOnboardingInternalResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingInternalResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingInternalResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -5590,7 +5590,7 @@ export const UpdateOnboardingChecklistInternalResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingChecklistInternalResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingChecklistInternalResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -5653,7 +5653,7 @@ export const FinishOnboardingInternalResponse = zod.object({
   "version": zod.int().min(1).describe('Version of the current state, used for conditional writes.'),
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
-  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped and does not start an import.'),
+  "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
   "name": zod.union([zod.string().min(1).max(finishOnboardingInternalResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(finishOnboardingInternalResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
@@ -5670,6 +5670,1301 @@ export const FinishOnboardingInternalResponse = zod.object({
   "boardTried": zod.boolean().describe('The caller recorded trying the Board view.')
 }).describe('Personal progress markers for checklist actions available in this delivery.')
 }).describe('First-launch state scoped to the verified caller and organization.')
+
+
+/**
+ * Allocates an upload id and a five-minute expiry for the actor's declared file, as
+ * `POST /v1/import-uploads` says, before the gateway asks Storage to sign the transfer with
+ * `signImportSourceTransferInternal`. Refuses a guest (`403 organization.role-forbidden`),
+ * a sixth unused reservation (`409 import.upload-limit-reached`), an oversized file
+ * (`422 import.file-too-large`) and an extension or media type that does not fit the
+ * source (`422 import.file-type-unsupported`). A reservation lapses one hour after it was
+ * made unless an import was created from it. The gateway forwards the Idempotency-Key; a
+ * matching replay returns the original reservation and expiry.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Reserve the upload of an import file
+ */
+export const reserveImportUploadInternalHeaderIdempotencyKeyMax = 255;
+
+
+
+export const ReserveImportUploadInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(reserveImportUploadInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
+}))
+
+export const reserveImportUploadInternalBodyFileNameMin = 5;
+export const reserveImportUploadInternalBodyFileNameMax = 255;
+
+export const reserveImportUploadInternalBodySizeBytesMax = 20971520;
+
+
+
+export const ReserveImportUploadInternalBody = zod.strictObject({
+  "source": zod.enum(['trello', 'jira', 'csv']).describe('Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),\n`jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header\nrow). A closed input set: a later version adds a source as a new value of\n`ImportSourceValue` first.\n'),
+  "fileName": zod.string().min(reserveImportUploadInternalBodyFileNameMin).refine((value) => Array.from(value).length <= reserveImportUploadInternalBodyFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "contentType": zod.enum(['application/json', 'text/csv']).describe('Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.\nAny other pairing answers `422 import.file-type-unsupported`.\n'),
+  "sizeBytes": zod.int().min(1).max(reserveImportUploadInternalBodySizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n')
+}).describe('Declaration of the file to upload before an import is created from it.')
+
+export const reserveImportUploadInternalResponseFileNameMin = 5;
+export const reserveImportUploadInternalResponseFileNameMax = 255;
+
+export const reserveImportUploadInternalResponseSizeBytesMax = 20971520;
+
+
+
+export const ReserveImportUploadInternalResponse = zod.object({
+  "uploadId": zod.uuid().describe('UUID v7 allocated by task-service for one upload reservation of an import file. Storage\nuses it as the identifier of the temporary source object. Knowing it grants no access.\n'),
+  "source": zod.enum(['trello', 'jira', 'csv']).describe('Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),\n`jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header\nrow). A closed input set: a later version adds a source as a new value of\n`ImportSourceValue` first.\n'),
+  "fileName": zod.string().min(reserveImportUploadInternalResponseFileNameMin).refine((value) => Array.from(value).length <= reserveImportUploadInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "contentType": zod.enum(['application/json', 'text/csv']).describe('Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.\nAny other pairing answers `422 import.file-type-unsupported`.\n'),
+  "sizeBytes": zod.int().min(1).max(reserveImportUploadInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('Exclusive expiry of the transfer, five minutes after the reservation.')
+}).describe('Reservation allocated by task-service for the verified caller and organization, before the\ngateway asks Storage to sign the transfer. Replays keep the same id and expiry.\n')
+
+
+/**
+ * Creates the import in `analyzing`, as `POST /v1/imports` says, in the tenant transaction
+ * that consumes the reservation, and schedules its analysis job. The job reads the file with
+ * `readImportSourceInternal` of storage-service, under the `task-service` issuer and system
+ * actor in the same organization, and stores the analysis; nothing is written into the
+ * space before start. The gateway forwards the Idempotency-Key; a matching replay returns
+ * the original response.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Create an import from an uploaded file
+ */
+export const createImportInternalHeaderIdempotencyKeyMax = 255;
+
+
+
+export const CreateImportInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(createImportInternalHeaderIdempotencyKeyMax).optional().describe('Key of the creation, as the client sent it to the gateway.')
+}))
+
+export const createImportInternalBodyTimeZoneMax = 64;
+
+
+
+export const CreateImportInternalBody = zod.strictObject({
+  "uploadId": zod.uuid().describe('UUID v7 allocated by task-service for one upload reservation of an import file. Storage\nuses it as the identifier of the temporary source object. Knowing it grants no access.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the lists and tasks: the caller needs `edit` on it, as to create\na list. The first-launch wizard passes the space `finishOnboarding` provisioned.\n'),
+  "timeZone": zod.string().min(1).max(createImportInternalBodyTimeZoneMax).describe('IANA time zone of the person (`Europe/Paris`), used to turn source instants (Trello\ndue dates, Jira dates with a time) into calendar dates and to date comment headers.\nAn unknown zone answers `400 request.invalid`.\n'),
+  "dateOrder": zod.enum(['day-first', 'month-first']).optional().describe('How a numeric date such as `03/11/2026` of a `jira` or `csv` file is read: `day-first`\n(3 November, the default) or `month-first` (11 March). ISO 8601 dates and Jira dates with a\nmonth name are unambiguous and ignore it. A `trello` file carries ISO 8601 instants only.\n')
+}).describe('Creates an import from an uploaded file into an existing space. The analysis starts at\nonce; nothing is written into the space before `POST /v1/imports/{importId}/start`.\n')
+
+export const createImportInternalResponseFileNameMin = 5;
+export const createImportInternalResponseFileNameMax = 255;
+
+export const createImportInternalResponseSizeBytesMax = 20971520;
+
+export const createImportInternalResponseAnalysisOneTaskCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneSubtaskCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneCommentCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneChecklistItemCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneSkippedCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneAttachmentCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneListsItemNameMax = 80;
+
+export const createImportInternalResponseAnalysisOneListsItemTaskCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneListsMax = 20;
+
+export const createImportInternalResponseAnalysisOneStatusesItemValueMax = 255;
+
+export const createImportInternalResponseAnalysisOneStatusesItemTaskCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneStatusesMax = 200;
+
+export const createImportInternalResponseAnalysisOneStatusesOmittedMin = 0;
+
+export const createImportInternalResponseAnalysisOneMembersItemValueMax = 255;
+
+export const createImportInternalResponseAnalysisOneMembersItemDisplayNameMax = 255;
+
+export const createImportInternalResponseAnalysisOneMembersItemEmailMax = 254;
+
+export const createImportInternalResponseAnalysisOneMembersItemTaskCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneMembersItemCommentCountMin = 0;
+
+export const createImportInternalResponseAnalysisOneMembersMax = 200;
+
+export const createImportInternalResponseAnalysisOneMembersOmittedMin = 0;
+
+export const createImportInternalResponseAnalysisOneColumnsItemIndexMin = 0;
+export const createImportInternalResponseAnalysisOneColumnsItemIndexMax = 99;
+
+export const createImportInternalResponseAnalysisOneColumnsItemHeaderMax = 255;
+
+export const createImportInternalResponseAnalysisOneColumnsItemSamplesItemMax = 100;
+
+export const createImportInternalResponseAnalysisOneColumnsItemSamplesMax = 3;
+
+export const createImportInternalResponseAnalysisOneColumnsMax = 100;
+
+export const createImportInternalResponseMappingOneStatusMappingItemValueMax = 255;
+
+export const createImportInternalResponseMappingOneStatusMappingMax = 200;
+
+export const createImportInternalResponseMappingOneMemberMappingItemValueMax = 255;
+
+export const createImportInternalResponseMappingOneMemberMappingMax = 200;
+
+export const createImportInternalResponseProgressOneDoneMin = 0;
+
+export const createImportInternalResponseProgressOneTotalMin = 0;
+
+export const createImportInternalResponseResultOneListsItemNameMax = 80;
+
+export const createImportInternalResponseResultOneListsMax = 20;
+
+export const createImportInternalResponseResultOneTasksCreatedMin = 0;
+
+export const createImportInternalResponseResultOneSubtasksCreatedMin = 0;
+
+export const createImportInternalResponseResultOneCommentsCreatedMin = 0;
+
+export const createImportInternalResponseResultOneChecklistItemsCreatedMin = 0;
+
+export const createImportInternalResponseResultOneSkippedCountMin = 0;
+
+export const createImportInternalResponseResultOneAdjustedCountMin = 0;
+
+export const createImportInternalResponseResultOneIssuesItemSourceRefMax = 255;
+
+
+export const createImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const createImportInternalResponseResultOneIssuesMax = 50;
+
+export const createImportInternalResponseResultOneIssuesOmittedMin = 0;
+
+
+
+
+export const CreateImportInternalResponse = zod.object({
+  "id": zod.uuid().describe('UUID v7 of an import.'),
+  "source": zod.string().describe('Source of an import as a response reports it; a later version may add sources.'),
+  "fileName": zod.string().min(createImportInternalResponseFileNameMin).refine((value) => Array.from(value).length <= createImportInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "sizeBytes": zod.int().min(1).max(createImportInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the import.'),
+  "status": zod.string().describe('- `analyzing`: task-service reads and checks the file; nothing is written yet.\n- `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most\n  after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`\n  import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.\n- `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.\n- `completed`: everything was written in one transaction; `result` says what.\n- `failed`: `failure` says why; nothing was written into the space.\n- `cancelled`: cancelled before its write; nothing was written into the space.\n- `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.\n\n`completed`, `failed`, `cancelled` and `expired` are terminal.\n'),
+  "analysis": zod.union([zod.object({
+  "taskCount": zod.int().min(createImportInternalResponseAnalysisOneTaskCountMin).describe('Top-level tasks to create.'),
+  "subtaskCount": zod.int().min(createImportInternalResponseAnalysisOneSubtaskCountMin).describe('Subtasks to create.'),
+  "commentCount": zod.int().min(createImportInternalResponseAnalysisOneCommentCountMin),
+  "checklistItemCount": zod.int().min(createImportInternalResponseAnalysisOneChecklistItemCountMin),
+  "skippedCount": zod.int().min(createImportInternalResponseAnalysisOneSkippedCountMin).describe('Source items that will not become tasks; the report gives each reason.'),
+  "attachmentCount": zod.int().min(createImportInternalResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
+  "lists": zod.array(zod.object({
+  "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
+  "name": zod.string().min(1).max(createImportInternalResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "taskCount": zod.int().min(createImportInternalResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
+}).describe('A list the import will create, in creation order.')).min(1).max(createImportInternalResponseAnalysisOneListsMax),
+  "statuses": zod.array(zod.object({
+  "value": zod.string().min(1).max(createImportInternalResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
+  "taskCount": zod.int().min(createImportInternalResponseAnalysisOneStatusesItemTaskCountMin),
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+}).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(createImportInternalResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
+  "statusesOmitted": zod.int().min(createImportInternalResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
+  "members": zod.array(zod.object({
+  "value": zod.string().min(1).max(createImportInternalResponseAnalysisOneMembersItemValueMax).describe('Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or\nthe display name when the export has no id), or the CSV cell value.\n'),
+  "displayName": zod.string().max(createImportInternalResponseAnalysisOneMembersItemDisplayNameMax).nullable().describe('Name shown in the source, when the file gives one.'),
+  "email": zod.string().max(createImportInternalResponseAnalysisOneMembersItemEmailMax).nullable().describe('E-mail address, only when the file itself contains one (a CSV cell).'),
+  "taskCount": zod.int().min(createImportInternalResponseAnalysisOneMembersItemTaskCountMin).describe('Tasks this person is assigned to in the source.'),
+  "commentCount": zod.int().min(createImportInternalResponseAnalysisOneMembersItemCommentCountMin).describe('Comments this person wrote in the source.')
+}).describe('A distinct person of the source. task-service never matches people itself: the web\napplication proposes a member for each from the member directory (e-mail address first,\nthen a unique exact name) and sends the confirmed pairs in `memberMapping`.\n')).max(createImportInternalResponseAnalysisOneMembersMax).describe('The 200 most used distinct source people, most used first: Trello card members and\ncomment authors, Jira assignees and comment authors, or the values of the CSV column\nread as `assignees`, split on `,` and `;`.\n'),
+  "membersOmitted": zod.int().min(createImportInternalResponseAnalysisOneMembersOmittedMin).describe('People beyond the first 200, who cannot be mapped and stay unassigned.'),
+  "columns": zod.array(zod.object({
+  "index": zod.int().min(createImportInternalResponseAnalysisOneColumnsItemIndexMin).max(createImportInternalResponseAnalysisOneColumnsItemIndexMax).describe('Zero-based position of the column.'),
+  "header": zod.string().max(createImportInternalResponseAnalysisOneColumnsItemHeaderMax).describe('Header cell, trimmed.'),
+  "field": zod.union([zod.string().describe('Field a column is read as (see `ImportField`); a later version may add fields.'),zod.null()]).describe('Field the analysis read the column as, or `null` when the column is ignored.'),
+  "samples": zod.array(zod.string().max(createImportInternalResponseAnalysisOneColumnsItemSamplesItemMax)).max(createImportInternalResponseAnalysisOneColumnsItemSamplesMax).describe('The first three non-empty cells of the column, each cut to 100 characters.')
+}).describe('A column of a `jira` or `csv` file, with the field the analysis read it as: recognized\nfrom its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.\n`analysis.statuses` and `analysis.members` come from the columns read as `status` and\n`assignees` here, so they always match the fields the run will use.\n')).max(createImportInternalResponseAnalysisOneColumnsMax).describe('The columns of a `jira` or `csv` file in order; empty for `trello`.')
+}).describe('What the file holds, read without writing anything. Counts already exclude the items the\nrun will skip (archived cards, rows without a name).\n'),zod.null()]).describe('Available from `ready` on; `null` while `analyzing` or after a failed analysis.'),
+  "mapping": zod.union([zod.object({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(createImportInternalResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(createImportInternalResponseMappingOneStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(createImportInternalResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(createImportInternalResponseMappingOneMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n'),zod.null()]).describe('The body of `start`, from `queued` on; `null` before.'),
+  "progress": zod.union([zod.object({
+  "done": zod.int().min(createImportInternalResponseProgressOneDoneMin),
+  "total": zod.int().min(createImportInternalResponseProgressOneTotalMin)
+}).describe('Tasks prepared so far during `queued` and `running`; the write happens at the end.'),zod.null()]).describe('During `queued` and `running`; `null` otherwise.'),
+  "result": zod.union([zod.object({
+  "lists": zod.array(zod.object({
+  "listId": zod.uuid(),
+  "name": zod.string().min(1).max(createImportInternalResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+})).min(1).max(createImportInternalResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
+  "tasksCreated": zod.int().min(createImportInternalResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
+  "subtasksCreated": zod.int().min(createImportInternalResponseResultOneSubtasksCreatedMin),
+  "commentsCreated": zod.int().min(createImportInternalResponseResultOneCommentsCreatedMin),
+  "checklistItemsCreated": zod.int().min(createImportInternalResponseResultOneChecklistItemsCreatedMin),
+  "skippedCount": zod.int().min(createImportInternalResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "adjustedCount": zod.int().min(createImportInternalResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
+  "issues": zod.array(zod.object({
+  "sourceRef": zod.string().max(createImportInternalResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
+  "line": zod.int().min(1).nullable().describe('One-based line of the row in a `jira` or `csv` file; `null` for `trello`.'),
+  "outcome": zod.string().describe('`skipped`: no task was created for the item; `adjusted`: created with a change.'),
+  "code": zod.string().describe('Why a source item was skipped or adjusted:\n\n- skipped: `archived` (archived Trello card, or card of an archived Trello list),\n  `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not\n  parse), `duplicate-source-id` (a second row with the same `sourceId`);\n- adjusted: `parent-missing` (parent absent or in a cycle: created top-level),\n  `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct\n  subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the\n  source value added as a label), `status-hidden` (its mapped or suggested status was\n  hidden in the space before the write: created as `todo`, the source value added as a\n  label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left\n  unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active\n  member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field\n  left empty), `name-truncated` (300 characters), `description-truncated` (50,000),\n  `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`\n  (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),\n  `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`\n  (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not\n  copied).\n'),
+  "taskKey": zod.union([zod.string().regex(createImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('Key of the task created for the item; `null` when it was skipped.')
+}).describe('One skipped or adjusted source item.')).max(createImportInternalResponseResultOneIssuesMax).describe('The first 50 issues, skipped first; the report lists all of them.'),
+  "issuesOmitted": zod.int().min(createImportInternalResponseResultOneIssuesOmittedMin).describe('Issues beyond the first 50, available in the report.')
+}).describe('What a completed import wrote, in the order of the source.'),zod.null()]).describe('When `completed`; `null` otherwise.'),
+  "failure": zod.union([zod.object({
+  "code": zod.string().describe('- `file-missing`: the transfer never reached Storage before the reservation expired, or\n  the stored file no longer matches its declaration.\n- `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV\n  that does not parse.\n- `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a\n  header row or, for `jira`, without a `Summary` column.\n- `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;\n  the person splits the file).\n- `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).\n- `column-limit-exceeded`: more than 100 columns.\n- `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left\n  the organization, before the write.\n- `membership-unavailable`: the write transaction could not read the membership state\n  needed to check the mapped accounts; it fails closed and writes nothing. The person may\n  start a new import.\n- `timed-out`: the analysis or the run exceeded 10 minutes.\n- `internal-error`: anything else; the person may start a new import.\n')
+}),zod.null()]).describe('When `failed`; `null` otherwise.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('While `ready`, when it expires unstarted; once terminal, when it stops being readable\n(30 days after it ended). In the other states, the deadline of the current phase.\n'),
+  "version": zod.int().min(1).describe('Version of the import, returned as `ETag`; every change of state increments it.')
+}).describe('An import of the caller in the current organization. Only the person who created it\nreads, starts or cancels it. It stays readable for 30 days after it ends.\n')
+
+
+/**
+ * Lists the actor's own imports in the organization, newest first by `(createdAt,id)`, as
+ * `GET /v1/imports` says. The opaque cursor is bound to the actor, the organization and the
+ * ordering.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary List the actor's imports
+ */
+export const listImportsInternalQueryLimitDefault = 50;
+export const listImportsInternalQueryLimitMax = 100;
+
+
+
+export const ListImportsInternalQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listImportsInternalQueryLimitMax).default(listImportsInternalQueryLimitDefault).describe('Page size.')
+})
+
+export const listImportsInternalResponseItemsItemFileNameMin = 5;
+export const listImportsInternalResponseItemsItemFileNameMax = 255;
+
+export const listImportsInternalResponseItemsItemSizeBytesMax = 20971520;
+
+export const listImportsInternalResponseItemsItemAnalysisOneTaskCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneSubtaskCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneCommentCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneChecklistItemCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneSkippedCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneAttachmentCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneListsItemNameMax = 80;
+
+export const listImportsInternalResponseItemsItemAnalysisOneListsItemTaskCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneListsMax = 20;
+
+export const listImportsInternalResponseItemsItemAnalysisOneStatusesItemValueMax = 255;
+
+export const listImportsInternalResponseItemsItemAnalysisOneStatusesItemTaskCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneStatusesMax = 200;
+
+export const listImportsInternalResponseItemsItemAnalysisOneStatusesOmittedMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersItemValueMax = 255;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersItemDisplayNameMax = 255;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersItemEmailMax = 254;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersItemTaskCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersItemCommentCountMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersMax = 200;
+
+export const listImportsInternalResponseItemsItemAnalysisOneMembersOmittedMin = 0;
+
+export const listImportsInternalResponseItemsItemAnalysisOneColumnsItemIndexMin = 0;
+export const listImportsInternalResponseItemsItemAnalysisOneColumnsItemIndexMax = 99;
+
+export const listImportsInternalResponseItemsItemAnalysisOneColumnsItemHeaderMax = 255;
+
+export const listImportsInternalResponseItemsItemAnalysisOneColumnsItemSamplesItemMax = 100;
+
+export const listImportsInternalResponseItemsItemAnalysisOneColumnsItemSamplesMax = 3;
+
+export const listImportsInternalResponseItemsItemAnalysisOneColumnsMax = 100;
+
+export const listImportsInternalResponseItemsItemMappingOneStatusMappingItemValueMax = 255;
+
+export const listImportsInternalResponseItemsItemMappingOneStatusMappingMax = 200;
+
+export const listImportsInternalResponseItemsItemMappingOneMemberMappingItemValueMax = 255;
+
+export const listImportsInternalResponseItemsItemMappingOneMemberMappingMax = 200;
+
+export const listImportsInternalResponseItemsItemProgressOneDoneMin = 0;
+
+export const listImportsInternalResponseItemsItemProgressOneTotalMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneListsItemNameMax = 80;
+
+export const listImportsInternalResponseItemsItemResultOneListsMax = 20;
+
+export const listImportsInternalResponseItemsItemResultOneTasksCreatedMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneSubtasksCreatedMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneCommentsCreatedMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneChecklistItemsCreatedMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneSkippedCountMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneAdjustedCountMin = 0;
+
+export const listImportsInternalResponseItemsItemResultOneIssuesItemSourceRefMax = 255;
+
+
+export const listImportsInternalResponseItemsItemResultOneIssuesItemTaskKeyOneRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const listImportsInternalResponseItemsItemResultOneIssuesMax = 50;
+
+export const listImportsInternalResponseItemsItemResultOneIssuesOmittedMin = 0;
+
+
+
+
+export const ListImportsInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid().describe('UUID v7 of an import.'),
+  "source": zod.string().describe('Source of an import as a response reports it; a later version may add sources.'),
+  "fileName": zod.string().min(listImportsInternalResponseItemsItemFileNameMin).refine((value) => Array.from(value).length <= listImportsInternalResponseItemsItemFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "sizeBytes": zod.int().min(1).max(listImportsInternalResponseItemsItemSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the import.'),
+  "status": zod.string().describe('- `analyzing`: task-service reads and checks the file; nothing is written yet.\n- `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most\n  after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`\n  import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.\n- `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.\n- `completed`: everything was written in one transaction; `result` says what.\n- `failed`: `failure` says why; nothing was written into the space.\n- `cancelled`: cancelled before its write; nothing was written into the space.\n- `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.\n\n`completed`, `failed`, `cancelled` and `expired` are terminal.\n'),
+  "analysis": zod.union([zod.object({
+  "taskCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneTaskCountMin).describe('Top-level tasks to create.'),
+  "subtaskCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneSubtaskCountMin).describe('Subtasks to create.'),
+  "commentCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneCommentCountMin),
+  "checklistItemCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneChecklistItemCountMin),
+  "skippedCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneSkippedCountMin).describe('Source items that will not become tasks; the report gives each reason.'),
+  "attachmentCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
+  "lists": zod.array(zod.object({
+  "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
+  "name": zod.string().min(1).max(listImportsInternalResponseItemsItemAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "taskCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
+}).describe('A list the import will create, in creation order.')).min(1).max(listImportsInternalResponseItemsItemAnalysisOneListsMax),
+  "statuses": zod.array(zod.object({
+  "value": zod.string().min(1).max(listImportsInternalResponseItemsItemAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
+  "taskCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneStatusesItemTaskCountMin),
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+}).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(listImportsInternalResponseItemsItemAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
+  "statusesOmitted": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
+  "members": zod.array(zod.object({
+  "value": zod.string().min(1).max(listImportsInternalResponseItemsItemAnalysisOneMembersItemValueMax).describe('Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or\nthe display name when the export has no id), or the CSV cell value.\n'),
+  "displayName": zod.string().max(listImportsInternalResponseItemsItemAnalysisOneMembersItemDisplayNameMax).nullable().describe('Name shown in the source, when the file gives one.'),
+  "email": zod.string().max(listImportsInternalResponseItemsItemAnalysisOneMembersItemEmailMax).nullable().describe('E-mail address, only when the file itself contains one (a CSV cell).'),
+  "taskCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneMembersItemTaskCountMin).describe('Tasks this person is assigned to in the source.'),
+  "commentCount": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneMembersItemCommentCountMin).describe('Comments this person wrote in the source.')
+}).describe('A distinct person of the source. task-service never matches people itself: the web\napplication proposes a member for each from the member directory (e-mail address first,\nthen a unique exact name) and sends the confirmed pairs in `memberMapping`.\n')).max(listImportsInternalResponseItemsItemAnalysisOneMembersMax).describe('The 200 most used distinct source people, most used first: Trello card members and\ncomment authors, Jira assignees and comment authors, or the values of the CSV column\nread as `assignees`, split on `,` and `;`.\n'),
+  "membersOmitted": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneMembersOmittedMin).describe('People beyond the first 200, who cannot be mapped and stay unassigned.'),
+  "columns": zod.array(zod.object({
+  "index": zod.int().min(listImportsInternalResponseItemsItemAnalysisOneColumnsItemIndexMin).max(listImportsInternalResponseItemsItemAnalysisOneColumnsItemIndexMax).describe('Zero-based position of the column.'),
+  "header": zod.string().max(listImportsInternalResponseItemsItemAnalysisOneColumnsItemHeaderMax).describe('Header cell, trimmed.'),
+  "field": zod.union([zod.string().describe('Field a column is read as (see `ImportField`); a later version may add fields.'),zod.null()]).describe('Field the analysis read the column as, or `null` when the column is ignored.'),
+  "samples": zod.array(zod.string().max(listImportsInternalResponseItemsItemAnalysisOneColumnsItemSamplesItemMax)).max(listImportsInternalResponseItemsItemAnalysisOneColumnsItemSamplesMax).describe('The first three non-empty cells of the column, each cut to 100 characters.')
+}).describe('A column of a `jira` or `csv` file, with the field the analysis read it as: recognized\nfrom its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.\n`analysis.statuses` and `analysis.members` come from the columns read as `status` and\n`assignees` here, so they always match the fields the run will use.\n')).max(listImportsInternalResponseItemsItemAnalysisOneColumnsMax).describe('The columns of a `jira` or `csv` file in order; empty for `trello`.')
+}).describe('What the file holds, read without writing anything. Counts already exclude the items the\nrun will skip (archived cards, rows without a name).\n'),zod.null()]).describe('Available from `ready` on; `null` while `analyzing` or after a failed analysis.'),
+  "mapping": zod.union([zod.object({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(listImportsInternalResponseItemsItemMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(listImportsInternalResponseItemsItemMappingOneStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(listImportsInternalResponseItemsItemMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(listImportsInternalResponseItemsItemMappingOneMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n'),zod.null()]).describe('The body of `start`, from `queued` on; `null` before.'),
+  "progress": zod.union([zod.object({
+  "done": zod.int().min(listImportsInternalResponseItemsItemProgressOneDoneMin),
+  "total": zod.int().min(listImportsInternalResponseItemsItemProgressOneTotalMin)
+}).describe('Tasks prepared so far during `queued` and `running`; the write happens at the end.'),zod.null()]).describe('During `queued` and `running`; `null` otherwise.'),
+  "result": zod.union([zod.object({
+  "lists": zod.array(zod.object({
+  "listId": zod.uuid(),
+  "name": zod.string().min(1).max(listImportsInternalResponseItemsItemResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+})).min(1).max(listImportsInternalResponseItemsItemResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
+  "tasksCreated": zod.int().min(listImportsInternalResponseItemsItemResultOneTasksCreatedMin).describe('Top-level tasks created.'),
+  "subtasksCreated": zod.int().min(listImportsInternalResponseItemsItemResultOneSubtasksCreatedMin),
+  "commentsCreated": zod.int().min(listImportsInternalResponseItemsItemResultOneCommentsCreatedMin),
+  "checklistItemsCreated": zod.int().min(listImportsInternalResponseItemsItemResultOneChecklistItemsCreatedMin),
+  "skippedCount": zod.int().min(listImportsInternalResponseItemsItemResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "adjustedCount": zod.int().min(listImportsInternalResponseItemsItemResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
+  "issues": zod.array(zod.object({
+  "sourceRef": zod.string().max(listImportsInternalResponseItemsItemResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
+  "line": zod.int().min(1).nullable().describe('One-based line of the row in a `jira` or `csv` file; `null` for `trello`.'),
+  "outcome": zod.string().describe('`skipped`: no task was created for the item; `adjusted`: created with a change.'),
+  "code": zod.string().describe('Why a source item was skipped or adjusted:\n\n- skipped: `archived` (archived Trello card, or card of an archived Trello list),\n  `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not\n  parse), `duplicate-source-id` (a second row with the same `sourceId`);\n- adjusted: `parent-missing` (parent absent or in a cycle: created top-level),\n  `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct\n  subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the\n  source value added as a label), `status-hidden` (its mapped or suggested status was\n  hidden in the space before the write: created as `todo`, the source value added as a\n  label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left\n  unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active\n  member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field\n  left empty), `name-truncated` (300 characters), `description-truncated` (50,000),\n  `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`\n  (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),\n  `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`\n  (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not\n  copied).\n'),
+  "taskKey": zod.union([zod.string().regex(listImportsInternalResponseItemsItemResultOneIssuesItemTaskKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('Key of the task created for the item; `null` when it was skipped.')
+}).describe('One skipped or adjusted source item.')).max(listImportsInternalResponseItemsItemResultOneIssuesMax).describe('The first 50 issues, skipped first; the report lists all of them.'),
+  "issuesOmitted": zod.int().min(listImportsInternalResponseItemsItemResultOneIssuesOmittedMin).describe('Issues beyond the first 50, available in the report.')
+}).describe('What a completed import wrote, in the order of the source.'),zod.null()]).describe('When `completed`; `null` otherwise.'),
+  "failure": zod.union([zod.object({
+  "code": zod.string().describe('- `file-missing`: the transfer never reached Storage before the reservation expired, or\n  the stored file no longer matches its declaration.\n- `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV\n  that does not parse.\n- `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a\n  header row or, for `jira`, without a `Summary` column.\n- `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;\n  the person splits the file).\n- `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).\n- `column-limit-exceeded`: more than 100 columns.\n- `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left\n  the organization, before the write.\n- `membership-unavailable`: the write transaction could not read the membership state\n  needed to check the mapped accounts; it fails closed and writes nothing. The person may\n  start a new import.\n- `timed-out`: the analysis or the run exceeded 10 minutes.\n- `internal-error`: anything else; the person may start a new import.\n')
+}),zod.null()]).describe('When `failed`; `null` otherwise.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('While `ready`, when it expires unstarted; once terminal, when it stops being readable\n(30 days after it ended). In the other states, the deadline of the current phase.\n'),
+  "version": zod.int().min(1).describe('Version of the import, returned as `ETag`; every change of state increments it.')
+}).describe('An import of the caller in the current organization. Only the person who created it\nreads, starts or cancels it. It stays readable for 30 days after it ends.\n')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+}).describe('The caller\'s imports in the current organization, newest first by `(createdAt,id)`.')
+
+
+/**
+ * Reads one of the actor's imports, as `GET /v1/imports/{importId}` says.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Read an import
+ */
+export const GetImportInternalParams = zod.object({
+  "importId": zod.uuid().describe('Id of one of the actor\'s imports; another person\'s answers `404 import.not-found`.')
+})
+
+export const getImportInternalResponseFileNameMin = 5;
+export const getImportInternalResponseFileNameMax = 255;
+
+export const getImportInternalResponseSizeBytesMax = 20971520;
+
+export const getImportInternalResponseAnalysisOneTaskCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneSubtaskCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneCommentCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneChecklistItemCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneSkippedCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneAttachmentCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneListsItemNameMax = 80;
+
+export const getImportInternalResponseAnalysisOneListsItemTaskCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneListsMax = 20;
+
+export const getImportInternalResponseAnalysisOneStatusesItemValueMax = 255;
+
+export const getImportInternalResponseAnalysisOneStatusesItemTaskCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneStatusesMax = 200;
+
+export const getImportInternalResponseAnalysisOneStatusesOmittedMin = 0;
+
+export const getImportInternalResponseAnalysisOneMembersItemValueMax = 255;
+
+export const getImportInternalResponseAnalysisOneMembersItemDisplayNameMax = 255;
+
+export const getImportInternalResponseAnalysisOneMembersItemEmailMax = 254;
+
+export const getImportInternalResponseAnalysisOneMembersItemTaskCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneMembersItemCommentCountMin = 0;
+
+export const getImportInternalResponseAnalysisOneMembersMax = 200;
+
+export const getImportInternalResponseAnalysisOneMembersOmittedMin = 0;
+
+export const getImportInternalResponseAnalysisOneColumnsItemIndexMin = 0;
+export const getImportInternalResponseAnalysisOneColumnsItemIndexMax = 99;
+
+export const getImportInternalResponseAnalysisOneColumnsItemHeaderMax = 255;
+
+export const getImportInternalResponseAnalysisOneColumnsItemSamplesItemMax = 100;
+
+export const getImportInternalResponseAnalysisOneColumnsItemSamplesMax = 3;
+
+export const getImportInternalResponseAnalysisOneColumnsMax = 100;
+
+export const getImportInternalResponseMappingOneStatusMappingItemValueMax = 255;
+
+export const getImportInternalResponseMappingOneStatusMappingMax = 200;
+
+export const getImportInternalResponseMappingOneMemberMappingItemValueMax = 255;
+
+export const getImportInternalResponseMappingOneMemberMappingMax = 200;
+
+export const getImportInternalResponseProgressOneDoneMin = 0;
+
+export const getImportInternalResponseProgressOneTotalMin = 0;
+
+export const getImportInternalResponseResultOneListsItemNameMax = 80;
+
+export const getImportInternalResponseResultOneListsMax = 20;
+
+export const getImportInternalResponseResultOneTasksCreatedMin = 0;
+
+export const getImportInternalResponseResultOneSubtasksCreatedMin = 0;
+
+export const getImportInternalResponseResultOneCommentsCreatedMin = 0;
+
+export const getImportInternalResponseResultOneChecklistItemsCreatedMin = 0;
+
+export const getImportInternalResponseResultOneSkippedCountMin = 0;
+
+export const getImportInternalResponseResultOneAdjustedCountMin = 0;
+
+export const getImportInternalResponseResultOneIssuesItemSourceRefMax = 255;
+
+
+export const getImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const getImportInternalResponseResultOneIssuesMax = 50;
+
+export const getImportInternalResponseResultOneIssuesOmittedMin = 0;
+
+
+
+
+export const GetImportInternalResponse = zod.object({
+  "id": zod.uuid().describe('UUID v7 of an import.'),
+  "source": zod.string().describe('Source of an import as a response reports it; a later version may add sources.'),
+  "fileName": zod.string().min(getImportInternalResponseFileNameMin).refine((value) => Array.from(value).length <= getImportInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "sizeBytes": zod.int().min(1).max(getImportInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the import.'),
+  "status": zod.string().describe('- `analyzing`: task-service reads and checks the file; nothing is written yet.\n- `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most\n  after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`\n  import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.\n- `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.\n- `completed`: everything was written in one transaction; `result` says what.\n- `failed`: `failure` says why; nothing was written into the space.\n- `cancelled`: cancelled before its write; nothing was written into the space.\n- `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.\n\n`completed`, `failed`, `cancelled` and `expired` are terminal.\n'),
+  "analysis": zod.union([zod.object({
+  "taskCount": zod.int().min(getImportInternalResponseAnalysisOneTaskCountMin).describe('Top-level tasks to create.'),
+  "subtaskCount": zod.int().min(getImportInternalResponseAnalysisOneSubtaskCountMin).describe('Subtasks to create.'),
+  "commentCount": zod.int().min(getImportInternalResponseAnalysisOneCommentCountMin),
+  "checklistItemCount": zod.int().min(getImportInternalResponseAnalysisOneChecklistItemCountMin),
+  "skippedCount": zod.int().min(getImportInternalResponseAnalysisOneSkippedCountMin).describe('Source items that will not become tasks; the report gives each reason.'),
+  "attachmentCount": zod.int().min(getImportInternalResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
+  "lists": zod.array(zod.object({
+  "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
+  "name": zod.string().min(1).max(getImportInternalResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "taskCount": zod.int().min(getImportInternalResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
+}).describe('A list the import will create, in creation order.')).min(1).max(getImportInternalResponseAnalysisOneListsMax),
+  "statuses": zod.array(zod.object({
+  "value": zod.string().min(1).max(getImportInternalResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
+  "taskCount": zod.int().min(getImportInternalResponseAnalysisOneStatusesItemTaskCountMin),
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+}).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(getImportInternalResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
+  "statusesOmitted": zod.int().min(getImportInternalResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
+  "members": zod.array(zod.object({
+  "value": zod.string().min(1).max(getImportInternalResponseAnalysisOneMembersItemValueMax).describe('Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or\nthe display name when the export has no id), or the CSV cell value.\n'),
+  "displayName": zod.string().max(getImportInternalResponseAnalysisOneMembersItemDisplayNameMax).nullable().describe('Name shown in the source, when the file gives one.'),
+  "email": zod.string().max(getImportInternalResponseAnalysisOneMembersItemEmailMax).nullable().describe('E-mail address, only when the file itself contains one (a CSV cell).'),
+  "taskCount": zod.int().min(getImportInternalResponseAnalysisOneMembersItemTaskCountMin).describe('Tasks this person is assigned to in the source.'),
+  "commentCount": zod.int().min(getImportInternalResponseAnalysisOneMembersItemCommentCountMin).describe('Comments this person wrote in the source.')
+}).describe('A distinct person of the source. task-service never matches people itself: the web\napplication proposes a member for each from the member directory (e-mail address first,\nthen a unique exact name) and sends the confirmed pairs in `memberMapping`.\n')).max(getImportInternalResponseAnalysisOneMembersMax).describe('The 200 most used distinct source people, most used first: Trello card members and\ncomment authors, Jira assignees and comment authors, or the values of the CSV column\nread as `assignees`, split on `,` and `;`.\n'),
+  "membersOmitted": zod.int().min(getImportInternalResponseAnalysisOneMembersOmittedMin).describe('People beyond the first 200, who cannot be mapped and stay unassigned.'),
+  "columns": zod.array(zod.object({
+  "index": zod.int().min(getImportInternalResponseAnalysisOneColumnsItemIndexMin).max(getImportInternalResponseAnalysisOneColumnsItemIndexMax).describe('Zero-based position of the column.'),
+  "header": zod.string().max(getImportInternalResponseAnalysisOneColumnsItemHeaderMax).describe('Header cell, trimmed.'),
+  "field": zod.union([zod.string().describe('Field a column is read as (see `ImportField`); a later version may add fields.'),zod.null()]).describe('Field the analysis read the column as, or `null` when the column is ignored.'),
+  "samples": zod.array(zod.string().max(getImportInternalResponseAnalysisOneColumnsItemSamplesItemMax)).max(getImportInternalResponseAnalysisOneColumnsItemSamplesMax).describe('The first three non-empty cells of the column, each cut to 100 characters.')
+}).describe('A column of a `jira` or `csv` file, with the field the analysis read it as: recognized\nfrom its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.\n`analysis.statuses` and `analysis.members` come from the columns read as `status` and\n`assignees` here, so they always match the fields the run will use.\n')).max(getImportInternalResponseAnalysisOneColumnsMax).describe('The columns of a `jira` or `csv` file in order; empty for `trello`.')
+}).describe('What the file holds, read without writing anything. Counts already exclude the items the\nrun will skip (archived cards, rows without a name).\n'),zod.null()]).describe('Available from `ready` on; `null` while `analyzing` or after a failed analysis.'),
+  "mapping": zod.union([zod.object({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(getImportInternalResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(getImportInternalResponseMappingOneStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(getImportInternalResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(getImportInternalResponseMappingOneMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n'),zod.null()]).describe('The body of `start`, from `queued` on; `null` before.'),
+  "progress": zod.union([zod.object({
+  "done": zod.int().min(getImportInternalResponseProgressOneDoneMin),
+  "total": zod.int().min(getImportInternalResponseProgressOneTotalMin)
+}).describe('Tasks prepared so far during `queued` and `running`; the write happens at the end.'),zod.null()]).describe('During `queued` and `running`; `null` otherwise.'),
+  "result": zod.union([zod.object({
+  "lists": zod.array(zod.object({
+  "listId": zod.uuid(),
+  "name": zod.string().min(1).max(getImportInternalResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+})).min(1).max(getImportInternalResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
+  "tasksCreated": zod.int().min(getImportInternalResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
+  "subtasksCreated": zod.int().min(getImportInternalResponseResultOneSubtasksCreatedMin),
+  "commentsCreated": zod.int().min(getImportInternalResponseResultOneCommentsCreatedMin),
+  "checklistItemsCreated": zod.int().min(getImportInternalResponseResultOneChecklistItemsCreatedMin),
+  "skippedCount": zod.int().min(getImportInternalResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "adjustedCount": zod.int().min(getImportInternalResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
+  "issues": zod.array(zod.object({
+  "sourceRef": zod.string().max(getImportInternalResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
+  "line": zod.int().min(1).nullable().describe('One-based line of the row in a `jira` or `csv` file; `null` for `trello`.'),
+  "outcome": zod.string().describe('`skipped`: no task was created for the item; `adjusted`: created with a change.'),
+  "code": zod.string().describe('Why a source item was skipped or adjusted:\n\n- skipped: `archived` (archived Trello card, or card of an archived Trello list),\n  `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not\n  parse), `duplicate-source-id` (a second row with the same `sourceId`);\n- adjusted: `parent-missing` (parent absent or in a cycle: created top-level),\n  `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct\n  subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the\n  source value added as a label), `status-hidden` (its mapped or suggested status was\n  hidden in the space before the write: created as `todo`, the source value added as a\n  label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left\n  unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active\n  member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field\n  left empty), `name-truncated` (300 characters), `description-truncated` (50,000),\n  `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`\n  (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),\n  `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`\n  (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not\n  copied).\n'),
+  "taskKey": zod.union([zod.string().regex(getImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('Key of the task created for the item; `null` when it was skipped.')
+}).describe('One skipped or adjusted source item.')).max(getImportInternalResponseResultOneIssuesMax).describe('The first 50 issues, skipped first; the report lists all of them.'),
+  "issuesOmitted": zod.int().min(getImportInternalResponseResultOneIssuesOmittedMin).describe('Issues beyond the first 50, available in the report.')
+}).describe('What a completed import wrote, in the order of the source.'),zod.null()]).describe('When `completed`; `null` otherwise.'),
+  "failure": zod.union([zod.object({
+  "code": zod.string().describe('- `file-missing`: the transfer never reached Storage before the reservation expired, or\n  the stored file no longer matches its declaration.\n- `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV\n  that does not parse.\n- `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a\n  header row or, for `jira`, without a `Summary` column.\n- `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;\n  the person splits the file).\n- `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).\n- `column-limit-exceeded`: more than 100 columns.\n- `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left\n  the organization, before the write.\n- `membership-unavailable`: the write transaction could not read the membership state\n  needed to check the mapped accounts; it fails closed and writes nothing. The person may\n  start a new import.\n- `timed-out`: the analysis or the run exceeded 10 minutes.\n- `internal-error`: anything else; the person may start a new import.\n')
+}),zod.null()]).describe('When `failed`; `null` otherwise.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('While `ready`, when it expires unstarted; once terminal, when it stops being readable\n(30 days after it ended). In the other states, the deadline of the current phase.\n'),
+  "version": zod.int().min(1).describe('Version of the import, returned as `ETag`; every change of state increments it.')
+}).describe('An import of the caller in the current organization. Only the person who created it\nreads, starts or cancels it. It stays readable for 30 days after it ends.\n')
+
+
+/**
+ * Records the column fields of a `ready` `jira` or `csv` import, returns it to `analyzing`
+ * and schedules its analysis job again, as `POST /v1/imports/{importId}/columns` says. The
+ * job reads the file from Storage and replaces the analysis; the distinct values of the
+ * columns read as `status` and `assignees` (200 most used of each) become the only values
+ * `start` accepts. Fields equal to the current ones change nothing. The condition compares
+ * the import version.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Analyze a ready CSV or Jira import again with other columns
+ */
+export const RemapImportColumnsInternalParams = zod.object({
+  "importId": zod.uuid().describe('Id of one of the actor\'s imports; another person\'s answers `404 import.not-found`.')
+})
+
+export const RemapImportColumnsInternalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
+}))
+
+export const remapImportColumnsInternalBodyColumnMappingItemIndexMin = 0;
+export const remapImportColumnsInternalBodyColumnMappingItemIndexMax = 99;
+
+export const remapImportColumnsInternalBodyColumnMappingMax = 100;
+
+
+
+export const RemapImportColumnsInternalBody = zod.strictObject({
+  "columnMapping": zod.array(zod.object({
+  "index": zod.int().min(remapImportColumnsInternalBodyColumnMappingItemIndexMin).max(remapImportColumnsInternalBodyColumnMappingItemIndexMax).describe('An `index` of `analysis.columns`.'),
+  "field": zod.enum(['name', 'description', 'status', 'priority', 'assignees', 'labels', 'dueDate', 'startDate', 'estimate', 'list', 'sourceId', 'parentSourceId', 'reference', 'statusCategory', 'resolution', 'assigneeName', 'comment']).describe('What a column of a `jira` or `csv` file is read as:\n\n- every source: `name` (required, once), `description`, `status`, `priority`,\n  `assignees`, `labels`, `dueDate`, `startDate`, `estimate` (seconds for `jira`, minutes\n  or hours and minutes for `csv`), `list` (the list of the row, the project for `jira`),\n  `sourceId` (the row\'s own identifier, the `Issue id` for `jira`), `parentSourceId`\n  (the identifier of its parent row, which makes it a subtask) and `reference` (the\n  identifier shown in the report as `sourceRef`, the `Issue key` for `jira`; `sourceId`\n  when no column carries it);\n- `jira` only (`422 import.mapping-invalid` for `csv`): `statusCategory` (refines the\n  suggested status), `resolution` (the cancel reason of a task mapped to `cancelled`),\n  `assigneeName` (the display name paired with `assignees`, shown as\n  `analysis.members[].displayName`) and `comment` (`<date>;<author account id>;<text>`).\n\n`labels` and `comment` may be given to several columns, whose values are combined in\ncolumn order, as Jira repeats them; every other field goes to one column at most.\n')
+})).min(1).max(remapImportColumnsInternalBodyColumnMappingMax)
+}).describe('Reads a `jira` or `csv` file again with these fields. Replaces the fields of the current\nanalysis entirely, for both sources: the columns not listed are ignored. The first\nanalysis of a `jira` file reads every Jira column, the Jira-only ones included\n(`Status Category`, `Resolution`, `Assignee`, `Comment`, `Issue key`, `Project name`), as\na field of `ImportField`, so sending back `analysis.columns` with one change keeps every\nother reading; a Jira column left out is ignored like any other. Exactly one column\ncarries `name`; only `labels` and `comment` go to several columns. Refusals answer\n`422 import.mapping-invalid` with `details.issues`: an index absent from\n`analysis.columns`, an index given twice, another field given to two columns, no `name`,\na `jira`-only field for a `csv` import, or any column mapping for a `trello` import.\n')
+
+export const remapImportColumnsInternalResponseFileNameMin = 5;
+export const remapImportColumnsInternalResponseFileNameMax = 255;
+
+export const remapImportColumnsInternalResponseSizeBytesMax = 20971520;
+
+export const remapImportColumnsInternalResponseAnalysisOneTaskCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneSubtaskCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneCommentCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneChecklistItemCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneSkippedCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneAttachmentCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneListsItemNameMax = 80;
+
+export const remapImportColumnsInternalResponseAnalysisOneListsItemTaskCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneListsMax = 20;
+
+export const remapImportColumnsInternalResponseAnalysisOneStatusesItemValueMax = 255;
+
+export const remapImportColumnsInternalResponseAnalysisOneStatusesItemTaskCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneStatusesMax = 200;
+
+export const remapImportColumnsInternalResponseAnalysisOneStatusesOmittedMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersItemValueMax = 255;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersItemDisplayNameMax = 255;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersItemEmailMax = 254;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersItemTaskCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersItemCommentCountMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersMax = 200;
+
+export const remapImportColumnsInternalResponseAnalysisOneMembersOmittedMin = 0;
+
+export const remapImportColumnsInternalResponseAnalysisOneColumnsItemIndexMin = 0;
+export const remapImportColumnsInternalResponseAnalysisOneColumnsItemIndexMax = 99;
+
+export const remapImportColumnsInternalResponseAnalysisOneColumnsItemHeaderMax = 255;
+
+export const remapImportColumnsInternalResponseAnalysisOneColumnsItemSamplesItemMax = 100;
+
+export const remapImportColumnsInternalResponseAnalysisOneColumnsItemSamplesMax = 3;
+
+export const remapImportColumnsInternalResponseAnalysisOneColumnsMax = 100;
+
+export const remapImportColumnsInternalResponseMappingOneStatusMappingItemValueMax = 255;
+
+export const remapImportColumnsInternalResponseMappingOneStatusMappingMax = 200;
+
+export const remapImportColumnsInternalResponseMappingOneMemberMappingItemValueMax = 255;
+
+export const remapImportColumnsInternalResponseMappingOneMemberMappingMax = 200;
+
+export const remapImportColumnsInternalResponseProgressOneDoneMin = 0;
+
+export const remapImportColumnsInternalResponseProgressOneTotalMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneListsItemNameMax = 80;
+
+export const remapImportColumnsInternalResponseResultOneListsMax = 20;
+
+export const remapImportColumnsInternalResponseResultOneTasksCreatedMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneSubtasksCreatedMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneCommentsCreatedMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneChecklistItemsCreatedMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneSkippedCountMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneAdjustedCountMin = 0;
+
+export const remapImportColumnsInternalResponseResultOneIssuesItemSourceRefMax = 255;
+
+
+export const remapImportColumnsInternalResponseResultOneIssuesItemTaskKeyOneRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const remapImportColumnsInternalResponseResultOneIssuesMax = 50;
+
+export const remapImportColumnsInternalResponseResultOneIssuesOmittedMin = 0;
+
+
+
+
+export const RemapImportColumnsInternalResponse = zod.object({
+  "id": zod.uuid().describe('UUID v7 of an import.'),
+  "source": zod.string().describe('Source of an import as a response reports it; a later version may add sources.'),
+  "fileName": zod.string().min(remapImportColumnsInternalResponseFileNameMin).refine((value) => Array.from(value).length <= remapImportColumnsInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "sizeBytes": zod.int().min(1).max(remapImportColumnsInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the import.'),
+  "status": zod.string().describe('- `analyzing`: task-service reads and checks the file; nothing is written yet.\n- `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most\n  after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`\n  import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.\n- `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.\n- `completed`: everything was written in one transaction; `result` says what.\n- `failed`: `failure` says why; nothing was written into the space.\n- `cancelled`: cancelled before its write; nothing was written into the space.\n- `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.\n\n`completed`, `failed`, `cancelled` and `expired` are terminal.\n'),
+  "analysis": zod.union([zod.object({
+  "taskCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneTaskCountMin).describe('Top-level tasks to create.'),
+  "subtaskCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneSubtaskCountMin).describe('Subtasks to create.'),
+  "commentCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneCommentCountMin),
+  "checklistItemCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneChecklistItemCountMin),
+  "skippedCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneSkippedCountMin).describe('Source items that will not become tasks; the report gives each reason.'),
+  "attachmentCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
+  "lists": zod.array(zod.object({
+  "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
+  "name": zod.string().min(1).max(remapImportColumnsInternalResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "taskCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
+}).describe('A list the import will create, in creation order.')).min(1).max(remapImportColumnsInternalResponseAnalysisOneListsMax),
+  "statuses": zod.array(zod.object({
+  "value": zod.string().min(1).max(remapImportColumnsInternalResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
+  "taskCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneStatusesItemTaskCountMin),
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+}).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(remapImportColumnsInternalResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
+  "statusesOmitted": zod.int().min(remapImportColumnsInternalResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
+  "members": zod.array(zod.object({
+  "value": zod.string().min(1).max(remapImportColumnsInternalResponseAnalysisOneMembersItemValueMax).describe('Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or\nthe display name when the export has no id), or the CSV cell value.\n'),
+  "displayName": zod.string().max(remapImportColumnsInternalResponseAnalysisOneMembersItemDisplayNameMax).nullable().describe('Name shown in the source, when the file gives one.'),
+  "email": zod.string().max(remapImportColumnsInternalResponseAnalysisOneMembersItemEmailMax).nullable().describe('E-mail address, only when the file itself contains one (a CSV cell).'),
+  "taskCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneMembersItemTaskCountMin).describe('Tasks this person is assigned to in the source.'),
+  "commentCount": zod.int().min(remapImportColumnsInternalResponseAnalysisOneMembersItemCommentCountMin).describe('Comments this person wrote in the source.')
+}).describe('A distinct person of the source. task-service never matches people itself: the web\napplication proposes a member for each from the member directory (e-mail address first,\nthen a unique exact name) and sends the confirmed pairs in `memberMapping`.\n')).max(remapImportColumnsInternalResponseAnalysisOneMembersMax).describe('The 200 most used distinct source people, most used first: Trello card members and\ncomment authors, Jira assignees and comment authors, or the values of the CSV column\nread as `assignees`, split on `,` and `;`.\n'),
+  "membersOmitted": zod.int().min(remapImportColumnsInternalResponseAnalysisOneMembersOmittedMin).describe('People beyond the first 200, who cannot be mapped and stay unassigned.'),
+  "columns": zod.array(zod.object({
+  "index": zod.int().min(remapImportColumnsInternalResponseAnalysisOneColumnsItemIndexMin).max(remapImportColumnsInternalResponseAnalysisOneColumnsItemIndexMax).describe('Zero-based position of the column.'),
+  "header": zod.string().max(remapImportColumnsInternalResponseAnalysisOneColumnsItemHeaderMax).describe('Header cell, trimmed.'),
+  "field": zod.union([zod.string().describe('Field a column is read as (see `ImportField`); a later version may add fields.'),zod.null()]).describe('Field the analysis read the column as, or `null` when the column is ignored.'),
+  "samples": zod.array(zod.string().max(remapImportColumnsInternalResponseAnalysisOneColumnsItemSamplesItemMax)).max(remapImportColumnsInternalResponseAnalysisOneColumnsItemSamplesMax).describe('The first three non-empty cells of the column, each cut to 100 characters.')
+}).describe('A column of a `jira` or `csv` file, with the field the analysis read it as: recognized\nfrom its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.\n`analysis.statuses` and `analysis.members` come from the columns read as `status` and\n`assignees` here, so they always match the fields the run will use.\n')).max(remapImportColumnsInternalResponseAnalysisOneColumnsMax).describe('The columns of a `jira` or `csv` file in order; empty for `trello`.')
+}).describe('What the file holds, read without writing anything. Counts already exclude the items the\nrun will skip (archived cards, rows without a name).\n'),zod.null()]).describe('Available from `ready` on; `null` while `analyzing` or after a failed analysis.'),
+  "mapping": zod.union([zod.object({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(remapImportColumnsInternalResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(remapImportColumnsInternalResponseMappingOneStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(remapImportColumnsInternalResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(remapImportColumnsInternalResponseMappingOneMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n'),zod.null()]).describe('The body of `start`, from `queued` on; `null` before.'),
+  "progress": zod.union([zod.object({
+  "done": zod.int().min(remapImportColumnsInternalResponseProgressOneDoneMin),
+  "total": zod.int().min(remapImportColumnsInternalResponseProgressOneTotalMin)
+}).describe('Tasks prepared so far during `queued` and `running`; the write happens at the end.'),zod.null()]).describe('During `queued` and `running`; `null` otherwise.'),
+  "result": zod.union([zod.object({
+  "lists": zod.array(zod.object({
+  "listId": zod.uuid(),
+  "name": zod.string().min(1).max(remapImportColumnsInternalResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+})).min(1).max(remapImportColumnsInternalResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
+  "tasksCreated": zod.int().min(remapImportColumnsInternalResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
+  "subtasksCreated": zod.int().min(remapImportColumnsInternalResponseResultOneSubtasksCreatedMin),
+  "commentsCreated": zod.int().min(remapImportColumnsInternalResponseResultOneCommentsCreatedMin),
+  "checklistItemsCreated": zod.int().min(remapImportColumnsInternalResponseResultOneChecklistItemsCreatedMin),
+  "skippedCount": zod.int().min(remapImportColumnsInternalResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "adjustedCount": zod.int().min(remapImportColumnsInternalResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
+  "issues": zod.array(zod.object({
+  "sourceRef": zod.string().max(remapImportColumnsInternalResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
+  "line": zod.int().min(1).nullable().describe('One-based line of the row in a `jira` or `csv` file; `null` for `trello`.'),
+  "outcome": zod.string().describe('`skipped`: no task was created for the item; `adjusted`: created with a change.'),
+  "code": zod.string().describe('Why a source item was skipped or adjusted:\n\n- skipped: `archived` (archived Trello card, or card of an archived Trello list),\n  `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not\n  parse), `duplicate-source-id` (a second row with the same `sourceId`);\n- adjusted: `parent-missing` (parent absent or in a cycle: created top-level),\n  `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct\n  subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the\n  source value added as a label), `status-hidden` (its mapped or suggested status was\n  hidden in the space before the write: created as `todo`, the source value added as a\n  label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left\n  unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active\n  member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field\n  left empty), `name-truncated` (300 characters), `description-truncated` (50,000),\n  `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`\n  (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),\n  `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`\n  (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not\n  copied).\n'),
+  "taskKey": zod.union([zod.string().regex(remapImportColumnsInternalResponseResultOneIssuesItemTaskKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('Key of the task created for the item; `null` when it was skipped.')
+}).describe('One skipped or adjusted source item.')).max(remapImportColumnsInternalResponseResultOneIssuesMax).describe('The first 50 issues, skipped first; the report lists all of them.'),
+  "issuesOmitted": zod.int().min(remapImportColumnsInternalResponseResultOneIssuesOmittedMin).describe('Issues beyond the first 50, available in the report.')
+}).describe('What a completed import wrote, in the order of the source.'),zod.null()]).describe('When `completed`; `null` otherwise.'),
+  "failure": zod.union([zod.object({
+  "code": zod.string().describe('- `file-missing`: the transfer never reached Storage before the reservation expired, or\n  the stored file no longer matches its declaration.\n- `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV\n  that does not parse.\n- `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a\n  header row or, for `jira`, without a `Summary` column.\n- `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;\n  the person splits the file).\n- `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).\n- `column-limit-exceeded`: more than 100 columns.\n- `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left\n  the organization, before the write.\n- `membership-unavailable`: the write transaction could not read the membership state\n  needed to check the mapped accounts; it fails closed and writes nothing. The person may\n  start a new import.\n- `timed-out`: the analysis or the run exceeded 10 minutes.\n- `internal-error`: anything else; the person may start a new import.\n')
+}),zod.null()]).describe('When `failed`; `null` otherwise.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('While `ready`, when it expires unstarted; once terminal, when it stops being readable\n(30 days after it ended). In the other states, the deadline of the current phase.\n'),
+  "version": zod.int().min(1).describe('Version of the import, returned as `ETag`; every change of state increments it.')
+}).describe('An import of the caller in the current organization. Only the person who created it\nreads, starts or cancels it. It stays readable for 30 days after it ends.\n')
+
+
+/**
+ * Validates the mapping against the stored analysis, the current members and the statuses
+ * the space uses, records it and queues the run job, as `POST /v1/imports/{importId}/start`
+ * says. The run reads the file again from Storage, prepares every list, task, checklist item
+ * and comment in memory, then writes them in one tenant transaction that rechecks the space
+ * and the actor's `edit`, reads the space's statuses and the membership state of every
+ * mapped account in that same transaction (a hidden status falls back to `todo` with
+ * `status-hidden`; an account no longer an active member, or now a guest, is not assigned,
+ * with `member-no-longer-eligible`; an unreadable membership state rolls back and fails the
+ * import with `membership-unavailable`), takes the keys of the space, records each creation in the activity logs and appends
+ * `list.created.v1` and `task.created.v1` (with `importId`) to the outbox, without
+ * `task.assigned.v1` or `comment.created.v1`. After the import ends, task-service deletes the
+ * file with `deleteImportSourceInternal`. The condition compares the import version.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Start a ready import with its mapping
+ */
+export const StartImportInternalParams = zod.object({
+  "importId": zod.uuid().describe('Id of one of the actor\'s imports; another person\'s answers `404 import.not-found`.')
+})
+
+export const StartImportInternalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
+}))
+
+export const startImportInternalBodyStatusMappingItemValueMax = 255;
+
+export const startImportInternalBodyStatusMappingMax = 200;
+
+export const startImportInternalBodyMemberMappingItemValueMax = 255;
+
+export const startImportInternalBodyMemberMappingMax = 200;
+
+
+
+export const StartImportInternalBody = zod.strictObject({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(startImportInternalBodyStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(startImportInternalBodyStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(startImportInternalBodyMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(startImportInternalBodyMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n')
+
+export const startImportInternalResponseFileNameMin = 5;
+export const startImportInternalResponseFileNameMax = 255;
+
+export const startImportInternalResponseSizeBytesMax = 20971520;
+
+export const startImportInternalResponseAnalysisOneTaskCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneSubtaskCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneCommentCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneChecklistItemCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneSkippedCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneAttachmentCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneListsItemNameMax = 80;
+
+export const startImportInternalResponseAnalysisOneListsItemTaskCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneListsMax = 20;
+
+export const startImportInternalResponseAnalysisOneStatusesItemValueMax = 255;
+
+export const startImportInternalResponseAnalysisOneStatusesItemTaskCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneStatusesMax = 200;
+
+export const startImportInternalResponseAnalysisOneStatusesOmittedMin = 0;
+
+export const startImportInternalResponseAnalysisOneMembersItemValueMax = 255;
+
+export const startImportInternalResponseAnalysisOneMembersItemDisplayNameMax = 255;
+
+export const startImportInternalResponseAnalysisOneMembersItemEmailMax = 254;
+
+export const startImportInternalResponseAnalysisOneMembersItemTaskCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneMembersItemCommentCountMin = 0;
+
+export const startImportInternalResponseAnalysisOneMembersMax = 200;
+
+export const startImportInternalResponseAnalysisOneMembersOmittedMin = 0;
+
+export const startImportInternalResponseAnalysisOneColumnsItemIndexMin = 0;
+export const startImportInternalResponseAnalysisOneColumnsItemIndexMax = 99;
+
+export const startImportInternalResponseAnalysisOneColumnsItemHeaderMax = 255;
+
+export const startImportInternalResponseAnalysisOneColumnsItemSamplesItemMax = 100;
+
+export const startImportInternalResponseAnalysisOneColumnsItemSamplesMax = 3;
+
+export const startImportInternalResponseAnalysisOneColumnsMax = 100;
+
+export const startImportInternalResponseMappingOneStatusMappingItemValueMax = 255;
+
+export const startImportInternalResponseMappingOneStatusMappingMax = 200;
+
+export const startImportInternalResponseMappingOneMemberMappingItemValueMax = 255;
+
+export const startImportInternalResponseMappingOneMemberMappingMax = 200;
+
+export const startImportInternalResponseProgressOneDoneMin = 0;
+
+export const startImportInternalResponseProgressOneTotalMin = 0;
+
+export const startImportInternalResponseResultOneListsItemNameMax = 80;
+
+export const startImportInternalResponseResultOneListsMax = 20;
+
+export const startImportInternalResponseResultOneTasksCreatedMin = 0;
+
+export const startImportInternalResponseResultOneSubtasksCreatedMin = 0;
+
+export const startImportInternalResponseResultOneCommentsCreatedMin = 0;
+
+export const startImportInternalResponseResultOneChecklistItemsCreatedMin = 0;
+
+export const startImportInternalResponseResultOneSkippedCountMin = 0;
+
+export const startImportInternalResponseResultOneAdjustedCountMin = 0;
+
+export const startImportInternalResponseResultOneIssuesItemSourceRefMax = 255;
+
+
+export const startImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const startImportInternalResponseResultOneIssuesMax = 50;
+
+export const startImportInternalResponseResultOneIssuesOmittedMin = 0;
+
+
+
+
+export const StartImportInternalResponse = zod.object({
+  "id": zod.uuid().describe('UUID v7 of an import.'),
+  "source": zod.string().describe('Source of an import as a response reports it; a later version may add sources.'),
+  "fileName": zod.string().min(startImportInternalResponseFileNameMin).refine((value) => Array.from(value).length <= startImportInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "sizeBytes": zod.int().min(1).max(startImportInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the import.'),
+  "status": zod.string().describe('- `analyzing`: task-service reads and checks the file; nothing is written yet.\n- `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most\n  after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`\n  import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.\n- `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.\n- `completed`: everything was written in one transaction; `result` says what.\n- `failed`: `failure` says why; nothing was written into the space.\n- `cancelled`: cancelled before its write; nothing was written into the space.\n- `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.\n\n`completed`, `failed`, `cancelled` and `expired` are terminal.\n'),
+  "analysis": zod.union([zod.object({
+  "taskCount": zod.int().min(startImportInternalResponseAnalysisOneTaskCountMin).describe('Top-level tasks to create.'),
+  "subtaskCount": zod.int().min(startImportInternalResponseAnalysisOneSubtaskCountMin).describe('Subtasks to create.'),
+  "commentCount": zod.int().min(startImportInternalResponseAnalysisOneCommentCountMin),
+  "checklistItemCount": zod.int().min(startImportInternalResponseAnalysisOneChecklistItemCountMin),
+  "skippedCount": zod.int().min(startImportInternalResponseAnalysisOneSkippedCountMin).describe('Source items that will not become tasks; the report gives each reason.'),
+  "attachmentCount": zod.int().min(startImportInternalResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
+  "lists": zod.array(zod.object({
+  "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
+  "name": zod.string().min(1).max(startImportInternalResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "taskCount": zod.int().min(startImportInternalResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
+}).describe('A list the import will create, in creation order.')).min(1).max(startImportInternalResponseAnalysisOneListsMax),
+  "statuses": zod.array(zod.object({
+  "value": zod.string().min(1).max(startImportInternalResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
+  "taskCount": zod.int().min(startImportInternalResponseAnalysisOneStatusesItemTaskCountMin),
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+}).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(startImportInternalResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
+  "statusesOmitted": zod.int().min(startImportInternalResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
+  "members": zod.array(zod.object({
+  "value": zod.string().min(1).max(startImportInternalResponseAnalysisOneMembersItemValueMax).describe('Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or\nthe display name when the export has no id), or the CSV cell value.\n'),
+  "displayName": zod.string().max(startImportInternalResponseAnalysisOneMembersItemDisplayNameMax).nullable().describe('Name shown in the source, when the file gives one.'),
+  "email": zod.string().max(startImportInternalResponseAnalysisOneMembersItemEmailMax).nullable().describe('E-mail address, only when the file itself contains one (a CSV cell).'),
+  "taskCount": zod.int().min(startImportInternalResponseAnalysisOneMembersItemTaskCountMin).describe('Tasks this person is assigned to in the source.'),
+  "commentCount": zod.int().min(startImportInternalResponseAnalysisOneMembersItemCommentCountMin).describe('Comments this person wrote in the source.')
+}).describe('A distinct person of the source. task-service never matches people itself: the web\napplication proposes a member for each from the member directory (e-mail address first,\nthen a unique exact name) and sends the confirmed pairs in `memberMapping`.\n')).max(startImportInternalResponseAnalysisOneMembersMax).describe('The 200 most used distinct source people, most used first: Trello card members and\ncomment authors, Jira assignees and comment authors, or the values of the CSV column\nread as `assignees`, split on `,` and `;`.\n'),
+  "membersOmitted": zod.int().min(startImportInternalResponseAnalysisOneMembersOmittedMin).describe('People beyond the first 200, who cannot be mapped and stay unassigned.'),
+  "columns": zod.array(zod.object({
+  "index": zod.int().min(startImportInternalResponseAnalysisOneColumnsItemIndexMin).max(startImportInternalResponseAnalysisOneColumnsItemIndexMax).describe('Zero-based position of the column.'),
+  "header": zod.string().max(startImportInternalResponseAnalysisOneColumnsItemHeaderMax).describe('Header cell, trimmed.'),
+  "field": zod.union([zod.string().describe('Field a column is read as (see `ImportField`); a later version may add fields.'),zod.null()]).describe('Field the analysis read the column as, or `null` when the column is ignored.'),
+  "samples": zod.array(zod.string().max(startImportInternalResponseAnalysisOneColumnsItemSamplesItemMax)).max(startImportInternalResponseAnalysisOneColumnsItemSamplesMax).describe('The first three non-empty cells of the column, each cut to 100 characters.')
+}).describe('A column of a `jira` or `csv` file, with the field the analysis read it as: recognized\nfrom its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.\n`analysis.statuses` and `analysis.members` come from the columns read as `status` and\n`assignees` here, so they always match the fields the run will use.\n')).max(startImportInternalResponseAnalysisOneColumnsMax).describe('The columns of a `jira` or `csv` file in order; empty for `trello`.')
+}).describe('What the file holds, read without writing anything. Counts already exclude the items the\nrun will skip (archived cards, rows without a name).\n'),zod.null()]).describe('Available from `ready` on; `null` while `analyzing` or after a failed analysis.'),
+  "mapping": zod.union([zod.object({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(startImportInternalResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(startImportInternalResponseMappingOneStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(startImportInternalResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(startImportInternalResponseMappingOneMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n'),zod.null()]).describe('The body of `start`, from `queued` on; `null` before.'),
+  "progress": zod.union([zod.object({
+  "done": zod.int().min(startImportInternalResponseProgressOneDoneMin),
+  "total": zod.int().min(startImportInternalResponseProgressOneTotalMin)
+}).describe('Tasks prepared so far during `queued` and `running`; the write happens at the end.'),zod.null()]).describe('During `queued` and `running`; `null` otherwise.'),
+  "result": zod.union([zod.object({
+  "lists": zod.array(zod.object({
+  "listId": zod.uuid(),
+  "name": zod.string().min(1).max(startImportInternalResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+})).min(1).max(startImportInternalResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
+  "tasksCreated": zod.int().min(startImportInternalResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
+  "subtasksCreated": zod.int().min(startImportInternalResponseResultOneSubtasksCreatedMin),
+  "commentsCreated": zod.int().min(startImportInternalResponseResultOneCommentsCreatedMin),
+  "checklistItemsCreated": zod.int().min(startImportInternalResponseResultOneChecklistItemsCreatedMin),
+  "skippedCount": zod.int().min(startImportInternalResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "adjustedCount": zod.int().min(startImportInternalResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
+  "issues": zod.array(zod.object({
+  "sourceRef": zod.string().max(startImportInternalResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
+  "line": zod.int().min(1).nullable().describe('One-based line of the row in a `jira` or `csv` file; `null` for `trello`.'),
+  "outcome": zod.string().describe('`skipped`: no task was created for the item; `adjusted`: created with a change.'),
+  "code": zod.string().describe('Why a source item was skipped or adjusted:\n\n- skipped: `archived` (archived Trello card, or card of an archived Trello list),\n  `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not\n  parse), `duplicate-source-id` (a second row with the same `sourceId`);\n- adjusted: `parent-missing` (parent absent or in a cycle: created top-level),\n  `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct\n  subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the\n  source value added as a label), `status-hidden` (its mapped or suggested status was\n  hidden in the space before the write: created as `todo`, the source value added as a\n  label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left\n  unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active\n  member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field\n  left empty), `name-truncated` (300 characters), `description-truncated` (50,000),\n  `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`\n  (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),\n  `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`\n  (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not\n  copied).\n'),
+  "taskKey": zod.union([zod.string().regex(startImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('Key of the task created for the item; `null` when it was skipped.')
+}).describe('One skipped or adjusted source item.')).max(startImportInternalResponseResultOneIssuesMax).describe('The first 50 issues, skipped first; the report lists all of them.'),
+  "issuesOmitted": zod.int().min(startImportInternalResponseResultOneIssuesOmittedMin).describe('Issues beyond the first 50, available in the report.')
+}).describe('What a completed import wrote, in the order of the source.'),zod.null()]).describe('When `completed`; `null` otherwise.'),
+  "failure": zod.union([zod.object({
+  "code": zod.string().describe('- `file-missing`: the transfer never reached Storage before the reservation expired, or\n  the stored file no longer matches its declaration.\n- `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV\n  that does not parse.\n- `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a\n  header row or, for `jira`, without a `Summary` column.\n- `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;\n  the person splits the file).\n- `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).\n- `column-limit-exceeded`: more than 100 columns.\n- `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left\n  the organization, before the write.\n- `membership-unavailable`: the write transaction could not read the membership state\n  needed to check the mapped accounts; it fails closed and writes nothing. The person may\n  start a new import.\n- `timed-out`: the analysis or the run exceeded 10 minutes.\n- `internal-error`: anything else; the person may start a new import.\n')
+}),zod.null()]).describe('When `failed`; `null` otherwise.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('While `ready`, when it expires unstarted; once terminal, when it stops being readable\n(30 days after it ended). In the other states, the deadline of the current phase.\n'),
+  "version": zod.int().min(1).describe('Version of the import, returned as `ETag`; every change of state increments it.')
+}).describe('An import of the caller in the current organization. Only the person who created it\nreads, starts or cancels it. It stays readable for 30 days after it ends.\n')
+
+
+/**
+ * Cancels the import before its write transaction begins, as
+ * `POST /v1/imports/{importId}/cancel` says; a run job that finds the import cancelled stops
+ * without writing. Then deletes the file with `deleteImportSourceInternal`. The condition
+ * compares the import version.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Cancel an import before it writes
+ */
+export const CancelImportInternalParams = zod.object({
+  "importId": zod.uuid().describe('Id of one of the actor\'s imports; another person\'s answers `404 import.not-found`.')
+})
+
+export const CancelImportInternalHeader = caseInsensitiveHeaders(zod.object({
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
+}))
+
+export const CancelImportInternalBody = zod.strictObject({
+
+}).describe('Empty object `{}`, the body the public route carried.')
+
+export const cancelImportInternalResponseFileNameMin = 5;
+export const cancelImportInternalResponseFileNameMax = 255;
+
+export const cancelImportInternalResponseSizeBytesMax = 20971520;
+
+export const cancelImportInternalResponseAnalysisOneTaskCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneSubtaskCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneCommentCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneChecklistItemCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneSkippedCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneAttachmentCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneListsItemNameMax = 80;
+
+export const cancelImportInternalResponseAnalysisOneListsItemTaskCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneListsMax = 20;
+
+export const cancelImportInternalResponseAnalysisOneStatusesItemValueMax = 255;
+
+export const cancelImportInternalResponseAnalysisOneStatusesItemTaskCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneStatusesMax = 200;
+
+export const cancelImportInternalResponseAnalysisOneStatusesOmittedMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneMembersItemValueMax = 255;
+
+export const cancelImportInternalResponseAnalysisOneMembersItemDisplayNameMax = 255;
+
+export const cancelImportInternalResponseAnalysisOneMembersItemEmailMax = 254;
+
+export const cancelImportInternalResponseAnalysisOneMembersItemTaskCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneMembersItemCommentCountMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneMembersMax = 200;
+
+export const cancelImportInternalResponseAnalysisOneMembersOmittedMin = 0;
+
+export const cancelImportInternalResponseAnalysisOneColumnsItemIndexMin = 0;
+export const cancelImportInternalResponseAnalysisOneColumnsItemIndexMax = 99;
+
+export const cancelImportInternalResponseAnalysisOneColumnsItemHeaderMax = 255;
+
+export const cancelImportInternalResponseAnalysisOneColumnsItemSamplesItemMax = 100;
+
+export const cancelImportInternalResponseAnalysisOneColumnsItemSamplesMax = 3;
+
+export const cancelImportInternalResponseAnalysisOneColumnsMax = 100;
+
+export const cancelImportInternalResponseMappingOneStatusMappingItemValueMax = 255;
+
+export const cancelImportInternalResponseMappingOneStatusMappingMax = 200;
+
+export const cancelImportInternalResponseMappingOneMemberMappingItemValueMax = 255;
+
+export const cancelImportInternalResponseMappingOneMemberMappingMax = 200;
+
+export const cancelImportInternalResponseProgressOneDoneMin = 0;
+
+export const cancelImportInternalResponseProgressOneTotalMin = 0;
+
+export const cancelImportInternalResponseResultOneListsItemNameMax = 80;
+
+export const cancelImportInternalResponseResultOneListsMax = 20;
+
+export const cancelImportInternalResponseResultOneTasksCreatedMin = 0;
+
+export const cancelImportInternalResponseResultOneSubtasksCreatedMin = 0;
+
+export const cancelImportInternalResponseResultOneCommentsCreatedMin = 0;
+
+export const cancelImportInternalResponseResultOneChecklistItemsCreatedMin = 0;
+
+export const cancelImportInternalResponseResultOneSkippedCountMin = 0;
+
+export const cancelImportInternalResponseResultOneAdjustedCountMin = 0;
+
+export const cancelImportInternalResponseResultOneIssuesItemSourceRefMax = 255;
+
+
+export const cancelImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const cancelImportInternalResponseResultOneIssuesMax = 50;
+
+export const cancelImportInternalResponseResultOneIssuesOmittedMin = 0;
+
+
+
+
+export const CancelImportInternalResponse = zod.object({
+  "id": zod.uuid().describe('UUID v7 of an import.'),
+  "source": zod.string().describe('Source of an import as a response reports it; a later version may add sources.'),
+  "fileName": zod.string().min(cancelImportInternalResponseFileNameMin).refine((value) => Array.from(value).length <= cancelImportInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "sizeBytes": zod.int().min(1).max(cancelImportInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
+  "spaceId": zod.uuid().describe('Space that receives the import.'),
+  "status": zod.string().describe('- `analyzing`: task-service reads and checks the file; nothing is written yet.\n- `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most\n  after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`\n  import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.\n- `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.\n- `completed`: everything was written in one transaction; `result` says what.\n- `failed`: `failure` says why; nothing was written into the space.\n- `cancelled`: cancelled before its write; nothing was written into the space.\n- `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.\n\n`completed`, `failed`, `cancelled` and `expired` are terminal.\n'),
+  "analysis": zod.union([zod.object({
+  "taskCount": zod.int().min(cancelImportInternalResponseAnalysisOneTaskCountMin).describe('Top-level tasks to create.'),
+  "subtaskCount": zod.int().min(cancelImportInternalResponseAnalysisOneSubtaskCountMin).describe('Subtasks to create.'),
+  "commentCount": zod.int().min(cancelImportInternalResponseAnalysisOneCommentCountMin),
+  "checklistItemCount": zod.int().min(cancelImportInternalResponseAnalysisOneChecklistItemCountMin),
+  "skippedCount": zod.int().min(cancelImportInternalResponseAnalysisOneSkippedCountMin).describe('Source items that will not become tasks; the report gives each reason.'),
+  "attachmentCount": zod.int().min(cancelImportInternalResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
+  "lists": zod.array(zod.object({
+  "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
+  "name": zod.string().min(1).max(cancelImportInternalResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "taskCount": zod.int().min(cancelImportInternalResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
+}).describe('A list the import will create, in creation order.')).min(1).max(cancelImportInternalResponseAnalysisOneListsMax),
+  "statuses": zod.array(zod.object({
+  "value": zod.string().min(1).max(cancelImportInternalResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
+  "taskCount": zod.int().min(cancelImportInternalResponseAnalysisOneStatusesItemTaskCountMin),
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+}).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(cancelImportInternalResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
+  "statusesOmitted": zod.int().min(cancelImportInternalResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
+  "members": zod.array(zod.object({
+  "value": zod.string().min(1).max(cancelImportInternalResponseAnalysisOneMembersItemValueMax).describe('Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or\nthe display name when the export has no id), or the CSV cell value.\n'),
+  "displayName": zod.string().max(cancelImportInternalResponseAnalysisOneMembersItemDisplayNameMax).nullable().describe('Name shown in the source, when the file gives one.'),
+  "email": zod.string().max(cancelImportInternalResponseAnalysisOneMembersItemEmailMax).nullable().describe('E-mail address, only when the file itself contains one (a CSV cell).'),
+  "taskCount": zod.int().min(cancelImportInternalResponseAnalysisOneMembersItemTaskCountMin).describe('Tasks this person is assigned to in the source.'),
+  "commentCount": zod.int().min(cancelImportInternalResponseAnalysisOneMembersItemCommentCountMin).describe('Comments this person wrote in the source.')
+}).describe('A distinct person of the source. task-service never matches people itself: the web\napplication proposes a member for each from the member directory (e-mail address first,\nthen a unique exact name) and sends the confirmed pairs in `memberMapping`.\n')).max(cancelImportInternalResponseAnalysisOneMembersMax).describe('The 200 most used distinct source people, most used first: Trello card members and\ncomment authors, Jira assignees and comment authors, or the values of the CSV column\nread as `assignees`, split on `,` and `;`.\n'),
+  "membersOmitted": zod.int().min(cancelImportInternalResponseAnalysisOneMembersOmittedMin).describe('People beyond the first 200, who cannot be mapped and stay unassigned.'),
+  "columns": zod.array(zod.object({
+  "index": zod.int().min(cancelImportInternalResponseAnalysisOneColumnsItemIndexMin).max(cancelImportInternalResponseAnalysisOneColumnsItemIndexMax).describe('Zero-based position of the column.'),
+  "header": zod.string().max(cancelImportInternalResponseAnalysisOneColumnsItemHeaderMax).describe('Header cell, trimmed.'),
+  "field": zod.union([zod.string().describe('Field a column is read as (see `ImportField`); a later version may add fields.'),zod.null()]).describe('Field the analysis read the column as, or `null` when the column is ignored.'),
+  "samples": zod.array(zod.string().max(cancelImportInternalResponseAnalysisOneColumnsItemSamplesItemMax)).max(cancelImportInternalResponseAnalysisOneColumnsItemSamplesMax).describe('The first three non-empty cells of the column, each cut to 100 characters.')
+}).describe('A column of a `jira` or `csv` file, with the field the analysis read it as: recognized\nfrom its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.\n`analysis.statuses` and `analysis.members` come from the columns read as `status` and\n`assignees` here, so they always match the fields the run will use.\n')).max(cancelImportInternalResponseAnalysisOneColumnsMax).describe('The columns of a `jira` or `csv` file in order; empty for `trello`.')
+}).describe('What the file holds, read without writing anything. Counts already exclude the items the\nrun will skip (archived cards, rows without a name).\n'),zod.null()]).describe('Available from `ready` on; `null` while `analyzing` or after a failed analysis.'),
+  "mapping": zod.union([zod.object({
+  "statusMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(cancelImportInternalResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+})).max(cancelImportInternalResponseMappingOneStatusMappingMax).optional(),
+  "memberMapping": zod.array(zod.object({
+  "value": zod.string().min(1).max(cancelImportInternalResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
+  "userId": zod.uuid().describe('Account of a current member of the organization other than a guest\n(`422 import.member-invalid` otherwise, with `details.userIds`). The write\ntransaction checks every mapped account again against task-service\'s membership\nstate, read in that transaction: an account no longer an active member, or now a\nguest, is not assigned (`member-no-longer-eligible`) and the import continues; when\nthat state cannot be read, the import fails with `membership-unavailable` and writes\nnothing.\n')
+})).max(cancelImportInternalResponseMappingOneMemberMappingMax).optional()
+}).describe('The status and member mapping the run applies to the current analysis. Every member is\noptional: an omitted status takes its `suggestedStatus`, an omitted person stays\nunassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes\nthe file again first, so that `analysis.statuses` and `analysis.members` list the values\nof the columns the run will read. Refusals answer `422 import.mapping-invalid` with\n`details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a\nvalue given twice. A status the target space no longer uses answers\n`422 import.status-hidden` with `details.statuses` (the hidden keys) and\n`details.values` (the source values mapped to them); a suggested status hidden since the\nanalysis is not refused: like any status hidden before the write, it falls back to `todo`\n(`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again\nin the write transaction.\n'),zod.null()]).describe('The body of `start`, from `queued` on; `null` before.'),
+  "progress": zod.union([zod.object({
+  "done": zod.int().min(cancelImportInternalResponseProgressOneDoneMin),
+  "total": zod.int().min(cancelImportInternalResponseProgressOneTotalMin)
+}).describe('Tasks prepared so far during `queued` and `running`; the write happens at the end.'),zod.null()]).describe('During `queued` and `running`; `null` otherwise.'),
+  "result": zod.union([zod.object({
+  "lists": zod.array(zod.object({
+  "listId": zod.uuid(),
+  "name": zod.string().min(1).max(cancelImportInternalResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+})).min(1).max(cancelImportInternalResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
+  "tasksCreated": zod.int().min(cancelImportInternalResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
+  "subtasksCreated": zod.int().min(cancelImportInternalResponseResultOneSubtasksCreatedMin),
+  "commentsCreated": zod.int().min(cancelImportInternalResponseResultOneCommentsCreatedMin),
+  "checklistItemsCreated": zod.int().min(cancelImportInternalResponseResultOneChecklistItemsCreatedMin),
+  "skippedCount": zod.int().min(cancelImportInternalResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "adjustedCount": zod.int().min(cancelImportInternalResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
+  "issues": zod.array(zod.object({
+  "sourceRef": zod.string().max(cancelImportInternalResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
+  "line": zod.int().min(1).nullable().describe('One-based line of the row in a `jira` or `csv` file; `null` for `trello`.'),
+  "outcome": zod.string().describe('`skipped`: no task was created for the item; `adjusted`: created with a change.'),
+  "code": zod.string().describe('Why a source item was skipped or adjusted:\n\n- skipped: `archived` (archived Trello card, or card of an archived Trello list),\n  `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not\n  parse), `duplicate-source-id` (a second row with the same `sourceId`);\n- adjusted: `parent-missing` (parent absent or in a cycle: created top-level),\n  `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct\n  subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the\n  source value added as a label), `status-hidden` (its mapped or suggested status was\n  hidden in the space before the write: created as `todo`, the source value added as a\n  label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left\n  unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active\n  member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field\n  left empty), `name-truncated` (300 characters), `description-truncated` (50,000),\n  `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`\n  (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),\n  `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`\n  (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not\n  copied).\n'),
+  "taskKey": zod.union([zod.string().regex(cancelImportInternalResponseResultOneIssuesItemTaskKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('Key of the task created for the item; `null` when it was skipped.')
+}).describe('One skipped or adjusted source item.')).max(cancelImportInternalResponseResultOneIssuesMax).describe('The first 50 issues, skipped first; the report lists all of them.'),
+  "issuesOmitted": zod.int().min(cancelImportInternalResponseResultOneIssuesOmittedMin).describe('Issues beyond the first 50, available in the report.')
+}).describe('What a completed import wrote, in the order of the source.'),zod.null()]).describe('When `completed`; `null` otherwise.'),
+  "failure": zod.union([zod.object({
+  "code": zod.string().describe('- `file-missing`: the transfer never reached Storage before the reservation expired, or\n  the stored file no longer matches its declaration.\n- `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV\n  that does not parse.\n- `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a\n  header row or, for `jira`, without a `Summary` column.\n- `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;\n  the person splits the file).\n- `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).\n- `column-limit-exceeded`: more than 100 columns.\n- `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left\n  the organization, before the write.\n- `membership-unavailable`: the write transaction could not read the membership state\n  needed to check the mapped accounts; it fails closed and writes nothing. The person may\n  start a new import.\n- `timed-out`: the analysis or the run exceeded 10 minutes.\n- `internal-error`: anything else; the person may start a new import.\n')
+}),zod.null()]).describe('When `failed`; `null` otherwise.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "updatedAt": zod.iso.datetime({"offset":true}),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('While `ready`, when it expires unstarted; once terminal, when it stops being readable\n(30 days after it ended). In the other states, the deadline of the current phase.\n'),
+  "version": zod.int().min(1).describe('Version of the import, returned as `ETag`; every change of state increments it.')
+}).describe('An import of the caller in the current organization. Only the person who created it\nreads, starts or cancels it. It stays readable for 30 days after it ends.\n')
+
+
+/**
+ * Streams the CSV report of a `completed` import, as `GET /v1/imports/{importId}/report`
+ * says, from the outcomes task-service kept for each source item, with the spreadsheet-safe
+ * encoding of every `sourceRef` cell that route specifies; the gateway relays the body and
+ * `Content-Disposition` unchanged.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Stream the report of a completed import
+ */
+export const GetImportReportInternalParams = zod.object({
+  "importId": zod.uuid().describe('Id of one of the actor\'s imports; another person\'s answers `404 import.not-found`.')
+})
+
+export const GetImportReportInternalResponse = zod.string()
 
 
 /**

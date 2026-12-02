@@ -4,7 +4,9 @@
  */
 
 /**
- * Wizard screen. The import screen can be skipped and does not start an import.
+ * Wizard screen. The import screen can be skipped; saving it starts nothing. An import is
+ * started separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the
+ * provisioned space.
  */
 export type OnboardingWizardStep = typeof OnboardingWizardStep[keyof typeof OnboardingWizardStep];
 

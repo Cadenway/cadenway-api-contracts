@@ -633,6 +633,11 @@ export interface ListCreatedV1 {
   } | null;
   /** The switch "Accès de l’organisation" of the new list; absent, it reads as `true`. */
   organizationAccess?: boolean;
+  /**
+   * Import that created the list (`openapi/public/imports.yaml`); absent for every other
+   * creation. A consumer that keeps a copy applies it like any other creation.
+   */
+  importId?: string;
 }
 
 /** Validator of the payload of the event `list.created.v1`. */
@@ -656,6 +661,7 @@ export const listCreatedV1Schema = zod.object({
     goal: zod.string().nullable(),
   }).nullable(),
   organizationAccess: zod.boolean().optional(),
+  importId: zod.uuid().optional(),
 }) satisfies zod.ZodType<ListCreatedV1>;
 
 /** Name of the event `list.deleted.v1`. A list or a sprint was deleted, with its tasks. */
@@ -2086,6 +2092,12 @@ export interface TaskCreatedV1 {
    * monthly clamps to the last day while retaining the chain's original day.
    */
   recurrence?: 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  /**
+   * Import that created the task (`openapi/public/imports.yaml`); absent for every other
+   * creation. A consumer that reacts to creations as triggers can leave imported tasks
+   * out; one that keeps a copy applies them like any other creation.
+   */
+  importId?: string;
 }
 
 /** Validator of the payload of the event `task.created.v1`. */
@@ -2114,6 +2126,7 @@ export const taskCreatedV1Schema = zod.object({
   completedAt: zod.iso.datetime().nullable(),
   milestone: zod.boolean().optional(),
   recurrence: zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional(),
+  importId: zod.uuid().optional(),
 }) satisfies zod.ZodType<TaskCreatedV1>;
 
 /** Name of the event `task.dependency-added.v1`. A directed dependency was added. */
