@@ -14,8 +14,8 @@ export interface AuditTarget {
   type: string;
   /**
      * Id of the organization, the membership, the invitation or the invitation link (never
-     * its token), or the metric of a quota (`seats`, `storage`); `null` when the target has
-     * none.
+     * its token), or the metric of a quota (`seats`, `storage`, `api-calls`,
+     * `automation-runs`); `null` when the target has none.
      * @maxLength 100
      * @nullable
      */

@@ -60,7 +60,7 @@ info:
     - repository: cadenway-notification-service
       uses: Planned in P5, quota.threshold-reached.v1 to notify current organization owners and administrators, then quota.threshold-reached.v2 for the four metrics instead of v1 (planned); e-mails each restricted sales-request.submitted.v1 to the sales address of its configuration (SALES_CONTACT_EMAIL), without CRM.
     - repository: cadenway-organization-service
-      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records quota.threshold-reached.v1 and the subscription changes in the audit log of the organization, from subscription.changed.v1 today and from subscription.changed.v2, with the owner as actor, once it consumes it. Planned, records quota.threshold-reached.v2 instead of v1.
+      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records quota.threshold-reached.v1 and the subscription changes in the audit log of the organization, from subscription.changed.v1 today and from subscription.changed.v2, with the owner as actor, once it consumes it. Planned, records quota.threshold-reached.v2 for api-calls and automation-runs (quota.threshold-reached with details.periodStart) and keeps recording v1 for seats and storage.
     - repository: cadenway-storage-service
       uses: Applies subscription.changed.v1 to the attachment byte limit under the tenant's storage quota lock.
 servers:

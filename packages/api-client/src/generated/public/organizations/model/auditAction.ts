@@ -20,7 +20,10 @@
  *   `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,
  *   each with the link as target and never its token;
  * - `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`
- *   (`details.metric`, `details.thresholdPercent`);
+ *   (`details.metric`, `details.thresholdPercent`, and `details.periodStart` for a monthly
+ *   allowance), with the metric as target: seats and storage come from
+ *   `quota.threshold-reached.v1`, the monthly API calls and automation runs from
+ *   `quota.threshold-reached.v2`;
  * - from `subscription.changed.v2` of billing-service, with the owner as actor when the
  *   change was made in the application: `subscription.seats-changed`
  *   (`details.seatQuantity`), `subscription.seat-change-scheduled`

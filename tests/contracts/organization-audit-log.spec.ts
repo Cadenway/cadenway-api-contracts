@@ -112,4 +112,37 @@ describe('audit log of an organization', () => {
       ).success,
     ).toBe(false);
   });
+
+  it('records a monthly quota crossing with its month and a stock one without', () => {
+    const crossing: (
+      metric: string,
+      details: Record<string, unknown>,
+    ) => Record<string, unknown> = (metric, details) => ({
+      ...ROLE_CHANGE_ENTRY,
+      category: 'billing',
+      action: 'quota.threshold-reached',
+      actor: { type: 'system', id: 'billing-service', name: null },
+      target: { type: 'quota', id: metric, label: null },
+      ipAddress: null,
+      details: { metric, thresholdPercent: 80, ...details },
+    });
+    const page: Record<string, unknown> = {
+      items: [
+        crossing('api-calls', { periodStart: '2026-12-01T00:00:00Z' }),
+        crossing('automation-runs', { periodStart: '2026-12-01T00:00:00Z' }),
+        crossing('storage', {}),
+      ],
+      nextCursor: null,
+      retentionDays: 90,
+    };
+
+    expect(ListAuditLogResponse.safeParse(page).success).toBe(true);
+    expect(ListAuditLogInternalResponse.safeParse(page).success).toBe(true);
+    expect(
+      ListAuditLogResponse.safeParse({
+        ...page,
+        items: [crossing('api-calls', { periodStart: 'December 2026' })],
+      }).success,
+    ).toBe(false);
+  });
 });
