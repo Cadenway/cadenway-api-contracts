@@ -15,12 +15,13 @@ info:
     JetStream message id (`Nats-Msg-Id`) equal to the event `id`, and retries with the same `id`
     until JetStream acknowledges it: delivery is at least once and a call is never counted twice.
 
-    **The count is a lower bound.** Until JetStream acknowledges them, an instance keeps its
-    closed windows in memory as pending windows. It holds a bounded number of them, at most 60
-    per instance: beyond that it drops the oldest pending window and logs the number of calls it
-    dropped. A stopped or crashed instance loses all its pending windows. A broker outage longer
-    than the cap, or a restart of an instance during an outage, therefore understates the count
-    by the calls of the dropped or lost windows; this undercount is accepted.
+    **The count is a lower bound.** Each instance bounds its unacknowledged windows: closed, in
+    flight or failed. It keeps the windows whose publication failed, for a later retry, up to a
+    bounded backlog; beyond the instance's bounds it drops the oldest windows and logs their call
+    count. A stopped or crashed instance loses all its unacknowledged windows. A broker outage
+    that outlasts the bounds, or a restart of an instance during an outage, therefore
+    understates the count by the calls of the dropped or lost windows; this undercount is
+    accepted.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -52,8 +53,8 @@ operations:
     summary: Publish the public API calls of one token during one closed window.
     description: >
       Sent when a gateway instance closes a window, with the JetStream message id set to the event
-      `id` and the same `id` on every retry until JetStream acknowledges it. A pending window
-      dropped beyond the cap of 60 per instance, or lost when the instance stops, is never sent.
+      `id` and the same `id` on every retry until JetStream acknowledges it. An unacknowledged
+      window dropped beyond the instance's bounds, or lost when the instance stops, is never sent.
       Delivery order is unspecified.
     channel:
       $ref: '#/channels/apiUsageRecordedV1'

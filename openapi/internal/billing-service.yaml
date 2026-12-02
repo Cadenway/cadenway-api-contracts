@@ -169,9 +169,11 @@ paths:
         `automation.executed.v1` by the month of its `occurredAt`. `measuredSince` is when Billing
         started consuming the events of the metric; a metric is returned with its allowance even
         when counting started during the month. A source event can still be in delivery when the
-        counters are read. `apiCalls.used` is a lower bound: the windows an api-gateway instance
-        drops beyond its cap of 60 pending windows, or loses when it stops or crashes before
-        JetStream acknowledges them, never reach Billing (`asyncapi/api-gateway.yaml`).
+        counters are read. `apiCalls.used` is a lower bound: an api-gateway instance bounds its
+        unacknowledged windows (closed, in flight or failed) and keeps failed ones up to a bounded
+        backlog; the oldest windows it drops beyond its bounds, with their call count logged, and
+        those it loses when it stops or crashes before JetStream acknowledges them never reach
+        Billing (`asyncapi/api-gateway.yaml`).
 
         Derive each `allowance` from the current plan: `limited` with the value of the plan
         catalog, `unlimited` where the Free catalog publishes `null` (automation runs), `contract`

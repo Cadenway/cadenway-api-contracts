@@ -208,11 +208,11 @@ components:
             `api-usage.recorded.v1` whose `windowStart` falls in the month, once per event `id`.
 
             `apiCalls.used` is a lower bound, never higher than the real count. Each gateway
-            instance keeps its closed windows in memory until JetStream acknowledges them, holds
-            at most 60 pending windows and drops the oldest beyond that, logging the dropped call
-            count, and loses its pending windows when it stops or crashes. During a broker outage
-            longer than the cap, or a restart during an outage, the count is understated by those
-            calls.
+            instance bounds its unacknowledged windows (closed, in flight or failed): it keeps
+            the windows whose publication failed up to a bounded backlog, drops the oldest beyond
+            its bounds with their call count logged, and loses its unacknowledged windows when it
+            stops or crashes. During a broker outage that outlasts these bounds, or a restart
+            during an outage, the count is understated by those calls.
         automationRuns:
           $ref: '#/components/schemas/BillingMonthlyUsage'
           description: |
