@@ -20,7 +20,12 @@ export interface AuditDetails {
   changed?: string[];
   /** The plan after the change, `free`, `team` or `enterprise` today. */
   plan?: string;
-  /** The metric of a quota, `seats` or `storage` today. */
+  /**
+     * The metric of a quota: `seats` or `storage`, or a monthly allowance, `api-calls` (the
+     * public API calls of the month) or `automation-runs` (the automation runs of the
+     * month), as `QuotaThresholdMetric` of `asyncapi/billing-service.yaml`. Later versions
+     * may add metrics (`x-extensible-enum`).
+     */
   metric?: string;
   /**
      * The threshold crossed, `80` today.
@@ -28,6 +33,12 @@ export interface AuditDetails {
      * @maximum 100
      */
   thresholdPercent?: number;
+  /**
+     * For `api-calls` and `automation-runs`, the first instant of the UTC calendar month
+     * measured (`periodStart` of `quota.threshold-reached.v2`); absent for `seats` and
+     * `storage`.
+     */
+  periodStart?: string;
   /**
      * Seats billed after a seat change, or the quantity the owner asked for when a
      * decrease is scheduled.
