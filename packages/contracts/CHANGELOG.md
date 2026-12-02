@@ -1,5 +1,11 @@
 # @cadenway/contracts
 
+## 0.56.1
+
+### Patch Changes
+
+- 288e5af: Declare the answers identity-service already gives on `createApiTokenInternal` (`POST /internal/v1/api-tokens`) since it requires a current membership proof of organization-service: `404 organization.not-found` when the proof confirms no membership of the actor in the organization of the internal token (unknown organization, removed membership, or an organization whose deletion is pending or done), next to the existing `404 session.not-found`, both in the new `ApiTokenSessionOrOrganizationNotFound` response, and `503 organization.unavailable` (`MembershipAuthorityUnavailable`) when organization-service cannot give the proof. The internal and public descriptions of the creation now specify the gateway translation: the internal `404 organization.not-found` (the membership removed, or the deletion of the organization scheduled, between the introspection and the creation) becomes the public `403 organization.not-selected`, already declared by `TokenCreationForbidden`, whose description now covers this case; the internal `503 organization.unavailable` becomes the public `503 upstream.unavailable` of `Unavailable`. The gateway currently answers that `404` as `503 upstream.failed` and adopts the translation after this release. The "Internal token" paragraph of `openapi/internal/identity-service.yaml` now states that the verified address read accepts `billing-service` as well as `organization-service`, each with its own unscoped `system` actor, and how identity-service signs its own calls to organization-service (issuer `identity-service`, `aud` `organization-service`: the membership proofs as the actor `user` of the checked credential with its organization; the account deletion reservations and the export of deleted organizations as its `system` actor without an organization). Its "Deletion of an organization" paragraph is no longer marked as planned.
+
 ## 0.56.0
 
 ### Minor Changes
