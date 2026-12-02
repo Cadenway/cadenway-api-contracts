@@ -95,7 +95,8 @@ info:
     account. Cadenway never links, creates or merges accounts by address, and one provider
     account belongs to one Cadenway account at most. A link to a provider that is no longer
     configured stays listed but signs nobody in. Removing a link never leaves the account
-    without a password, a configured provider or the company SSO.
+    without a password, a configured provider or a company SSO whose organization membership is
+    still active; when that membership cannot be verified, the removal is refused.
 
     **Rollout of the sign-in providers.** The gateway ships first: it serves the routes of the
     tag `sign-in-providers` and answers `503 upstream.unavailable` while identity-service does
@@ -2551,6 +2552,13 @@ paths:
            chose. Today every account has a password, so this refusal is a guarantee for
            accounts without one rather than a case the web application meets.
 
+           The company SSO counts only through an active SAML link whose connection is
+           configured and whose originating organization membership is still active, as a SAML
+           sign-in requires. When only such a link could keep the account reachable and
+           identity-service cannot verify that membership with organization-service, the
+           removal fails closed: `503 upstream.unavailable` (`details.service` is
+           `identity-service`), the link stays, and the person tries again later.
+
         Emits `user.sign-in-provider-unlinked.v1`, from which notification-service sends a
         security email. Session only: a personal API token gets
         `403 auth.api-token-not-accepted`.
@@ -3934,8 +3942,8 @@ components:
     LastSignInMethod:
       description: |
         `auth.last-sign-in-method`: without this link the account would have no sign-in method
-        left: no password, no other link whose provider is configured, and no company SSO. The
-        link stays.
+        left: no password, no other link whose provider is configured, and no company SSO whose
+        organization membership is still active. The link stays.
       content:
         application/problem+json:
           schema:

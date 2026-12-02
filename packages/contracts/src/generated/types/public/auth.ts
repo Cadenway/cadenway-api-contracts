@@ -1722,8 +1722,8 @@ export type SignInProviderNotFoundResponse = Problem;
 
 /**
  * `auth.last-sign-in-method`: without this link the account would have no sign-in method
- * left: no password, no other link whose provider is configured, and no company SSO. The
- * link stays.
+ * left: no password, no other link whose provider is configured, and no company SSO whose
+ * organization membership is still active. The link stays.
  */
 export type LastSignInMethodResponse = Problem;
 

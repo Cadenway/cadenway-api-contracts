@@ -92,8 +92,10 @@ export type FederatedReceiptToken = string;
  * flow of intent `link`, finished by
  * `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link
  * continuation URL; it omits it for a sign-in flow, so that a gateway that predates
- * linking receives the receipt it always did. Absent means `sign-in`, finished by
- * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.
+ * linking receives the receipt it always did. The schema declares no default: a
+ * validator leaves an absent member absent, and the gateway reads an absent member as
+ * `sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the
+ * sign-in continuation URL.
  * Only the internal link start creates a flow of intent `link`, and identity-service
  * serves it only after every gateway instance routes by this member (see "Sign-in
  * providers").
@@ -113,8 +115,10 @@ export interface FederatedReceipt {
      * flow of intent `link`, finished by
      * `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link
      * continuation URL; it omits it for a sign-in flow, so that a gateway that predates
-     * linking receives the receipt it always did. Absent means `sign-in`, finished by
-     * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.
+     * linking receives the receipt it always did. The schema declares no default: a
+     * validator leaves an absent member absent, and the gateway reads an absent member as
+     * `sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the
+     * sign-in continuation URL.
      * Only the internal link start creates a flow of intent `link`, and identity-service
      * serves it only after every gateway instance routes by this member (see "Sign-in
      * providers").
@@ -1878,7 +1882,8 @@ export type UserSessionOrSignInProviderNotFoundResponse = Problem;
 
 /**
  * `auth.last-sign-in-method`, with `details.provider`: without the link the account would
- * have no password, no other link whose provider is configured and no configured SAML link.
+ * have no password, no other link whose provider is configured and no configured SAML link
+ * whose originating organization membership is still active.
  * The gateway forwards it with the French title of `openapi/public/auth.yaml`.
  */
 export type LastSignInMethodResponse = Problem;

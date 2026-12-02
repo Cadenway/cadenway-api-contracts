@@ -318,6 +318,13 @@ export class SignInProvidersService {
  *    chose. Today every account has a password, so this refusal is a guarantee for
  *    accounts without one rather than a case the web application meets.
  *
+ *    The company SSO counts only through an active SAML link whose connection is
+ *    configured and whose originating organization membership is still active, as a SAML
+ *    sign-in requires. When only such a link could keep the account reachable and
+ *    identity-service cannot verify that membership with organization-service, the
+ *    removal fails closed: `503 upstream.unavailable` (`details.service` is
+ *    `identity-service`), the link stays, and the person tries again later.
+ *
  * Emits `user.sign-in-provider-unlinked.v1`, from which notification-service sends a
  * security email. Session only: a personal API token gets
  * `403 auth.api-token-not-accepted`.

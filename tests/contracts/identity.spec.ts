@@ -788,6 +788,18 @@ describe('routes of sign-in providers', () => {
       }),
     ).toMatchObject({ intent: 'link' });
   });
+
+  it('leaves the intent of a sign-in receipt absent, as a gateway that predates linking receives it', () => {
+    const signInReceipt: Record<string, unknown> = {
+      receipt: 'ExampleOnlyFederatedReceiptToken000000000000',
+      expiresAt: '2026-11-09T13:26:00Z',
+    };
+    const parsed: Record<string, unknown> =
+      CompleteOAuthSignInInternalResponse.parse(signInReceipt);
+
+    expect(parsed).toEqual(signInReceipt);
+    expect(parsed).not.toHaveProperty('intent');
+  });
 });
 
 describe('routes of two-step verification', () => {

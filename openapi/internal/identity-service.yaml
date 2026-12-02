@@ -3220,8 +3220,13 @@ paths:
         (`403 auth.reauthentication-required`), then, under a lock of the account, a sign-in
         method left without it (`409 auth.last-sign-in-method`): a password credential, another
         active link whose provider is configured, or an active SAML link whose connection is
-        configured. A link whose provider is not configured never counts and its removal is never
-        refused. A pending two-step challenge bound to the link stops working; sessions and
+        configured and whose originating organization membership is still active, as a SAML
+        sign-in requires. When only SAML links could remain, identity-service verifies that
+        membership with organization-service (`GET /internal/v1/search-membership`), never with
+        its copy alone; when it cannot, it fails closed with `503 organization.unavailable` and
+        keeps the link, which the gateway answers as `503 upstream.unavailable` for
+        identity-service. A link whose provider is not configured never counts and its removal
+        is never refused. A pending two-step challenge bound to the link stops working; sessions and
         trusted devices stay. The revoked identity can be linked again later, to any account.
         Another user id, or an unknown one, answers `404 user.not-found`; a `sessionId` that is
         not an open session of the actor, `404 session.not-found`. Internal token: actor `user`,
@@ -3259,6 +3264,8 @@ paths:
           $ref: '#/components/responses/UserSessionOrSignInProviderNotFound'
         '409':
           $ref: '#/components/responses/LastSignInMethod'
+        '503':
+          $ref: '#/components/responses/MembershipAuthorityUnavailable'
   /internal/v1/organization/authentication-policy:
     get:
       operationId: getAuthenticationPolicyInternal
@@ -3917,7 +3924,8 @@ components:
     LastSignInMethod:
       description: |
         `auth.last-sign-in-method`, with `details.provider`: without the link the account would
-        have no password, no other link whose provider is configured and no configured SAML link.
+        have no password, no other link whose provider is configured and no configured SAML link
+        whose originating organization membership is still active.
         The gateway forwards it with the French title of `openapi/public/auth.yaml`.
       content:
         application/problem+json:
@@ -4963,14 +4971,15 @@ components:
         intent:
           type: string
           enum: [sign-in, link]
-          default: sign-in
           description: |
             The intent of the flow, fixed at its start. identity-service sends it only for a
             flow of intent `link`, finished by
             `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link
             continuation URL; it omits it for a sign-in flow, so that a gateway that predates
-            linking receives the receipt it always did. Absent means `sign-in`, finished by
-            `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.
+            linking receives the receipt it always did. The schema declares no default: a
+            validator leaves an absent member absent, and the gateway reads an absent member as
+            `sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the
+            sign-in continuation URL.
             Only the internal link start creates a flow of intent `link`, and identity-service
             serves it only after every gateway instance routes by this member (see "Sign-in
             providers").

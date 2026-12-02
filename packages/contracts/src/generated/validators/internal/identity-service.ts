@@ -153,11 +153,11 @@ export const completeOAuthSignInInternalResponseReceiptMax = 128;
 
 
 export const completeOAuthSignInInternalResponseReceiptRegExp = new RegExp('^[A-Za-z0-9_-]+$');
-export const completeOAuthSignInInternalResponseIntentDefault = `sign-in`;
+
 
 export const CompleteOAuthSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeOAuthSignInInternalResponseReceiptMin).max(completeOAuthSignInInternalResponseReceiptMax).regex(completeOAuthSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
-  "intent": zod.enum(['sign-in', 'link']).default(completeOAuthSignInInternalResponseIntentDefault).describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. Absent means `sign-in`, finished by\n`POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
+  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -201,11 +201,11 @@ export const completeSamlSignInInternalResponseReceiptMax = 128;
 
 
 export const completeSamlSignInInternalResponseReceiptRegExp = new RegExp('^[A-Za-z0-9_-]+$');
-export const completeSamlSignInInternalResponseIntentDefault = `sign-in`;
+
 
 export const CompleteSamlSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeSamlSignInInternalResponseReceiptMin).max(completeSamlSignInInternalResponseReceiptMax).regex(completeSamlSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
-  "intent": zod.enum(['sign-in', 'link']).default(completeSamlSignInInternalResponseIntentDefault).describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. Absent means `sign-in`, finished by\n`POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
+  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -2560,8 +2560,13 @@ export const FinishSignInProviderLinkInternalResponse = zod.object({
  * (`403 auth.reauthentication-required`), then, under a lock of the account, a sign-in
  * method left without it (`409 auth.last-sign-in-method`): a password credential, another
  * active link whose provider is configured, or an active SAML link whose connection is
- * configured. A link whose provider is not configured never counts and its removal is never
- * refused. A pending two-step challenge bound to the link stops working; sessions and
+ * configured and whose originating organization membership is still active, as a SAML
+ * sign-in requires. When only SAML links could remain, identity-service verifies that
+ * membership with organization-service (`GET /internal/v1/search-membership`), never with
+ * its copy alone; when it cannot, it fails closed with `503 organization.unavailable` and
+ * keeps the link, which the gateway answers as `503 upstream.unavailable` for
+ * identity-service. A link whose provider is not configured never counts and its removal
+ * is never refused. A pending two-step challenge bound to the link stops working; sessions and
  * trusted devices stay. The revoked identity can be linked again later, to any account.
  * Another user id, or an unknown one, answers `404 user.not-found`; a `sessionId` that is
  * not an open session of the actor, `404 session.not-found`. Internal token: actor `user`,
