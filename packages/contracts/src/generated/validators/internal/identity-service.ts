@@ -2569,9 +2569,7 @@ export const RedeemRealtimeTicketInternalResponse = zod.object({
  * of the session already withholds such an organization, so the `404` means the membership
  * was removed, or the deletion of the organization scheduled, between the introspection and
  * the creation: the gateway answers it as `403 organization.not-selected`. It answers
- * `503 organization.unavailable` as `503 upstream.unavailable` for identity-service. The
- * gateway currently answers this `404` as `503 upstream.failed`; it adopts the translation
- * after this release.
+ * `503 organization.unavailable` as `503 upstream.unavailable` for identity-service.
  *
  * Requires a recent authentication of `sessionId`, the session of the public request: a
  * session without one in the last 10 minutes, or a request without `sessionId`, answers

@@ -300,6 +300,144 @@ export interface DeletedOrganizationPage {
 }
 
 /**
+ * An organization whose deletion was pending when its page was read, with its state read in
+ * that page's snapshot.
+ */
+export interface PendingOrganizationDeletion {
+  organizationId: string;
+  /**
+     * The current `deletionSequence` of the organization, that of the scheduling of the pending
+     * deletion, as its `organization.deletion-scheduled.v1` carries it.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  deletionSequence: number;
+  /** Id of the pending deletion, the `deletionId` of its events. */
+  deletionId: string;
+  /**
+     * When the organization will be deleted for good unless the owner cancels it; it may
+     * have passed while the final deletion has not committed.
+     */
+  deleteAt: string;
+}
+
+export interface PendingOrganizationDeletionPage {
+  /** @maxItems 100 */
+  items: PendingOrganizationDeletion[];
+  nextCursor: NextCursor | null;
+}
+
+export interface OrganizationDeletionStatesLookup {
+  /**
+     * Organizations to read; repeated and case-equivalent ids give one answer.
+     * @minItems 1
+     * @maxItems 100
+     */
+  organizationIds: string[];
+}
+
+export type ActiveOrganizationDeletionStateStatus = typeof ActiveOrganizationDeletionStateStatus[keyof typeof ActiveOrganizationDeletionStateStatus];
+
+
+export const ActiveOrganizationDeletionStateStatus = {
+  active: 'active',
+} as const;
+
+/**
+ * An organization with no pending deletion.
+ */
+export interface ActiveOrganizationDeletionState {
+  organizationId: string;
+  status: ActiveOrganizationDeletionStateStatus;
+  /**
+     * The current `deletionSequence`: `0` before any deletion transition, otherwise that of
+     * the last cancellation.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  deletionSequence: number;
+  /** @nullable */
+  pendingDeletion: null;
+}
+
+export type PendingOrganizationDeletionStateStatus = typeof PendingOrganizationDeletionStateStatus[keyof typeof PendingOrganizationDeletionStateStatus];
+
+
+export const PendingOrganizationDeletionStateStatus = {
+  'pending-deletion': 'pending-deletion',
+} as const;
+
+export type PendingOrganizationDeletionStatePendingDeletion = {
+  /** Id of the pending deletion, the `deletionId` of its events. */
+  deletionId: string;
+  /**
+     * When the organization will be deleted for good unless the owner cancels it; it
+     * may have passed while the final deletion has not committed.
+     */
+  deleteAt: string;
+};
+
+/**
+ * An organization whose deletion is scheduled, neither cancelled nor finalized.
+ */
+export interface PendingOrganizationDeletionState {
+  organizationId: string;
+  status: PendingOrganizationDeletionStateStatus;
+  /**
+     * The current `deletionSequence`, that of the scheduling of the pending deletion.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  deletionSequence: number;
+  pendingDeletion: PendingOrganizationDeletionStatePendingDeletion;
+}
+
+export type DeletedOrganizationDeletionStateStatus = typeof DeletedOrganizationDeletionStateStatus[keyof typeof DeletedOrganizationDeletionStateStatus];
+
+
+export const DeletedOrganizationDeletionStateStatus = {
+  deleted: 'deleted',
+} as const;
+
+/**
+ * An organization deleted for good, answered from its tombstone. It carries none of the
+ * final-deletion data: a consumer keeps its stop and records a terminal fence that drops
+ * every later scheduling or cancellation event, whatever this sequence, `null` included, and
+ * records the tombstone only from `organization.deleted.v1` or
+ * `GET /internal/v1/deleted-organizations`.
+ */
+export interface DeletedOrganizationDeletionState {
+  organizationId: string;
+  status: DeletedOrganizationDeletionStateStatus;
+  /**
+     * The `deletionSequence` of the final deletion, kept in the tombstone; `null` when the
+     * tombstone predates the recorded sequence.
+     * @minimum 2
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  deletionSequence: number | null;
+  /** @nullable */
+  pendingDeletion: null;
+}
+
+export type OrganizationDeletionStateEntry = ActiveOrganizationDeletionState | PendingOrganizationDeletionState | DeletedOrganizationDeletionState;
+
+export interface OrganizationDeletionStates {
+  /**
+     * One entry per requested organization that exists or was deleted for good.
+     * @maxItems 100
+     */
+  items: OrganizationDeletionStateEntry[];
+  /**
+     * The requested ids that never named an organization. A consumer keeps a stop whose
+     * organization is listed here.
+     * @maxItems 100
+     */
+  unknown: string[];
+}
+
+/**
  * Email address, compared without regard to case.
  * @maxLength 254
  */
@@ -1700,6 +1838,12 @@ export type DeletedOrganizationsAccessRefusedResponse = Problem;
 export type DeletedOrganizationsUnavailableResponse = Problem;
 
 /**
+ * `organization.unavailable` when Organization cannot complete the snapshot; no partial page
+ * or answer is returned. A consumer keeps its stops and tries again at its next scan.
+ */
+export type OrganizationDeletionStatesUnavailableResponse = Problem;
+
+/**
  * `idempotency.request-in-progress` when the equivalent signing or owner reservation is running.
  */
 export type ProfileMediaReservationConflictResponse = Problem;
@@ -2203,6 +2347,17 @@ export type ListAccountMembershipsInternalParams = {
 };
 
 export type ListDeletedOrganizationsInternalParams = {
+  /** Opaque authenticated cursor returned as `nextCursor` by the preceding page. */
+  cursor?: IdentityMembershipCursorParameter;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListPendingOrganizationDeletionsInternalParams = {
   /** Opaque authenticated cursor returned as `nextCursor` by the preceding page. */
   cursor?: IdentityMembershipCursorParameter;
   /**

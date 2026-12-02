@@ -65,9 +65,9 @@ info:
     `realtime-gateway` for authenticated connections. The memberships of an account accept only
     `realtime-gateway` with its `system` actor and no organization.
     Quota notification recipient routes accept only the issuer `notification-service` and its
-    exact system actor, with an organization in the token. The export of deleted organizations
-    accepts the services that erase tenant data, each with its own `system` actor and no
-    organization.
+    exact system actor, with an organization in the token. The export of deleted organizations,
+    the export of pending deletions and the lookup of deletion states accept the services that
+    erase tenant data, each with its own `system` actor and no organization.
     Each operation says whether it requires an organization. An organization-scoped route acts on the organization of the token,
     the current organization of the session or the organization of the personal API token, and
     runs in the tenant transaction of that organization. A route that requires no organization
@@ -205,8 +205,10 @@ info:
     - **Final deletion.** At `deleteAt`, a job of `@cadenway/nest-jobs` claims each due deletion
       and, in one transaction, ends it, moves the version of the organization by one, increments
       its `deletionSequence`, writes the
-      tombstone of the organization (its id, when it was deleted, its owner at that time and its
-      name, nothing else), records the durable erasure work it owns, and appends
+      tombstone of the organization (its id, when it was deleted, its owner at that time, its
+      name and the `deletionSequence` of the final deletion, nothing else; a tombstone written
+      before the sequence was recorded gets it by a backfill while the organization row still
+      exists, and keeps it `null` otherwise), records the durable erasure work it owns, and appends
       `organization.deleted.v1` with the same owner and name and the actor
       `{ type: 'system', id: 'organization-service' }`, the last event of the organization; no
       `member.removed.v1` or other event of it follows. Since the tombstone commits with the end
@@ -226,6 +228,20 @@ info:
       they applied for the organization, never by the version of the organization, and
       `organization.deleted.v1` is final ("Ordering of the deletion events" there). Each recovers
       missed deletions, and each rebuild starts, from `GET /internal/v1/deleted-organizations`.
+      A consumer that stops an activity during the grace period (task-service, integration-service,
+      notification-service, automation-service) also reconciles its stops on each full recovery
+      scan, since only organization-service knows whether a deletion is still pending: it pages
+      `GET /internal/v1/pending-organization-deletions` to apply a missed scheduling, and confirms
+      each remaining stop with `POST /internal/v1/organization-deletion-states/lookup` before it
+      releases it ("Reconciliation of the stops" in `asyncapi/organization-service.yaml`). The
+      absence of a tombstone never proves a cancellation: the final deletion may be late. A
+      `pending-deletion` state with a newer `deletionSequence`, from either route, is recorded as
+      the scheduling, so that older events stay stale. A `deleted` answer keeps the stop and
+      records a durable terminal fence that drops every later scheduling or cancellation event of
+      the organization; it is not applied as a tombstone: the consumer records the tombstone only
+      from `organization.deleted.v1` or the deleted-organizations export, which carry the
+      final-deletion data. A reconciliation applies the state only; notification-service tracks
+      its emails apart from it.
       organization-service enables the scheduling only once every affected deployed service
       consumes the three events and that recovery (see "Rollout of the deletion" in the public
       document).
@@ -308,9 +324,9 @@ info:
         rebuild its seat usage projection. Reads the current active seat count for Checkout.
         Planned, reads the deleted organizations before a rebuild and, required before the deletion is enabled, to recover missed deletions.
     - repository: cadenway-notification-service
-      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
+      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the reminders and digests of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states, applying the state only; a newer pending-deletion answer is recorded as the scheduling so that older events stay stale, and a deleted answer keeps the stop and records a terminal fence that drops later scheduling and cancellation events, the tombstone and its last email coming only from organization.deleted.v1 or the deleted organizations; it tracks its scheduling and cancellation emails apart from the applied sequence, so the event of a reconciled transition still sends its email exactly once when it arrives.
     - repository: cadenway-task-service
-      uses: Checks the current membership of the author and recipient of authorized Git and Automation actions. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
+      uses: Checks the current membership of the author and recipient of authorized Git and Automation actions. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the public intake forms of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states; a newer pending-deletion answer is recorded as the scheduling so that older events stay stale, and a deleted answer keeps the stop and records a terminal fence that drops later scheduling and cancellation events, the tombstone coming only from organization.deleted.v1 or the deleted organizations.
     - repository: cadenway-realtime-gateway
       uses: Revalidates the membership bound to an authenticated connection, and lists the memberships of an account to relay a change of its status message to each of its organizations. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-storage-service
@@ -318,9 +334,9 @@ info:
     - repository: cadenway-document-service
       uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
     - repository: cadenway-automation-service
-      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
+      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the automation runs of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states; a newer pending-deletion answer is recorded as the scheduling so that older events stay stale, and a deleted answer keeps the stop and records a terminal fence that drops later scheduling and cancellation events, the tombstone coming only from organization.deleted.v1 or the deleted organizations.
     - repository: cadenway-integration-service
-      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations.
+      uses: Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the inbound webhooks of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states; a newer pending-deletion answer is recorded as the scheduling so that older events stay stale, and a deleted answer keeps the stop and records a terminal fence that drops later scheduling and cancellation events, the tombstone coming only from organization.deleted.v1 or the deleted organizations.
 servers:
   - url: http://organization-service:3011
     description: organization-service on the internal network of each environment (`ORGANIZATION_SERVICE_URL`).
@@ -2802,7 +2818,10 @@ paths:
         tombstone in the transaction that ends the deletion and appends its
         `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
         commit. A tombstone holds the organization id, its deletion time, its owner at that time
-        (`ownerUserId`) and its name, nothing else, so that a consumer that discovers a deletion here
+        (`ownerUserId`), its name and the `deletionSequence` of the final deletion (returned by
+        `POST /internal/v1/organization-deletion-states/lookup` only, `null` for a tombstone that
+        predates it), nothing else, so that a
+        consumer that discovers a deletion here
         completes its final side effects as from `organization.deleted.v1` (notification-service
         sends the last email of the owner); it is never removed. An organization whose deletion is only scheduled is not listed: it may still be
         cancelled.
@@ -2851,6 +2870,176 @@ paths:
           $ref: '#/components/responses/DeletedOrganizationsAccessRefused'
         '503':
           $ref: '#/components/responses/DeletedOrganizationsUnavailable'
+  /internal/v1/pending-organization-deletions:
+    get:
+      operationId: listPendingOrganizationDeletionsInternal
+      summary: List the organizations whose deletion is pending
+      description: |
+        Lists every organization whose deletion is pending at the time of the read of each page:
+        scheduled, neither cancelled nor deleted for good yet, including one whose `deleteAt` has
+        passed while its final deletion has not committed. Each item carries the current
+        `deletionSequence` of the organization, the `deletionId` and the `deleteAt` of the pending
+        deletion, read together. A consumer that stops an activity during the grace period pages it
+        on each full recovery scan and applies a listed scheduling whose `deletionSequence` is
+        greater than the one it applied for the organization, as from a missed
+        `organization.deletion-scheduled.v1`: in one transaction it stops the activity (or keeps
+        it stopped) and records `deleteAt` and that sequence, so that a later event with a lower or
+        equal sequence, such as a late cancellation of an older deletion, is stale (see
+        "Reconciliation of the stops" in `asyncapi/organization-service.yaml`).
+
+        Ordered by ascending `organizationId`, an immutable key, so that paging is stable. Each page
+        reads its own snapshot and starts strictly after the last returned organization. The
+        opaque, authenticated cursor has 1 to 1,024 characters and binds this operation and the last
+        returned `organizationId`; an invalid cursor answers `400 request.invalid`. Only
+        `nextCursor: null` marks the end of the scan. An organization lists at most one item per
+        scan.
+
+        **A hint, not a lock.** The export takes no lock and holds nothing back. A deletion that
+        is cancelled or finalized before the read of its page is not listed; one that is cancelled
+        or finalized after it stays listed with the state it had, and its event, or the next scan,
+        carries the change. A deletion scheduled during the scan whose organization sorts before
+        the cursor is not listed; its `organization.deletion-scheduled.v1` covers it, the consumer
+        having subscribed to the deletion events before its first page. A consumer therefore never
+        releases a stop because an organization is missing from this export: it confirms with
+        `POST /internal/v1/organization-deletion-states/lookup` first.
+
+        Requires a `system` actor whose id is the issuer, one of the issuers that
+        `GET /internal/v1/deleted-organizations` accepts, and no organization, delegated role or
+        scopes in the token (`403 auth.organization-not-allowed` for an organization-scoped token).
+        Reads across organizations outside a tenant transaction. Every response carries
+        `Cache-Control: private, no-store`. Emits nothing.
+      tags: [organization-deletion]
+      parameters:
+        - $ref: '#/components/parameters/IdentityMembershipCursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of pending deletions.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingOrganizationDeletionPage'
+              example:
+                items:
+                  - organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                    deletionSequence: 1
+                    deletionId: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+                    deleteAt: '2027-01-01T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/DeletedOrganizationsAccessRefused'
+        '503':
+          $ref: '#/components/responses/OrganizationDeletionStatesUnavailable'
+  /internal/v1/organization-deletion-states/lookup:
+    post:
+      operationId: getOrganizationDeletionStatesInternal
+      summary: Read the current deletion state of organizations
+      description: |
+        Returns, for each requested organization, its current deletion state, read in one snapshot
+        for the whole request:
+
+        - `status`: `active` when no deletion is pending, `pending-deletion` while a scheduled
+          deletion is neither cancelled nor finalized, `deleted` once the final deletion committed,
+          answered from the tombstone (see "Deletion of an organization");
+        - `deletionSequence`: the current `deletionSequence` of the organization, read in the same
+          snapshot as `status`; `0` for an organization that never had a deletion transition, the
+          sequence of the final deletion for a deleted one, or `null` when its tombstone predates
+          the recorded sequence;
+        - `pendingDeletion`: the `deletionId` and `deleteAt` of the pending deletion, `null` unless
+          `status` is `pending-deletion`.
+
+        An id that never named an organization is listed in `unknown` instead of failing the
+        request. Every requested id appears once, either in `items` or in `unknown`; repeated and
+        case-equivalent ids give one answer. The order of `items` and `unknown` is unspecified. An
+        empty list, more than 100 ids or an id that is not a UUID answers `400 request.invalid`.
+
+        A consumer that stops an activity during the grace period calls it on each full recovery
+        scan for each local stop that the pending export did not list and that has no tombstone,
+        and applies the answer in one transaction against the sequence it holds then (see
+        "Reconciliation of the stops" in `asyncapi/organization-service.yaml`):
+
+        - `active` with `pendingDeletion: null` and a `deletionSequence` at least the sequence it
+          applied releases the stop and records that sequence as the cancellation;
+        - `pending-deletion` with a `deletionSequence` greater than the applied one is applied as
+          the scheduling: the stop stays and `deleteAt` and the sequence are recorded, so that a
+          later event with a lower or equal sequence, such as a late cancellation of an older
+          deletion, is stale;
+        - `deleted` keeps the stop and records a durable terminal fence (the final deletion
+          observed, with `deletionSequence` when it is not `null`) that drops every later
+          scheduling or cancellation event of the organization whatever its sequence; it is not
+          applied as a tombstone, since it carries no owner, name or deletion time: the consumer
+          records the tombstone and runs the final side effects only from
+          `organization.deleted.v1` or `GET /internal/v1/deleted-organizations`, which the fence
+          does not drop and which the event or the next scan brings, so notification-service still
+          sends the last email from them;
+        - any other answer, an error or an unavailable route keeps the stop and records nothing.
+
+        A `POST` with a read body rather than a `GET` with a repeated query parameter, as the other
+        lookups by ids of this document: up to 100 UUIDs exceed the query length that proxies and
+        logs handle safely, and the body is validated strictly (an unknown member answers
+        `400 request.invalid`). The operation is read-only and safe to retry.
+
+        Requires a `system` actor whose id is the issuer, one of the issuers that
+        `GET /internal/v1/deleted-organizations` accepts, and no organization, delegated role or
+        scopes in the token (`403 auth.organization-not-allowed` for an organization-scoped token).
+        Reads across organizations outside a tenant transaction. Every response carries
+        `Cache-Control: private, no-store`. Emits nothing.
+      tags: [organization-deletion]
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationDeletionStatesLookup'
+            example:
+              organizationIds:
+                - 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                - 019a5f40-2b6d-7e1a-8c3f-5d7e9a1b3c50
+                - 019a5f41-3c7e-7f2b-9d4a-6e8f0a2b4c61
+                - 019a5f42-4d8f-7a3c-8e5b-7f9a1b3c5d72
+      responses:
+        '200':
+          description: The current deletion state of each known organization, and the unknown ids.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDeletionStates'
+              example:
+                items:
+                  - organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                    status: active
+                    deletionSequence: 2
+                    pendingDeletion: null
+                  - organizationId: 019a5f40-2b6d-7e1a-8c3f-5d7e9a1b3c50
+                    status: deleted
+                    deletionSequence: 2
+                    pendingDeletion: null
+                  - organizationId: 019a5f41-3c7e-7f2b-9d4a-6e8f0a2b4c61
+                    status: pending-deletion
+                    deletionSequence: 3
+                    pendingDeletion:
+                      deletionId: 019a7b20-3c4d-7e5f-8a6b-7c8d9e0f1a22
+                      deleteAt: '2027-01-04T09:00:00Z'
+                unknown: [019a5f42-4d8f-7a3c-8e5b-7f9a1b3c5d72]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/DeletedOrganizationsAccessRefused'
+        '503':
+          $ref: '#/components/responses/OrganizationDeletionStatesUnavailable'
 components:
   securitySchemes:
     internalToken:
@@ -2999,7 +3188,7 @@ components:
         const: 'private, no-store'
     OrganizationDeletionPrivateNoStore:
       required: true
-      description: Keeps deletion counts and deleted organizations out of HTTP caches.
+      description: Keeps deletion counts, deletion states and deleted organizations out of HTTP caches.
       schema:
         type: string
         const: 'private, no-store'
@@ -3613,6 +3802,17 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     DeletedOrganizationsUnavailable:
       description: '`organization.unavailable` when Organization cannot read the tombstones; no partial page is returned.'
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    OrganizationDeletionStatesUnavailable:
+      description: |
+        `organization.unavailable` when Organization cannot complete the snapshot; no partial page
+        or answer is returned. A consumer keeps its stops and tries again at its next scan.
       headers:
         Cache-Control:
           $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
@@ -4548,6 +4748,155 @@ components:
               minLength: 1
               maxLength: 120
               examples: [Studio Pivot]
+    PendingOrganizationDeletionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PendingOrganizationDeletion'
+        nextCursor: { $ref: '../../components/http.yaml#/components/schemas/NextCursor' }
+    PendingOrganizationDeletion:
+      type: object
+      additionalProperties: false
+      required: [organizationId, deletionSequence, deletionId, deleteAt]
+      description: |
+        An organization whose deletion was pending when its page was read, with its state read in
+        that page's snapshot.
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        deletionSequence:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: |
+            The current `deletionSequence` of the organization, that of the scheduling of the pending
+            deletion, as its `organization.deletion-scheduled.v1` carries it.
+        deletionId:
+          type: string
+          format: uuid
+          description: Id of the pending deletion, the `deletionId` of its events.
+        deleteAt:
+          type: string
+          format: date-time
+          description: |
+            When the organization will be deleted for good unless the owner cancels it; it may
+            have passed while the final deletion has not committed.
+    OrganizationDeletionStatesLookup:
+      type: object
+      additionalProperties: false
+      required: [organizationIds]
+      properties:
+        organizationIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Organizations to read; repeated and case-equivalent ids give one answer.
+          items:
+            type: string
+            format: uuid
+    OrganizationDeletionStates:
+      type: object
+      additionalProperties: false
+      required: [items, unknown]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          description: One entry per requested organization that exists or was deleted for good.
+          items:
+            $ref: '#/components/schemas/OrganizationDeletionStateEntry'
+        unknown:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: |
+            The requested ids that never named an organization. A consumer keeps a stop whose
+            organization is listed here.
+          items:
+            type: string
+            format: uuid
+    OrganizationDeletionStateEntry:
+      oneOf:
+        - $ref: '#/components/schemas/ActiveOrganizationDeletionState'
+        - $ref: '#/components/schemas/PendingOrganizationDeletionState'
+        - $ref: '#/components/schemas/DeletedOrganizationDeletionState'
+      discriminator:
+        propertyName: status
+        mapping:
+          active: '#/components/schemas/ActiveOrganizationDeletionState'
+          pending-deletion: '#/components/schemas/PendingOrganizationDeletionState'
+          deleted: '#/components/schemas/DeletedOrganizationDeletionState'
+    ActiveOrganizationDeletionState:
+      type: object
+      additionalProperties: false
+      required: [organizationId, status, deletionSequence, pendingDeletion]
+      description: An organization with no pending deletion.
+      properties:
+        organizationId: { type: string, format: uuid }
+        status: { type: string, const: active }
+        deletionSequence:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: |
+            The current `deletionSequence`: `0` before any deletion transition, otherwise that of
+            the last cancellation.
+        pendingDeletion: { type: 'null' }
+    PendingOrganizationDeletionState:
+      type: object
+      additionalProperties: false
+      required: [organizationId, status, deletionSequence, pendingDeletion]
+      description: An organization whose deletion is scheduled, neither cancelled nor finalized.
+      properties:
+        organizationId: { type: string, format: uuid }
+        status: { type: string, const: pending-deletion }
+        deletionSequence:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: The current `deletionSequence`, that of the scheduling of the pending deletion.
+        pendingDeletion:
+          type: object
+          additionalProperties: false
+          required: [deletionId, deleteAt]
+          properties:
+            deletionId:
+              type: string
+              format: uuid
+              description: Id of the pending deletion, the `deletionId` of its events.
+            deleteAt:
+              type: string
+              format: date-time
+              description: |
+                When the organization will be deleted for good unless the owner cancels it; it
+                may have passed while the final deletion has not committed.
+    DeletedOrganizationDeletionState:
+      type: object
+      additionalProperties: false
+      required: [organizationId, status, deletionSequence, pendingDeletion]
+      description: |
+        An organization deleted for good, answered from its tombstone. It carries none of the
+        final-deletion data: a consumer keeps its stop and records a terminal fence that drops
+        every later scheduling or cancellation event, whatever this sequence, `null` included, and
+        records the tombstone only from `organization.deleted.v1` or
+        `GET /internal/v1/deleted-organizations`.
+      properties:
+        organizationId: { type: string, format: uuid }
+        status: { type: string, const: deleted }
+        deletionSequence:
+          type: [integer, 'null']
+          minimum: 2
+          maximum: 9007199254740991
+          description: |
+            The `deletionSequence` of the final deletion, kept in the tombstone; `null` when the
+            tombstone predates the recorded sequence.
+        pendingDeletion: { type: 'null' }
     Email:
       type: string
       format: email
