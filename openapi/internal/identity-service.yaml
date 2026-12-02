@@ -221,7 +221,7 @@ info:
     is unavailable, introspection returns `503 organization.unavailable` without returning a
     projected role or treating the credential as permanently inactive.
 
-    **Deletion of an organization (planned).** organization-service's membership proof refuses an
+    **Deletion of an organization.** organization-service's membership proof refuses an
     organization whose deletion is scheduled, from the commit of the scheduling: the
     introspection then gives no context in it, to a session or a personal API token, whatever
     the projection says. Every request with that organization context is refused at once, so
@@ -3191,7 +3191,13 @@ paths:
         checks the session. A proof that confirms no membership of the actor in that organization
         (an unknown organization, a removed membership, or an organization whose deletion is
         pending or done) answers `404 organization.not-found`; a proof organization-service cannot
-        give answers `503 organization.unavailable`. Neither creates anything.
+        give answers `503 organization.unavailable`. Neither creates anything. The introspection
+        of the session already withholds such an organization, so the `404` means the membership
+        was removed, or the deletion of the organization scheduled, between the introspection and
+        the creation: the gateway answers it as `403 organization.not-selected`. It answers
+        `503 organization.unavailable` as `503 upstream.unavailable` for identity-service. The
+        gateway currently answers this `404` as `503 upstream.failed`; it adopts the translation
+        after this release.
 
         Requires a recent authentication of `sessionId`, the session of the public request: a
         session without one in the last 10 minutes, or a request without `sessionId`, answers
@@ -4256,7 +4262,7 @@ components:
         - `organization.not-found`: organization-service's current membership proof confirms no
           membership of the actor in the organization of the internal token: an unknown
           organization, a removed membership, or an organization whose deletion is pending or
-          done;
+          done. The gateway answers it as `403 organization.not-selected`;
         - `session.not-found`: `sessionId` is not an open session of the actor acting on that
           organization. The gateway answers it as `401 auth.session-expired`.
       content:

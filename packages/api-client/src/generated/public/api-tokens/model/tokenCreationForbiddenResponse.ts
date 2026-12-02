@@ -10,7 +10,9 @@ import type { Problem } from './problem';
  *   (`POST /v1/auth/reauthentication`): `[password]` for an account without two-step
  *   verification, `[authenticator-app]` for an account with it; a client ignores a method it
  *   does not know;
- * - `organization.not-selected`: the session has no current organization;
+ * - `organization.not-selected`: the session has no current organization, or the caller
+ *   stopped being a member of it, or its deletion was scheduled, after the session was
+ *   checked for this request;
  * - `organization.mfa-required`: the authentication policy of the current organization
  *   requires two-step verification for the role of the caller, who has none;
  *   `details.organizationId` names it;
