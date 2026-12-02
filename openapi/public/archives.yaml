@@ -827,7 +827,12 @@ components:
                 details:
                   version: 4
     RateLimited:
-      description: '`rate-limit.exceeded`: the gateway refuses more requests from this session or token for now.'
+      description: |
+        - `rate-limit.exceeded`: the gateway refuses more requests from this session or token for
+          now.
+        - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+          the organization has used its monthly API call allowance; `Retry-After` is the whole
+          seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
@@ -838,6 +843,8 @@ components:
           examples:
             rateLimited:
               $ref: '#/components/examples/RateLimited'
+            apiCallsExceeded:
+              $ref: '../../components/http.yaml#/components/examples/ApiCallsExceeded'
     Unavailable:
       description: |
         task-service cannot answer: `upstream.unavailable`, `upstream.unreachable`,

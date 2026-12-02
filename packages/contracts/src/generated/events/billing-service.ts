@@ -53,6 +53,79 @@ export const quotaThresholdReachedV1Schema = zod.strictObject({
   limit: zod.int().min(1).max(9007199254740991),
 }) satisfies zod.ZodType<QuotaThresholdReachedV1>;
 
+/** Name of the event `quota.threshold-reached.v2`. Billing confirmed a rise in utilization of a quota or a monthly allowance to its alert threshold. */
+export const QUOTA_THRESHOLD_REACHED_V2 = 'quota.threshold-reached.v2';
+
+/** Payload of the event `quota.threshold-reached.v2`. */
+export interface QuotaThresholdReachedV2 {
+  /** Event deduplication key, stable across deliveries. */
+  id: string;
+  /** When confirmation of the quota crossing was committed. */
+  occurredAt: string;
+  /** Tenant whose quota or monthly allowance crossed the threshold. */
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /**
+   * Quota version of the confirmed crossing for the organization and metric, increasing
+   * across months for a monthly metric. For `seats` and `storage` it is the `version` of
+   * the v1 event of the same crossing.
+   */
+  version: number;
+  /**
+   * Metric of a threshold crossing. `seats` and `storage` are stock metrics, as in
+   * `QuotaMetric`. `api-calls` counts the public API calls of the UTC calendar month and
+   * `automation-runs` the successful automation executions of that month, as `apiCalls` and
+   * `automationRuns` of `getBillingUsage`. Consumers handle values they do not know, for
+   * example with a generic label.
+   */
+  metric: string;
+  /**
+   * Threshold crossed, expressed as an integer percentage of `limit`: 80 today.
+   * Consumers handle other values.
+   */
+  thresholdPercent: number;
+  /**
+   * Exact committed usage at confirmation: seats, bytes, API calls or automation runs
+   * according to the metric. For a monthly metric it is the counter of the month, a lower
+   * bound as `BillingMonthlyUsage.used` explains.
+   */
+  used: number;
+  /**
+   * Exact committed quota limit, or `limited` monthly allowance, at confirmation, in the
+   * unit of `used`.
+   */
+  limit: number;
+  /**
+   * For `api-calls` and `automation-runs`, the first instant of the UTC calendar month
+   * measured (`period.start` of `getBillingUsage`); `null` for `seats` and `storage`,
+   * which have no period.
+   */
+  periodStart: string | null;
+}
+
+/** Validator of the payload of the event `quota.threshold-reached.v2`. */
+export const quotaThresholdReachedV2Schema = zod.strictObject({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(1).max(9007199254740991),
+  metric: zod.string(),
+  thresholdPercent: zod.int().min(1).max(100),
+  used: zod.int().min(0).max(9007199254740991),
+  limit: zod.int().min(1).max(9007199254740991),
+  periodStart: zod.iso.datetime().nullable(),
+}) satisfies zod.ZodType<QuotaThresholdReachedV2>;
+
 /** Name of the event `sales-request.submitted.v1`. The owner of an organization asked the sales team about the Enterprise plan. Restricted: published on `restricted.sales-request.submitted.v1`. */
 export const SALES_REQUEST_SUBMITTED_V1 = 'sales-request.submitted.v1';
 
@@ -276,7 +349,7 @@ export const subscriptionChangedV2Schema = zod.strictObject({
 }) satisfies zod.ZodType<SubscriptionChangedV2>;
 
 /** Names of the events of this document. */
-export const EVENT_NAMES = [QUOTA_THRESHOLD_REACHED_V1, SALES_REQUEST_SUBMITTED_V1, SUBSCRIPTION_CHANGED_V1, SUBSCRIPTION_CHANGED_V2] as const;
+export const EVENT_NAMES = [QUOTA_THRESHOLD_REACHED_V1, QUOTA_THRESHOLD_REACHED_V2, SALES_REQUEST_SUBMITTED_V1, SUBSCRIPTION_CHANGED_V1, SUBSCRIPTION_CHANGED_V2] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -294,6 +367,7 @@ export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
 /** Payload type of each event of this document, by event name. */
 export interface EventPayloads {
   'quota.threshold-reached.v1': QuotaThresholdReachedV1;
+  'quota.threshold-reached.v2': QuotaThresholdReachedV2;
   'sales-request.submitted.v1': SalesRequestSubmittedV1;
   'subscription.changed.v1': SubscriptionChangedV1;
   'subscription.changed.v2': SubscriptionChangedV2;
@@ -302,6 +376,7 @@ export interface EventPayloads {
 /** Payload validator of each event of this document, by event name. */
 export const eventSchemas = {
   'quota.threshold-reached.v1': quotaThresholdReachedV1Schema,
+  'quota.threshold-reached.v2': quotaThresholdReachedV2Schema,
   'sales-request.submitted.v1': salesRequestSubmittedV1Schema,
   'subscription.changed.v1': subscriptionChangedV1Schema,
   'subscription.changed.v2': subscriptionChangedV2Schema,

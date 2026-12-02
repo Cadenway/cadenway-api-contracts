@@ -13,6 +13,18 @@ info:
     at-least-once delivery. Billing-service counts the successful automation executions of the
     organization per UTC calendar month of `occurredAt`, once per event `id`, as
     `automationRuns` of `getBillingUsage`.
+
+    **Monthly allowance.** Before a rule applies its action, automation-service reads
+    `getBillingQuotaStatusInternal` of billing-service (a status it may keep 30 to 60 seconds
+    for the organization). While `automationRuns.exceeded` is `true`, that is once the runs of
+    the UTC month reach a `limited` allowance (10,000 on Team), it skips the execution: the rule
+    applies no action, records no successful execution and publishes no `automation.executed.v1`,
+    so the skip is neither counted nor listed among the recent executions. Automation-service
+    records the skip with the reason `quota.automation-runs-exceeded` in its logs and metrics
+    only: no contract carries skipped executions, since the recent executions list only applied
+    ones. A trigger skipped this way is not run again later, after an upgrade or the start of
+    the next month. An `unlimited` or `contract` allowance is never enforced, and when Billing
+    cannot answer, automation-service fails open and runs the execution.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts

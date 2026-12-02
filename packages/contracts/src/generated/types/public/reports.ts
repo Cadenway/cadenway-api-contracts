@@ -2439,7 +2439,10 @@ export type TasksReadForbiddenResponse = Problem;
 export type OrganizationNotFoundResponse = Problem;
 
 /**
- * `rate-limit.exceeded`: the request exceeds the gateway's limit for the caller.
+ * - `rate-limit.exceeded`: the request exceeds the gateway's limit for the caller.
+ * - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+ *   the organization has used its monthly API call allowance; `Retry-After` is the whole
+ *   seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
  */
 export type RateLimitedResponse = Problem;
 

@@ -8,6 +8,6 @@ import type { Problem } from './problem';
  * - `access-request.limit-reached`: the caller asked for access 10 times within the last hour;
  *   `details.nextAvailableAt` is when the oldest request counted leaves the hour, and
  *   `Retry-After` the seconds until then;
- * - `rate-limit.exceeded`: see `RateLimited`.
+ * - `rate-limit.exceeded`, `quota.api-calls-exceeded`: see `RateLimited`.
  */
 export type AccessRequestRateLimitedResponse = Problem;

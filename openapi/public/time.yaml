@@ -569,7 +569,11 @@ components:
             status: 422
             code: idempotency.key-reused
     RateLimited:
-      description: '`rate-limit.exceeded`: the gateway rate limit was reached.'
+      description: |
+        - `rate-limit.exceeded`: the gateway rate limit was reached.
+        - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+          the organization has used its monthly API call allowance; `Retry-After` is the whole
+          seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
       headers:
         Retry-After:
           description: Whole seconds before retrying.
@@ -578,13 +582,18 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
-          example:
-            {
-              type: about:blank,
-              title: 'Trop de requêtes : réessayez dans un instant.',
-              status: 429,
-              code: rate-limit.exceeded,
-            }
+          examples:
+            rateLimited:
+              summary: Gateway limit reached
+              value:
+                {
+                  type: about:blank,
+                  title: 'Trop de requêtes : réessayez dans un instant.',
+                  status: 429,
+                  code: rate-limit.exceeded,
+                }
+            apiCallsExceeded:
+              $ref: '../../components/http.yaml#/components/examples/ApiCallsExceeded'
     Unavailable:
       description: |
         `upstream.unavailable`, `upstream.unreachable`, `upstream.timeout`,

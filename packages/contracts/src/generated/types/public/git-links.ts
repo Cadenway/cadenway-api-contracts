@@ -2591,7 +2591,10 @@ export type ReadForbiddenResponse = Problem;
 export type TaskNotFoundResponse = Problem;
 
 /**
- * `rate-limit.exceeded`. Retry after the delay in `Retry-After`.
+ * - `rate-limit.exceeded`. Retry after the delay in `Retry-After`.
+ * - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+ *   the organization has used its monthly API call allowance; `Retry-After` is the whole
+ *   seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
  */
 export type RateLimitedResponse = Problem;
 

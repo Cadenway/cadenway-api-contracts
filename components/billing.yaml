@@ -166,6 +166,15 @@ components:
         A plan change applies the allowance of the new plan at once while the counter of the
         month continues. A counter above its allowance never blocks a plan change: only seats and
         storage can refuse a downgrade (`billing.usage-exceeds-plan`).
+
+        Billing alerts the owners and administrators when a counter reaches 80% of a `limited`
+        allowance (`quota.threshold-reached.v2`), at most once a month unless a plan change
+        raises the allowance. At 100% of a `limited` allowance the metric is enforced until the
+        end of the month or a plan change that raises the allowance: the gateway refuses the
+        requests of personal API tokens (`429 quota.api-calls-exceeded`) and automation-service
+        skips the automation executions. Browser session requests are never refused, an
+        `unlimited` or `contract` allowance is never enforced, and enforcement fails open when
+        Billing cannot answer. Overage is not billed.
       properties:
         used:
           type: integer
@@ -204,7 +213,8 @@ components:
             Public API calls of the month. A call is a request to the public API authenticated by
             a personal API token that passes authentication and the per-minute rate limit,
             whatever the answer of the route. Requests of a browser session and requests refused
-            by authentication or by the rate limit are not counted. Billing sums the `calls` of
+            by authentication, by the rate limit or by the monthly allowance
+            (`quota.api-calls-exceeded`) are not counted. Billing sums the `calls` of
             `api-usage.recorded.v1` whose `windowStart` falls in the month, once per event `id`.
 
             `apiCalls.used` is a lower bound, never higher than the real count. Each gateway
@@ -217,4 +227,6 @@ components:
           $ref: '#/components/schemas/BillingMonthlyUsage'
           description: |
             Successful automation executions of the month, counted from `automation.executed.v1`
-            by the UTC month of its `occurredAt`, once per event `id`.
+            by the UTC month of its `occurredAt`, once per event `id`. An execution
+            automation-service skips because the allowance is used up publishes no event and is
+            not counted.

@@ -93,8 +93,8 @@ paths:
 
         The counters cover the current calendar month in UTC, `[period.start, period.end)`.
         `apiCalls` counts the requests authenticated by a personal API token that pass
-        authentication and the per-minute rate limit, whatever the answer; requests of a browser
-        session are not counted. `automationRuns` counts successful automation executions. Each
+        authentication, the per-minute rate limit and the monthly allowance, whatever the answer;
+        requests of a browser session are not counted. `automationRuns` counts successful automation executions. Each
         counter starts when Billing starts consuming its source events (`measuredSince`).
 
         `apiCalls.used` is a lower bound. Each gateway instance bounds its unacknowledged windows
@@ -107,6 +107,11 @@ paths:
         `unlimited` for the Free automation runs, `contract` on Enterprise. A plan change applies
         the new allowance at once and the counter of the month continues. These counters never
         refuse a downgrade.
+
+        Owners and administrators are alerted at 80% of a `limited` allowance. At 100%, until the
+        end of the month or an upgrade, the public API refuses the requests of personal API tokens
+        with `429 quota.api-calls-exceeded` and automations stop running; the web application is
+        never refused. `unlimited` and `contract` allowances are never enforced.
       tags: [billing]
       security:
         - sessionCookie: []

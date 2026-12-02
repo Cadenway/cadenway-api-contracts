@@ -638,7 +638,11 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
 
     RateLimited:
-      description: '`rate-limit.exceeded` when the gateway rate limit is reached.'
+      description: |
+        - `rate-limit.exceeded` when the gateway rate limit is reached.
+        - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+          the organization has used its monthly API call allowance; `Retry-After` is the whole
+          seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
       headers:
         Cache-Control:
           $ref: '#/components/headers/PrivateMediaNoStore'
@@ -648,6 +652,9 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            apiCallsExceeded:
+              $ref: '../../components/http.yaml#/components/examples/ApiCallsExceeded'
     Unavailable:
       description: |
         `storage.unavailable` or a gateway problem with an `upstream.*` code.

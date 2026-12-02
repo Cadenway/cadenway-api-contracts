@@ -65,6 +65,19 @@ components:
         title: L’organisation active a changé.
         status: 412
         code: organization.context-changed
+    ApiCallsExceeded:
+      summary: Monthly API call allowance used up
+      description: |
+        The gateway refuses a request authenticated by a personal API token because the
+        organization has used its `limited` API call allowance of the UTC month (`apiCalls` of
+        `getBillingUsage`); `Retry-After` gives the whole seconds until the start of the next
+        month. Session requests never get it.
+      value:
+        type: about:blank
+        title: Too Many Requests
+        status: 429
+        code: quota.api-calls-exceeded
+        detail: The organization has used its monthly API call allowance.
   responses:
     IdempotencyInProgress:
       description: '`idempotency.request-in-progress`: an equivalent request with this key is still running.'
