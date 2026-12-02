@@ -22,8 +22,12 @@ info:
     deletion each move to the next one. Avatar events track the image generation or the
     terminal upload reservation version independently of the account profile. Status message
     events carry the version of the status message of the account, independently of the account
-    version, as avatar events do. An event of a session (`session.*`) carries the version of the
-    session. A consumer that keeps
+    version, as avatar events do. `user.activity-recorded.v1` carries a version stream of its own,
+    keyed by `memberId`: the version of the activity record of that membership, which only the
+    windows of that membership move. It is neither the version of the account nor of any other
+    part of it: a consumer keeps it under its own key (the membership) and never compares it with
+    the version of another `user.*` event, nor applies the account version to it. An event of a
+    session (`session.*`) carries the version of the session. A consumer that keeps
     several parts of the account, as the directory of organization-service keeps the name and the
     address, orders each part by the versions of the events that carry it.
 
@@ -175,7 +179,7 @@ channels:
   userActivityRecordedV1:
     address: evt.user.activity-recorded.v1
     description: |
-      An account acted on an organization, with a session, during a five-minute window not
+      A member activity request of an account, with a session, fell in a five-minute window not
       recorded yet for that membership. Emitted by identity-service, at most once per membership
       every 5 minutes. Consumer: cadenway-organization-service.
     messages:
@@ -1727,25 +1731,34 @@ components:
       summary: An account acted on an organization during a new five-minute window.
       description: |
         The last activity of a member, for the column "Activité" of Organisation › Membres
-        (`lastActiveAt` of `openapi/public/members.yaml`). Activity is an active introspection
-        of a session (`POST /internal/v1/tokens/introspect`) that gives the session an
-        organization context: the gateway introspects every request that carries the session
-        cookie and never caches the answer, so every request of the web application to an
-        organization counts, reads included. These count for nothing: a personal API token (its
-        own use is `lastUsedAt` of the token, and a script that runs every minute would hide that
-        its person is gone), a session without a current organization, a session whose
-        organization is withheld for want of two-step verification, a refused or inactive
-        credential, and a realtime connection once its ticket is redeemed.
+        (`lastActiveAt` of `openapi/public/members.yaml`). Activity is a member activity request:
+        a request of the web application, with the session cookie, to a public route that acts
+        on the current organization, reads included. The gateway marks it with
+        `recordActivity: true` on the session introspection (`POST /internal/v1/tokens/introspect`),
+        from the route it matched, and identity-service records nothing without that marker.
+        These never count (see "Member activity" in `openapi/internal/identity-service.yaml`):
+        the routes without an organization (`/v1/auth/…`, `/v1/me` and below, `/v1/sessions…`,
+        `PUT /v1/session/organization`, `GET /v1/organizations`, `/v1/invitation-links/…`), the
+        realtime ticket (`POST /v1/realtime/tickets`), the read of the current organization
+        (`GET /v1/organization`), the personal API tokens routes (`/v1/api-tokens…`), any request
+        of a personal API token (its own use is `lastUsedAt` of the token, and a script that runs
+        every minute would hide that its person is gone), a session without a current
+        organization or whose organization is withheld for want of two-step verification, and a
+        refused or inactive credential. A read the web application makes again after a realtime
+        notice is an organization request and counts.
 
         **Throttle.** identity-service keeps, per membership (`memberId` of the current
         membership proof `GET /internal/v1/search-membership` it already obtains for the
-        introspection), the last five-minute UTC window it recorded. An active introspection in a
-        later window records the new window and appends this event in the same transaction; an
-        introspection in a window already recorded writes nothing and emits nothing. So a member
-        costs at most one write and one event per organization every 5 minutes, whatever the
-        number of requests, sessions and tabs; concurrent introspections of one window record it
-        once. A record that cannot be written never fails the introspection: the request goes on
-        and a later request of the member records the window.
+        introspection), the last five-minute UTC window it recorded. A marked active
+        introspection in a later window records the new window, with this event in the outbox, in
+        the same transaction as the session's own activity (the start of its inactivity period);
+        one in a window already recorded writes nothing for the membership and emits nothing. So
+        a member costs at most one write and one event per organization every 5 minutes, whatever
+        the number of requests, sessions and tabs; concurrent introspections of one window record
+        it once. The window, the event and the session's activity commit together or not at all:
+        a window counts as recorded only once committed, so after a failed transaction the next
+        marked request of the membership records it again, and a committed window always reaches
+        its consumer through the outbox. Nothing is dropped silently.
 
         **Precision.** `lastActiveAt` is the start of the window, a multiple of 5 minutes in UTC:
         the member acted at some instant between `lastActiveAt` and 5 minutes later. No finer

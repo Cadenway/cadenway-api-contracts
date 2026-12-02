@@ -7,6 +7,7 @@ import {
   USER_ACTIVITY_RECORDED_V1,
   eventSchemas,
 } from '../../packages/contracts/src/generated/events/identity-service';
+import { IntrospectTokenBody } from '../../packages/contracts/src/generated/validators/internal/identity-service';
 import { ListMembersInternalResponse } from '../../packages/contracts/src/generated/validators/internal/organization-service';
 import {
   GetMemberResponse,
@@ -65,6 +66,17 @@ describe('last activity of the members', () => {
 
     expect(ListMembersInternalResponse.parse(page)).toEqual(page);
     expect(page.items[0].lastActiveAt).toBe('2026-11-24T08:10:00Z');
+  });
+
+  it('records activity only for an introspection the gateway marks', () => {
+    const token = 'example-session-token';
+
+    expect(IntrospectTokenBody.parse({ token })).toEqual({ token, recordActivity: false });
+    expect(IntrospectTokenBody.parse({ token, recordActivity: true })).toEqual({
+      token,
+      recordActivity: true,
+    });
+    expect(IntrospectTokenBody.safeParse({ token, recordActivity: 'yes' }).success).toBe(false);
   });
 
   it('publishes one window per membership, scoped to its organization', () => {

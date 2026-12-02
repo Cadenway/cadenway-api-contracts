@@ -80,7 +80,7 @@ info:
     | `POST /v1/api-tokens` | `POST /internal/v1/api-tokens` |
     | `GET /v1/api-tokens` | `GET /internal/v1/api-tokens` |
     | `DELETE /v1/api-tokens/{apiTokenId}` | `DELETE /internal/v1/api-tokens/{apiTokenId}` |
-    | Any request with the session cookie | `POST /internal/v1/tokens/introspect`, before the route |
+    | Any request with the session cookie | `POST /internal/v1/tokens/introspect`, before the route, with `recordActivity: true` on a member activity request (see "Member activity") |
     | Any request with `Authorization: Bearer cw_pat_…` | `POST /internal/v1/api-tokens/introspect`, before the route |
 
     **Tokens.** A route that signs in returns the opaque session token once, in `token`: the gateway
@@ -145,6 +145,39 @@ info:
     yet refuses those routes all the same (`403 organization.not-selected`, or
     `403 auth.scope-missing` for a token). The organization comes back at the next introspection
     after the setup, with nothing to choose again.
+
+    **Member activity.** The column "Activité" of the member list (`lastActiveAt` of
+    `openapi/public/members.yaml`) counts member activity requests only: requests of the web
+    application, authenticated by the session cookie, to a public route that acts on the current
+    organization. The gateway marks them with `recordActivity: true` on
+    `POST /internal/v1/tokens/introspect`, from the route it matched, and must set it on those
+    requests and on no other. These never count, and the gateway never marks them:
+
+    - the routes that need no organization: the sign-in, sign-up, sign-out and password reset
+      routes (`/v1/auth/…`), the account of the person (`/v1/me` and everything below it, its
+      status message, password, address, two-step verification, deletion and the invitations
+      addressed to it), the sessions (`/v1/sessions…`), the choice of the current organization
+      (`PUT /v1/session/organization`), the list of the person's organizations
+      (`GET /v1/organizations`), the invitation link inspection and acceptance
+      (`/v1/invitation-links/…`) and the unauthenticated routes;
+    - the organization routes that the web application calls on its own or that manage the
+      account rather than act on the organization: the realtime ticket
+      (`POST /v1/realtime/tickets`, issued again at every reconnection), the read of the current
+      organization (`GET /v1/organization`, read again at start-up and at every recovery of the
+      workspace) and the personal API tokens (`/v1/api-tokens…`);
+    - a request authenticated by a personal API token (`POST /internal/v1/api-tokens/introspect`
+      takes no marker), and a request whose route the gateway did not match.
+
+    A read the web application makes again because a realtime notice told it to is still a
+    request to an organization route and counts: a page left open while colleagues change what it
+    shows keeps its person recent. With the marker, identity-service records the activity only
+    when the active answer gives the session that organization context (not withheld, membership
+    proven): at most once per membership and five-minute UTC window, in the same transaction as
+    the session's own activity (the start of its inactivity period, `lastActiveAt` of the
+    session), with `user.activity-recorded.v1` appended to the outbox in that transaction. They
+    commit together or not at all: a window is recorded only once committed, so the next marked
+    request of the membership in an unrecorded window records it again, and a committed window
+    always reaches organization-service through the outbox.
 
     **Session of the request.** The routes a signed-in person calls about their own account name
     the session the introspection returned, in the path (`sessionId`), the body (`sessionId`) or the
@@ -276,7 +309,11 @@ info:
         introspection, account, avatar and status message management, the status messages of
         the members it lists, personal API tokens, the current organization and its
         authentication policy, the recent authentication a transfer of ownership or the deletion
-        of an organization needs, and realtime ticket issuance.
+        of an organization needs, and realtime ticket issuance. Must set `recordActivity: true`
+        on the session introspection of every member activity request and of no other request
+        (see "Member activity": never for the routes without an organization, `/v1/me…`, the
+        authentication routes, realtime tickets, `GET /v1/organization`, `/v1/api-tokens…` or
+        personal API tokens).
     - repository: cadenway-realtime-gateway
       uses: Redeems a realtime ticket before authenticating a Socket.IO connection.
     - repository: cadenway-notification-service
@@ -1021,12 +1058,14 @@ paths:
         organization"); the inactivity of the policy of that organization still applies to the
         session. Calling it twice has the same effect as once, so the call can be retried.
 
-        An active answer that gives the session an organization context also counts as activity
+        With `recordActivity: true`, which the gateway sets on member activity requests only, an
+        active answer that gives the session an organization context also records the activity
         of its membership in that organization, for the last activity of the member list: at
-        most once per membership and five-minute UTC window, identity-service records the window
-        and emits `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`). A window already
-        recorded writes nothing. A record that cannot be written never fails the answer: a later
-        request records the window. `POST /internal/v1/api-tokens/introspect` records no member activity.
+        most once per membership and five-minute UTC window, in the same transaction as the
+        session's own activity, with `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`)
+        in the outbox (see "Member activity"). A window already recorded writes nothing for the
+        membership. Without the marker, nothing is recorded for the membership.
+        `POST /internal/v1/api-tokens/introspect` records no member activity.
         Internal token: actor `system`, no organization.
       tags: [sessions]
       requestBody:
@@ -4938,6 +4977,18 @@ components:
           minLength: 1
           maxLength: 256
           description: Value of the session cookie. A secret, never logged.
+        recordActivity:
+          type: boolean
+          default: false
+          description: |
+            `true` when the request the gateway authenticates is a member activity request: a
+            request of the web application to a public route that acts on the current
+            organization (one the gateway declares with an organization), other than those
+            listed as never counting in "Member activity". The gateway sets it from the route it
+            matched, before the route runs, and leaves it out (`false`) for every other
+            request. identity-service records the activity of the membership only when it is
+            `true`; it changes nothing else in the answer. An identity-service that does not know
+            it yet ignores it.
     Introspection:
       oneOf:
         - $ref: '#/components/schemas/ActiveToken'

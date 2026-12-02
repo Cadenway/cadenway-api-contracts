@@ -260,7 +260,8 @@ info:
     étapes" of the member list.
 
     **Last activity.** organization-service keeps, per membership, the last five-minute window
-    in which its person acted on the organization with a session, from
+    in which its person made a member activity request to the organization (as "Member
+    activity" of `openapi/internal/identity-service.yaml` defines it), from
     `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`), for the column "Activité" of
     the member list (`lastActiveAt` of `Member`). It applies an event to the membership
     `memberId` of the event's organization only while that membership is active, keeps the
@@ -5193,8 +5194,8 @@ components:
           type: [string, 'null']
           format: date-time
           description: |
-            Start of the last five-minute UTC window in which the person acted on this
-            organization with a session, from `user.activity-recorded.v1` (see "Last activity");
+            Start of the last five-minute UTC window in which the person made a member activity
+            request to this organization, from `user.activity-recorded.v1` (see "Last activity");
             `null` while no activity is recorded for the membership. Present when the actor is the
             owner or an admin of the organization, absent otherwise; the gateway passes it on as
             is.

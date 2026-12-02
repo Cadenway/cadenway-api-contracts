@@ -814,7 +814,7 @@ export const ListMembersInternalResponse = zod.object({
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person acted on this\norganization with a session, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person made a member activity\nrequest to this organization, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listMembersInternalResponseTotalMin),
@@ -912,7 +912,7 @@ export const GetMemberInternalResponse = zod.object({
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person acted on this\norganization with a session, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person made a member activity\nrequest to this organization, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
 })
 
 
@@ -952,7 +952,7 @@ export const ChangeMemberRoleInternalResponse = zod.object({
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person acted on this\norganization with a session, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person made a member activity\nrequest to this organization, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
 })
 
 
@@ -2301,7 +2301,7 @@ export const QueryListMembersInternalResponse = zod.object({
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person acted on this\norganization with a session, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('Start of the last five-minute UTC window in which the person made a member activity\nrequest to this organization, from `user.activity-recorded.v1` (see "Last activity");\n`null` while no activity is recorded for the membership. Present when the actor is the\nowner or an admin of the organization, absent otherwise; the gateway passes it on as\nis.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(queryListMembersInternalResponseTotalMin),

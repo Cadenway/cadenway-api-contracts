@@ -88,13 +88,23 @@ info:
     **Last activity.** The member list also tells the owner and the admins when each member last
     used Cadenway in this organization (column "Activité": "Il y a 5 min", "Hier", "Il y a 3
     semaines"), in `lastActiveAt`: the start of the last five-minute UTC window in which the
-    person made a request to this organization with a session, reads included. identity-service
-    records it when it introspects the session for the gateway, at most once per member every 5
-    minutes, and organization-service learns it from `user.activity-recorded.v1`
-    (`asyncapi/identity-service.yaml`) within seconds, so the value trails the last request by at
-    most 5 minutes and the delivery. These never count: activity in another organization of the
-    same account, the requests of a personal API token (their own trace is the `lastUsedAt` of
-    the token), and a session whose organization is withheld for want of two-step verification.
+    person made a member activity request, a request with a session to a route of this
+    organization, reads included. The gateway marks those requests when it has the session
+    introspected, and identity-service records the window, at most once per member every 5
+    minutes, in the same transaction as the session's own activity; organization-service learns
+    it from `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`) within seconds. A
+    window is recorded or the next request records it again, never dropped, so the value trails
+    the last recorded request by at most 5 minutes and the delivery. These never count
+    ("Member activity" in `openapi/internal/identity-service.yaml`): activity in another
+    organization of the same account; the routes that need no organization, such as
+    `/v1/auth/…`, `/v1/me` and everything below it, `/v1/sessions…`,
+    `PUT /v1/session/organization` and `GET /v1/organizations`; the requests the web application
+    makes on its own or for the account rather than the organization, `POST /v1/realtime/tickets`
+    (at every reconnection), `GET /v1/organization` (at start-up and at every recovery) and
+    `/v1/api-tokens…`; the requests of a personal API token (their own trace is the `lastUsedAt`
+    of the token); and a session whose organization is withheld for want of two-step
+    verification. A read the web application makes again after a realtime notice counts, so a
+    page left open while colleagues work keeps its person recent.
     `lastActiveAt` is `null` when no activity of the membership has been recorded: the person
     has not acted on the organization since they joined, or since the gateway, identity-service
     and organization-service run this version (nothing earlier is recovered). The web
@@ -2332,8 +2342,8 @@ components:
           format: date-time
           description: |
             When the person last used Cadenway in this organization ("Activité"): the start of
-            the last five-minute UTC window, a multiple of 5 minutes, in which they made a request
-            to it with a session (see "Last activity"); `null` ("Jamais") while no activity of the
+            the last five-minute UTC window, a multiple of 5 minutes, in which they made a member
+            activity request to it (see "Last activity"); `null` ("Jamais") while no activity of the
             membership has been recorded. Updated at most once every 5 minutes per member, within
             seconds. Present for the owner and the admins only, absent for a member, a guest or a
             personal API token of one, so that only those who manage the seats learn when each

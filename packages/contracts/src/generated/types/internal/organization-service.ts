@@ -669,8 +669,8 @@ export interface Member {
      */
   twoStepVerificationEnabled?: boolean;
   /**
-     * Start of the last five-minute UTC window in which the person acted on this
-     * organization with a session, from `user.activity-recorded.v1` (see "Last activity");
+     * Start of the last five-minute UTC window in which the person made a member activity
+     * request to this organization, from `user.activity-recorded.v1` (see "Last activity");
      * `null` while no activity is recorded for the membership. Present when the actor is the
      * owner or an admin of the organization, absent otherwise; the gateway passes it on as
      * is.
