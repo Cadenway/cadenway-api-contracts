@@ -42,17 +42,26 @@ export interface ImportAnalysis {
      */
   lists: ImportAnalysisList[];
   /**
-     * Distinct source statuses, most used first.
+     * The 200 most used distinct source statuses, most used first: Trello lists, the Jira
+     * `Status` column, or the CSV column read as `status`.
      * @maxItems 200
      */
   statuses: ImportSourceStatus[];
   /**
-     * Distinct source people, most used first.
+     * Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created
+     * in `todo` with the value as a label (`status-unmatched`).
+     * @minimum 0
+     */
+  statusesOmitted: number;
+  /**
+     * The 200 most used distinct source people, most used first: Trello card members and
+     * comment authors, Jira assignees and comment authors, or the values of the CSV column
+     * read as `assignees`, split on `,` and `;`.
      * @maxItems 200
      */
   members: ImportSourceMember[];
   /**
-     * People beyond the first 200, who stay unassigned.
+     * People beyond the first 200, who cannot be mapped and stay unassigned.
      * @minimum 0
      */
   membersOmitted: number;

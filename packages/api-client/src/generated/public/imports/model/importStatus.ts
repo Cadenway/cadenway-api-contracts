@@ -5,7 +5,9 @@
 
 /**
  * - `analyzing`: task-service reads and checks the file; nothing is written yet.
- * - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most.
+ * - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most
+ *   after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`
+ *   import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.
  * - `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.
  * - `completed`: everything was written in one transaction; `result` says what.
  * - `failed`: `failure` says why; nothing was written into the space.

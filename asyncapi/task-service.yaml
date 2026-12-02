@@ -2318,7 +2318,8 @@ components:
         Emitted once per list, in the transaction that creates it, the first list of a new space
         included. `sprint` is `null` for a list that is not a sprint. `organizationAccess`, the
         switch "Accès de l’organisation", is on unless the creation turned it off; an event that
-        lacks it, from before the switch existed, reads as on. A new list has no grant.
+        lacks it, from before the switch existed, reads as on. A new list has no grant. A list
+        created by an import carries `importId`, as its tasks do in `task.created.v1`.
 
         Personal data: none beyond the ids.
       headers:
@@ -2376,6 +2377,12 @@ components:
           organizationAccess:
             type: boolean
             description: The switch "Accès de l’organisation" of the new list; absent, it reads as `true`.
+          importId:
+            type: string
+            format: uuid
+            description: |
+              Import that created the list (`openapi/public/imports.yaml`); absent for every other
+              creation. A consumer that keeps a copy applies it like any other creation.
       examples:
         - name: sprint14
           summary: Sprint 14 of "Produit"
@@ -2396,6 +2403,24 @@ components:
               startDate: '2026-11-03'
               endDate: '2026-11-17'
               goal: Livrer la connexion SSO et la page des quotas d’organisation.
+        - name: imported
+          summary: The list of a Trello board import into "Produit"
+          payload:
+            id: 019a7011-6f7a-7b8c-9d0e-1f2a3b4c5d05
+            occurredAt: '2026-11-08T10:21:10Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: user
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            version: 1
+            listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31
+            spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
+            name: Campagnes
+            icon: null
+            color: gris
+            sprint: null
+            organizationAccess: true
+            importId: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
     listUpdatedV1:
       name: list.updated.v1
       title: List updated

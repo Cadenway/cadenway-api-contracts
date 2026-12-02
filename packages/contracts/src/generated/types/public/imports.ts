@@ -187,7 +187,9 @@ export interface ImportCreation {
 
 /**
  * - `analyzing`: task-service reads and checks the file; nothing is written yet.
- * - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most.
+ * - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most
+ *   after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`
+ *   import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.
  * - `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.
  * - `completed`: everything was written in one transaction; `result` says what.
  * - `failed`: `failure` says why; nothing was written into the space.
@@ -329,7 +331,10 @@ export interface ImportSourceMember {
 }
 
 /**
- * A column of a `jira` or `csv` file, with the field recognized from its header.
+ * A column of a `jira` or `csv` file, with the field the analysis read it as: recognized
+ * from its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.
+ * `analysis.statuses` and `analysis.members` come from the columns read as `status` and
+ * `assignees` here, so they always match the fields the run will use.
  */
 export interface ImportSourceColumn {
   /**
@@ -343,8 +348,8 @@ export interface ImportSourceColumn {
      * @maxLength 255
      */
   header: string;
-  /** Field recognized from the header, or `null` when the column is ignored. */
-  suggestedField: ImportFieldValue | null;
+  /** Field the analysis read the column as, or `null` when the column is ignored. */
+  field: ImportFieldValue | null;
   /**
      * The first three non-empty cells of the column, each cut to 100 characters.
      * @maxItems 3
@@ -388,17 +393,26 @@ export interface ImportAnalysis {
      */
   lists: ImportAnalysisList[];
   /**
-     * Distinct source statuses, most used first.
+     * The 200 most used distinct source statuses, most used first: Trello lists, the Jira
+     * `Status` column, or the CSV column read as `status`.
      * @maxItems 200
      */
   statuses: ImportSourceStatus[];
   /**
-     * Distinct source people, most used first.
+     * Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created
+     * in `todo` with the value as a label (`status-unmatched`).
+     * @minimum 0
+     */
+  statusesOmitted: number;
+  /**
+     * The 200 most used distinct source people, most used first: Trello card members and
+     * comment authors, Jira assignees and comment authors, or the values of the CSV column
+     * read as `assignees`, split on `,` and `;`.
      * @maxItems 200
      */
   members: ImportSourceMember[];
   /**
-     * People beyond the first 200, who stay unassigned.
+     * People beyond the first 200, who cannot be mapped and stay unassigned.
      * @minimum 0
      */
   membersOmitted: number;
@@ -444,23 +458,34 @@ export interface ImportColumnMapping {
 }
 
 /**
- * The mapping the run applies. Every member is optional: an omitted status takes its
- * `suggestedStatus`, an omitted person stays unassigned, and omitted `columnMapping` keeps
- * the suggested fields. Refusals answer `422 import.mapping-invalid` with `details.issues`:
- * a value or index absent from the analysis, a value or index given twice, a field given to
- * two columns, a column mapping without `name`, or `columnMapping` for a `trello` import.
+ * Reads a `jira` or `csv` file again with these fields. Replaces the fields of the current
+ * analysis entirely: the columns not listed are ignored. Exactly one column carries `name`;
+ * no field goes to two columns. Refusals answer `422 import.mapping-invalid` with
+ * `details.issues`: an index absent from `analysis.columns`, an index given twice, a field
+ * given to two columns, no `name`, or any column mapping for a `trello` import.
+ */
+export interface ImportColumns {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  columnMapping: ImportColumnMapping[];
+}
+
+/**
+ * The status and member mapping the run applies to the current analysis. Every member is
+ * optional: an omitted status takes its `suggestedStatus`, an omitted person stays
+ * unassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes
+ * the file again first, so that `analysis.statuses` and `analysis.members` list the values
+ * of the columns the run will read. Refusals answer `422 import.mapping-invalid` with
+ * `details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a
+ * value given twice.
  */
 export interface ImportStart {
   /** @maxItems 200 */
   statusMapping?: ImportStatusMapping[];
   /** @maxItems 200 */
   memberMapping?: ImportMemberMapping[];
-  /**
-     * Replaces the suggested fields of a `jira` or `csv` file entirely: the columns not
-     * listed are ignored. Exactly one column carries `name`.
-     * @maxItems 100
-     */
-  columnMapping?: ImportColumnMapping[];
 }
 
 /**
@@ -2952,8 +2977,9 @@ export type UploadRefusedResponse = Problem;
 export type CreationConflictResponse = Problem;
 
 /**
- * `import.not-ready` while `analyzing`, `import.already-started` for another body once
- * started, or `import.ended` with `details.status` once `failed`, `cancelled` or `expired`.
+ * `import.not-ready` while `analyzing`, `import.already-started` once started (for `start`,
+ * only with another body), or `import.ended` with `details.status` once `failed`,
+ * `cancelled` or `expired`.
  */
 export type StartConflictResponse = Problem;
 
@@ -2973,6 +2999,11 @@ export type ReportUnavailableResponse = Problem;
  * `import.member-invalid` with `details.userIds`.
  */
 export type MappingRefusedResponse = Problem;
+
+/**
+ * `import.mapping-invalid` with `details.issues` (see `ImportColumns`).
+ */
+export type ColumnMappingRefusedResponse = Problem;
 
 /**
  * `request.version-mismatch` when `If-Match` is stale, or `organization.context-changed`

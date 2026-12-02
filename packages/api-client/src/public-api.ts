@@ -723,15 +723,18 @@ export {
   type GetImportClientResult,
   type GetImportReportClientResult,
   type ListImportsClientResult,
+  type RemapImportColumnsClientResult,
   type StartImportClientResult,
   type StartImportUploadClientResult,
 } from './generated/public/imports/imports/imports.service';
 export type { CancelImportBody } from './generated/public/imports/model/cancelImportBody';
+export type { ColumnMappingRefusedResponse } from './generated/public/imports/model/columnMappingRefusedResponse';
 export type { CreationConflictResponse } from './generated/public/imports/model/creationConflictResponse';
 export type { Import } from './generated/public/imports/model/import';
 export type { ImportAnalysis } from './generated/public/imports/model/importAnalysis';
 export type { ImportAnalysisList } from './generated/public/imports/model/importAnalysisList';
 export type { ImportColumnMapping } from './generated/public/imports/model/importColumnMapping';
+export type { ImportColumns } from './generated/public/imports/model/importColumns';
 export { ImportContentType } from './generated/public/imports/model/importContentType';
 export type { ImportCreatedList } from './generated/public/imports/model/importCreatedList';
 export type { ImportCreation } from './generated/public/imports/model/importCreation';

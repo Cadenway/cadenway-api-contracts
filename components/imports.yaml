@@ -179,7 +179,9 @@ components:
       x-extensible-enum: [analyzing, ready, queued, running, completed, failed, cancelled, expired]
       description: |
         - `analyzing`: task-service reads and checks the file; nothing is written yet.
-        - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most.
+        - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most
+          after the first analysis. `POST /v1/imports/{importId}/columns` sends a `jira` or `csv`
+          import back to `analyzing` with other columns, and the next `ready` replaces `analysis`.
         - `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.
         - `completed`: everything was written in one transaction; `result` says what.
         - `failed`: `failure` says why; nothing was written into the space.
@@ -294,8 +296,12 @@ components:
           description: Comments this person wrote in the source.
     ImportSourceColumn:
       type: object
-      required: [index, header, suggestedField, samples]
-      description: A column of a `jira` or `csv` file, with the field recognized from its header.
+      required: [index, header, field, samples]
+      description: |
+        A column of a `jira` or `csv` file, with the field the analysis read it as: recognized
+        from its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.
+        `analysis.statuses` and `analysis.members` come from the columns read as `status` and
+        `assignees` here, so they always match the fields the run will use.
       properties:
         index:
           type: integer
@@ -306,8 +312,8 @@ components:
           type: string
           maxLength: 255
           description: Header cell, trimmed.
-        suggestedField:
-          description: Field recognized from the header, or `null` when the column is ignored.
+        field:
+          description: Field the analysis read the column as, or `null` when the column is ignored.
           oneOf:
             - $ref: '#/components/schemas/ImportFieldValue'
             - type: 'null'
@@ -330,6 +336,7 @@ components:
           attachmentCount,
           lists,
           statuses,
+          statusesOmitted,
           members,
           membersOmitted,
           columns,
@@ -368,17 +375,28 @@ components:
         statuses:
           type: array
           maxItems: 200
-          description: Distinct source statuses, most used first.
+          description: |
+            The 200 most used distinct source statuses, most used first: Trello lists, the Jira
+            `Status` column, or the CSV column read as `status`.
           items: { $ref: '#/components/schemas/ImportSourceStatus' }
+        statusesOmitted:
+          type: integer
+          minimum: 0
+          description: |
+            Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created
+            in `todo` with the value as a label (`status-unmatched`).
         members:
           type: array
           maxItems: 200
-          description: Distinct source people, most used first.
+          description: |
+            The 200 most used distinct source people, most used first: Trello card members and
+            comment authors, Jira assignees and comment authors, or the values of the CSV column
+            read as `assignees`, split on `,` and `;`.
           items: { $ref: '#/components/schemas/ImportSourceMember' }
         membersOmitted:
           type: integer
           minimum: 0
-          description: People beyond the first 200, who stay unassigned.
+          description: People beyond the first 200, who cannot be mapped and stay unassigned.
         columns:
           type: array
           maxItems: 100
@@ -424,15 +442,39 @@ components:
           description: An `index` of `analysis.columns`.
         field:
           $ref: '#/components/schemas/ImportField'
+    ImportColumns:
+      type: object
+      additionalProperties: false
+      required: [columnMapping]
+      description: |
+        Reads a `jira` or `csv` file again with these fields. Replaces the fields of the current
+        analysis entirely: the columns not listed are ignored. Exactly one column carries `name`;
+        no field goes to two columns. Refusals answer `422 import.mapping-invalid` with
+        `details.issues`: an index absent from `analysis.columns`, an index given twice, a field
+        given to two columns, no `name`, or any column mapping for a `trello` import.
+      properties:
+        columnMapping:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/ImportColumnMapping' }
+      examples:
+        - columnMapping:
+            - { index: 0, field: name }
+            - { index: 1, field: status }
+            - { index: 2, field: dueDate }
+            - { index: 3, field: assignees }
     ImportStart:
       type: object
       additionalProperties: false
       description: |
-        The mapping the run applies. Every member is optional: an omitted status takes its
-        `suggestedStatus`, an omitted person stays unassigned, and omitted `columnMapping` keeps
-        the suggested fields. Refusals answer `422 import.mapping-invalid` with `details.issues`:
-        a value or index absent from the analysis, a value or index given twice, a field given to
-        two columns, a column mapping without `name`, or `columnMapping` for a `trello` import.
+        The status and member mapping the run applies to the current analysis. Every member is
+        optional: an omitted status takes its `suggestedStatus`, an omitted person stays
+        unassigned. Columns are not mapped here: `POST /v1/imports/{importId}/columns` analyzes
+        the file again first, so that `analysis.statuses` and `analysis.members` list the values
+        of the columns the run will read. Refusals answer `422 import.mapping-invalid` with
+        `details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a
+        value given twice.
       properties:
         statusMapping:
           type: array
@@ -442,13 +484,6 @@ components:
           type: array
           maxItems: 200
           items: { $ref: '#/components/schemas/ImportMemberMapping' }
-        columnMapping:
-          type: array
-          maxItems: 100
-          description: |
-            Replaces the suggested fields of a `jira` or `csv` file entirely: the columns not
-            listed are ignored. Exactly one column carries `name`.
-          items: { $ref: '#/components/schemas/ImportColumnMapping' }
       examples:
         - statusMapping:
             - { value: À faire, status: todo }
@@ -730,23 +765,24 @@ components:
                 email: camille.martin@ateliernord.fr
                 taskCount: 74
                 commentCount: 0
+            statusesOmitted: 0
             membersOmitted: 0
             columns:
               - {
                   index: 0,
                   header: Titre,
-                  suggestedField: name,
+                  field: name,
                   samples: [Refondre l’écran de connexion SSO],
                 }
-              - { index: 1, header: Statut, suggestedField: status, samples: [En cours] }
-              - { index: 2, header: Échéance, suggestedField: dueDate, samples: ['2026-11-12'] }
+              - { index: 1, header: Statut, field: status, samples: [En cours] }
+              - { index: 2, header: Échéance, field: dueDate, samples: ['2026-11-12'] }
               - {
                   index: 3,
                   header: Assigné,
-                  suggestedField: assignees,
+                  field: assignees,
                   samples: [camille.martin@ateliernord.fr],
                 }
-              - { index: 4, header: Client, suggestedField: null, samples: [Studio Pixel] }
+              - { index: 4, header: Client, field: null, samples: [Studio Pixel] }
           mapping:
             statusMapping: []
             memberMapping:

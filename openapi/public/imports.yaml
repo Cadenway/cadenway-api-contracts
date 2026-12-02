@@ -25,11 +25,16 @@ info:
     4. Task-service reads the file from Storage and reports `analysis` in `ready`: counts, lists
        to create, source statuses with a suggested status, source people and, for CSV files,
        the columns with the field recognized from each header and three sample cells.
-    5. `POST /v1/imports/{importId}/start` with the mapping (all optional: the web application
-       sends its proposals without a screen in the wizard). The import runs in `queued` then
+    5. Only to read a `jira` or `csv` file with other columns:
+       `POST /v1/imports/{importId}/columns` sends the import back to `analyzing`, and the next
+       `ready` lists the statuses and people of the columns now read as `status` and
+       `assignees`. Repeat as needed; the 24-hour deadline of the first analysis stays.
+    6. `POST /v1/imports/{importId}/start` with the status and member mapping (all optional:
+       the web application sends its proposals without a screen in the wizard). Only values of
+       the current analysis can be mapped. The import runs in `queued` then
        `running`, and writes everything in one transaction: it ends `completed` with `result`,
        or `failed` with nothing written.
-    6. The client polls `GET /v1/imports/{importId}` (every 2 seconds is enough) and opens the
+    7. The client polls `GET /v1/imports/{importId}` (every 2 seconds is enough) and opens the
        first list of `result.lists`. `GET /v1/imports/{importId}/report` gives every item.
 
     **Bounds.** A file of 20 MiB at most, UTF-8; 5,000 tasks and subtasks, 20 lists and 100
@@ -51,9 +56,9 @@ info:
     it deletes once the import ends, at the latest 48 hours after the transfer). The space's
     existing lists, the preset ones included, stay as they are.
 
-    **Facts.** Each list emits `list.created.v1` and each task `task.created.v1` carrying
-    `importId`, so that a consumer reacting to creations can tell an import from a manual
-    creation. An import emits no `task.assigned.v1` and no `comment.created.v1`: importing a
+    **Facts.** Each list emits `list.created.v1` and each task `task.created.v1`, both carrying
+    the optional `importId`, so that a consumer reacting to creations can tell an import from a
+    manual creation. An import emits no `task.assigned.v1` and no `comment.created.v1`: importing a
     board neither notifies its assignees nor fires assignment rules.
 
     **Statuses.** A source status maps to one of the ten status keys. The analysis suggests one
@@ -130,8 +135,8 @@ info:
 
     **Generic CSV (`csv`).** Any CSV file with a header row: the delimiter (`,`, `;` or tab) is
     detected, quoting follows RFC 4180, rows of up to 50,000 characters per cell. The analysis
-    recognizes each header, without regard to case and accents, and `columnMapping` may replace
-    the whole set:
+    recognizes each header, without regard to case and accents, and
+    `POST /v1/imports/{importId}/columns` may replace the whole set (it also applies to `jira`):
 
     | Field | Headers recognized |
     | --- | --- |
@@ -413,6 +418,71 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/imports/{importId}/columns:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: remapImportColumns
+      summary: Analyze a ready CSV or Jira import again with other columns
+      description: |
+        Sends a `ready` `jira` or `csv` import back to `analyzing` with the given fields and
+        answers `202`. The next `ready` replaces `analysis`: `columns[].field` shows the given
+        fields, and `statuses` and `members` list the distinct values (the 200 most used of each,
+        with `statusesOmitted` and `membersOmitted` for the rest) of the columns now read as
+        `status` and `assignees`, so that `start` can map them. The deadline of the first analysis
+        stays. The fields the analysis already uses answer `202` with the import unchanged.
+        `409 import.not-ready` while `analyzing`, `409 import.already-started` once started,
+        `409 import.ended` with `details.status` once `failed`, `cancelled` or `expired`;
+        `422 import.mapping-invalid` with `details.issues` (see `ImportColumns`). `If-Match`
+        optionally carries the version read.
+      tags: [imports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportColumns'
+            example:
+              columnMapping:
+                - { index: 0, field: name }
+                - { index: 1, field: status }
+                - { index: 3, field: assignees }
+      responses:
+        '202':
+          description: The import, analyzing the file again, or unchanged.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/WriteForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/StartConflict'
+        '412':
+          $ref: '#/components/responses/VersionOrOrganizationChanged'
+        '422':
+          $ref: '#/components/responses/ColumnMappingRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/imports/{importId}/start:
     parameters:
       - $ref: '#/components/parameters/ImportId'
@@ -548,9 +618,39 @@ paths:
         an item with several issues has one row per issue; `taskKey` maps each source item to
         its new key. `Content-Disposition` names it `import-<importId>.csv`. Any other state
         answers `409 import.report-unavailable` with `details.status`.
+
+        **Spreadsheet-safe cells.** `sourceRef` copies text from the uploaded file (a CSV
+        `sourceId` can be anything), so the report neutralizes it before a spreadsheet opens it.
+        Each `sourceRef` cell, cut to 255 characters first, is encoded in this order:
+
+        1. remove the control characters U+0000 to U+001F, U+007F and U+0080 to U+009F, except
+           tab (U+0009) and carriage return (U+000D);
+        2. when the text starts with `=`, `+`, `-`, `@`, tab or carriage return, prefix it with
+           one single quote `'`;
+        3. remove the remaining tabs and carriage returns;
+        4. enclose it in double quotes, doubling every double quote inside (RFC 4180).
+
+        Removing the other control characters first means that a hidden leading character
+        (`\u0000=cmd`) cannot hide a formula from step 2. The other cells (`line`, `outcome`,
+        `code`, `taskKey`) come from closed sets Cadenway produces and are written bare.
+        `x-cadenway-cell-encoding-examples` lists adversarial inputs, JSON-escaped, with the cell
+        written for each; the `adversarial` example shows them in a report.
       tags: [imports]
       security:
         - sessionCookie: []
+      x-cadenway-cell-encoding-examples:
+        - {
+            input: '=HYPERLINK("https://example.com","clic")',
+            output: '"''=HYPERLINK(""https://example.com"",""clic"")"',
+          }
+        - { input: '+33 6 12 34 56 78', output: '"''+33 6 12 34 56 78"' }
+        - { input: '-2+3', output: '"''-2+3"' }
+        - { input: '@SUM(A1:A9)', output: '"''@SUM(A1:A9)"' }
+        - { input: "\t=1+1", output: '"''=1+1"' }
+        - { input: "\r=1+1", output: '"''=1+1"' }
+        - { input: "\u0000=cmd|' /C calc'!A0", output: '"''=cmd|'' /C calc''!A0"' }
+        - { input: "CAD-12;x\ny", output: '"CAD-12;xy"' }
+        - { input: 'Abc12345', output: '"Abc12345"' }
       responses:
         '200':
           description: The report.
@@ -566,7 +666,13 @@ paths:
             text/csv:
               schema:
                 type: string
-              example: "sourceRef;line;outcome;code;taskKey\nAbc12345;;created;;PRO-4\nKdP0qL2x;;adjusted;member-unmatched;PRO-5\nZx81mN0a;;skipped;archived;\n"
+              examples:
+                trello:
+                  summary: A Trello board import
+                  value: "﻿sourceRef;line;outcome;code;taskKey\n\"Abc12345\";;created;;PRO-4\n\"KdP0qL2x\";;adjusted;member-unmatched;PRO-5\n\"Zx81mN0a\";;skipped;archived;\n"
+                adversarial:
+                  summary: A CSV import whose sourceId cells try to inject formulas
+                  value: "﻿sourceRef;line;outcome;code;taskKey\n\"'=HYPERLINK(\"\"https://example.com\"\",\"\"clic\"\")\";2;created;;PRO-6\n\"'+33 6 12 34 56 78\";3;created;;PRO-7\n\"'-2+3\";4;created;;PRO-8\n\"'@SUM(A1:A9)\";5;created;;PRO-9\n\"'=1+1\";6;created;;PRO-10\n\"'=1+1\";7;skipped;duplicate-source-id;\n\"'=cmd|' /C calc'!A0\";8;created;;PRO-11\n\"CAD-12;xy\";9;skipped;name-missing;\n"
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -734,8 +840,9 @@ components:
               importId: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
     StartConflict:
       description: |
-        `import.not-ready` while `analyzing`, `import.already-started` for another body once
-        started, or `import.ended` with `details.status` once `failed`, `cancelled` or `expired`.
+        `import.not-ready` while `analyzing`, `import.already-started` once started (for `start`,
+        only with another body), or `import.ended` with `details.status` once `failed`,
+        `cancelled` or `expired`.
       content:
         application/problem+json:
           schema:
@@ -765,6 +872,12 @@ components:
       description: |
         `import.mapping-invalid` with `details.issues` (see `ImportStart`), or
         `import.member-invalid` with `details.userIds`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ColumnMappingRefused:
+      description: '`import.mapping-invalid` with `details.issues` (see `ImportColumns`).'
       content:
         application/problem+json:
           schema:

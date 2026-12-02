@@ -20,6 +20,7 @@ import type {
 import type {
   CancelImportBody,
   Import,
+  ImportColumns,
   ImportCreation,
   ImportPage,
   ImportStart,
@@ -315,6 +316,56 @@ export class ImportsService {
     );
   }
 /**
+ * Sends a `ready` `jira` or `csv` import back to `analyzing` with the given fields and
+ * answers `202`. The next `ready` replaces `analysis`: `columns[].field` shows the given
+ * fields, and `statuses` and `members` list the distinct values (the 200 most used of each,
+ * with `statusesOmitted` and `membersOmitted` for the rest) of the columns now read as
+ * `status` and `assignees`, so that `start` can map them. The deadline of the first analysis
+ * stays. The fields the analysis already uses answer `202` with the import unchanged.
+ * `409 import.not-ready` while `analyzing`, `409 import.already-started` once started,
+ * `409 import.ended` with `details.status` once `failed`, `cancelled` or `expired`;
+ * `422 import.mapping-invalid` with `details.issues` (see `ImportColumns`). `If-Match`
+ * optionally carries the version read.
+ * @summary Analyze a ready CSV or Jira import again with other columns
+ */
+ remapImportColumns<TData = Import>(importId: string,
+    importColumns: ImportColumns, options?: HttpClientBodyOptions): Observable<TData>;
+ remapImportColumns<TData = Import>(importId: string,
+    importColumns: ImportColumns, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ remapImportColumns<TData = Import>(importId: string,
+    importColumns: ImportColumns, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  remapImportColumns<TData = Import>(
+    importId: string,
+    importColumns: ImportColumns, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/imports/${importId}/columns`,
+      importColumns,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/imports/${importId}/columns`,
+      importColumns,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/imports/${importId}/columns`,
+      importColumns,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * Starts a `ready` import with the given mapping and answers `202` in `queued`; the run then
  * writes everything in one transaction (see "Flow"). Rechecks `edit` on the space
  * (`403 access.role-insufficient`) and that every mapped account is a current member other
@@ -415,6 +466,23 @@ export class ImportsService {
  * an item with several issues has one row per issue; `taskKey` maps each source item to
  * its new key. `Content-Disposition` names it `import-<importId>.csv`. Any other state
  * answers `409 import.report-unavailable` with `details.status`.
+ *
+ * **Spreadsheet-safe cells.** `sourceRef` copies text from the uploaded file (a CSV
+ * `sourceId` can be anything), so the report neutralizes it before a spreadsheet opens it.
+ * Each `sourceRef` cell, cut to 255 characters first, is encoded in this order:
+ *
+ * 1. remove the control characters U+0000 to U+001F, U+007F and U+0080 to U+009F, except
+ *    tab (U+0009) and carriage return (U+000D);
+ * 2. when the text starts with `=`, `+`, `-`, `@`, tab or carriage return, prefix it with
+ *    one single quote `'`;
+ * 3. remove the remaining tabs and carriage returns;
+ * 4. enclose it in double quotes, doubling every double quote inside (RFC 4180).
+ *
+ * Removing the other control characters first means that a hidden leading character
+ * (`\u0000=cmd`) cannot hide a formula from step 2. The other cells (`line`, `outcome`,
+ * `code`, `taskKey`) come from closed sets Cadenway produces and are written bare.
+ * `x-cadenway-cell-encoding-examples` lists adversarial inputs, JSON-escaped, with the cell
+ * written for each; the `adversarial` example shows them in a report.
  * @summary Download the report of a completed import
  */
  getImportReport(importId: string, options?: HttpClientBodyOptions): Observable<string>;
@@ -453,6 +521,7 @@ export type StartImportUploadClientResult = NonNullable<ImportUpload>
 export type CreateImportClientResult = NonNullable<Import>
 export type ListImportsClientResult = NonNullable<ImportPage>
 export type GetImportClientResult = NonNullable<Import>
+export type RemapImportColumnsClientResult = NonNullable<Import>
 export type StartImportClientResult = NonNullable<Import>
 export type CancelImportClientResult = NonNullable<Import>
 export type GetImportReportClientResult = NonNullable<string>

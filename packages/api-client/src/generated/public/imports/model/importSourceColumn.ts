@@ -5,7 +5,10 @@
 import type { ImportFieldValue } from './importFieldValue';
 
 /**
- * A column of a `jira` or `csv` file, with the field recognized from its header.
+ * A column of a `jira` or `csv` file, with the field the analysis read it as: recognized
+ * from its header by the first analysis, or set by `POST /v1/imports/{importId}/columns`.
+ * `analysis.statuses` and `analysis.members` come from the columns read as `status` and
+ * `assignees` here, so they always match the fields the run will use.
  */
 export interface ImportSourceColumn {
   /**
@@ -19,8 +22,8 @@ export interface ImportSourceColumn {
      * @maxLength 255
      */
   header: string;
-  /** Field recognized from the header, or `null` when the column is ignored. */
-  suggestedField: ImportFieldValue | null;
+  /** Field the analysis read the column as, or `null` when the column is ignored. */
+  field: ImportFieldValue | null;
   /**
      * The first three non-empty cells of the column, each cut to 100 characters.
      * @maxItems 3

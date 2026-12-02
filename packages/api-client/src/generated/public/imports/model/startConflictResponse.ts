@@ -5,7 +5,8 @@
 import type { Problem } from './problem';
 
 /**
- * `import.not-ready` while `analyzing`, `import.already-started` for another body once
- * started, or `import.ended` with `details.status` once `failed`, `cancelled` or `expired`.
+ * `import.not-ready` while `analyzing`, `import.already-started` once started (for `start`,
+ * only with another body), or `import.ended` with `details.status` once `failed`,
+ * `cancelled` or `expired`.
  */
 export type StartConflictResponse = Problem;

@@ -66,6 +66,7 @@ info:
     | `POST /v1/import-uploads` | `POST /internal/v1/import-uploads`, then `POST /internal/v1/import-sources/{uploadId}/transfer` of storage-service |
     | `POST /v1/imports` and `GET /v1/imports` | `POST` and `GET /internal/v1/imports` |
     | `GET /v1/imports/{importId}` | `GET /internal/v1/imports/{importId}` |
+    | `POST /v1/imports/{importId}/columns` | `POST /internal/v1/imports/{importId}/columns` |
     | `POST /v1/imports/{importId}/start` | `POST /internal/v1/imports/{importId}/start` |
     | `POST /v1/imports/{importId}/cancel` | `POST /internal/v1/imports/{importId}/cancel` |
     | `GET /v1/imports/{importId}/report` | `GET /internal/v1/imports/{importId}/report` |
@@ -4010,6 +4011,54 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/ImportNotFound'
+  /internal/v1/imports/{importId}/columns:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      operationId: remapImportColumnsInternal
+      summary: Analyze a ready CSV or Jira import again with other columns
+      description: |
+        Records the column fields of a `ready` `jira` or `csv` import, returns it to `analyzing`
+        and schedules its analysis job again, as `POST /v1/imports/{importId}/columns` says. The
+        job reads the file from Storage and replaces the analysis; the distinct values of the
+        columns read as `status` and `assignees` (200 most used of each) become the only values
+        `start` accepts. Fields equal to the current ones change nothing. The condition compares
+        the import version.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportColumns'
+      responses:
+        '202':
+          description: The import, analyzing the file again, or unchanged.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/ImportStartConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/ImportMappingRefused'
   /internal/v1/imports/{importId}/start:
     parameters:
       - $ref: '#/components/parameters/ImportId'
@@ -4112,8 +4161,9 @@ paths:
       summary: Stream the report of a completed import
       description: |
         Streams the CSV report of a `completed` import, as `GET /v1/imports/{importId}/report`
-        says, from the outcomes task-service kept for each source item; the gateway relays the body
-        and `Content-Disposition` unchanged.
+        says, from the outcomes task-service kept for each source item, with the spreadsheet-safe
+        encoding of every `sourceRef` cell that route specifies; the gateway relays the body and
+        `Content-Disposition` unchanged.
         Internal token: issuer `api-gateway`, actor `user`, organization required.
       tags: [imports]
       responses:
@@ -9287,8 +9337,9 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     ImportStartConflict:
       description: |
-        `import.not-ready` while `analyzing`, `import.already-started` for another body once
-        started, or `import.ended` with `details.status` once `failed`, `cancelled` or `expired`.
+        `import.not-ready` while `analyzing`, `import.already-started` once started (for `start`,
+        only with another body), or `import.ended` with `details.status` once `failed`,
+        `cancelled` or `expired`.
       content:
         application/problem+json:
           schema:
