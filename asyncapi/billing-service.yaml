@@ -26,6 +26,12 @@ info:
     publishes v2 for every confirmed crossing of the four metrics and keeps publishing v1,
     unchanged, for seats and storage until its consumers have moved to v2.
 
+    A monthly crossing belongs to its month. Billing keeps a pending monthly crossing per
+    organization, metric and month, and confirms a pending crossing of month M against the
+    counter of M and the `limited` allowance recorded with the crossing, even after the month
+    has rolled over: never against the projection of the new month, whose counter restarts at
+    zero. The confirmed event carries M's start as `periodStart`.
+
     At 100% of a `limited` monthly allowance Billing reports the metric as exceeded through
     `getBillingQuotaStatusInternal`, and its callers enforce it: the gateway refuses the
     requests authenticated by a personal API token (`quota.api-calls-exceeded`) and

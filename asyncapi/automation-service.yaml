@@ -25,13 +25,24 @@ info:
     ones. An `unlimited` or `contract` allowance is never enforced, and when Billing cannot
     answer, automation-service fails open and runs the execution.
 
-    **A skip is durable.** Automation-service persists the skip decision keyed exactly like an
-    execution (organization, rule and triggering event), in the same idempotent store it uses to
-    reuse successful executions, and commits it before acknowledging the trigger. On every
-    redelivery or replay of the trigger it consults that store before applying an action: a
-    recorded skip, like a recorded execution, ends the handling without a new quota read and
-    without an action. A skipped trigger therefore never runs later, whether the month rolls
-    over, the organization upgrades or its plan changes. The skip stays internal to
+    **One decision per execution key.** The skip and the execution share one atomic claim on
+    the execution key (organization, rule and triggering event) in the idempotent store that
+    automation-service uses to reuse successful executions:
+
+    1. Before reading the quota status or applying any action, a delivery of the trigger claims
+       the key with a lease, atomically: it creates the claim, or takes over a claim whose lease
+       has expired because its claimant crashed. A key that already holds a recorded outcome
+       (executed or skipped) is never claimed: that outcome always wins over a new decision, and
+       the delivery ends without a quota read and without an action.
+    2. Only the claimant decides, skip or execute, and commits the outcome on the key, the skip
+       with its reason `quota.automation-runs-exceeded`, the execution with its outbox event as
+       described above. A claimant whose lease has been taken over commits nothing.
+    3. A concurrent delivery that finds a live claim neither decides nor acts: it waits, or
+       negatively acknowledges the message for a later redelivery.
+
+    The outcome is committed before the trigger is acknowledged. A skipped trigger therefore
+    never runs later, whether the month rolls over, the organization upgrades or its plan
+    changes, and an executed one never runs twice. The skip stays internal to
     automation-service and no read route exposes it.
 
     **Best effort on a lower bound.** The automation run counter is a lower bound: runs whose
