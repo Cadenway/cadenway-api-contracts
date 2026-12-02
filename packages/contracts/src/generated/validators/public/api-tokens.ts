@@ -48,8 +48,7 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * a member of the current organization. When the membership was removed, or the deletion of
  * the organization scheduled, after the session was checked for this request, it answers
  * `403 organization.not-selected` and creates nothing; when the proof cannot be obtained, it
- * answers `503 upstream.unavailable` with `details.service` `identity-service`. Until the
- * gateway adopts this translation, the first case answers `503 upstream.failed`.
+ * answers `503 upstream.unavailable` with `details.service` `identity-service`.
  * @summary Create a personal API token
  */
 export const createApiTokenHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
