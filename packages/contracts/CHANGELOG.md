@@ -1,5 +1,11 @@
 # @cadenway/contracts
 
+## 0.53.1
+
+### Patch Changes
+
+- dd5a64a: Describe the bounded backlog of `api-usage.recorded.v1` instead of a fixed cap of 60 pending windows: each api-gateway instance bounds its unacknowledged windows (closed, in flight or failed), keeps the windows whose publication failed up to a bounded backlog, and drops the oldest beyond its bounds with their call count logged. A stopped or crashed instance loses its unacknowledged windows, so `apiCalls.used` of `getBillingUsage` and `getBillingUsageInternal` stays a lower bound. Descriptions only; no schema changes.
+
 ## 0.53.0
 
 ### Minor Changes
