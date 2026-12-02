@@ -4,7 +4,8 @@ info:
   version: 1.0.0
   description: |
     Serves the plan catalog, organization subscriptions with their seats and scheduled changes,
-    measured usage, hosted Checkout, Billing Portal sessions, invoices and verified Stripe event
+    measured usage, the status of the monthly allowances that api-gateway and automation-service
+    enforce, hosted Checkout, Billing Portal sessions, invoices and verified Stripe event
     deliveries. Billing uses verified internal token claims for the request scope.
 
     **Subscription mutations.** `updateBillingSeatsInternal`, `cancelBillingSeatChangeInternal`,
@@ -92,11 +93,13 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-api-gateway
-      uses: Relays authorized organization billing operations and raw Stripe deliveries.
+      uses: Relays authorized organization billing operations and raw Stripe deliveries, and (planned) reads getBillingQuotaStatusInternal to refuse personal API token requests once the monthly API call allowance is used up.
     - repository: cadenway-organization-service
       uses: Reads committed entitlement snapshots to recover its seat admission projection.
     - repository: cadenway-storage-service
       uses: Reads committed entitlement snapshots to recover its storage admission projection.
+    - repository: cadenway-automation-service
+      uses: Planned, reads getBillingQuotaStatusInternal to skip executions once the monthly automation run allowance is used up.
 servers:
   - url: http://billing-service:3012
     description: Billing service on the internal network.
@@ -178,8 +181,9 @@ paths:
         Derive each `allowance` from the current plan: `limited` with the value of the plan
         catalog, `unlimited` where the Free catalog publishes `null` (automation runs), `contract`
         on Enterprise. A plan change applies the new allowance at once and the counter of the
-        month continues. These counters never refuse a downgrade. Return 503 if the counters or
-        the current plan are unavailable.
+        month continues. These counters never refuse a downgrade; `getBillingQuotaStatusInternal`
+        reports when a `limited` allowance is used up. Return 503 if the counters or the current
+        plan are unavailable.
       tags: [billing]
       responses:
         '200':
@@ -305,6 +309,86 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/EntitlementUnavailable'
+  /internal/v1/billing/quota-status:
+    get:
+      operationId: getBillingQuotaStatusInternal
+      summary: Read whether the signed organization has used up a monthly allowance
+      description: |
+        Requires a signed token with the `billing-service` audience, an organization claim, and
+        issuer `api-gateway` or `automation-service`. The actor must be of type `system` and its
+        ID must match the issuer. Billing reads only the organization in the verified claim. The
+        operation accepts no query parameters.
+
+        A metric is `exceeded` when its allowance for the current UTC calendar month is `limited`
+        and the counter of the month (`used` of `getBillingUsageInternal`) has reached that
+        limit, that is at 100%. A metric whose allowance is `unlimited` or `contract` is never
+        exceeded. The allowance is that of the current plan, so an upgrade that raises it ends
+        the refusal at once for the callers that read the status again, and the next month
+        starts again from zero.
+
+        Enforcement is best effort on a lower-bound count. API calls whose windows an api-gateway
+        instance dropped or lost (a broker outage beyond its bounds, a restart or a crash) never
+        reach Billing, and calls or runs whose events are still in delivery are not counted yet.
+        Billing may then report `exceeded: false` although the real usage has passed the
+        allowance, so requests are admitted and executions run beyond it by the uncounted calls
+        or runs. This favours the customer and is accepted; overage is not billed.
+
+        The callers enforce the status:
+
+        - api-gateway refuses a public request authenticated by a personal API token with
+          `429 quota.api-calls-exceeded` while `apiCalls.exceeded` is `true`, after
+          authentication and the per-minute rate limit. Its `Retry-After` is the whole seconds
+          from the refusal until `period.end`, at least 1. Requests of a browser session are
+          never refused, and the refused requests are not counted as API calls.
+        - automation-service skips an execution while `automationRuns.exceeded` is `true`: the
+          rule applies no action and publishes no `automation.executed.v1` (see
+          `asyncapi/automation-service.yaml`).
+
+        A caller may keep a status for 30 to 60 seconds per organization (`Cache-Control:
+        private, max-age=60`) and reads it again once `period.end` has passed. When it cannot
+        obtain a status (`503 billing.unavailable`, a timeout, a network or any other error), it
+        fails open: the request is served and the execution runs.
+      tags: [billing]
+      responses:
+        '200':
+          description: The monthly allowance status of the signed organization.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/QuotaStatusCacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingQuotaStatus'
+              examples:
+                withinAllowances:
+                  summary: Atelier Nord on Team in December 2026, below both allowances
+                  value:
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      exceeded: false
+                    automationRuns:
+                      exceeded: false
+                apiCallsExceeded:
+                  summary: A Free organization that used its 10,000 API calls on 28 December 2026 at 18:00 UTC
+                  value:
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      exceeded: true
+                      retryAfterSeconds: 280800
+                    automationRuns:
+                      exceeded: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/QuotaStatusUnavailable'
   /internal/v1/billing/subscription/details:
     get:
       operationId: getBillingSubscriptionDetailsInternal
@@ -843,7 +927,52 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Signed internal token with the billing-service audience and route-specific issuer, actor and organization claims.
+  headers:
+    QuotaStatusCacheControl:
+      required: true
+      description: |
+        The calling service may keep the status for up to 60 seconds for the organization, and
+        should keep it at least 30 seconds to bound its reads; no shared cache stores it.
+      schema:
+        type: string
+        const: private, max-age=60
   schemas:
+    BillingQuotaStatus:
+      type: object
+      additionalProperties: false
+      required: [period, apiCalls, automationRuns]
+      description: Whether each monthly allowance of the current UTC calendar month is used up.
+      properties:
+        period:
+          $ref: '../../components/billing.yaml#/components/schemas/BillingUsagePeriod'
+        apiCalls:
+          type: object
+          additionalProperties: false
+          required: [exceeded]
+          properties:
+            exceeded:
+              type: boolean
+              description: |
+                `true` when the API call allowance is `limited` and the calls of the month have
+                reached it; the gateway then refuses personal API token requests.
+            retryAfterSeconds:
+              type: integer
+              minimum: 1
+              maximum: 2678400
+              description: |
+                Present only when `exceeded` is `true`: the whole seconds from Billing's read until
+                `period.end`, at least 1. A caller that keeps the status computes `Retry-After`
+                from `period.end` at the time of each refusal instead.
+        automationRuns:
+          type: object
+          additionalProperties: false
+          required: [exceeded]
+          properties:
+            exceeded:
+              type: boolean
+              description: |
+                `true` when the automation run allowance is `limited` and the runs of the month
+                have reached it; automation-service then skips executions.
     BillingEntitlement:
       description: Complete entitlement and its version for quota admission.
       anyOf:
@@ -889,6 +1018,17 @@ components:
           maximum: 9007199254740991
           description: Monotonic entitlement version for this organization.
   responses:
+    QuotaStatusUnavailable:
+      description: |
+        `billing.unavailable` when Billing cannot read the counters or the current plan of the
+        organization. The caller fails open.
+      headers:
+        Cache-Control:
+          $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
     EntitlementUnavailable:
       description: '`billing.unavailable` when Billing cannot establish the current entitlement.'
       headers:

@@ -2617,7 +2617,13 @@ export type SpaceNotFoundResponse = Problem;
 export type RequestInProgressResponse = Problem;
 
 /**
- * `rate-limit.exceeded`: the request exceeds the gateway's limit for the caller.
+ * - `rate-limit.exceeded`: the request exceeds the gateway's limit for the caller.
+ * - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+ *   the organization has used its monthly API call allowance; `Retry-After` is the whole
+ *   seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
+ *   Enforcement is best effort on a lower-bound count: when calls were lost (broker
+ *   outage, gateway restart), requests can be admitted beyond the allowance by the
+ *   uncounted calls. This favours the customer and is accepted; overage is not billed.
  */
 export type RateLimitedResponse = Problem;
 

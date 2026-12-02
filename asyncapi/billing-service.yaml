@@ -16,7 +16,26 @@ info:
     appends the fact to its outbox in one tenant transaction. The relay publishes the confirmed
     fact to `EVENTS` after commit with at-least-once delivery. Redelivery of an input fact and
     replay to rebuild a quota projection do not create another threshold fact. The 90% gauge
-    state and the 95% banner are application display states.
+    state and the 95% banner are application display states: neither publishes an event nor
+    refuses anything.
+
+    `quota.threshold-reached.v2` extends the same crossings to the monthly allowances of the
+    public API calls and the automation runs (`apiCalls` and `automationRuns` of
+    `getBillingUsage`), against a `limited` allowance only. A monthly counter starts each UTC
+    calendar month at zero, below the threshold, so it can cross again every month. Billing
+    publishes v2 for every confirmed crossing of the four metrics and keeps publishing v1,
+    unchanged, for seats and storage until its consumers have moved to v2.
+
+    A monthly crossing belongs to its month. Billing keeps a pending monthly crossing per
+    organization, metric and month, and confirms a pending crossing of month M against the
+    counter of M and the `limited` allowance recorded with the crossing, even after the month
+    has rolled over: never against the projection of the new month, whose counter restarts at
+    zero. The confirmed event carries M's start as `periodStart`.
+
+    At 100% of a `limited` monthly allowance Billing reports the metric as exceeded through
+    `getBillingQuotaStatusInternal`, and its callers enforce it: the gateway refuses the
+    requests authenticated by a personal API token (`quota.api-calls-exceeded`) and
+    automation-service skips the executions. Overage is not billed.
 
     Notification-service deduplicates by event `id`, resolves the current active owners and
     administrators of the event's organization, and sends email and in-app notifications to
@@ -39,9 +58,9 @@ info:
       description: Enterprise sales requests, e-mailed to the sales team.
   x-consumers:
     - repository: cadenway-notification-service
-      uses: Planned in P5, quota.threshold-reached.v1 to notify current organization owners and administrators; e-mails each restricted sales-request.submitted.v1 to the sales address of its configuration (SALES_CONTACT_EMAIL), without CRM.
+      uses: Planned in P5, quota.threshold-reached.v1 to notify current organization owners and administrators, then quota.threshold-reached.v2 for the four metrics instead of v1 (planned); e-mails each restricted sales-request.submitted.v1 to the sales address of its configuration (SALES_CONTACT_EMAIL), without CRM.
     - repository: cadenway-organization-service
-      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records quota.threshold-reached.v1 and the subscription changes in the audit log of the organization, from subscription.changed.v1 today and from subscription.changed.v2, with the owner as actor, once it consumes it.
+      uses: Applies subscription.changed.v1 to the seat admission limit under the tenant's seat admission lock and to the retention of the audit log, and records quota.threshold-reached.v1 and the subscription changes in the audit log of the organization, from subscription.changed.v1 today and from subscription.changed.v2, with the owner as actor, once it consumes it. Planned, records quota.threshold-reached.v2 instead of v1.
     - repository: cadenway-storage-service
       uses: Applies subscription.changed.v1 to the attachment byte limit under the tenant's storage quota lock.
 servers:
@@ -57,6 +76,12 @@ channels:
     messages:
       quotaThresholdReachedV1:
         $ref: '#/components/messages/quotaThresholdReachedV1'
+  quotaThresholdReachedV2:
+    address: evt.quota.threshold-reached.v2
+    description: Emitted by billing-service. Planned consumers cadenway-notification-service (quota alerts) and cadenway-organization-service (audit log).
+    messages:
+      quotaThresholdReachedV2:
+        $ref: '#/components/messages/quotaThresholdReachedV2'
   subscriptionChangedV1:
     address: evt.subscription.changed.v1
     description: Emitted by billing-service. Consumers are cadenway-organization-service and cadenway-storage-service.
@@ -84,6 +109,16 @@ operations:
       $ref: '#/channels/quotaThresholdReachedV1'
     messages:
       - $ref: '#/channels/quotaThresholdReachedV1/messages/quotaThresholdReachedV1'
+  publishQuotaThresholdReachedV2:
+    action: send
+    summary: Publish a confirmed upward crossing of a quota threshold, monthly allowances included.
+    description: >
+      Sent at least once from the transactional outbox after confirmation commits. For seats and
+      storage, Billing appends v1 and v2 of the same crossing in the same transaction.
+    channel:
+      $ref: '#/channels/quotaThresholdReachedV2'
+    messages:
+      - $ref: '#/channels/quotaThresholdReachedV2/messages/quotaThresholdReachedV2'
   publishSubscriptionChangedV1:
     action: send
     summary: Publish an effective subscription entitlement change.
@@ -131,6 +166,15 @@ components:
       description: |
         `seats` counts active owners, administrators and members in seats. Active guests
         are counted separately. `storage` measures verified ready attachments in bytes.
+    QuotaThresholdMetric:
+      type: string
+      description: |
+        Metric of a threshold crossing. `seats` and `storage` are stock metrics, as in
+        `QuotaMetric`. `api-calls` counts the public API calls of the UTC calendar month and
+        `automation-runs` the successful automation executions of that month, as `apiCalls` and
+        `automationRuns` of `getBillingUsage`. Consumers handle values they do not know, for
+        example with a generic label.
+      x-extensible-enum: [seats, storage, api-calls, automation-runs]
   messages:
     salesRequestSubmittedV1:
       name: sales-request.submitted.v1
@@ -333,6 +377,150 @@ components:
             thresholdPercent: 80
             used: 4000000000
             limit: 5000000000
+    quotaThresholdReachedV2:
+      name: quota.threshold-reached.v2
+      title: Quota threshold reached
+      summary: Billing confirmed a rise in utilization of a quota or a monthly allowance to its alert threshold.
+      description: |
+        The actor is the billing-service system actor that confirmed the crossing. This version
+        adds the monthly metrics, which v1 cannot carry because its `metric` is a closed
+        enumeration and its payload is closed.
+
+        Utilization is `used` divided by `limit`. A crossing is a rise from below
+        `thresholdPercent` to at least it, confirmed as described for v1. For `api-calls` and
+        `automation-runs`, `limit` is the `limited` allowance of the current plan for the UTC
+        calendar month that starts at `periodStart`; a metric whose allowance is `unlimited` or
+        `contract` never crosses. The counter of a month only grows, so a month has one crossing,
+        unless a plan change during the month raises the allowance back above the threshold and
+        the counter later reaches the threshold of the new allowance. The next month starts
+        again from zero.
+
+        For `seats` and `storage`, Billing publishes this version and v1 of the same crossing in
+        the same transaction, with the same `version`, `occurredAt`, `used` and `limit` and two
+        different `id`s. A consumer subscribes to one version only; while it moves from v1 to
+        v2, it deduplicates the two on `organizationId`, `metric` and `version`.
+
+        Billing publishes only the 80% crossing today (`thresholdPercent` 80); the 90% gauge and
+        the 95% banner stay display states. Reaching 100% publishes no event: the callers of
+        `getBillingQuotaStatusInternal` read it.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        additionalProperties: false
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            metric,
+            thresholdPercent,
+            used,
+            limit,
+            periodStart,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Event deduplication key, stable across deliveries.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When confirmation of the quota crossing was committed.
+          organizationId:
+            type: string
+            format: uuid
+            description: Tenant whose quota or monthly allowance crossed the threshold.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            description: |
+              Quota version of the confirmed crossing for the organization and metric, increasing
+              across months for a monthly metric. For `seats` and `storage` it is the `version` of
+              the v1 event of the same crossing.
+          metric:
+            $ref: '#/components/schemas/QuotaThresholdMetric'
+          thresholdPercent:
+            type: integer
+            minimum: 1
+            maximum: 100
+            description: |
+              Threshold crossed, expressed as an integer percentage of `limit`: 80 today.
+              Consumers handle other values.
+          used:
+            type: integer
+            minimum: 0
+            maximum: 9007199254740991
+            description: |
+              Exact committed usage at confirmation: seats, bytes, API calls or automation runs
+              according to the metric. For a monthly metric it is the counter of the month, a lower
+              bound as `BillingMonthlyUsage.used` explains.
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            description: |
+              Exact committed quota limit, or `limited` monthly allowance, at confirmation, in the
+              unit of `used`.
+          periodStart:
+            type: [string, 'null']
+            format: date-time
+            description: |
+              For `api-calls` and `automation-runs`, the first instant of the UTC calendar month
+              measured (`period.start` of `getBillingUsage`); `null` for `seats` and `storage`,
+              which have no period.
+      examples:
+        - name: atelierNordTeamAutomationRuns
+          summary: Atelier Nord reaches 8,000 of its 10,000 automation runs of December 2026 on Team.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d80
+            occurredAt: '2026-12-18T16:42:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: system
+              id: billing-service
+            version: 1
+            metric: automation-runs
+            thresholdPercent: 80
+            used: 8000
+            limit: 10000
+            periodStart: '2026-12-01T00:00:00Z'
+        - name: atelierNordTeamApiCalls
+          summary: Atelier Nord reaches 400,000 of its 500,000 API calls of December 2026 on Team.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d81
+            occurredAt: '2026-12-22T08:15:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: system
+              id: billing-service
+            version: 1
+            metric: api-calls
+            thresholdPercent: 80
+            used: 400120
+            limit: 500000
+            periodStart: '2026-12-01T00:00:00Z'
+        - name: atelierNordFreeSeatsV2
+          summary: The v2 event of the seat crossing that v1 also carries (`atelierNordFreeSeats`).
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d82
+            occurredAt: '2026-11-20T14:08:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: system
+              id: billing-service
+            version: 4
+            metric: seats
+            thresholdPercent: 80
+            used: 8
+            limit: 10
+            periodStart: null
     subscriptionChangedV1:
       name: subscription.changed.v1
       title: Subscription changed

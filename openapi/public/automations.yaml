@@ -12,6 +12,11 @@ info:
     recipients must be active members of the selected organization when the rule is created.
     Effective task access and recipient eligibility are checked by the service applying the action.
     Clients derive the display label from the trigger and action.
+
+    Once the organization's automation runs of the UTC month reach a `limited` allowance of its
+    plan (10,000 on Team; `automationRuns` of `getBillingUsage`), rules apply no action until the
+    next month or an upgrade raises the allowance. The skipped executions do not appear among the
+    recent executions and are not run later (`asyncapi/automation-service.yaml`).
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts

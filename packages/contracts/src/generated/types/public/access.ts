@@ -2444,7 +2444,14 @@ export type OwnerUnchangeableResponse = Problem;
 export type VersionMismatchResponse = Problem;
 
 /**
- * `rate-limit.exceeded`: the gateway refuses more requests from this session or token for now.
+ * - `rate-limit.exceeded`: the gateway refuses more requests from this session or token for
+ *   now.
+ * - `quota.api-calls-exceeded`: the request is authenticated by a personal API token and
+ *   the organization has used its monthly API call allowance; `Retry-After` is the whole
+ *   seconds until the start of the next UTC month (`openapi/public/api-tokens.yaml`).
+ *   Enforcement is best effort on a lower-bound count: when calls were lost (broker
+ *   outage, gateway restart), requests can be admitted beyond the allowance by the
+ *   uncounted calls. This favours the customer and is accepted; overage is not billed.
  */
 export type RateLimitedResponse = Problem;
 
@@ -2452,7 +2459,7 @@ export type RateLimitedResponse = Problem;
  * - `access-request.limit-reached`: the caller asked for access 10 times within the last hour;
  *   `details.nextAvailableAt` is when the oldest request counted leaves the hour, and
  *   `Retry-After` the seconds until then;
- * - `rate-limit.exceeded`: see `RateLimited`.
+ * - `rate-limit.exceeded`, `quota.api-calls-exceeded`: see `RateLimited`.
  */
 export type AccessRequestRateLimitedResponse = Problem;
 

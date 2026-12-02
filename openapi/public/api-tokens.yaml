@@ -68,6 +68,19 @@ info:
     (`openapi/public/billing.yaml`): every request authenticated by a personal token that passes
     authentication and the rate limit counts, whatever the answer; session requests do not.
 
+    **Monthly API call allowance.** Once the calls of the month reach a `limited` allowance of the
+    organization's plan (10,000 on Free, 500,000 on Team), the gateway refuses every request
+    authenticated by a personal token of that organization, after authentication and the rate
+    limit, with `429 quota.api-calls-exceeded` and a `Retry-After` of the whole seconds until the
+    start of the next UTC month, until then or until an upgrade raises the allowance. A refused
+    request is not counted. Session requests are never refused, an Enterprise allowance set by
+    contract is never enforced, and the gateway serves the request when Billing cannot say
+    whether the allowance is used up. Enforcement is best effort on a lower-bound count: when
+    calls were lost (broker outage, gateway restart), Billing may report the allowance as not
+    used up although the real calls have passed it, so requests are admitted beyond it by the
+    uncounted calls; this favours the customer and is accepted, and overage is not billed. Each
+    public operation that accepts a token declares the code in its `429` response.
+
     **Later versions** add new scopes without changing what is here.
   contact:
     name: Cadenway

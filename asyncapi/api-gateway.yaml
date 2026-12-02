@@ -6,8 +6,9 @@ info:
     The API gateway meters the public API calls of each organization for its monthly allowance
     (`apiCalls` of `getBillingUsage`). A call is a request to the public API authenticated
     by a personal API token that passes authentication and the per-minute rate limit, whatever the
-    answer of the route. Requests of a browser session and requests refused by authentication or
-    by the rate limit are not counted.
+    answer of the route. Requests of a browser session and requests refused by authentication, by
+    the rate limit or by the monthly allowance (`429 quota.api-calls-exceeded`, while
+    `getBillingQuotaStatusInternal` reports `apiCalls.exceeded`) are not counted.
 
     Each gateway instance aggregates the calls in memory per organization, token and window, and
     closes a window after one minute at the latest and at every UTC month boundary. When it closes

@@ -156,6 +156,15 @@ export type BillingAllowance = BillingLimitedAllowance | BillingUnlimitedAllowan
  * A plan change applies the allowance of the new plan at once while the counter of the
  * month continues. A counter above its allowance never blocks a plan change: only seats and
  * storage can refuse a downgrade (`billing.usage-exceeds-plan`).
+ *
+ * Billing alerts the owners and administrators when a counter reaches 80% of a `limited`
+ * allowance (`quota.threshold-reached.v2`), at most once a month unless a plan change
+ * raises the allowance. At 100% of a `limited` allowance the metric is enforced until the
+ * end of the month or a plan change that raises the allowance: the gateway refuses the
+ * requests of personal API tokens (`429 quota.api-calls-exceeded`) and automation-service
+ * skips the automation executions. Browser session requests are never refused, an
+ * `unlimited` or `contract` allowance is never enforced, and enforcement fails open when
+ * Billing cannot answer. Overage is not billed.
  */
 export interface BillingMonthlyUsage {
   /**
@@ -661,7 +670,8 @@ export type BillingPlanFeature = string;
  * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
  * storage through the entitlement it publishes; the other values are the published
  * allowances of the plan card. `getBillingUsage` measures the current month against the
- * monthly allowances and states each one explicitly (`BillingAllowance`).
+ * monthly allowances and states each one explicitly (`BillingAllowance`); a `limited`
+ * monthly allowance is enforced at 100% (`BillingMonthlyUsage`).
  */
 export interface BillingPlanLimits {
   /**

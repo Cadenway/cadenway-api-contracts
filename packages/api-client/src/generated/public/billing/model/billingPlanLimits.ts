@@ -11,7 +11,8 @@
  * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
  * storage through the entitlement it publishes; the other values are the published
  * allowances of the plan card. `getBillingUsage` measures the current month against the
- * monthly allowances and states each one explicitly (`BillingAllowance`).
+ * monthly allowances and states each one explicitly (`BillingAllowance`); a `limited`
+ * monthly allowance is enforced at 100% (`BillingMonthlyUsage`).
  */
 export interface BillingPlanLimits {
   /**
