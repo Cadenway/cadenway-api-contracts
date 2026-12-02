@@ -1,5 +1,15 @@
 # @cadenway/contracts
 
+## 0.57.0
+
+### Minor Changes
+
+- b21ea7e: Add two internal organization-service operations that let the consumers that stop an activity during the grace period of an organization deletion reconcile their stops: `GET /internal/v1/pending-organization-deletions` (`listPendingOrganizationDeletionsInternal`), a cursor export, by ascending `organizationId`, of every organization whose deletion is pending, with `organizationId`, `deletionSequence`, `deletionId` and `deleteAt`, a snapshot hint rather than a lock; and `POST /internal/v1/organization-deletion-states/lookup` (`getOrganizationDeletionStatesInternal`), a read of up to 100 organizations in one snapshot, each with `status` (`active`, `pending-deletion` or `deleted`, the last from the tombstone), its current `deletionSequence` (`null` for a tombstone that predates the recorded sequence) and `pendingDeletion` (`{ deletionId, deleteAt } | null`), the ids that never named an organization being listed in `unknown`. Both accept the system issuers of `listDeletedOrganizationsInternal`, answer `Cache-Control: private, no-store` and `400`, `401`, `403` and `503` (`organization.unavailable`). The tombstone of a deleted organization now also keeps the `deletionSequence` of the final deletion, backfilled where the organization row still exists. `asyncapi/organization-service.yaml` documents the reconciliation of the stops on each full recovery scan (record a `pending-deletion` state with a newer sequence, from either route, as the scheduling so that older events stay stale; release a stop only on a confirmed `active` state with a sequence at least the applied one; on `deleted`, keep the stop and record a durable terminal fence that drops later scheduling and cancellation events, the tombstone and final side effects coming only from `organization.deleted.v1` or the deleted-organizations export; state only, notification-service tracking its emails apart so that the event of a reconciled transition still sends its email once) and its rollout, and the uses of task-service, integration-service, notification-service and automation-service mention it. All additions are compatible.
+
+### Patch Changes
+
+- b21ea7e: Remove the transitional note on the creation of a personal API token now that the gateway applies the translation (Cadenway/cadenway-api-gateway#73): `createApiToken` in `openapi/public/api-tokens.yaml` and `createApiTokenInternal` in `openapi/internal/identity-service.yaml` no longer say that the gateway answers a removed membership or a scheduled deletion as `503 upstream.failed`; the translation itself (`404 organization.not-found` to `403 organization.not-selected`, `503 organization.unavailable` to `503 upstream.unavailable`) is unchanged. Description only.
+
 ## 0.56.1
 
 ### Patch Changes
