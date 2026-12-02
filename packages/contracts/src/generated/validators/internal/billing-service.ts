@@ -89,7 +89,9 @@ export const GetBillingSubscriptionInternalResponse = zod.object({
  * `automation.executed.v1` by the month of its `occurredAt`. `measuredSince` is when Billing
  * started consuming the events of the metric; a metric is returned with its allowance even
  * when counting started during the month. A source event can still be in delivery when the
- * counters are read.
+ * counters are read. `apiCalls.used` is a lower bound: the windows an api-gateway instance
+ * drops beyond its cap of 60 pending windows, or loses when it stops or crashes before
+ * JetStream acknowledges them, never reach Billing (`asyncapi/api-gateway.yaml`).
  *
  * Derive each `allowance` from the current plan: `limited` with the value of the plan
  * catalog, `unlimited` where the Free catalog publishes `null` (automation runs), `contract`
@@ -116,7 +118,7 @@ export const GetBillingUsageInternalResponse = zod.object({
   "end": zod.iso.datetime({"offset":true}).describe('First instant of the next month, excluded.')
 }).describe('Calendar month in UTC that the monthly counters measure, as the half-open interval\n`[start, end)`: `start` is midnight UTC on the first day of the month and `end` midnight\nUTC on the first day of the next month. It does not follow the billing period of a paid\nsubscription.\n'),
   "apiCalls": zod.object({
-  "used": zod.int().min(getBillingUsageInternalResponseApiCallsUsedMin).max(getBillingUsageInternalResponseApiCallsUsedMax).describe('Units Billing counted in the month from its own records, since `measuredSince` when\nthat instant falls inside the month.\n'),
+  "used": zod.int().min(getBillingUsageInternalResponseApiCallsUsedMin).max(getBillingUsageInternalResponseApiCallsUsedMax).describe('Units Billing counted in the month from its own records, since `measuredSince` when\nthat instant falls inside the month. It is a lower bound: a source event that never\nreaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or\nloses, as `BillingUsage.apiCalls` explains).\n'),
   "allowance": zod.union([zod.object({
   "kind": zod.enum(['limited']),
   "limit": zod.int().min(1).max(getBillingUsageInternalResponseApiCallsAllowanceOneLimitMax).describe('Units included per UTC calendar month, the value of the plan catalog.')
@@ -128,7 +130,7 @@ export const GetBillingUsageInternalResponse = zod.object({
   "measuredSince": zod.iso.datetime({"offset":true}).describe('When Billing started counting this metric for the organization, that is when it\nstarted consuming the source events. When it is later than `period.start`, `used`\nleaves out the units of the month before it.\n')
 }).describe('A counter of the current UTC calendar month and the allowance of the current plan for it.\nA plan change applies the allowance of the new plan at once while the counter of the\nmonth continues. A counter above its allowance never blocks a plan change: only seats and\nstorage can refuse a downgrade (`billing.usage-exceeds-plan`).\n'),
   "automationRuns": zod.object({
-  "used": zod.int().min(getBillingUsageInternalResponseAutomationRunsUsedMin).max(getBillingUsageInternalResponseAutomationRunsUsedMax).describe('Units Billing counted in the month from its own records, since `measuredSince` when\nthat instant falls inside the month.\n'),
+  "used": zod.int().min(getBillingUsageInternalResponseAutomationRunsUsedMin).max(getBillingUsageInternalResponseAutomationRunsUsedMax).describe('Units Billing counted in the month from its own records, since `measuredSince` when\nthat instant falls inside the month. It is a lower bound: a source event that never\nreaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or\nloses, as `BillingUsage.apiCalls` explains).\n'),
   "allowance": zod.union([zod.object({
   "kind": zod.enum(['limited']),
   "limit": zod.int().min(1).max(getBillingUsageInternalResponseAutomationRunsAllowanceOneLimitMax).describe('Units included per UTC calendar month, the value of the plan catalog.')

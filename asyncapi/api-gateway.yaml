@@ -9,13 +9,18 @@ info:
     answer of the route. Requests of a browser session and requests refused by authentication or
     by the rate limit are not counted.
 
-    Each gateway instance aggregates the calls in memory per organization, token and window of at
-    most one minute, and never lets a window cross a UTC month boundary. When it closes a window,
-    the instance publishes one record to `EVENTS` directly, without an outbox, with the JetStream
-    message id (`Nats-Msg-Id`) equal to the event `id`, and retries with the same `id` until
-    JetStream acknowledges it: delivery is at least once. An instance that stops or crashes loses
-    at most the windows it has not published yet; this undercount is accepted, and a call is
-    never counted twice.
+    Each gateway instance aggregates the calls in memory per organization, token and window, and
+    closes a window after one minute at the latest and at every UTC month boundary. When it closes
+    a window, the instance publishes one record to `EVENTS` directly, without an outbox, with the
+    JetStream message id (`Nats-Msg-Id`) equal to the event `id`, and retries with the same `id`
+    until JetStream acknowledges it: delivery is at least once and a call is never counted twice.
+
+    **The count is a lower bound.** Until JetStream acknowledges them, an instance keeps its
+    closed windows in memory as pending windows. It holds a bounded number of them, at most 60
+    per instance: beyond that it drops the oldest pending window and logs the number of calls it
+    dropped. A stopped or crashed instance loses all its pending windows. A broker outage longer
+    than the cap, or a restart of an instance during an outage, therefore understates the count
+    by the calls of the dropped or lost windows; this undercount is accepted.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -46,8 +51,10 @@ operations:
     action: send
     summary: Publish the public API calls of one token during one closed window.
     description: >
-      Sent at least once when a gateway instance closes a window, with the JetStream message id
-      set to the event `id` and the same `id` on every retry. Delivery order is unspecified.
+      Sent when a gateway instance closes a window, with the JetStream message id set to the event
+      `id` and the same `id` on every retry until JetStream acknowledges it. A pending window
+      dropped beyond the cap of 60 per instance, or lost when the instance stops, is never sent.
+      Delivery order is unspecified.
     channel:
       $ref: '#/channels/apiUsageRecordedV1'
     messages:

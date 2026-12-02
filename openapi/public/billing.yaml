@@ -97,6 +97,12 @@ paths:
         session are not counted. `automationRuns` counts successful automation executions. Each
         counter starts when Billing starts consuming its source events (`measuredSince`).
 
+        `apiCalls.used` is a lower bound. Each gateway instance keeps its closed windows of calls
+        in memory until the broker acknowledges them, holds at most 60 pending windows and drops
+        the oldest beyond that, and loses its pending windows when it stops or crashes. A broker
+        outage longer than the cap, or a restart during an outage, understates the count by those
+        calls.
+
         Each `allowance` comes from the current plan: `limited` with the catalog value,
         `unlimited` for the Free automation runs, `contract` on Enterprise. A plan change applies
         the new allowance at once and the counter of the month continues. These counters never

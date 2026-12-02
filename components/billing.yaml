@@ -173,7 +173,9 @@ components:
           maximum: 9007199254740991
           description: |
             Units Billing counted in the month from its own records, since `measuredSince` when
-            that instant falls inside the month.
+            that instant falls inside the month. It is a lower bound: a source event that never
+            reaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or
+            loses, as `BillingUsage.apiCalls` explains).
           example: 1250
         allowance:
           $ref: '#/components/schemas/BillingAllowance'
@@ -203,9 +205,14 @@ components:
             a personal API token that passes authentication and the per-minute rate limit,
             whatever the answer of the route. Requests of a browser session and requests refused
             by authentication or by the rate limit are not counted. Billing sums the `calls` of
-            `api-usage.recorded.v1` whose `windowStart` falls in the month, once per event `id`;
-            a gateway instance that stops may lose the calls of its last minute, so the count can
-            be slightly low, never high.
+            `api-usage.recorded.v1` whose `windowStart` falls in the month, once per event `id`.
+
+            `apiCalls.used` is a lower bound, never higher than the real count. Each gateway
+            instance keeps its closed windows in memory until JetStream acknowledges them, holds
+            at most 60 pending windows and drops the oldest beyond that, logging the dropped call
+            count, and loses its pending windows when it stops or crashes. During a broker outage
+            longer than the cap, or a restart during an outage, the count is understated by those
+            calls.
         automationRuns:
           $ref: '#/components/schemas/BillingMonthlyUsage'
           description: |

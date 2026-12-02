@@ -195,7 +195,9 @@ export type BillingAllowance = BillingLimitedAllowance | BillingUnlimitedAllowan
 export interface BillingMonthlyUsage {
   /**
      * Units Billing counted in the month from its own records, since `measuredSince` when
-     * that instant falls inside the month.
+     * that instant falls inside the month. It is a lower bound: a source event that never
+     * reaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or
+     * loses, as `BillingUsage.apiCalls` explains).
      * @minimum 0
      * @maximum 9007199254740991
      */
