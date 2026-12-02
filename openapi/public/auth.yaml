@@ -85,8 +85,10 @@ info:
     code, state, browser binding or receipt is never logged or echoed in an error.
 
     **Sign-in providers.** `GET /v1/auth/sign-in-providers` lists the social providers this
-    deployment configures; the screens offer only those. A provider signs in to an account only
-    through a link the person made from their account ("Fournisseurs de connexion"): the start
+    deployment configures; the sign-in screen and the account offer only those, and the sign-up
+    screen offers none, since no federated flow creates an account yet. A provider signs in to
+    an account only through a link the person made from their account ("Fournisseurs de
+    connexion"): the start
     (`POST /v1/me/sign-in-providers/linking`) runs the same federated flow with a link intent,
     bound to the session; the callback redirects to the link continuation page; the finish
     (`POST /v1/me/sign-in-providers/linking/finish`) links the verified provider subject to the
@@ -94,6 +96,17 @@ info:
     account belongs to one Cadenway account at most. A link to a provider that is no longer
     configured stays listed but signs nobody in. Removing a link never leaves the account
     without a password, a configured provider or the company SSO.
+
+    **Rollout of the sign-in providers.** The gateway ships first: it serves the routes of the
+    tag `sign-in-providers` and answers `503 upstream.unavailable` while identity-service does
+    not serve their internal routes yet, and it routes a callback receipt by its `intent`.
+    identity-service ships second, once that gateway runs on every instance: only then do link
+    flows start, since only the internal route behind `POST /v1/me/sign-in-providers/linking`
+    starts one, and so no callback of a link flow can reach a gateway that predates linking.
+    identity-service omits `intent` from the receipt of a sign-in flow, which an older gateway
+    therefore receives unchanged. Should a link receipt still reach the sign-in continuation,
+    the sign-in finish refuses it: it never opens a session or makes a link. The web
+    application ships last.
 
     **Account enumeration.** Only the sign-up and the change of address say whether an address is
     taken: the sign-up as the mockup does, the change of address only to a signed-in person who
@@ -188,7 +201,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). Planned, the routes of the tag sign-in-providers for the provider buttons of the sign-in and sign-up screens, the card "Fournisseurs de connexion" of Compte › Sécurité and its link continuation page.
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). Planned, the routes of the tag sign-in-providers for the provider buttons of the sign-in screen (the sign-up screen shows none until a federated registration flow exists), the card "Fournisseurs de connexion" of Compte › Sécurité and its link continuation page.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -260,9 +273,14 @@ paths:
       summary: List the sign-in providers this deployment offers
       description: |
         Returns the social providers whose OAuth client identity-service has configured, in the
-        order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in and sign-up
-        screens show a button for these providers only, and "Fournisseurs de connexion" offers
-        "Associer" for these only. A provider left out is not configured: its button is hidden,
+        order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
+        a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
+        these only. The list is for those two screens. The sign-up screen shows no provider button:
+        a federated sign-in only reaches an account already linked to the provider account and
+        never creates one, so a provider cannot register anybody until a federated registration
+        flow exists. This deviates from the mockup, whose sign-up artboard
+        (`Inscription.dc.html`) shows the Google, GitHub, Microsoft and GitLab buttons above "ou
+        avec votre adresse e-mail". A provider left out is not configured: its button is hidden,
         `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
         sign in nor be created again (see `GET /v1/me/sign-in-providers`). The list may be empty.
         The company SSO (SAML) is not a provider of this list: it is found from the work address.

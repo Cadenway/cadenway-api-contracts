@@ -88,10 +88,15 @@ export interface FederatedSamlCallback {
 export type FederatedReceiptToken = string;
 
 /**
- * The intent of the flow, fixed at its start: `sign-in`, finished by
- * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;
- * `link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`
- * behind the link continuation URL. Absent means `sign-in`, as before linking existed.
+ * The intent of the flow, fixed at its start. identity-service sends it only for a
+ * flow of intent `link`, finished by
+ * `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link
+ * continuation URL; it omits it for a sign-in flow, so that a gateway that predates
+ * linking receives the receipt it always did. Absent means `sign-in`, finished by
+ * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.
+ * Only the internal link start creates a flow of intent `link`, and identity-service
+ * serves it only after every gateway instance routes by this member (see "Sign-in
+ * providers").
  */
 export type FederatedReceiptIntent = typeof FederatedReceiptIntent[keyof typeof FederatedReceiptIntent];
 
@@ -104,10 +109,15 @@ export const FederatedReceiptIntent = {
 export interface FederatedReceipt {
   receipt: FederatedReceiptToken;
   /**
-     * The intent of the flow, fixed at its start: `sign-in`, finished by
-     * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;
-     * `link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`
-     * behind the link continuation URL. Absent means `sign-in`, as before linking existed.
+     * The intent of the flow, fixed at its start. identity-service sends it only for a
+     * flow of intent `link`, finished by
+     * `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link
+     * continuation URL; it omits it for a sign-in flow, so that a gateway that predates
+     * linking receives the receipt it always did. Absent means `sign-in`, finished by
+     * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.
+     * Only the internal link start creates a flow of intent `link`, and identity-service
+     * serves it only after every gateway instance routes by this member (see "Sign-in
+     * providers").
      */
   intent?: FederatedReceiptIntent;
   /** At most two minutes after issue. */

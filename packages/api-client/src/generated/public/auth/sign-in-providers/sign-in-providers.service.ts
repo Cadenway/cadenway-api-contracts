@@ -82,9 +82,14 @@ export class SignInProvidersService {
   private readonly http = inject(HttpClient);
 /**
  * Returns the social providers whose OAuth client identity-service has configured, in the
- * order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in and sign-up
- * screens show a button for these providers only, and "Fournisseurs de connexion" offers
- * "Associer" for these only. A provider left out is not configured: its button is hidden,
+ * order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
+ * a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
+ * these only. The list is for those two screens. The sign-up screen shows no provider button:
+ * a federated sign-in only reaches an account already linked to the provider account and
+ * never creates one, so a provider cannot register anybody until a federated registration
+ * flow exists. This deviates from the mockup, whose sign-up artboard
+ * (`Inscription.dc.html`) shows the Google, GitHub, Microsoft and GitLab buttons above "ou
+ * avec votre adresse e-mail". A provider left out is not configured: its button is hidden,
  * `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
  * sign in nor be created again (see `GET /v1/me/sign-in-providers`). The list may be empty.
  * The company SSO (SAML) is not a provider of this list: it is found from the work address.

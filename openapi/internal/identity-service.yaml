@@ -112,8 +112,9 @@ info:
     client; `GET /internal/v1/auth/sign-in-providers` lists those. The federated flow has an
     intent: `sign-in` for `POST /internal/v1/auth/sign-in/federated/start`, `link` for
     `POST /internal/v1/users/{userId}/sign-in-providers/linking`, which binds the flow to the
-    user and the session. Both share the provider callback; its receipt carries the intent, from
-    which the gateway selects the sign-in or the link continuation URL. A link flow whose state
+    user and the session. Both share the provider callback; the receipt of a link flow carries
+    `intent: link`, from which the gateway selects the link continuation URL, and the receipt of
+    a sign-in flow carries none. A link flow whose state
     and binding match always issues a receipt, recording a provider denial or a failed
     verification as its outcome, so that the link finish reports it. Each finish refuses the
     receipt of the other intent. The link stores the verified provider issuer and subject, never
@@ -121,6 +122,15 @@ info:
     A provider identity belongs to one account at most; one account has at most one active link
     per provider. Unlinking frees the identity for a later link. A link whose provider is no
     longer configured is listed with `enabled: false` and is not eligible for sign-in.
+
+    Rollout: the gateway ships first, on every instance. It serves the public routes of the
+    tag `sign-in-providers`, answers `503 upstream.unavailable` while these internal routes are
+    missing, and selects the continuation URL from the `intent` of the callback receipt.
+    identity-service ships second and only then serves
+    `POST /internal/v1/users/{userId}/sign-in-providers/linking`, the only way to create a
+    flow of intent `link`: no link receipt can reach a gateway that predates linking. The
+    receipt of a sign-in flow carries no `intent`, as before. A link receipt that still reached
+    the sign-in finish is refused there and opens no session.
 
     **Two-step challenge.** For an account with two-step verification, the right password of
     `POST /internal/v1/auth/sign-in` and the right code of
@@ -331,7 +341,9 @@ info:
         authentication policy, the recent authentication a transfer of ownership or the deletion
         of an organization needs, and realtime ticket issuance. Planned, the enabled and linked
         sign-in providers, their link flow and their removal, with the link continuation URL
-        selected from the intent of the callback receipt. Must set `recordActivity: true`
+        selected from the intent of the callback receipt; ships on every instance before
+        identity-service serves the link start (see "Sign-in providers"). Must set
+        `recordActivity: true`
         on the session introspection of every member activity request and of no other request
         (see "Member activity": never for the routes without an organization, `/v1/me…`, the
         authentication routes, realtime tickets, `GET /v1/organization`, `/v1/api-tokens…` or
@@ -468,8 +480,8 @@ paths:
         access tokens are short-lived inputs for this flow and are never returned to Gateway.
         Success issues only a continuation receipt and does not create a Cadenway session.
 
-        For a flow of intent `link`, a matched state always answers `200` with a receipt of
-        intent `link`: a provider denial, a response that does not verify or an unavailable
+        The receipt of a sign-in flow carries no `intent`. For a flow of intent `link`, a
+        matched state always answers `200` with a receipt of intent `link`: a provider denial, a response that does not verify or an unavailable
         provider is recorded as the outcome of the receipt instead of answering `422` or `503`,
         and the link finish reports it. A verified link response also captures the display label
         of the provider account (the `email` claim for Google and Microsoft, the `login` of the
@@ -4953,10 +4965,15 @@ components:
           enum: [sign-in, link]
           default: sign-in
           description: |
-            The intent of the flow, fixed at its start: `sign-in`, finished by
-            `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;
-            `link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`
-            behind the link continuation URL. Absent means `sign-in`, as before linking existed.
+            The intent of the flow, fixed at its start. identity-service sends it only for a
+            flow of intent `link`, finished by
+            `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link
+            continuation URL; it omits it for a sign-in flow, so that a gateway that predates
+            linking receives the receipt it always did. Absent means `sign-in`, finished by
+            `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.
+            Only the internal link start creates a flow of intent `link`, and identity-service
+            serves it only after every gateway instance routes by this member (see "Sign-in
+            providers").
         expiresAt:
           type: string
           format: date-time

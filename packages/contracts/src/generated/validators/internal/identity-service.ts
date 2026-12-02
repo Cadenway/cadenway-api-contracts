@@ -110,8 +110,8 @@ export const StartFederatedSignInInternalResponse = zod.object({
  * access tokens are short-lived inputs for this flow and are never returned to Gateway.
  * Success issues only a continuation receipt and does not create a Cadenway session.
  *
- * For a flow of intent `link`, a matched state always answers `200` with a receipt of
- * intent `link`: a provider denial, a response that does not verify or an unavailable
+ * The receipt of a sign-in flow carries no `intent`. For a flow of intent `link`, a
+ * matched state always answers `200` with a receipt of intent `link`: a provider denial, a response that does not verify or an unavailable
  * provider is recorded as the outcome of the receipt instead of answering `422` or `503`,
  * and the link finish reports it. A verified link response also captures the display label
  * of the provider account (the `email` claim for Google and Microsoft, the `login` of the
@@ -157,7 +157,7 @@ export const completeOAuthSignInInternalResponseIntentDefault = `sign-in`;
 
 export const CompleteOAuthSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeOAuthSignInInternalResponseReceiptMin).max(completeOAuthSignInInternalResponseReceiptMax).regex(completeOAuthSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
-  "intent": zod.enum(['sign-in', 'link']).default(completeOAuthSignInInternalResponseIntentDefault).describe('The intent of the flow, fixed at its start: `sign-in`, finished by\n`POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;\n`link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`\nbehind the link continuation URL. Absent means `sign-in`, as before linking existed.\n'),
+  "intent": zod.enum(['sign-in', 'link']).default(completeOAuthSignInInternalResponseIntentDefault).describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. Absent means `sign-in`, finished by\n`POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -205,7 +205,7 @@ export const completeSamlSignInInternalResponseIntentDefault = `sign-in`;
 
 export const CompleteSamlSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeSamlSignInInternalResponseReceiptMin).max(completeSamlSignInInternalResponseReceiptMax).regex(completeSamlSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
-  "intent": zod.enum(['sign-in', 'link']).default(completeSamlSignInInternalResponseIntentDefault).describe('The intent of the flow, fixed at its start: `sign-in`, finished by\n`POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;\n`link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`\nbehind the link continuation URL. Absent means `sign-in`, as before linking existed.\n'),
+  "intent": zod.enum(['sign-in', 'link']).default(completeSamlSignInInternalResponseIntentDefault).describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. Absent means `sign-in`, finished by\n`POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
