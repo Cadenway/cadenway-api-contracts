@@ -117,6 +117,13 @@ paths:
         Requires a recent authentication of the session (see "Recent authentication" above):
         outside the 10-minute window it answers `403 auth.reauthentication-required`, with
         `details.methods`, and creates nothing. Session only.
+
+        The creation also requires a current proof, from organization-service, that the caller is
+        a member of the current organization. When the membership was removed, or the deletion of
+        the organization scheduled, after the session was checked for this request, it answers
+        `403 organization.not-selected` and creates nothing; when the proof cannot be obtained, it
+        answers `503 upstream.unavailable` with `details.service` `identity-service`. Until the
+        gateway adopts this translation, the first case answers `503 upstream.failed`.
       tags: [api-tokens]
       security:
         - sessionCookie: []
@@ -381,7 +388,9 @@ components:
           (`POST /v1/auth/reauthentication`): `[password]` for an account without two-step
           verification, `[authenticator-app]` for an account with it; a client ignores a method it
           does not know;
-        - `organization.not-selected`: the session has no current organization;
+        - `organization.not-selected`: the session has no current organization, or the caller
+          stopped being a member of it, or its deletion was scheduled, after the session was
+          checked for this request;
         - `organization.mfa-required`: the authentication policy of the current organization
           requires two-step verification for the role of the caller, who has none;
           `details.organizationId` names it;

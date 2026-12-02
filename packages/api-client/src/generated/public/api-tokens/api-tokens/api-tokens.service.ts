@@ -157,6 +157,13 @@ export class ApiTokensService {
  * Requires a recent authentication of the session (see "Recent authentication" above):
  * outside the 10-minute window it answers `403 auth.reauthentication-required`, with
  * `details.methods`, and creates nothing. Session only.
+ *
+ * The creation also requires a current proof, from organization-service, that the caller is
+ * a member of the current organization. When the membership was removed, or the deletion of
+ * the organization scheduled, after the session was checked for this request, it answers
+ * `403 organization.not-selected` and creates nothing; when the proof cannot be obtained, it
+ * answers `503 upstream.unavailable` with `details.service` `identity-service`. Until the
+ * gateway adopts this translation, the first case answers `503 upstream.failed`.
  * @summary Create a personal API token
  */
  createApiToken<TData = ApiTokenCreated>(apiTokenCreation: ApiTokenCreation, options?: HttpClientBodyOptions): Observable<TData>;

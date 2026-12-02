@@ -193,12 +193,20 @@ info:
     **Internal token.** Every call carries the internal token of `@cadenway/nest-common`
     (`Authorization: Bearer`, Ed25519, 60 seconds, `aud` = `identity-service`). Realtime ticket
     redemption accepts only `realtime-gateway`. The notification recipient read accepts only
-    `notification-service` with an unscoped `system` actor. The verified address read accepts only
-    `organization-service` with an unscoped `system` actor. The gateway routes accept only
-    `api-gateway`; the status message lookup requires an organization.
+    `notification-service` with an unscoped `system` actor. The verified address read accepts
+    `organization-service` or `billing-service`, each only with its own unscoped `system` actor
+    (`{ type: 'system', id: <issuer> }`). The gateway routes accept only `api-gateway`; the
+    introspections of a session and of a personal API token take its `system` actor, and the
+    status message lookup requires an organization.
     Each operation declares its actor and whether it requires an organization. Realtime ticket
     issuance, personal API token management and the authentication policy use the current
-    organization of the session. The guard of the kit
+    organization of the session. identity-service signs its own calls to organization-service
+    with the issuer `identity-service` and `aud` = `organization-service`: each current membership
+    proof (`GET /internal/v1/search-membership`), for the introspections, the choice of an
+    organization, realtime tickets and the creation of a personal API token, as the actor `user`
+    whose credential it checks, with that organization and no role or scopes; the account deletion
+    reservations and the export of deleted organizations as the actor
+    `{ type: 'system', id: 'identity-service' }`, without an organization. The guard of the kit
     answers `401 auth.token-missing`, `401 auth.token-invalid`, `403 auth.issuer-not-allowed`,
     `403 auth.actor-not-allowed` and `403 auth.organization-required`. The gateway answers
     `403 organization.not-selected` itself, before the call, when the session has no current
@@ -213,7 +221,7 @@ info:
     is unavailable, introspection returns `503 organization.unavailable` without returning a
     projected role or treating the credential as permanently inactive.
 
-    **Deletion of an organization (planned).** organization-service's membership proof refuses an
+    **Deletion of an organization.** organization-service's membership proof refuses an
     organization whose deletion is scheduled, from the commit of the scheduling: the
     introspection then gives no context in it, to a session or a personal API token, whatever
     the projection says. Every request with that organization context is refused at once, so
@@ -3179,7 +3187,17 @@ paths:
         The creation requires a current membership proof of the organization from
         organization-service, like the introspection of the session; identity-service stores the
         `apiTokenGeneration` of that proof with the token (see "Personal API tokens of an
-        organization whose deletion was cancelled").
+        organization whose deletion was cancelled"). identity-service reads the proof before it
+        checks the session. A proof that confirms no membership of the actor in that organization
+        (an unknown organization, a removed membership, or an organization whose deletion is
+        pending or done) answers `404 organization.not-found`; a proof organization-service cannot
+        give answers `503 organization.unavailable`. Neither creates anything. The introspection
+        of the session already withholds such an organization, so the `404` means the membership
+        was removed, or the deletion of the organization scheduled, between the introspection and
+        the creation: the gateway answers it as `403 organization.not-selected`. It answers
+        `503 organization.unavailable` as `503 upstream.unavailable` for identity-service. The
+        gateway currently answers this `404` as `503 upstream.failed`; it adopts the translation
+        after this release.
 
         Requires a recent authentication of `sessionId`, the session of the public request: a
         session without one in the last 10 minutes, or a request without `sessionId`, answers
@@ -3229,7 +3247,9 @@ paths:
         '403':
           $ref: '#/components/responses/RecentAuthenticationRequired'
         '404':
-          $ref: '#/components/responses/SessionNotFound'
+          $ref: '#/components/responses/ApiTokenSessionOrOrganizationNotFound'
+        '503':
+          $ref: '#/components/responses/MembershipAuthorityUnavailable'
     get:
       operationId: listApiTokensInternal
       summary: List the personal API tokens
@@ -4237,6 +4257,33 @@ components:
             title: Not Found
             status: 404
             code: api-token.not-found
+    ApiTokenSessionOrOrganizationNotFound:
+      description: |
+        - `organization.not-found`: organization-service's current membership proof confirms no
+          membership of the actor in the organization of the internal token: an unknown
+          organization, a removed membership, or an organization whose deletion is pending or
+          done. The gateway answers it as `403 organization.not-selected`;
+        - `session.not-found`: `sessionId` is not an open session of the actor acting on that
+          organization. The gateway answers it as `401 auth.session-expired`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            organizationNotFound:
+              summary: No current membership in the organization, or its deletion is pending
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: organization.not-found
+            sessionNotFound:
+              summary: Session no longer open
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: session.not-found
     VersionMismatch:
       description: '`request.version-mismatch`: `If-Match` is not the current version, with `details.version`.'
       content:
