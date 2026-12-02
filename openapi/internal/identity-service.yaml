@@ -1020,6 +1020,13 @@ paths:
         verification gives `withheldOrganization` and no organization (see "Withheld
         organization"); the inactivity of the policy of that organization still applies to the
         session. Calling it twice has the same effect as once, so the call can be retried.
+
+        An active answer that gives the session an organization context also counts as activity
+        of its membership in that organization, for the last activity of the member list: at
+        most once per membership and five-minute UTC window, identity-service records the window
+        and emits `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`). A window already
+        recorded writes nothing. A record that cannot be written never fails the answer: a later
+        request records the window. `POST /internal/v1/api-tokens/introspect` records no member activity.
         Internal token: actor `system`, no organization.
       tags: [sessions]
       requestBody:
@@ -3335,7 +3342,8 @@ paths:
         for the role of its user, who has none, the token stays active but acts on nothing:
         `withheldOrganization` names the organization and `scopes` is empty (see "Withheld
         organization"). An active answer records the last use of the token, at most once a
-        minute. The call can be retried. Separate from `POST /internal/v1/tokens/introspect`, whose
+        minute, but no activity of the member (`user.activity-recorded.v1` counts sessions only).
+        The call can be retried. Separate from `POST /internal/v1/tokens/introspect`, whose
         active answer always names a session and an expiry: a personal token has neither a session
         nor, with `never`, an expiry. Internal token: actor `system`, no organization.
       tags: [api-tokens]

@@ -168,6 +168,18 @@ export interface Member {
      * @maximum 9007199254740991
      */
   statusMessageVersion?: number;
+  /**
+     * When the person last used Cadenway in this organization ("Activité"): the start of
+     * the last five-minute UTC window, a multiple of 5 minutes, in which they made a request
+     * to it with a session (see "Last activity"); `null` ("Jamais") while no activity of the
+     * membership has been recorded. Updated at most once every 5 minutes per member, within
+     * seconds. Present for the owner and the admins only, absent for a member, a guest or a
+     * personal API token of one, so that only those who manage the seats learn when each
+     * person was last there. Absent until the gateway and organization-service run this
+     * version of the contracts.
+     * @nullable
+     */
+  lastActiveAt?: string | null;
 }
 
 /**
