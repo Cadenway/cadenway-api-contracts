@@ -2031,7 +2031,9 @@ export const ReserveAccountDeletionInternalResponse = zod.void()
  * tombstone in the transaction that ends the deletion and appends its
  * `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
  * commit. A tombstone holds the organization id, its deletion time, its owner at that time
- * (`ownerUserId`) and its name, nothing else, so that a consumer that discovers a deletion here
+ * (`ownerUserId`), its name and the `deletionSequence` of the final deletion (returned by
+ * `POST /internal/v1/organization-deletion-states/lookup` only), nothing else, so that a
+ * consumer that discovers a deletion here
  * completes its final side effects as from `organization.deleted.v1` (notification-service
  * sends the last email of the owner); it is never removed. An organization whose deletion is only scheduled is not listed: it may still be
  * cancelled.
@@ -2080,6 +2082,153 @@ export const ListDeletedOrganizationsInternalResponse = zod.object({
 }).describe('What the last email of the owner shows of the organization.')
 }).describe('The tombstone of an organization deleted for good; nothing else of it is kept.')).max(listDeletedOrganizationsInternalResponseItemsMax),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
+ * Lists every organization whose deletion is pending at the time of the read of each page:
+ * scheduled, neither cancelled nor deleted for good yet, including one whose `deleteAt` has
+ * passed while its final deletion has not committed. Each item carries the current
+ * `deletionSequence` of the organization, the `deletionId` and the `deleteAt` of the pending
+ * deletion, read together. A consumer that stops an activity during the grace period pages it
+ * on each full recovery scan and applies a listed scheduling whose `deletionSequence` is
+ * greater than the one it applied for the organization, as from a missed
+ * `organization.deletion-scheduled.v1`: it stops the activity and keeps `deleteAt` (see
+ * "Reconciliation of the stops" in `asyncapi/organization-service.yaml`).
+ *
+ * Ordered by ascending `organizationId`, an immutable key, so that paging is stable. Each page
+ * reads its own snapshot and starts strictly after the last returned organization. The
+ * opaque, authenticated cursor has 1 to 1,024 characters and binds this operation and the last
+ * returned `organizationId`; an invalid cursor answers `400 request.invalid`. Only
+ * `nextCursor: null` marks the end of the scan. An organization lists at most one item per
+ * scan.
+ *
+ * **A hint, not a lock.** The export takes no lock and holds nothing back. A deletion that
+ * is cancelled or finalized before the read of its page is not listed; one that is cancelled
+ * or finalized after it stays listed with the state it had, and its event, or the next scan,
+ * carries the change. A deletion scheduled during the scan whose organization sorts before
+ * the cursor is not listed; its `organization.deletion-scheduled.v1` covers it, the consumer
+ * having subscribed to the deletion events before its first page. A consumer therefore never
+ * releases a stop because an organization is missing from this export: it confirms with
+ * `POST /internal/v1/organization-deletion-states/lookup` first.
+ *
+ * Requires a `system` actor whose id is the issuer, one of the issuers that
+ * `GET /internal/v1/deleted-organizations` accepts, and no organization, delegated role or
+ * scopes in the token (`403 auth.organization-not-allowed` for an organization-scoped token).
+ * Reads across organizations outside a tenant transaction. Every response carries
+ * `Cache-Control: private, no-store`. Emits nothing.
+ * @summary List the organizations whose deletion is pending
+ */
+export const listPendingOrganizationDeletionsInternalQueryCursorTwoMax = 1024;
+
+export const listPendingOrganizationDeletionsInternalQueryLimitDefault = 50;
+export const listPendingOrganizationDeletionsInternalQueryLimitMax = 100;
+
+
+
+export const ListPendingOrganizationDeletionsInternalQueryParams = zod.object({
+  "cursor": zod.string().and(zod.string().min(1).max(listPendingOrganizationDeletionsInternalQueryCursorTwoMax)).optional().describe('Opaque authenticated cursor returned as `nextCursor` by the preceding page.'),
+  "limit": zod.coerce.number().int().min(1).max(listPendingOrganizationDeletionsInternalQueryLimitMax).default(listPendingOrganizationDeletionsInternalQueryLimitDefault).describe('Page size.')
+})
+
+export const listPendingOrganizationDeletionsInternalResponseItemsItemDeletionSequenceMax = 9007199254740991;
+
+export const listPendingOrganizationDeletionsInternalResponseItemsMax = 100;
+
+
+
+export const ListPendingOrganizationDeletionsInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "organizationId": zod.uuid(),
+  "deletionSequence": zod.int().min(1).max(listPendingOrganizationDeletionsInternalResponseItemsItemDeletionSequenceMax).describe('The current `deletionSequence` of the organization, that of the scheduling of the pending\ndeletion, as its `organization.deletion-scheduled.v1` carries it.\n'),
+  "deletionId": zod.uuid().describe('Id of the pending deletion, the `deletionId` of its events.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it; it may\nhave passed while the final deletion has not committed.\n')
+}).describe('An organization whose deletion was pending when its page was read, with its state read in\nthat page\'s snapshot.\n')).max(listPendingOrganizationDeletionsInternalResponseItemsMax),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
+ * Returns, for each requested organization, its current deletion state, read in one snapshot
+ * for the whole request:
+ *
+ * - `status`: `active` when no deletion is pending, `pending-deletion` while a scheduled
+ *   deletion is neither cancelled nor finalized, `deleted` once the final deletion committed,
+ *   answered from the tombstone (see "Deletion of an organization");
+ * - `deletionSequence`: the current `deletionSequence` of the organization, read in the same
+ *   snapshot as `status`; `0` for an organization that never had a deletion transition, the
+ *   sequence of the final deletion for a deleted one;
+ * - `pendingDeletion`: the `deletionId` and `deleteAt` of the pending deletion, `null` unless
+ *   `status` is `pending-deletion`.
+ *
+ * An id that never named an organization is listed in `unknown` instead of failing the
+ * request. Every requested id appears once, either in `items` or in `unknown`; repeated and
+ * case-equivalent ids give one answer. The order of `items` and `unknown` is unspecified. An
+ * empty list, more than 100 ids or an id that is not a UUID answers `400 request.invalid`.
+ *
+ * A consumer that stops an activity during the grace period calls it on each full recovery
+ * scan for each local stop that the pending export did not list and that has no tombstone. It
+ * releases the stop only when `status` is `active`, `pendingDeletion` is `null` and
+ * `deletionSequence` is at least the sequence it applied for the organization, applying that
+ * sequence as the cancellation; it keeps the stop on any other answer, on an error and while
+ * the route is unavailable (see "Reconciliation of the stops" in
+ * `asyncapi/organization-service.yaml`).
+ *
+ * A `POST` with a read body rather than a `GET` with a repeated query parameter, as the other
+ * lookups by ids of this document: up to 100 UUIDs exceed the query length that proxies and
+ * logs handle safely, and the body is validated strictly (an unknown member answers
+ * `400 request.invalid`). The operation is read-only and safe to retry.
+ *
+ * Requires a `system` actor whose id is the issuer, one of the issuers that
+ * `GET /internal/v1/deleted-organizations` accepts, and no organization, delegated role or
+ * scopes in the token (`403 auth.organization-not-allowed` for an organization-scoped token).
+ * Reads across organizations outside a tenant transaction. Every response carries
+ * `Cache-Control: private, no-store`. Emits nothing.
+ * @summary Read the current deletion state of organizations
+ */
+export const getOrganizationDeletionStatesInternalBodyOrganizationIdsMax = 100;
+
+
+
+export const GetOrganizationDeletionStatesInternalBody = zod.strictObject({
+  "organizationIds": zod.array(zod.uuid()).min(1).max(getOrganizationDeletionStatesInternalBodyOrganizationIdsMax).describe('Organizations to read; repeated and case-equivalent ids give one answer.')
+})
+
+export const getOrganizationDeletionStatesInternalResponseItemsItemOneDeletionSequenceMin = 0;
+export const getOrganizationDeletionStatesInternalResponseItemsItemOneDeletionSequenceMax = 9007199254740991;
+
+export const getOrganizationDeletionStatesInternalResponseItemsItemTwoDeletionSequenceMax = 9007199254740991;
+
+export const getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMin = 2;
+export const getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMax = 9007199254740991;
+
+export const getOrganizationDeletionStatesInternalResponseItemsMax = 100;
+
+export const getOrganizationDeletionStatesInternalResponseUnknownMax = 100;
+
+
+
+export const GetOrganizationDeletionStatesInternalResponse = zod.object({
+  "items": zod.array(zod.union([zod.object({
+  "organizationId": zod.uuid(),
+  "status": zod.enum(['active']),
+  "deletionSequence": zod.int().min(getOrganizationDeletionStatesInternalResponseItemsItemOneDeletionSequenceMin).max(getOrganizationDeletionStatesInternalResponseItemsItemOneDeletionSequenceMax).describe('The current `deletionSequence`: `0` before any deletion transition, otherwise that of\nthe last cancellation.\n'),
+  "pendingDeletion": zod.null()
+}).describe('An organization with no pending deletion.'),zod.object({
+  "organizationId": zod.uuid(),
+  "status": zod.enum(['pending-deletion']),
+  "deletionSequence": zod.int().min(1).max(getOrganizationDeletionStatesInternalResponseItemsItemTwoDeletionSequenceMax).describe('The current `deletionSequence`, that of the scheduling of the pending deletion.'),
+  "pendingDeletion": zod.object({
+  "deletionId": zod.uuid().describe('Id of the pending deletion, the `deletionId` of its events.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it; it\nmay have passed while the final deletion has not committed.\n')
+})
+}).describe('An organization whose deletion is scheduled, neither cancelled nor finalized.'),zod.object({
+  "organizationId": zod.uuid(),
+  "status": zod.enum(['deleted']),
+  "deletionSequence": zod.int().min(getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMin).max(getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMax).describe('The `deletionSequence` of the final deletion, kept in the tombstone.'),
+  "pendingDeletion": zod.null()
+}).describe('An organization deleted for good, answered from its tombstone.')])).max(getOrganizationDeletionStatesInternalResponseItemsMax).describe('One entry per requested organization that exists or was deleted for good.'),
+  "unknown": zod.array(zod.uuid()).max(getOrganizationDeletionStatesInternalResponseUnknownMax).describe('The requested ids that never named an organization. A consumer keeps a stop whose\norganization is listed here.\n')
 })
 
 
