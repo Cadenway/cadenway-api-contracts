@@ -4173,6 +4173,17 @@ export type ImportId = string;
 export type ImportUploadId = string;
 
 /**
+ * Opaque token of one answer of `reserveImportUploadInternal`: the first creation and every
+ * idempotent replay get a fresh one, and the reservation keeps only the latest. Only the
+ * gateway sees it, and only to fence `releaseImportUploadInternal`; it never reaches a
+ * client.
+ * @minLength 1
+ * @maxLength 64
+ * @pattern ^[A-Za-z0-9_-]+$
+ */
+export type ImportUploadAttemptId = string;
+
+/**
  * Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),
  * `jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header
  * row). A closed input set: a later version adds a source as a new value of
@@ -4233,10 +4244,12 @@ export interface StartImportUpload {
 
 /**
  * Reservation allocated by task-service for the verified caller and organization, before the
- * gateway asks Storage to sign the transfer. Replays keep the same id and expiry.
+ * gateway asks Storage to sign the transfer. Replays keep the same id and expiry, with a new
+ * `attemptId`.
  */
 export interface ImportUploadReservation {
   uploadId: ImportUploadId;
+  attemptId: ImportUploadAttemptId;
   source: ImportSource;
   fileName: ImportFileName;
   contentType: ImportContentType;
@@ -6047,10 +6060,12 @@ export type ImportUploadConflictResponse = Problem;
 export type ImportUploadRefusedResponse = Problem;
 
 /**
- * `import.upload-used`: an import was already created from this reservation, which is no
- * longer released.
+ * `import.upload-used`: an import was already created from this reservation, which is
+ * therefore not released; `import.upload-attempt-superseded`: a later answer of
+ * `reserveImportUploadInternal` for this reservation carries another `attemptId`, so this
+ * attempt may not release it. Nothing changes in either case.
  */
-export type ImportUploadUsedResponse = Problem;
+export type ImportUploadReleaseConflictResponse = Problem;
 
 /**
  * `idempotency.request-in-progress`, `import.upload-used` when an import already came from
@@ -7014,6 +7029,11 @@ export type GetHomeInternalParams = {
    * tasks, the tasks due that day and the current sprints are counted against it.
    */
   today: TodayParameter;
+};
+
+export type ReleaseImportUploadInternalParams = {
+  /** The `attemptId` of the reservation answer whose signing failed. */
+  attemptId: ImportUploadAttemptId;
 };
 
 export type ListImportsInternalParams = {

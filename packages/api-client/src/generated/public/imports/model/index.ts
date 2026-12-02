@@ -104,6 +104,7 @@ export * from './importStart';
 export * from './importStatus';
 export * from './importStatusMapping';
 export * from './importUpload';
+export * from './importUploadAttemptId';
 export * from './importUploadFields';
 export * from './importUploadId';
 export * from './importUploadReservation';

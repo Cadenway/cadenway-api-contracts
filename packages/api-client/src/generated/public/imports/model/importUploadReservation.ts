@@ -6,14 +6,17 @@ import type { ImportContentType } from './importContentType';
 import type { ImportFileName } from './importFileName';
 import type { ImportFileSize } from './importFileSize';
 import type { ImportSource } from './importSource';
+import type { ImportUploadAttemptId } from './importUploadAttemptId';
 import type { ImportUploadId } from './importUploadId';
 
 /**
  * Reservation allocated by task-service for the verified caller and organization, before the
- * gateway asks Storage to sign the transfer. Replays keep the same id and expiry.
+ * gateway asks Storage to sign the transfer. Replays keep the same id and expiry, with a new
+ * `attemptId`.
  */
 export interface ImportUploadReservation {
   uploadId: ImportUploadId;
+  attemptId: ImportUploadAttemptId;
   source: ImportSource;
   fileName: ImportFileName;
   contentType: ImportContentType;

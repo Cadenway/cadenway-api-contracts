@@ -45,6 +45,17 @@ export type ImportId = string;
 export type ImportUploadId = string;
 
 /**
+ * Opaque token of one answer of `reserveImportUploadInternal`: the first creation and every
+ * idempotent replay get a fresh one, and the reservation keeps only the latest. Only the
+ * gateway sees it, and only to fence `releaseImportUploadInternal`; it never reaches a
+ * client.
+ * @minLength 1
+ * @maxLength 64
+ * @pattern ^[A-Za-z0-9_-]+$
+ */
+export type ImportUploadAttemptId = string;
+
+/**
  * Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),
  * `jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header
  * row). A closed input set: a later version adds a source as a new value of
@@ -105,10 +116,12 @@ export interface StartImportUpload {
 
 /**
  * Reservation allocated by task-service for the verified caller and organization, before the
- * gateway asks Storage to sign the transfer. Replays keep the same id and expiry.
+ * gateway asks Storage to sign the transfer. Replays keep the same id and expiry, with a new
+ * `attemptId`.
  */
 export interface ImportUploadReservation {
   uploadId: ImportUploadId;
+  attemptId: ImportUploadAttemptId;
   source: ImportSource;
   fileName: ImportFileName;
   contentType: ImportContentType;

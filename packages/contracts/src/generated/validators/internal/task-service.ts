@@ -5682,7 +5682,10 @@ export const FinishOnboardingInternalResponse = zod.object({
  * made unless an import was created from it. The gateway forwards the Idempotency-Key; a
  * matching replay returns the original reservation and expiry, unless that reservation was
  * released (`releaseImportUploadInternal`): the release forgets the key, and the same key
- * then allocates a new reservation with a new upload id.
+ * then allocates a new reservation with a new upload id. Every answer, the first creation
+ * and each replay, carries a fresh `attemptId`, and the reservation keeps the latest one
+ * as the only attempt allowed to release it; a replay and a release of the same reservation
+ * are serialized on it.
  * Internal token: issuer `api-gateway`, actor `user`, organization required.
  * @summary Reserve the upload of an import file
  */
@@ -5708,6 +5711,10 @@ export const ReserveImportUploadInternalBody = zod.strictObject({
   "sizeBytes": zod.int().min(1).max(reserveImportUploadInternalBodySizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n')
 }).describe('Declaration of the file to upload before an import is created from it.')
 
+export const reserveImportUploadInternalResponseAttemptIdMax = 64;
+
+
+export const reserveImportUploadInternalResponseAttemptIdRegExp = new RegExp('^[A-Za-z0-9_-]+$');
 export const reserveImportUploadInternalResponseFileNameMin = 5;
 export const reserveImportUploadInternalResponseFileNameMax = 255;
 
@@ -5717,12 +5724,13 @@ export const reserveImportUploadInternalResponseSizeBytesMax = 20971520;
 
 export const ReserveImportUploadInternalResponse = zod.object({
   "uploadId": zod.uuid().describe('UUID v7 allocated by task-service for one upload reservation of an import file. Storage\nuses it as the identifier of the temporary source object. Knowing it grants no access.\n'),
+  "attemptId": zod.string().min(1).max(reserveImportUploadInternalResponseAttemptIdMax).regex(reserveImportUploadInternalResponseAttemptIdRegExp).describe('Opaque token of one answer of `reserveImportUploadInternal`: the first creation and every\nidempotent replay get a fresh one, and the reservation keeps only the latest. Only the\ngateway sees it, and only to fence `releaseImportUploadInternal`; it never reaches a\nclient.\n'),
   "source": zod.enum(['trello', 'jira', 'csv']).describe('Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),\n`jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header\nrow). A closed input set: a later version adds a source as a new value of\n`ImportSourceValue` first.\n'),
   "fileName": zod.string().min(reserveImportUploadInternalResponseFileNameMin).refine((value) => Array.from(value).length <= reserveImportUploadInternalResponseFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
   "contentType": zod.enum(['application/json', 'text/csv']).describe('Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.\nAny other pairing answers `422 import.file-type-unsupported`.\n'),
   "sizeBytes": zod.int().min(1).max(reserveImportUploadInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('Exclusive expiry of the transfer, five minutes after the reservation.')
-}).describe('Reservation allocated by task-service for the verified caller and organization, before the\ngateway asks Storage to sign the transfer. Replays keep the same id and expiry.\n')
+}).describe('Reservation allocated by task-service for the verified caller and organization, before the\ngateway asks Storage to sign the transfer. Replays keep the same id and expiry, with a new\n`attemptId`.\n')
 
 
 /**
@@ -5734,16 +5742,45 @@ export const ReserveImportUploadInternalResponse = zod.object({
  * released reservation must never be signed afterwards, and Storage still fences the id
  * through its own signing state. The slot is free as soon as this answers. The release also
  * forgets the reservation's Idempotency-Key and makes the id unusable by `createImport`
- * (`404 import.upload-not-found`).
+ * (`404 import.upload-not-found`). The release is best effort: when it fails or its outcome
+ * is unknown (task-service unavailable, timeout), the gateway does not retry it, the
+ * reservation counts toward the limit until it lapses one hour after it was made, and the
+ * client receives the same signing error.
  *
  * Idempotent: an absent, lapsed or already released reservation, or one of another person
  * or organization, answers `204` without any change. A reservation an import was already
  * created from answers `409 import.upload-used` and stays as it is.
+ *
+ * **Attempt fence.** The gateway sends the `attemptId` of the reservation answer whose
+ * signing failed. The release applies only when it is still the reservation's latest
+ * attempt; otherwise it answers `409 import.upload-attempt-superseded` and changes nothing.
+ * The gateway answers its signing error to the client in every case, without retrying the
+ * release. Replays and releases of one reservation are serialized on it, so with two
+ * requests A and B carrying the same Idempotency-Key and body:
+ *
+ * - A's signing fails and B replays after A's release: the release forgot the key, so B
+ *   gets a new reservation (new upload id and attempt) and signs it; A's id stays released.
+ * - A's signing fails and B replays before A's release: B's answer made B the latest
+ *   attempt, so A's release is superseded and B's reservation stays signable and usable.
+ * - A's signing succeeds and B's later replay fails to sign: B is the latest attempt and its
+ *   release applies; the id A's client received becomes unusable
+ *   (`404 import.upload-not-found` at `createImport`) and that client uploads again. The
+ *   latest attempt decides, as the retry that superseded A.
  * Internal token: issuer `api-gateway`, actor `user`, organization required.
  * @summary Release an unused import upload reservation
  */
 export const ReleaseImportUploadInternalParams = zod.object({
   "uploadId": zod.uuid().describe('Upload id returned by `reserveImportUploadInternal`.')
+})
+
+export const releaseImportUploadInternalQueryAttemptIdMax = 64;
+
+
+export const releaseImportUploadInternalQueryAttemptIdRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const ReleaseImportUploadInternalQueryParams = zod.object({
+  "attemptId": zod.string().min(1).max(releaseImportUploadInternalQueryAttemptIdMax).regex(releaseImportUploadInternalQueryAttemptIdRegExp).describe('The `attemptId` of the reservation answer whose signing failed.')
 })
 
 export const ReleaseImportUploadInternalResponse = zod.void()

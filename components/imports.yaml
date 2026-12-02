@@ -27,6 +27,17 @@ components:
         UUID v7 allocated by task-service for one upload reservation of an import file. Storage
         uses it as the identifier of the temporary source object. Knowing it grants no access.
       examples: [019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50]
+    ImportUploadAttemptId:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: |
+        Opaque token of one answer of `reserveImportUploadInternal`: the first creation and every
+        idempotent replay get a fresh one, and the reservation keeps only the latest. Only the
+        gateway sees it, and only to fence `releaseImportUploadInternal`; it never reaches a
+        client.
+      examples: [Qm7cT2wX9pLr4vNa]
     ImportSource:
       type: string
       enum: [trello, jira, csv]
@@ -80,12 +91,15 @@ components:
     ImportUploadReservation:
       type: object
       additionalProperties: false
-      required: [uploadId, source, fileName, contentType, sizeBytes, expiresAt]
+      required: [uploadId, attemptId, source, fileName, contentType, sizeBytes, expiresAt]
       description: |
         Reservation allocated by task-service for the verified caller and organization, before the
-        gateway asks Storage to sign the transfer. Replays keep the same id and expiry.
+        gateway asks Storage to sign the transfer. Replays keep the same id and expiry, with a new
+        `attemptId`.
       properties:
         uploadId: { $ref: '#/components/schemas/ImportUploadId' }
+        attemptId:
+          $ref: '#/components/schemas/ImportUploadAttemptId'
         source: { $ref: '#/components/schemas/ImportSource' }
         fileName: { $ref: '#/components/schemas/ImportFileName' }
         contentType: { $ref: '#/components/schemas/ImportContentType' }

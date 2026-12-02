@@ -763,6 +763,7 @@ export type { ImportStart } from './generated/public/imports/model/importStart';
 export type { ImportStatus } from './generated/public/imports/model/importStatus';
 export type { ImportStatusMapping } from './generated/public/imports/model/importStatusMapping';
 export type { ImportUpload } from './generated/public/imports/model/importUpload';
+export type { ImportUploadAttemptId } from './generated/public/imports/model/importUploadAttemptId';
 export type { ImportUploadFields } from './generated/public/imports/model/importUploadFields';
 export type { ImportUploadId } from './generated/public/imports/model/importUploadId';
 export type { ImportUploadReservation } from './generated/public/imports/model/importUploadReservation';

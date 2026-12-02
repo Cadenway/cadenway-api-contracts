@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { eventSchemas as realtimeEventSchemas } from '../../packages/contracts/src/generated/events/realtime-gateway';
 import { eventSchemas as taskEventSchemas } from '../../packages/contracts/src/generated/events/task-service';
 import {
+  ReleaseImportUploadInternalQueryParams,
   RemapImportColumnsInternalBody,
+  ReserveImportUploadInternalResponse,
   StartImportInternalBody,
 } from '../../packages/contracts/src/generated/validators/internal/task-service';
 import {
@@ -220,6 +222,36 @@ describe('import mapping bodies', () => {
     expect(body.parse(example)).toEqual(example);
     expect(body.safeParse({ columnMapping: [] }).success).toBe(false);
     expect(body.safeParse({ columnMapping: [{ index: 0, field: 'storyPoints' }] }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('upload reservation attempts', () => {
+  const reservation = {
+    uploadId: '019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50',
+    attemptId: 'Qm7cT2wX9pLr4vNa',
+    source: 'trello',
+    fileName: 'produit.json',
+    contentType: 'application/json',
+    sizeBytes: 2457600,
+    expiresAt: '2026-11-08T10:15:00Z',
+  };
+
+  it('every reservation answer carries the attempt that may release it', () => {
+    expect(ReserveImportUploadInternalResponse.parse(reservation)).toEqual(reservation);
+    const { attemptId: _attemptId, ...withoutAttempt } = reservation;
+    expect(ReserveImportUploadInternalResponse.safeParse(withoutAttempt).success).toBe(false);
+  });
+
+  it('a release names the attempt whose signing failed', () => {
+    expect(
+      ReleaseImportUploadInternalQueryParams.parse({ attemptId: reservation.attemptId }),
+    ).toEqual({
+      attemptId: reservation.attemptId,
+    });
+    expect(ReleaseImportUploadInternalQueryParams.safeParse({}).success).toBe(false);
+    expect(ReleaseImportUploadInternalQueryParams.safeParse({ attemptId: 'a b' }).success).toBe(
       false,
     );
   });
