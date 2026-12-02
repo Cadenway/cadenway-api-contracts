@@ -2,8 +2,8 @@
 # openapi/public/auth.yaml and their two-step challenge, the introspection of the session cookie and
 # of a personal API token, the sessions of a user, their revocation and the choice of their
 # organization, the password reset and the recent re-authentication, the reading, the profile, the
-# status message, the password, the address, the two-step verification and the deletion of a
-# user, the status messages of the members an organization shows, the authentication policy of
+# status message, the password, the address, the two-step verification, the linked sign-in
+# providers and the deletion of a user, the status messages of the members an organization shows, the authentication policy of
 # an organization, the personal API tokens of openapi/public/api-tokens.yaml, the account avatar
 # and realtime ticket issuance.
 # cadenway-realtime-gateway redeems tickets.
@@ -30,6 +30,11 @@ info:
     | `GET /v1/auth/sign-in/federated/providers/{provider}/callback` | `POST /internal/v1/auth/sign-in/federated/oauth/callback` |
     | `POST /v1/auth/sign-in/federated/saml/callback` | `POST /internal/v1/auth/sign-in/federated/saml/callback` |
     | `POST /v1/auth/sign-in/federated/finish` | `POST /internal/v1/auth/sign-in/federated/finish` |
+    | `GET /v1/auth/sign-in-providers` | `GET /internal/v1/auth/sign-in-providers` |
+    | `GET /v1/me/sign-in-providers` | `GET /internal/v1/users/{userId}/sign-in-providers` with the user the introspection returned |
+    | `POST /v1/me/sign-in-providers/linking` | `POST /internal/v1/users/{userId}/sign-in-providers/linking` with the user and the session the introspection returned |
+    | `POST /v1/me/sign-in-providers/linking/finish` | `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` with the user and the session the introspection returned |
+    | `DELETE /v1/me/sign-in-providers/{provider}` | `POST /internal/v1/users/{userId}/sign-in-providers/{provider}/unlink` with the user and the session the introspection returned |
     | `POST /v1/auth/sign-up` | `POST /internal/v1/auth/sign-up` |
     | `POST /v1/auth/sign-up/code` | `POST /internal/v1/auth/sign-up/code` |
     | `POST /v1/auth/sign-up/verification` | `POST /internal/v1/auth/sign-up/verification` |
@@ -102,6 +107,20 @@ info:
     continuation URL.
     No request supplies provider endpoint addresses or OAuth redirect URIs. Provider credentials,
     state, proofs, cookies and receipt are excluded from logs, traces and error details.
+
+    **Sign-in providers.** A provider is enabled when `SOCIAL_SIGN_IN_CONFIG` configures its
+    client; `GET /internal/v1/auth/sign-in-providers` lists those. The federated flow has an
+    intent: `sign-in` for `POST /internal/v1/auth/sign-in/federated/start`, `link` for
+    `POST /internal/v1/users/{userId}/sign-in-providers/linking`, which binds the flow to the
+    user and the session. Both share the provider callback; its receipt carries the intent, from
+    which the gateway selects the sign-in or the link continuation URL. A link flow whose state
+    and binding match always issues a receipt, recording a provider denial or a failed
+    verification as its outcome, so that the link finish reports it. Each finish refuses the
+    receipt of the other intent. The link stores the verified provider issuer and subject, never
+    the address, and a display label (address or username) captured from the verified response.
+    A provider identity belongs to one account at most; one account has at most one active link
+    per provider. Unlinking frees the identity for a later link. A link whose provider is no
+    longer configured is listed with `enabled: false` and is not eligible for sign-in.
 
     **Two-step challenge.** For an account with two-step verification, the right password of
     `POST /internal/v1/auth/sign-in` and the right code of
@@ -202,7 +221,8 @@ info:
     organization-service),
     the routes of two-step verification that start or remove something (the start of the setup of
     the app, its disabling, the regeneration of the backup codes, the start of the registration of
-    a security key and its removal), and, for an account with two-step verification, the change of
+    a security key and its removal), the start of the link of a sign-in provider and its removal,
+    and, for an account with two-step verification, the change of
     the password require it within the last 10 minutes, else they answer
     `403 auth.reauthentication-required` with `details.methods`: `[password]` without two-step
     verification, `[authenticator-app]` with it (a security key does not confirm in this
@@ -309,7 +329,9 @@ info:
         introspection, account, avatar and status message management, the status messages of
         the members it lists, personal API tokens, the current organization and its
         authentication policy, the recent authentication a transfer of ownership or the deletion
-        of an organization needs, and realtime ticket issuance. Must set `recordActivity: true`
+        of an organization needs, and realtime ticket issuance. Planned, the enabled and linked
+        sign-in providers, their link flow and their removal, with the link continuation URL
+        selected from the intent of the callback receipt. Must set `recordActivity: true`
         on the session introspection of every member activity request and of no other request
         (see "Member activity": never for the routes without an organization, `/v1/me…`, the
         authentication routes, realtime tickets, `GET /v1/organization`, `/v1/api-tokens…` or
@@ -351,6 +373,8 @@ tags:
     description: The two-step verification of a user.
   - name: authentication-policy
     description: The authentication policy of the organization of the token.
+  - name: sign-in-providers
+    description: The social provider identities linked to a user, their link flow and their removal.
 paths:
   /internal/v1/auth/sign-in-methods:
     post:
@@ -443,7 +467,14 @@ paths:
         resolves the stable user ID through the configured authenticated user API. Provider
         access tokens are short-lived inputs for this flow and are never returned to Gateway.
         Success issues only a continuation receipt and does not create a Cadenway session.
-        Internal token: actor `anonymous`, no organization.
+
+        For a flow of intent `link`, a matched state always answers `200` with a receipt of
+        intent `link`: a provider denial, a response that does not verify or an unavailable
+        provider is recorded as the outcome of the receipt instead of answering `422` or `503`,
+        and the link finish reports it. A verified link response also captures the display label
+        of the provider account (the `email` claim for Google and Microsoft, the `login` of the
+        GitHub user and the `preferred_username` claim for GitLab, when present). The intent is
+        never taken from the request. Internal token: actor `anonymous`, no organization.
       tags: [auth]
       requestBody:
         required: true
@@ -507,7 +538,9 @@ paths:
       summary: Redeem a federated receipt using the ordinary session and two-step flow
       description: |
         Consumes the unexpired receipt once and proves the account through the existing link for
-        the verified provider, issuer and subject. SAML additionally requires an active
+        the verified provider, issuer and subject. A receipt of intent `link` is refused
+        (`422 auth.federated-sign-in-refused`). A sign-in that opens a session or a challenge
+        through a social link records its `lastUsedAt` and refreshes its display label from the verified response. SAML additionally requires an active
         membership in the organization bound to the flow, verified with Organization before
         issuing a challenge or opening a session. A revoked link, disabled account or
         now-disallowed method cannot open a session. The receipt preserves the chosen
@@ -539,6 +572,29 @@ paths:
           $ref: '#/components/responses/FederatedSignInRefused'
         '503':
           $ref: '#/components/responses/SamlAuthorityUnavailable'
+  /internal/v1/auth/sign-in-providers:
+    get:
+      operationId: listEnabledSignInProvidersInternal
+      summary: List the configured social sign-in providers
+      description: |
+        Returns the providers whose client `SOCIAL_SIGN_IN_CONFIG` configures, in the order
+        Google, GitHub, Microsoft, GitLab; an empty list when the variable is unset. Reads the
+        configuration only. Internal token: actor `anonymous`, no organization.
+      tags: [auth]
+      responses:
+        '200':
+          description: The configured providers.
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/EnabledSignInProviders'
+              example:
+                providers:
+                  - provider: github
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
   /internal/v1/auth/sign-up:
     post:
       operationId: signUpInternal
@@ -2994,6 +3050,203 @@ paths:
           $ref: '#/components/responses/RecentAuthenticationRequired'
         '404':
           $ref: '#/components/responses/UserSessionOrSecurityKeyNotFound'
+  /internal/v1/users/{userId}/sign-in-providers:
+    get:
+      operationId: listLinkedSignInProvidersInternal
+      summary: List the sign-in providers linked to a user
+      description: |
+        Returns the active social links of the actor, at most one per provider, each with
+        `enabled` from the current configuration, and whether the account has a password. Revoked
+        links and SAML links are not listed. Another user id, or an unknown one, answers
+        `404 user.not-found`. Internal token: actor `user`, no organization.
+      tags: [sign-in-providers]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: The linked providers of the account.
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/LinkedSignInProviders'
+              example:
+                items:
+                  - provider: github
+                    accountLabel: '@cmartin'
+                    enabled: true
+                    linkedAt: '2026-05-12T16:05:00Z'
+                    lastUsedAt: '2026-11-09T07:42:00Z'
+                hasPassword: true
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+  /internal/v1/users/{userId}/sign-in-providers/linking:
+    post:
+      operationId: startSignInProviderLinkInternal
+      x-cadenway-strict-body: true
+      summary: Start a federated flow that links a provider to a user
+      description: |
+        Starts the federated flow of `provider` as `POST /internal/v1/auth/sign-in/federated/start`
+        does (state, S256 PKCE, nonce for OIDC, browser binding, at most 10 minutes), with the
+        intent `link`, bound to the actor and `sessionId`. The checks run in this order: the
+        provider is configured (`409 auth.provider-not-enabled`), the actor has no active link of
+        it (`409 auth.provider-already-linked`), then the recent authentication of `sessionId`
+        (`403 auth.reauthentication-required`). Another user id, or an unknown one, answers
+        `404 user.not-found`; a `sessionId` that is not an open session of the actor,
+        `404 session.not-found`. Internal token: actor `user`, no organization.
+      tags: [sign-in-providers]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInProviderLinkStartInternal'
+            example:
+              sessionId: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60
+              provider: github
+      responses:
+        '200':
+          description: The authorization URL and the opaque browser binding that the gateway sets in its flow cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FederatedFlowStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/UserOrSessionNotFound'
+        '409':
+          $ref: '#/components/responses/SignInProviderLinkConflict'
+        '503':
+          $ref: '#/components/responses/FederatedAuthorityUnavailable'
+  /internal/v1/users/{userId}/sign-in-providers/linking/finish:
+    post:
+      operationId: finishSignInProviderLinkInternal
+      x-cadenway-strict-body: true
+      summary: Redeem a link receipt and link the provider identity to a user
+      description: |
+        Consumes the unexpired receipt once. It must be of intent `link` and bound to the actor
+        and `sessionId`; otherwise `422 auth.provider-link-expired`, which also answers an
+        unknown, expired or used receipt. Then, by the outcome recorded at the callback: a
+        provider denial answers `422 auth.provider-link-cancelled`, a failed verification or an
+        unavailable provider `422 auth.provider-link-failed`. For a verified identity, in one
+        transaction: the provider is still configured (`409 auth.provider-not-enabled`), no
+        active link of another account has this issuer and subject
+        (`409 auth.provider-account-linked-elsewhere`, never a merge, never naming the account),
+        and the actor has no active link of this provider (`409 auth.provider-already-linked`);
+        then it stores the link with its display label and emits
+        `user.sign-in-provider-linked.v1` with the device of `client`, moving the account to its
+        next version. The address of the provider account is never compared with the address of
+        the account. Each refusal carries `details.provider` once the receipt is matched.
+        Recent authentication is not required again. Another user id, or an unknown one, answers
+        `404 user.not-found`; a `sessionId` that is not an open session of the actor,
+        `404 session.not-found`. Internal token: actor `user`, no organization.
+      tags: [sign-in-providers]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInProviderLinkFinishInternal'
+            example:
+              sessionId: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60
+              receipt: ExampleOnlyFederatedReceiptToken000000000000
+              client:
+                ipAddress: 192.0.2.14
+                userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0
+      responses:
+        '201':
+          description: The provider identity is linked.
+          headers:
+            Location:
+              description: '`/internal/v1/users/<userId>/sign-in-providers/<provider>`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/LinkedSignInProvider'
+              example:
+                provider: github
+                accountLabel: '@cmartin'
+                enabled: true
+                linkedAt: '2026-11-09T13:24:00Z'
+                lastUsedAt: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserOrSessionNotFound'
+        '409':
+          $ref: '#/components/responses/SignInProviderLinkConflict'
+        '422':
+          $ref: '#/components/responses/SignInProviderLinkRefused'
+  /internal/v1/users/{userId}/sign-in-providers/{provider}/unlink:
+    post:
+      operationId: unlinkSignInProviderInternal
+      x-cadenway-strict-body: true
+      summary: Remove the link of a provider from a user
+      description: |
+        Revokes the active link of `provider` of the actor and emits
+        `user.sign-in-provider-unlinked.v1` with the device of `client`, moving the account to its
+        next version, in one transaction. The checks run in this order: an active link of
+        `provider` (`404 sign-in-provider.not-found`), the recent authentication of `sessionId`
+        (`403 auth.reauthentication-required`), then, under a lock of the account, a sign-in
+        method left without it (`409 auth.last-sign-in-method`): a password credential, another
+        active link whose provider is configured, or an active SAML link whose connection is
+        configured. A link whose provider is not configured never counts and its removal is never
+        refused. A pending two-step challenge bound to the link stops working; sessions and
+        trusted devices stay. The revoked identity can be linked again later, to any account.
+        Another user id, or an unknown one, answers `404 user.not-found`; a `sessionId` that is
+        not an open session of the actor, `404 session.not-found`. Internal token: actor `user`,
+        no organization.
+      tags: [sign-in-providers]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: provider
+          in: path
+          required: true
+          description: The provider of the link.
+          schema:
+            $ref: '../../components/federated-sign-in.yaml#/components/schemas/OAuthSignInProvider'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInProviderUnlinkInternal'
+            example:
+              sessionId: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60
+              client:
+                ipAddress: 192.0.2.14
+                userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0
+      responses:
+        '204':
+          description: The link is removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/UserSessionOrSignInProviderNotFound'
+        '409':
+          $ref: '#/components/responses/LastSignInMethod'
   /internal/v1/organization/authentication-policy:
     get:
       operationId: getAuthenticationPolicyInternal
@@ -3593,6 +3846,78 @@ components:
           everyone: 7
         version: 2
   responses:
+    SignInProviderLinkConflict:
+      description: |
+        The provider is not linked, with `details.provider`; the gateway forwards the code, its
+        `details` and the French title of `openapi/public/auth.yaml`:
+
+        - `auth.provider-not-enabled`: the provider is not configured;
+        - `auth.provider-already-linked`: the actor has an active link of this provider;
+        - `auth.provider-account-linked-elsewhere`, at the finish only: an active link of another
+          account has this provider identity.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: auth.provider-account-linked-elsewhere
+            details:
+              provider: github
+    SignInProviderLinkRefused:
+      description: |
+        The receipt links nothing; the gateway forwards the code, its `details` and the French
+        title of `openapi/public/auth.yaml`:
+
+        - `auth.provider-link-expired`: the receipt is unknown, expired, used, of intent
+          `sign-in`, or bound to another user or session;
+        - `auth.provider-link-cancelled`: the provider reported a denial, with `details.provider`;
+        - `auth.provider-link-failed`: the provider response did not verify or the provider was
+          unavailable at the callback, with `details.provider`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: auth.provider-link-cancelled
+            details:
+              provider: github
+    UserSessionOrSignInProviderNotFound:
+      description: |
+        - `user.not-found`: the user id is not the actor, or no account has it;
+        - `session.not-found`: the session of the request is not an open session of the actor. The
+          gateway answers it as `401 auth.session-expired`;
+        - `sign-in-provider.not-found`: the actor has no active link of this provider.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: sign-in-provider.not-found
+    LastSignInMethod:
+      description: |
+        `auth.last-sign-in-method`, with `details.provider`: without the link the account would
+        have no password, no other link whose provider is configured and no configured SAML link.
+        The gateway forwards it with the French title of `openapi/public/auth.yaml`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: auth.last-sign-in-method
+            details:
+              provider: google
     FederatedContinuationIssued:
       description: Identity verified the provider response and issued an opaque one-use receipt.
       content:
@@ -4623,10 +4948,56 @@ components:
       properties:
         receipt:
           $ref: '#/components/schemas/FederatedReceiptToken'
+        intent:
+          type: string
+          enum: [sign-in, link]
+          default: sign-in
+          description: |
+            The intent of the flow, fixed at its start: `sign-in`, finished by
+            `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;
+            `link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`
+            behind the link continuation URL. Absent means `sign-in`, as before linking existed.
         expiresAt:
           type: string
           format: date-time
           description: At most two minutes after issue.
+    SignInProviderLinkStartInternal:
+      type: object
+      additionalProperties: false
+      required: [sessionId, provider]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: The session of the public request, whose recent authentication is checked and which the flow belongs to.
+        provider:
+          $ref: '../../components/federated-sign-in.yaml#/components/schemas/OAuthSignInProvider'
+    SignInProviderLinkFinishInternal:
+      type: object
+      additionalProperties: false
+      required: [sessionId, receipt, client]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: The session of the public request, which must be the session that started the flow.
+        receipt:
+          $ref: '#/components/schemas/FederatedReceiptToken'
+        client:
+          $ref: '#/components/schemas/Client'
+          description: The browser of the link, shown in the security email.
+    SignInProviderUnlinkInternal:
+      type: object
+      additionalProperties: false
+      required: [sessionId, client]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: The session of the public request, whose recent authentication is checked.
+        client:
+          $ref: '#/components/schemas/Client'
+          description: The browser of the removal, shown in the security email.
     FederatedSignInFinish:
       type: object
       additionalProperties: false

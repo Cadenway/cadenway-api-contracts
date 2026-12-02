@@ -11,12 +11,15 @@ import {
   type UserAvatarChangedV1,
   type UserAvatarUploadAbandonedV1,
   type UserPasswordChangedV1,
+  type UserSignInProviderLinkedV1,
+  type UserSignInProviderUnlinkedV1,
   type UserSignedUpV1,
   type UserTwoStepVerificationChangedV1,
 } from '../../packages/contracts/src/generated/events/identity-service';
 import {
   AnswerSignInChallengeWithAuthenticatorAppInternalResponse,
   ChangePasswordInternalBody,
+  CompleteOAuthSignInInternalResponse,
   CreateApiTokenInternalBody,
   GetUserResponse,
   UpdateUserBody,
@@ -28,6 +31,7 @@ import {
   SignInWithCodeInternalBody,
   SignInWithPasswordInternalBody,
   StartSecurityKeyRegistrationInternalResponse,
+  StartSignInProviderLinkInternalBody,
   VerifySignUpInternalBody,
 } from '../../packages/contracts/src/generated/validators/internal/identity-service';
 import {
@@ -37,11 +41,15 @@ import {
   ChangePasswordBody,
   ConfirmAuthenticatorAppSetupResponse,
   ConfirmPasswordResetBody,
+  FinishSignInProviderLinkBody,
   GetCurrentUserResponse,
+  ListEnabledSignInProvidersResponse,
+  ListLinkedSignInProvidersResponse,
   ReauthenticateBody,
   SignInWithCodeBody,
   SignInWithPasswordResponse,
   SignUpBody,
+  StartSignInProviderLinkBody,
   UpdateCurrentUserBody,
   VerifySignUpBody,
 } from '../../packages/contracts/src/generated/validators/public/auth';
@@ -227,6 +235,30 @@ const twoStepEnabled: UserTwoStepVerificationChangedV1 = {
 };
 
 /**
+ * Constant githubLinked
+ *
+ * @description
+ * Payload of `user.sign-in-provider-linked.v1` when Camille Martin links her GitHub account
+ * `@cmartin`, as the card "Fournisseurs de connexion" of the mockup names it.
+ *
+ * @type {UserSignInProviderLinkedV1}
+ */
+const githubLinked: UserSignInProviderLinkedV1 = {
+  id: '019a6b44-0a1b-7c2d-8e3f-4a5b6c7d8e10',
+  occurredAt: '2026-11-09T13:24:00Z',
+  organizationId: null,
+  actor: { type: 'user', id: USER_ID },
+  version: 10,
+  userId: USER_ID,
+  provider: 'github',
+  accountLabel: '@cmartin',
+  client: FIREFOX_ON_WINDOWS,
+  recipient: { email: 'camille.martin@ateliernord.fr', name: 'Camille Martin' },
+  language: 'fr',
+  timeZone: 'Europe/Paris',
+};
+
+/**
  * Constant CHALLENGE_TOKEN
  *
  * @description
@@ -280,6 +312,8 @@ describe('events of identity-service', () => {
       'user.email-verified.v1',
       'user.password-changed.v1',
       'user.profile-updated.v1',
+      'user.sign-in-provider-linked.v1',
+      'user.sign-in-provider-unlinked.v1',
       'user.signed-up.v1',
       'user.status-message-changed.v1',
       'user.two-step-verification-changed.v1',
@@ -344,6 +378,31 @@ describe('events of identity-service', () => {
         securityKey: { id: '019a6c52-1d2e-7f3a-8b4c-5d6e7f8a9b01', name: 'YubiKey 5C NFC' },
       }),
     ).toMatchObject({ securityKey: { name: 'YubiKey 5C NFC' } });
+  });
+
+  it('tells the security email which provider account was linked or removed, without a provider secret', () => {
+    const linked: Record<string, unknown> = eventSchemas['user.sign-in-provider-linked.v1'].parse({
+      ...githubLinked,
+      subject: '1234567',
+      accessToken: 'gho_ExampleOnly',
+    });
+    const unlinked: UserSignInProviderUnlinkedV1 = {
+      ...githubLinked,
+      id: '019a6b44-0a1b-7c2d-8e3f-4a5b6c7d8e11',
+      version: 11,
+      accountLabel: null,
+    };
+
+    expect(linked).toEqual(githubLinked);
+    expect(linked).not.toHaveProperty('subject');
+    expect(linked).not.toHaveProperty('accessToken');
+    expect(eventSchemas['user.sign-in-provider-unlinked.v1'].parse(unlinked)).toEqual(unlinked);
+    expect(
+      eventSchemas['user.sign-in-provider-linked.v1'].safeParse({
+        ...githubLinked,
+        provider: 'bitbucket',
+      }).success,
+    ).toBe(true);
   });
 
   it('keeps a change of two-step verification readable when later versions add a kind of change', () => {
@@ -676,6 +735,58 @@ describe('routes of account security', () => {
     expect(
       SignInWithPasswordResponse.parse({ ...signedIn, deletionCancelled: true }),
     ).toMatchObject({ deletionCancelled: true });
+  });
+});
+
+describe('routes of sign-in providers', () => {
+  it('starts a link with a known provider only, and finishes it with an empty body', () => {
+    expect(StartSignInProviderLinkBody.parse({ provider: 'github' })).toEqual({
+      provider: 'github',
+    });
+    expect(StartSignInProviderLinkBody.safeParse({ provider: 'bitbucket' }).success).toBe(false);
+    expect(
+      StartSignInProviderLinkBody.safeParse({ provider: 'github', returnUrl: 'https://evil.test' })
+        .success,
+    ).toBe(false);
+    expect(FinishSignInProviderLinkBody.safeParse({}).success).toBe(true);
+    expect(FinishSignInProviderLinkBody.safeParse({ receipt: 'x' }).success).toBe(false);
+  });
+
+  it('lists a link of a provider no longer configured, and an account label the provider did not give', () => {
+    const card: Record<string, unknown> = {
+      items: [
+        {
+          provider: 'google',
+          accountLabel: null,
+          enabled: false,
+          linkedAt: '2026-03-03T10:30:00Z',
+          lastUsedAt: null,
+        },
+      ],
+      hasPassword: true,
+    };
+
+    expect(ListLinkedSignInProvidersResponse.parse(card)).toEqual(card);
+    expect(ListEnabledSignInProvidersResponse.parse({ providers: [] })).toEqual({ providers: [] });
+  });
+
+  it('binds the internal link flow to the session of the request', () => {
+    expect(StartSignInProviderLinkInternalBody.safeParse({ provider: 'github' }).success).toBe(
+      false,
+    );
+    expect(
+      StartSignInProviderLinkInternalBody.safeParse({
+        provider: 'github',
+        sessionId: '019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60',
+      }).success,
+    ).toBe(true);
+    expect(
+      CompleteOAuthSignInInternalResponse.parse({
+        receipt: 'ExampleOnlyFederatedReceiptToken000000000000',
+        expiresAt: '2026-11-09T13:26:00Z',
+        intent: 'link',
+      }),
+    ).toMatchObject({ intent: 'link' });
   });
 });
 

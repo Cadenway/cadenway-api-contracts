@@ -87,10 +87,37 @@ export interface FederatedSamlCallback {
  */
 export type FederatedReceiptToken = string;
 
+/**
+ * The intent of the flow, fixed at its start: `sign-in`, finished by
+ * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;
+ * `link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`
+ * behind the link continuation URL. Absent means `sign-in`, as before linking existed.
+ */
+export type FederatedReceiptIntent = typeof FederatedReceiptIntent[keyof typeof FederatedReceiptIntent];
+
+
+export const FederatedReceiptIntent = {
+  'sign-in': 'sign-in',
+  link: 'link',
+} as const;
+
 export interface FederatedReceipt {
   receipt: FederatedReceiptToken;
+  /**
+     * The intent of the flow, fixed at its start: `sign-in`, finished by
+     * `POST /internal/v1/auth/sign-in/federated/finish` behind the sign-in continuation URL;
+     * `link`, finished by `POST /internal/v1/users/{userId}/sign-in-providers/linking/finish`
+     * behind the link continuation URL. Absent means `sign-in`, as before linking existed.
+     */
+  intent?: FederatedReceiptIntent;
   /** At most two minutes after issue. */
   expiresAt: string;
+}
+
+export interface SignInProviderLinkStartInternal {
+  /** The session of the public request, whose recent authentication is checked and which the flow belongs to. */
+  sessionId: string;
+  provider: OAuthSignInProvider;
 }
 
 /**
@@ -111,6 +138,21 @@ export interface Client {
      * @nullable
      */
   userAgent: string | null;
+}
+
+export interface SignInProviderLinkFinishInternal {
+  /** The session of the public request, which must be the session that started the flow. */
+  sessionId: string;
+  receipt: FederatedReceiptToken;
+  /** The browser of the link, shown in the security email. */
+  client: Client;
+}
+
+export interface SignInProviderUnlinkInternal {
+  /** The session of the public request, whose recent authentication is checked. */
+  sessionId: string;
+  /** The browser of the removal, shown in the security email. */
+  client: Client;
 }
 
 /**
@@ -1472,6 +1514,75 @@ export interface SamlSignInCallback {
   RelayState: FederatedState;
 }
 
+export interface EnabledSignInProvider {
+  provider: OAuthSignInProvider;
+}
+
+/**
+ * The social providers whose OAuth client is configured in this deployment.
+ */
+export interface EnabledSignInProviders {
+  /**
+     * In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no
+     * provider is configured.
+     * @maxItems 4
+     */
+  providers: EnabledSignInProvider[];
+}
+
+export interface SignInProviderLinkStart {
+  provider: OAuthSignInProvider;
+}
+
+/**
+ * A provider account linked to the account: its verified provider subject signs in to it.
+ * The provider account's address may differ from the address of the account.
+ */
+export interface LinkedSignInProvider {
+  provider: OAuthSignInProvider;
+  /**
+     * How the row names the provider account ("Associé · <accountLabel>"): its address for
+     * Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
+     * from the verified provider response at the link and refreshed by each sign-in
+     * through it; `null` when the provider gave none. Display only: never an identifier,
+     * never compared with the address of the account.
+     * @maxLength 254
+     * @nullable
+     */
+  accountLabel: string | null;
+  /**
+     * Whether the provider is configured in this deployment. `false`: the link signs
+     * nobody in and the provider cannot be linked again until it is configured again;
+     * the link can still be removed.
+     */
+  enabled: boolean;
+  /** When the link was made. */
+  linkedAt: string;
+  /**
+     * Last federated sign-in through the link that opened a session or a two-step
+     * challenge; `null` before the first.
+     * @nullable
+     */
+  lastUsedAt: string | null;
+}
+
+/**
+ * The card "Fournisseurs de connexion" of an account.
+ */
+export interface LinkedSignInProviders {
+  /**
+     * The links of the account, at most one per provider, in the order Google, GitHub,
+     * Microsoft, GitLab. Empty when none is linked.
+     * @maxItems 4
+     */
+  items: LinkedSignInProvider[];
+  /**
+     * Whether the account has a password, the method the card keeps besides the links
+     * ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+     */
+  hasPassword: boolean;
+}
+
 /**
  * Opaque reservation identifier, reused for the verified immutable asset.
  * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$
@@ -1723,6 +1834,44 @@ export interface Problem {
   /** Members specific to the code, for example the fields that failed validation. */
   details?: ProblemDetails;
 }
+
+/**
+ * The provider is not linked, with `details.provider`; the gateway forwards the code, its
+ * `details` and the French title of `openapi/public/auth.yaml`:
+ *
+ * - `auth.provider-not-enabled`: the provider is not configured;
+ * - `auth.provider-already-linked`: the actor has an active link of this provider;
+ * - `auth.provider-account-linked-elsewhere`, at the finish only: an active link of another
+ *   account has this provider identity.
+ */
+export type SignInProviderLinkConflictResponse = Problem;
+
+/**
+ * The receipt links nothing; the gateway forwards the code, its `details` and the French
+ * title of `openapi/public/auth.yaml`:
+ *
+ * - `auth.provider-link-expired`: the receipt is unknown, expired, used, of intent
+ *   `sign-in`, or bound to another user or session;
+ * - `auth.provider-link-cancelled`: the provider reported a denial, with `details.provider`;
+ * - `auth.provider-link-failed`: the provider response did not verify or the provider was
+ *   unavailable at the callback, with `details.provider`.
+ */
+export type SignInProviderLinkRefusedResponse = Problem;
+
+/**
+ * - `user.not-found`: the user id is not the actor, or no account has it;
+ * - `session.not-found`: the session of the request is not an open session of the actor. The
+ *   gateway answers it as `401 auth.session-expired`;
+ * - `sign-in-provider.not-found`: the actor has no active link of this provider.
+ */
+export type UserSessionOrSignInProviderNotFoundResponse = Problem;
+
+/**
+ * `auth.last-sign-in-method`, with `details.provider`: without the link the account would
+ * have no password, no other link whose provider is configured and no configured SAML link.
+ * The gateway forwards it with the French title of `openapi/public/auth.yaml`.
+ */
+export type LastSignInMethodResponse = Problem;
 
 /**
  * Identity verified the provider response and issued an opaque one-use receipt.

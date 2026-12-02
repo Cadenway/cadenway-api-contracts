@@ -1050,6 +1050,75 @@ export interface SamlSignInCallback {
   RelayState: FederatedState;
 }
 
+export interface EnabledSignInProvider {
+  provider: OAuthSignInProvider;
+}
+
+/**
+ * The social providers whose OAuth client is configured in this deployment.
+ */
+export interface EnabledSignInProviders {
+  /**
+     * In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no
+     * provider is configured.
+     * @maxItems 4
+     */
+  providers: EnabledSignInProvider[];
+}
+
+export interface SignInProviderLinkStart {
+  provider: OAuthSignInProvider;
+}
+
+/**
+ * A provider account linked to the account: its verified provider subject signs in to it.
+ * The provider account's address may differ from the address of the account.
+ */
+export interface LinkedSignInProvider {
+  provider: OAuthSignInProvider;
+  /**
+     * How the row names the provider account ("Associé · <accountLabel>"): its address for
+     * Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
+     * from the verified provider response at the link and refreshed by each sign-in
+     * through it; `null` when the provider gave none. Display only: never an identifier,
+     * never compared with the address of the account.
+     * @maxLength 254
+     * @nullable
+     */
+  accountLabel: string | null;
+  /**
+     * Whether the provider is configured in this deployment. `false`: the link signs
+     * nobody in and the provider cannot be linked again until it is configured again;
+     * the link can still be removed.
+     */
+  enabled: boolean;
+  /** When the link was made. */
+  linkedAt: string;
+  /**
+     * Last federated sign-in through the link that opened a session or a two-step
+     * challenge; `null` before the first.
+     * @nullable
+     */
+  lastUsedAt: string | null;
+}
+
+/**
+ * The card "Fournisseurs de connexion" of an account.
+ */
+export interface LinkedSignInProviders {
+  /**
+     * The links of the account, at most one per provider, in the order Google, GitHub,
+     * Microsoft, GitLab. Empty when none is linked.
+     * @maxItems 4
+     */
+  items: LinkedSignInProvider[];
+  /**
+     * Whether the account has a password, the method the card keeps besides the links
+     * ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+     */
+  hasPassword: boolean;
+}
+
 /**
  * Pictogram of a status message, in the order of the picker of the dialog ("Icône du
  * message"): `chat` ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
@@ -1211,7 +1280,8 @@ export interface Problem {
 }
 
 /**
- * Provider response verified. Navigate to the configured web application to finish sign-in.
+ * Provider response verified, or, for a link flow, state matched. Navigate to the configured
+ * web application to finish the sign-in or the link.
  */
 export type FederatedSignInContinuationResponse = void;
 
@@ -1611,6 +1681,51 @@ export type SecurityKeyRegistrationRefusedResponse = Problem;
  * `security-key.not-found`: no security key with this id belongs to the account.
  */
 export type SecurityKeyNotFoundResponse = Problem;
+
+/**
+ * The link cannot start, with `details.provider`:
+ *
+ * - `auth.provider-not-enabled`: the provider is not configured in this deployment;
+ * - `auth.provider-already-linked`: the account already has a link of this provider. The
+ *   person removes it first to link another account of the provider.
+ */
+export type SignInProviderLinkNotStartableResponse = Problem;
+
+/**
+ * The provider account is not linked, with `details.provider`:
+ *
+ * - `auth.provider-account-linked-elsewhere`: the provider account is linked to another
+ *   Cadenway account. Accounts are never merged, and the other account is not named;
+ * - `auth.provider-already-linked`: the account has had a link of this provider since the
+ *   start of the flow;
+ * - `auth.provider-not-enabled`: the provider is no longer configured.
+ */
+export type SignInProviderLinkConflictResponse = Problem;
+
+/**
+ * The provider account is not linked, with `details.provider` when the receipt names a
+ * flow of this session:
+ *
+ * - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
+ *   belongs to another session or account, or comes from a sign-in flow. The person starts
+ *   again from "Associer";
+ * - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
+ * - `auth.provider-link-failed`: the provider response could not be verified, or the
+ *   provider could not be reached during the callback.
+ */
+export type SignInProviderLinkRefusedResponse = Problem;
+
+/**
+ * `sign-in-provider.not-found`: the account has no link of this provider.
+ */
+export type SignInProviderNotFoundResponse = Problem;
+
+/**
+ * `auth.last-sign-in-method`: without this link the account would have no sign-in method
+ * left: no password, no other link whose provider is configured, and no company SSO. The
+ * link stays.
+ */
+export type LastSignInMethodResponse = Problem;
 
 /**
  * `"<version>"` of the status message the change was made from, as the `ETag` or the

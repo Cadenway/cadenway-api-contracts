@@ -1,7 +1,8 @@
 # Public routes of authentication: sign-up, email verification, federated sign-in, sign-in by password or by email
 # code and its two-step challenge, sign-out, password reset and recent re-authentication, the
 # current user, its profile and its status message, and the security of the account (password,
-# address, two-step verification, open sessions, deletion). Served by cadenway-api-gateway, which
+# address, two-step verification, linked sign-in providers, open sessions, deletion). Served by
+# cadenway-api-gateway, which
 # calls openapi/internal/identity-service.yaml for each of them.
 openapi: 3.1.0
 info:
@@ -21,7 +22,7 @@ info:
     cookie and any bearer token: a stale one never makes it fail. The responses that sign in,
     carry a two-step challenge (the `202` of the sign-ins, the inspection of a challenge, the
     WebAuthn options) or answer one, `GET /v1/me`, the routes of `/v1/me/status-message` and the
-    routes of the tags `account`, `two-step-verification` and `sessions` carry
+    routes of the tags `account`, `two-step-verification`, `sign-in-providers` and `sessions` carry
     `Cache-Control: no-store`. The person lists their
     open sessions and closes them (`GET /v1/sessions`, `DELETE /v1/sessions/{sessionId}`,
     `POST /v1/sessions/revoke-others`). A session ends after the inactivity the authentication
@@ -83,6 +84,17 @@ info:
     redirect. The page completes sign-in with JSON and an allowed Origin. A provider assertion,
     code, state, browser binding or receipt is never logged or echoed in an error.
 
+    **Sign-in providers.** `GET /v1/auth/sign-in-providers` lists the social providers this
+    deployment configures; the screens offer only those. A provider signs in to an account only
+    through a link the person made from their account ("Fournisseurs de connexion"): the start
+    (`POST /v1/me/sign-in-providers/linking`) runs the same federated flow with a link intent,
+    bound to the session; the callback redirects to the link continuation page; the finish
+    (`POST /v1/me/sign-in-providers/linking/finish`) links the verified provider subject to the
+    account. Cadenway never links, creates or merges accounts by address, and one provider
+    account belongs to one Cadenway account at most. A link to a provider that is no longer
+    configured stays listed but signs nobody in. Removing a link never leaves the account
+    without a password, a configured provider or the company SSO.
+
     **Account enumeration.** Only the sign-up and the change of address say whether an address is
     taken: the sign-up as the mockup does, the change of address only to a signed-in person who
     proved who they are in the last 10 minutes (see "Recent authentication"). Every other route
@@ -100,7 +112,9 @@ info:
     (`POST /v1/organization/ownership-transfer`, same document), scheduling the deletion of an
     organization (`POST /v1/organization/deletion`, same document), every change of the two-step verification that starts or
     removes something (setting up or reconfiguring the app, turning it off, regenerating the backup
-    codes, starting the registration of a security key and removing one), and, for an account with
+    codes, starting the registration of a security key and removing one), starting the link of a
+    sign-in provider (`POST /v1/me/sign-in-providers/linking`) and removing one
+    (`DELETE /v1/me/sign-in-providers/{provider}`), and, for an account with
     two-step verification, changing the password (`PUT /v1/me/password`) need a session whose
     person proved who they are in the last 10 minutes. Otherwise they answer
     `403 auth.reauthentication-required`, with `details.methods`, the ways the person can confirm:
@@ -133,7 +147,8 @@ info:
     address in `one-time-code.issued.v1`; the other emails come from facts of the account
     (`user.password-changed.v1`, `user.email-changed.v1`, `session.opened-on-new-device.v1`,
     `user.deletion-scheduled.v1`, `user.deletion-cancelled.v1`,
-    `user.two-step-verification-changed.v1`). No email carries a secret of two-step verification:
+    `user.two-step-verification-changed.v1`, `user.sign-in-provider-linked.v1`,
+    `user.sign-in-provider-unlinked.v1`). No email carries a secret of two-step verification:
     the backup codes are shown once in the web application, never emailed.
 
     **Errors.** Every error is an `application/problem+json` problem with a stable `code`. The
@@ -151,6 +166,7 @@ info:
     `202` with a two-step challenge and no session cookie. A successful challenge answer
     or sign-up verification opens the session with `200`. Federated start returns the
     provider URL with `200` and the provider callbacks redirect with `303`.
+    The finish of the link of a sign-in provider answers `201` with a `Location`.
     The sign-out, the revocation of a session and the removals answer `204`. The
     scheduling of the deletion answers `202` and clears the cookie. Completing a
     password reset opens no session.
@@ -172,7 +188,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil).
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). Planned, the routes of the tag sign-in-providers for the provider buttons of the sign-in and sign-up screens, the card "Fournisseurs de connexion" of Compte › Sécurité and its link continuation page.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -193,6 +209,10 @@ tags:
       backup codes and its security keys.
   - name: sessions
     description: The open sessions of the signed-in person.
+  - name: sign-in-providers
+    description: |
+      The social sign-in providers this deployment offers, and the provider accounts linked to the
+      account of the signed-in person: list, link and removal.
 paths:
   /v1/auth/sign-in-methods:
     post:
@@ -230,6 +250,37 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/CrossSiteRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/auth/sign-in-providers:
+    get:
+      operationId: listEnabledSignInProviders
+      summary: List the sign-in providers this deployment offers
+      description: |
+        Returns the social providers whose OAuth client identity-service has configured, in the
+        order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in and sign-up
+        screens show a button for these providers only, and "Fournisseurs de connexion" offers
+        "Associer" for these only. A provider left out is not configured: its button is hidden,
+        `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
+        sign in nor be created again (see `GET /v1/me/sign-in-providers`). The list may be empty.
+        The company SSO (SAML) is not a provider of this list: it is found from the work address.
+
+        The configuration changes only with a deployment; a client may read the list once per
+        page. No session needed. Scopes: none.
+      tags: [sign-in-providers]
+      security: []
+      responses:
+        '200':
+          description: The configured providers.
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/EnabledSignInProviders'
+              example:
+                providers:
+                  - provider: github
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
@@ -460,7 +511,13 @@ paths:
         provider and callback, then authenticates the provider response. It consumes a matched state once, including
         during a provider denial. The callback opens no session and never exposes a secret to the
         web application. All responses have private, no-store caching and no-referrer policy.
-        No session needed. Scopes: none.
+
+        A flow started by `POST /v1/me/sign-in-providers/linking` returns here too, since each
+        provider has one registered redirect URI. Once its state and browser binding match, it
+        always redirects to the fixed link continuation page, also on a provider denial or a
+        response that does not verify: `POST /v1/me/sign-in-providers/linking/finish` then gives
+        the outcome, so that the person lands back on their account in every case. A state that
+        does not match answers as for a sign-in. No session needed. Scopes: none.
       tags: [auth]
       security: []
       parameters:
@@ -539,7 +596,8 @@ paths:
       description: |
         After the redirect, submits an empty JSON object from an allowed Origin with the
         HttpOnly continuation cookie. A short-lived, single-use receipt authorizes only this
-        operation. The gateway clears it, never copies it into JSON, and applies private,
+        operation; the receipt of a link flow is refused here (`422 auth.federated-sign-in-refused`).
+        The gateway clears it, never copies it into JSON, and applies private,
         no-store caching on all outcomes. Identity resolves the previously linked account
         from the verified external subject, applies current account and organization policies
         and uses the ordinary sign-in session and two-step flow. A SAML session remains bound to
@@ -2267,6 +2325,244 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/me/sign-in-providers:
+    get:
+      operationId: listLinkedSignInProviders
+      summary: List the sign-in providers linked to the account
+      description: |
+        Returns the card "Fournisseurs de connexion" of the account: the social provider accounts
+        linked to it ("Associé · camille.martin@ateliernord.fr", "Associé · @cmartin"), at most
+        one per provider, and whether the account has a password ("Gardez au moins une méthode :
+        mot de passe ou fournisseur associé."). The web application shows one row per provider
+        of `GET /v1/auth/sign-in-providers` ("Associer" when it is not linked, "Dissocier" when it
+        is), plus a row for each link whose provider is no longer configured.
+
+        - A link keeps working when the address of the provider account differs from the address
+          of the Cadenway account: Cadenway never links, refuses or merges accounts by address.
+        - A link whose provider is no longer configured stays listed with `enabled: false`. It
+          cannot sign in, and the provider cannot be linked again, until the provider is
+          configured again; it can still be removed.
+        - The company SSO (SAML) of an organization is not listed: its link belongs to the SSO
+          connection of the organization, and the person does not remove it here.
+
+        Sorted in the order of `GET /v1/auth/sign-in-providers`, then by provider. Session only: a
+        personal API token gets `403 auth.api-token-not-accepted`.
+      tags: [sign-in-providers]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The linked providers of the account.
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/LinkedSignInProviders'
+              examples:
+                camilleMartin:
+                  $ref: '#/components/examples/LinkedSignInProviders'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ApiTokenNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/sign-in-providers/linking:
+    post:
+      operationId: startSignInProviderLink
+      x-cadenway-strict-body: true
+      summary: Start linking a sign-in provider to the account
+      description: |
+        Starts the federated flow of `provider` with the intent of linking it to the account of
+        the session ("Associer"), and returns the authorization URL the browser navigates to. The
+        flow is the one of the federated sign-in (state, PKCE, nonce, browser binding, at most 10
+        minutes), bound to this session and its account. The provider returns to the same
+        callback, `GET /v1/auth/sign-in/federated/providers/{provider}/callback`, which redirects
+        to the fixed link continuation page of the web application, where the web application
+        calls `POST /v1/me/sign-in-providers/linking/finish`.
+
+        The checks run in this order:
+
+        1. `provider` is configured: otherwise `409 auth.provider-not-enabled`.
+        2. The account has no link of `provider` yet: otherwise `409 auth.provider-already-linked`
+           (one provider account per provider; the person removes the link first to replace it).
+        3. Recent authentication of this session (`403 auth.reauthentication-required`).
+
+        A new flow replaces the previous browser binding and clears any previous continuation
+        cookie, as the federated sign-in does. Requires an allowed Origin and
+        `application/json`. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`.
+      tags: [sign-in-providers]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/federated-sign-in.yaml#/components/schemas/SignInProviderLinkStart'
+            example:
+              provider: github
+      responses:
+        '200':
+          description: Navigate to the authorization endpoint. All responses on this route are private and uncacheable.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/FederatedBindingCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/FederatedAuthorization'
+              example:
+                authorizationUrl: https://github.com/login/oauth/authorize
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '409':
+          $ref: '#/components/responses/SignInProviderLinkNotStartable'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/sign-in-providers/linking/finish:
+    post:
+      operationId: finishSignInProviderLink
+      x-cadenway-strict-empty: true
+      summary: Complete the link of a sign-in provider in the initiating browser
+      description: |
+        After the redirect to the link continuation page, submits an empty JSON object from an
+        allowed Origin with the session cookie and the HttpOnly continuation cookie. The gateway
+        clears the continuation cookie on every outcome and never copies it into JSON. The receipt
+        is single-use, expires two minutes after the callback, and belongs to the session that
+        started the flow: another session, another account, a receipt of a sign-in flow or no
+        receipt answers `422 auth.provider-link-expired`.
+
+        On success the provider account is linked to the account ("<Fournisseur> associé", "Vous
+        pouvez maintenant vous connecter avec <Fournisseur>."): from then on it signs in through
+        `POST /v1/auth/sign-in/federated/start`, with the two-step challenge of the account as
+        any sign-in. Its address may differ from the address of the account: the link is the
+        verified provider subject, never the address. Emits `user.sign-in-provider-linked.v1`,
+        from which notification-service sends a security email.
+
+        Refusals, each with `details.provider`, and nothing linked:
+
+        - `422 auth.provider-link-cancelled`: the person refused or cancelled at the provider;
+        - `422 auth.provider-link-failed`: the provider response could not be verified, or the
+          provider could not be reached during the callback;
+        - `409 auth.provider-account-linked-elsewhere`: the provider account is linked to another
+          Cadenway account. Accounts are never merged and the other account is not named; the
+          person removes the link from that account first;
+        - `409 auth.provider-already-linked`: the account has had a link of this provider since
+          the start;
+        - `409 auth.provider-not-enabled`: the provider is no longer configured.
+
+        Recent authentication is not required again: the start required it. Session only: a
+        personal API token gets `403 auth.api-token-not-accepted`.
+      tags: [sign-in-providers]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '201':
+          description: The provider account is linked.
+          headers:
+            Location:
+              $ref: '#/components/headers/LinkedSignInProviderLocation'
+            Set-Cookie:
+              $ref: '#/components/headers/ClearFederatedReceiptCookie'
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/LinkedSignInProvider'
+              example:
+                provider: github
+                accountLabel: '@cmartin'
+                enabled: true
+                linkedAt: '2026-11-09T13:24:00Z'
+                lastUsedAt: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionWriteForbidden'
+        '409':
+          $ref: '#/components/responses/SignInProviderLinkConflict'
+        '422':
+          $ref: '#/components/responses/SignInProviderLinkRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/sign-in-providers/{provider}:
+    delete:
+      operationId: unlinkSignInProvider
+      summary: Remove a sign-in provider from the account
+      description: |
+        Removes the link of `provider` ("Dissocier"; "<Fournisseur> dissocié", "Vous ne pourrez
+        plus vous connecter avec ce fournisseur."): the provider account no longer signs in to
+        this account, and a two-step challenge pending for a sign-in through it stops working.
+        The open sessions stay open, including one that this link opened, and so do the trusted
+        devices; `POST /v1/sessions/revoke-others` closes them. The provider account is free
+        again: it can be linked later, to this account or another.
+
+        The checks run in this order:
+
+        1. The account has a link of `provider`: otherwise `404 sign-in-provider.not-found`.
+        2. Recent authentication of this session (`403 auth.reauthentication-required`).
+        3. The account keeps a sign-in method without this link ("Gardez au moins une méthode :
+           mot de passe ou fournisseur associé."): a password, another link whose provider is
+           configured, or the company SSO of one of its organizations. Otherwise
+           `409 auth.last-sign-in-method`. A link whose provider is no longer configured signs
+           nobody in, so it never counts, and removing it is never refused. The sign-in by email
+           code does not count either: it proves the mailbox, not a sign-in method the person
+           chose. Today every account has a password, so this refusal is a guarantee for
+           accounts without one rather than a case the web application meets.
+
+        Emits `user.sign-in-provider-unlinked.v1`, from which notification-service sends a
+        security email. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`.
+      tags: [sign-in-providers]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: The provider of the link, as `GET /v1/me/sign-in-providers` gave it.
+          schema:
+            $ref: '../../components/federated-sign-in.yaml#/components/schemas/OAuthSignInProvider'
+      responses:
+        '204':
+          description: The link is removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '404':
+          $ref: '#/components/responses/SignInProviderNotFound'
+        '409':
+          $ref: '#/components/responses/LastSignInMethod'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/sessions:
     get:
       operationId: listSessions
@@ -2509,6 +2805,10 @@ components:
       description: '`/v1/me/two-step-verification/security-keys/<securityKeyId>`, where the key is removed.'
       schema:
         type: string
+    LinkedSignInProviderLocation:
+      description: '`/v1/me/sign-in-providers/<provider>`, where the link is removed.'
+      schema:
+        type: string
     ClearSessionCookie:
       description: '`__Host-cw_session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`.'
       schema:
@@ -2532,10 +2832,16 @@ components:
         examples: ['"4"']
   responses:
     FederatedSignInContinuation:
-      description: Provider response verified. Navigate to the configured web application to finish sign-in.
+      description: |
+        Provider response verified, or, for a link flow, state matched. Navigate to the configured
+        web application to finish the sign-in or the link.
       headers:
         Location:
-          description: The fixed allowlisted web application continuation URL, with no query or fragment.
+          description: |
+            The fixed allowlisted web application continuation URL, with no query or fragment:
+            the sign-in continuation (`/auth/federated/continue`), or, for a flow started by
+            `POST /v1/me/sign-in-providers/linking`, the link continuation
+            (`/account/security/sign-in-providers/continue`). The gateway configures both.
           schema:
             type: string
             format: uri
@@ -3502,7 +3808,161 @@ components:
             title: Clé de sécurité introuvable.
             status: 404
             code: security-key.not-found
+    SignInProviderLinkNotStartable:
+      description: |
+        The link cannot start, with `details.provider`:
+
+        - `auth.provider-not-enabled`: the provider is not configured in this deployment;
+        - `auth.provider-already-linked`: the account already has a link of this provider. The
+          person removes it first to link another account of the provider.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            providerNotEnabled:
+              $ref: '#/components/examples/ProviderNotEnabled'
+            providerAlreadyLinked:
+              $ref: '#/components/examples/ProviderAlreadyLinked'
+    SignInProviderLinkConflict:
+      description: |
+        The provider account is not linked, with `details.provider`:
+
+        - `auth.provider-account-linked-elsewhere`: the provider account is linked to another
+          Cadenway account. Accounts are never merged, and the other account is not named;
+        - `auth.provider-already-linked`: the account has had a link of this provider since the
+          start of the flow;
+        - `auth.provider-not-enabled`: the provider is no longer configured.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+        Set-Cookie:
+          $ref: '#/components/headers/ClearFederatedReceiptCookie'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            linkedElsewhere:
+              summary: The provider account belongs to another Cadenway account
+              value:
+                type: about:blank
+                title: Ce compte est déjà associé à un autre compte Cadenway.
+                status: 409
+                code: auth.provider-account-linked-elsewhere
+                details:
+                  provider: github
+            providerAlreadyLinked:
+              $ref: '#/components/examples/ProviderAlreadyLinked'
+            providerNotEnabled:
+              $ref: '#/components/examples/ProviderNotEnabled'
+    SignInProviderLinkRefused:
+      description: |
+        The provider account is not linked, with `details.provider` when the receipt names a
+        flow of this session:
+
+        - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
+          belongs to another session or account, or comes from a sign-in flow. The person starts
+          again from "Associer";
+        - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
+        - `auth.provider-link-failed`: the provider response could not be verified, or the
+          provider could not be reached during the callback.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+        Set-Cookie:
+          $ref: '#/components/headers/ClearFederatedReceiptCookie'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            linkExpired:
+              summary: No usable receipt
+              value:
+                type: about:blank
+                title: 'L’association a expiré : recommencez.'
+                status: 422
+                code: auth.provider-link-expired
+            linkCancelled:
+              summary: Cancelled at the provider
+              value:
+                type: about:blank
+                title: L’association a été annulée.
+                status: 422
+                code: auth.provider-link-cancelled
+                details:
+                  provider: github
+            linkFailed:
+              summary: Provider response not verified
+              value:
+                type: about:blank
+                title: 'L’association avec ce fournisseur a échoué : réessayez.'
+                status: 422
+                code: auth.provider-link-failed
+                details:
+                  provider: github
+    SignInProviderNotFound:
+      description: '`sign-in-provider.not-found`: the account has no link of this provider.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Ce fournisseur n’est pas associé à votre compte.
+            status: 404
+            code: sign-in-provider.not-found
+    LastSignInMethod:
+      description: |
+        `auth.last-sign-in-method`: without this link the account would have no sign-in method
+        left: no password, no other link whose provider is configured, and no company SSO. The
+        link stays.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: 'Gardez au moins une méthode : mot de passe ou fournisseur associé.'
+            status: 409
+            code: auth.last-sign-in-method
+            details:
+              provider: google
   examples:
+    LinkedSignInProviders:
+      summary: The card of Camille Martin in the mockup, with Google and GitHub linked
+      value:
+        items:
+          - provider: google
+            accountLabel: camille.martin@ateliernord.fr
+            enabled: true
+            linkedAt: '2026-03-03T10:30:00Z'
+            lastUsedAt: '2026-11-06T08:15:00Z'
+          - provider: github
+            accountLabel: '@cmartin'
+            enabled: true
+            linkedAt: '2026-05-12T16:05:00Z'
+            lastUsedAt: '2026-11-09T07:42:00Z'
+        hasPassword: true
+    ProviderNotEnabled:
+      summary: Provider not configured
+      value:
+        type: about:blank
+        title: Ce fournisseur de connexion n’est pas disponible.
+        status: 409
+        code: auth.provider-not-enabled
+        details:
+          provider: microsoft
+    ProviderAlreadyLinked:
+      summary: A link of this provider exists
+      value:
+        type: about:blank
+        title: Un compte de ce fournisseur est déjà associé à votre compte.
+        status: 409
+        code: auth.provider-already-linked
+        details:
+          provider: github
     CamilleMartin:
       summary: Camille Martin, with the profile of the mockup
       value:

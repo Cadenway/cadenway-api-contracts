@@ -436,7 +436,13 @@ export class AuthService {
  * provider and callback, then authenticates the provider response. It consumes a matched state once, including
  * during a provider denial. The callback opens no session and never exposes a secret to the
  * web application. All responses have private, no-store caching and no-referrer policy.
- * No session needed. Scopes: none.
+ *
+ * A flow started by `POST /v1/me/sign-in-providers/linking` returns here too, since each
+ * provider has one registered redirect URI. Once its state and browser binding match, it
+ * always redirects to the fixed link continuation page, also on a provider denial or a
+ * response that does not verify: `POST /v1/me/sign-in-providers/linking/finish` then gives
+ * the outcome, so that the person lands back on their account in every case. A state that
+ * does not match answers as for a sign-in. No session needed. Scopes: none.
  * @summary Receive an OAuth provider's browser callback
  */
  completeOAuthSignIn<TData = unknown>(provider: OAuthSignInProvider,
@@ -527,7 +533,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
 /**
  * After the redirect, submits an empty JSON object from an allowed Origin with the
  * HttpOnly continuation cookie. A short-lived, single-use receipt authorizes only this
- * operation. The gateway clears it, never copies it into JSON, and applies private,
+ * operation; the receipt of a link flow is refused here (`422 auth.federated-sign-in-refused`).
+ * The gateway clears it, never copies it into JSON, and applies private,
  * no-store caching on all outcomes. Identity resolves the previously linked account
  * from the verified external subject, applies current account and organization policies
  * and uses the ordinary sign-in session and two-step flow. A SAML session remains bound to

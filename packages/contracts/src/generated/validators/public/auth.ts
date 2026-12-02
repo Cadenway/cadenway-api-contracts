@@ -59,6 +59,30 @@ export const DiscoverSignInMethodsResponse = zod.object({
 
 
 /**
+ * Returns the social providers whose OAuth client identity-service has configured, in the
+ * order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in and sign-up
+ * screens show a button for these providers only, and "Fournisseurs de connexion" offers
+ * "Associer" for these only. A provider left out is not configured: its button is hidden,
+ * `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
+ * sign in nor be created again (see `GET /v1/me/sign-in-providers`). The list may be empty.
+ * The company SSO (SAML) is not a provider of this list: it is found from the work address.
+ *
+ * The configuration changes only with a deployment; a client may read the list once per
+ * page. No session needed. Scopes: none.
+ * @summary List the sign-in providers this deployment offers
+ */
+export const listEnabledSignInProvidersResponseProvidersMax = 4;
+
+
+
+export const ListEnabledSignInProvidersResponse = zod.object({
+  "providers": zod.array(zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab'])
+})).max(listEnabledSignInProvidersResponseProvidersMax).describe('In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no\nprovider is configured.\n')
+}).describe('The social providers whose OAuth client is configured in this deployment.')
+
+
+/**
  * Creates an account that is not verified yet and sends a 6-digit code to the address
  * (`POST /v1/auth/sign-up/verification` completes the sign-up). No session is opened.
  *
@@ -256,7 +280,13 @@ export const StartFederatedSignInResponse = zod.object({
  * provider and callback, then authenticates the provider response. It consumes a matched state once, including
  * during a provider denial. The callback opens no session and never exposes a secret to the
  * web application. All responses have private, no-store caching and no-referrer policy.
- * No session needed. Scopes: none.
+ *
+ * A flow started by `POST /v1/me/sign-in-providers/linking` returns here too, since each
+ * provider has one registered redirect URI. Once its state and browser binding match, it
+ * always redirects to the fixed link continuation page, also on a provider denial or a
+ * response that does not verify: `POST /v1/me/sign-in-providers/linking/finish` then gives
+ * the outcome, so that the person lands back on their account in every case. A state that
+ * does not match answers as for a sign-in. No session needed. Scopes: none.
  * @summary Receive an OAuth provider's browser callback
  */
 export const CompleteOAuthSignInParams = zod.object({
@@ -317,7 +347,8 @@ export const CompleteSamlSignInResponse = zod.void()
 /**
  * After the redirect, submits an empty JSON object from an allowed Origin with the
  * HttpOnly continuation cookie. A short-lived, single-use receipt authorizes only this
- * operation. The gateway clears it, never copies it into JSON, and applies private,
+ * operation; the receipt of a link flow is refused here (`422 auth.federated-sign-in-refused`).
+ * The gateway clears it, never copies it into JSON, and applies private,
  * no-store caching on all outcomes. Identity resolves the previously linked account
  * from the verified external subject, applies current account and organization policies
  * and uses the ordinary sign-in session and two-step flow. A SAML session remains bound to
@@ -1813,6 +1844,160 @@ export const RemoveSecurityKeyParams = zod.object({
 })
 
 export const RemoveSecurityKeyResponse = zod.void()
+
+
+/**
+ * Returns the card "Fournisseurs de connexion" of the account: the social provider accounts
+ * linked to it ("Associé · camille.martin@ateliernord.fr", "Associé · @cmartin"), at most
+ * one per provider, and whether the account has a password ("Gardez au moins une méthode :
+ * mot de passe ou fournisseur associé."). The web application shows one row per provider
+ * of `GET /v1/auth/sign-in-providers` ("Associer" when it is not linked, "Dissocier" when it
+ * is), plus a row for each link whose provider is no longer configured.
+ *
+ * - A link keeps working when the address of the provider account differs from the address
+ *   of the Cadenway account: Cadenway never links, refuses or merges accounts by address.
+ * - A link whose provider is no longer configured stays listed with `enabled: false`. It
+ *   cannot sign in, and the provider cannot be linked again, until the provider is
+ *   configured again; it can still be removed.
+ * - The company SSO (SAML) of an organization is not listed: its link belongs to the SSO
+ *   connection of the organization, and the person does not remove it here.
+ *
+ * Sorted in the order of `GET /v1/auth/sign-in-providers`, then by provider. Session only: a
+ * personal API token gets `403 auth.api-token-not-accepted`.
+ * @summary List the sign-in providers linked to the account
+ */
+export const listLinkedSignInProvidersResponseItemsItemAccountLabelMax = 254;
+
+export const listLinkedSignInProvidersResponseItemsMax = 4;
+
+
+
+export const ListLinkedSignInProvidersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']),
+  "accountLabel": zod.string().max(listLinkedSignInProvidersResponseItemsItemAccountLabelMax).nullable().describe('How the row names the provider account ("Associé · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
+  "enabled": zod.boolean().describe('Whether the provider is configured in this deployment. `false`: the link signs\nnobody in and the provider cannot be linked again until it is configured again;\nthe link can still be removed.\n'),
+  "linkedAt": zod.iso.datetime({"offset":true}).describe('When the link was made.'),
+  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last federated sign-in through the link that opened a session or a two-step\nchallenge; `null` before the first.\n')
+}).describe('A provider account linked to the account: its verified provider subject signs in to it.\nThe provider account\'s address may differ from the address of the account.\n')).max(listLinkedSignInProvidersResponseItemsMax).describe('The links of the account, at most one per provider, in the order Google, GitHub,\nMicrosoft, GitLab. Empty when none is linked.\n'),
+  "hasPassword": zod.boolean().describe('Whether the account has a password, the method the card keeps besides the links\n("Gardez au moins une méthode : mot de passe ou fournisseur associé.").\n')
+}).describe('The card "Fournisseurs de connexion" of an account.')
+
+
+/**
+ * Starts the federated flow of `provider` with the intent of linking it to the account of
+ * the session ("Associer"), and returns the authorization URL the browser navigates to. The
+ * flow is the one of the federated sign-in (state, PKCE, nonce, browser binding, at most 10
+ * minutes), bound to this session and its account. The provider returns to the same
+ * callback, `GET /v1/auth/sign-in/federated/providers/{provider}/callback`, which redirects
+ * to the fixed link continuation page of the web application, where the web application
+ * calls `POST /v1/me/sign-in-providers/linking/finish`.
+ *
+ * The checks run in this order:
+ *
+ * 1. `provider` is configured: otherwise `409 auth.provider-not-enabled`.
+ * 2. The account has no link of `provider` yet: otherwise `409 auth.provider-already-linked`
+ *    (one provider account per provider; the person removes the link first to replace it).
+ * 3. Recent authentication of this session (`403 auth.reauthentication-required`).
+ *
+ * A new flow replaces the previous browser binding and clears any previous continuation
+ * cookie, as the federated sign-in does. Requires an allowed Origin and
+ * `application/json`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`.
+ * @summary Start linking a sign-in provider to the account
+ */
+export const StartSignInProviderLinkBody = zod.strictObject({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab'])
+})
+
+export const startSignInProviderLinkResponseAuthorizationUrlMax = 8192;
+
+
+export const startSignInProviderLinkResponseAuthorizationUrlRegExp = new RegExp('^https:[/][/]');
+
+
+export const StartSignInProviderLinkResponse = zod.object({
+  "authorizationUrl": zod.url().max(startSignInProviderLinkResponseAuthorizationUrlMax).regex(startSignInProviderLinkResponseAuthorizationUrlRegExp)
+})
+
+
+/**
+ * After the redirect to the link continuation page, submits an empty JSON object from an
+ * allowed Origin with the session cookie and the HttpOnly continuation cookie. The gateway
+ * clears the continuation cookie on every outcome and never copies it into JSON. The receipt
+ * is single-use, expires two minutes after the callback, and belongs to the session that
+ * started the flow: another session, another account, a receipt of a sign-in flow or no
+ * receipt answers `422 auth.provider-link-expired`.
+ *
+ * On success the provider account is linked to the account ("<Fournisseur> associé", "Vous
+ * pouvez maintenant vous connecter avec <Fournisseur>."): from then on it signs in through
+ * `POST /v1/auth/sign-in/federated/start`, with the two-step challenge of the account as
+ * any sign-in. Its address may differ from the address of the account: the link is the
+ * verified provider subject, never the address. Emits `user.sign-in-provider-linked.v1`,
+ * from which notification-service sends a security email.
+ *
+ * Refusals, each with `details.provider`, and nothing linked:
+ *
+ * - `422 auth.provider-link-cancelled`: the person refused or cancelled at the provider;
+ * - `422 auth.provider-link-failed`: the provider response could not be verified, or the
+ *   provider could not be reached during the callback;
+ * - `409 auth.provider-account-linked-elsewhere`: the provider account is linked to another
+ *   Cadenway account. Accounts are never merged and the other account is not named; the
+ *   person removes the link from that account first;
+ * - `409 auth.provider-already-linked`: the account has had a link of this provider since
+ *   the start;
+ * - `409 auth.provider-not-enabled`: the provider is no longer configured.
+ *
+ * Recent authentication is not required again: the start required it. Session only: a
+ * personal API token gets `403 auth.api-token-not-accepted`.
+ * @summary Complete the link of a sign-in provider in the initiating browser
+ */
+export const FinishSignInProviderLinkBody = zod.strictObject({}).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
+
+export const finishSignInProviderLinkResponseAccountLabelMax = 254;
+
+
+
+export const FinishSignInProviderLinkResponse = zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']),
+  "accountLabel": zod.string().max(finishSignInProviderLinkResponseAccountLabelMax).nullable().describe('How the row names the provider account ("Associé · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
+  "enabled": zod.boolean().describe('Whether the provider is configured in this deployment. `false`: the link signs\nnobody in and the provider cannot be linked again until it is configured again;\nthe link can still be removed.\n'),
+  "linkedAt": zod.iso.datetime({"offset":true}).describe('When the link was made.'),
+  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last federated sign-in through the link that opened a session or a two-step\nchallenge; `null` before the first.\n')
+}).describe('A provider account linked to the account: its verified provider subject signs in to it.\nThe provider account\'s address may differ from the address of the account.\n')
+
+
+/**
+ * Removes the link of `provider` ("Dissocier"; "<Fournisseur> dissocié", "Vous ne pourrez
+ * plus vous connecter avec ce fournisseur."): the provider account no longer signs in to
+ * this account, and a two-step challenge pending for a sign-in through it stops working.
+ * The open sessions stay open, including one that this link opened, and so do the trusted
+ * devices; `POST /v1/sessions/revoke-others` closes them. The provider account is free
+ * again: it can be linked later, to this account or another.
+ *
+ * The checks run in this order:
+ *
+ * 1. The account has a link of `provider`: otherwise `404 sign-in-provider.not-found`.
+ * 2. Recent authentication of this session (`403 auth.reauthentication-required`).
+ * 3. The account keeps a sign-in method without this link ("Gardez au moins une méthode :
+ *    mot de passe ou fournisseur associé."): a password, another link whose provider is
+ *    configured, or the company SSO of one of its organizations. Otherwise
+ *    `409 auth.last-sign-in-method`. A link whose provider is no longer configured signs
+ *    nobody in, so it never counts, and removing it is never refused. The sign-in by email
+ *    code does not count either: it proves the mailbox, not a sign-in method the person
+ *    chose. Today every account has a password, so this refusal is a guarantee for
+ *    accounts without one rather than a case the web application meets.
+ *
+ * Emits `user.sign-in-provider-unlinked.v1`, from which notification-service sends a
+ * security email. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`.
+ * @summary Remove a sign-in provider from the account
+ */
+export const UnlinkSignInProviderParams = zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']).describe('The provider of the link, as `GET /v1/me/sign-in-providers` gave it.')
+})
+
+export const UnlinkSignInProviderResponse = zod.void()
 
 
 /**
