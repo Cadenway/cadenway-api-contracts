@@ -32,6 +32,7 @@ import type {
   BillingSeatQuantityRequest,
   BillingSubscription,
   BillingSubscriptionDetails,
+  BillingUsage,
   ListBillingInvoicesParams
 } from '../model';
 
@@ -196,6 +197,59 @@ export class BillingService {
 
     return this.http.get<TData>(
       `/v1/billing/subscription`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * The selected organization comes from the verified browser session. The gateway checks
+ * the caller's current membership with Organization. Only an active owner can read the
+ * usage. When Billing cannot read its counters or the current plan, the route returns 503.
+ *
+ * The counters cover the current calendar month in UTC, `[period.start, period.end)`.
+ * `apiCalls` counts the requests authenticated by a personal API token that pass
+ * authentication and the per-minute rate limit, whatever the answer; requests of a browser
+ * session are not counted. `automationRuns` counts successful automation executions. Each
+ * counter starts when Billing starts consuming its source events (`measuredSince`).
+ *
+ * `apiCalls.used` is a lower bound. Each gateway instance keeps its closed windows of calls
+ * in memory until the broker acknowledges them, holds at most 60 pending windows and drops
+ * the oldest beyond that, and loses its pending windows when it stops or crashes. A broker
+ * outage longer than the cap, or a restart during an outage, understates the count by those
+ * calls.
+ *
+ * Each `allowance` comes from the current plan: `limited` with the catalog value,
+ * `unlimited` for the Free automation runs, `contract` on Enterprise. A plan change applies
+ * the new allowance at once and the counter of the month continues. These counters never
+ * refuse a downgrade.
+ * @summary Read the monthly API call and automation run counters
+ */
+ getBillingUsage<TData = BillingUsage>( options?: HttpClientBodyOptions): Observable<TData>;
+ getBillingUsage<TData = BillingUsage>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getBillingUsage<TData = BillingUsage>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getBillingUsage<TData = BillingUsage>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/billing/usage`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/billing/usage`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/billing/usage`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -748,6 +802,7 @@ export class BillingService {
 };
 
 export type GetBillingSubscriptionClientResult = NonNullable<BillingSubscription>
+export type GetBillingUsageClientResult = NonNullable<BillingUsage>
 export type GetBillingSubscriptionDetailsClientResult = NonNullable<BillingSubscriptionDetails>
 export type UpdateBillingSeatsClientResult = NonNullable<BillingSeatChange>
 export type CancelBillingSeatChangeClientResult = NonNullable<void>

@@ -78,6 +78,73 @@ export const GetBillingSubscriptionInternalResponse = zod.object({
 
 
 /**
+ * Requires an `api-gateway` token with a `user` actor, an organization and a
+ * `billing-service` audience. The gateway verifies an active owner membership with
+ * Organization before calling this operation. Billing reads only the organization
+ * in the verified token.
+ *
+ * Return the counters of the current calendar month in UTC (`[period.start, period.end)`)
+ * from Billing's own records, deduplicated by event `id`. `apiCalls` sums the `calls` of
+ * `api-usage.recorded.v1` whose `windowStart` falls in the month; `automationRuns` counts
+ * `automation.executed.v1` by the month of its `occurredAt`. `measuredSince` is when Billing
+ * started consuming the events of the metric; a metric is returned with its allowance even
+ * when counting started during the month. A source event can still be in delivery when the
+ * counters are read. `apiCalls.used` is a lower bound: the windows an api-gateway instance
+ * drops beyond its cap of 60 pending windows, or loses when it stops or crashes before
+ * JetStream acknowledges them, never reach Billing (`asyncapi/api-gateway.yaml`).
+ *
+ * Derive each `allowance` from the current plan: `limited` with the value of the plan
+ * catalog, `unlimited` where the Free catalog publishes `null` (automation runs), `contract`
+ * on Enterprise. A plan change applies the new allowance at once and the counter of the
+ * month continues. These counters never refuse a downgrade. Return 503 if the counters or
+ * the current plan are unavailable.
+ * @summary Read the monthly counters for the signed organization
+ */
+export const getBillingUsageInternalResponseApiCallsUsedMin = 0;
+export const getBillingUsageInternalResponseApiCallsUsedMax = 9007199254740991;
+
+export const getBillingUsageInternalResponseApiCallsAllowanceOneLimitMax = 9007199254740991;
+
+export const getBillingUsageInternalResponseAutomationRunsUsedMin = 0;
+export const getBillingUsageInternalResponseAutomationRunsUsedMax = 9007199254740991;
+
+export const getBillingUsageInternalResponseAutomationRunsAllowanceOneLimitMax = 9007199254740991;
+
+
+
+export const GetBillingUsageInternalResponse = zod.object({
+  "period": zod.object({
+  "start": zod.iso.datetime({"offset":true}).describe('First instant of the month, included.'),
+  "end": zod.iso.datetime({"offset":true}).describe('First instant of the next month, excluded.')
+}).describe('Calendar month in UTC that the monthly counters measure, as the half-open interval\n`[start, end)`: `start` is midnight UTC on the first day of the month and `end` midnight\nUTC on the first day of the next month. It does not follow the billing period of a paid\nsubscription.\n'),
+  "apiCalls": zod.object({
+  "used": zod.int().min(getBillingUsageInternalResponseApiCallsUsedMin).max(getBillingUsageInternalResponseApiCallsUsedMax).describe('Units Billing counted in the month from its own records, since `measuredSince` when\nthat instant falls inside the month. It is a lower bound: a source event that never\nreaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or\nloses, as `BillingUsage.apiCalls` explains).\n'),
+  "allowance": zod.union([zod.object({
+  "kind": zod.enum(['limited']),
+  "limit": zod.int().min(1).max(getBillingUsageInternalResponseApiCallsAllowanceOneLimitMax).describe('Units included per UTC calendar month, the value of the plan catalog.')
+}).describe('The plan includes a published number of units per month.'),zod.object({
+  "kind": zod.enum(['unlimited'])
+}).describe('The plan sets no limit for this metric.'),zod.object({
+  "kind": zod.enum(['contract'])
+}).describe('The Enterprise contract of the organization sets the allowance; Billing does not hold it,\nso the application shows the count without a limit and refers to the contract.\n')]).describe('Monthly allowance of the current plan for one metric, which Billing derives from the plan\nat the time of the read. A value of the plan catalog (`BillingPlanLimits`) is `limited`.\nA catalog `null` is `unlimited` on Free, whose automation runs have no limit, and\n`contract` on Enterprise, whose allowances the Enterprise contract sets and Billing does\nnot know yet. A plan change applies the allowance of the new plan at once.\n'),
+  "measuredSince": zod.iso.datetime({"offset":true}).describe('When Billing started counting this metric for the organization, that is when it\nstarted consuming the source events. When it is later than `period.start`, `used`\nleaves out the units of the month before it.\n')
+}).describe('A counter of the current UTC calendar month and the allowance of the current plan for it.\nA plan change applies the allowance of the new plan at once while the counter of the\nmonth continues. A counter above its allowance never blocks a plan change: only seats and\nstorage can refuse a downgrade (`billing.usage-exceeds-plan`).\n'),
+  "automationRuns": zod.object({
+  "used": zod.int().min(getBillingUsageInternalResponseAutomationRunsUsedMin).max(getBillingUsageInternalResponseAutomationRunsUsedMax).describe('Units Billing counted in the month from its own records, since `measuredSince` when\nthat instant falls inside the month. It is a lower bound: a source event that never\nreaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or\nloses, as `BillingUsage.apiCalls` explains).\n'),
+  "allowance": zod.union([zod.object({
+  "kind": zod.enum(['limited']),
+  "limit": zod.int().min(1).max(getBillingUsageInternalResponseAutomationRunsAllowanceOneLimitMax).describe('Units included per UTC calendar month, the value of the plan catalog.')
+}).describe('The plan includes a published number of units per month.'),zod.object({
+  "kind": zod.enum(['unlimited'])
+}).describe('The plan sets no limit for this metric.'),zod.object({
+  "kind": zod.enum(['contract'])
+}).describe('The Enterprise contract of the organization sets the allowance; Billing does not hold it,\nso the application shows the count without a limit and refers to the contract.\n')]).describe('Monthly allowance of the current plan for one metric, which Billing derives from the plan\nat the time of the read. A value of the plan catalog (`BillingPlanLimits`) is `limited`.\nA catalog `null` is `unlimited` on Free, whose automation runs have no limit, and\n`contract` on Enterprise, whose allowances the Enterprise contract sets and Billing does\nnot know yet. A plan change applies the allowance of the new plan at once.\n'),
+  "measuredSince": zod.iso.datetime({"offset":true}).describe('When Billing started counting this metric for the organization, that is when it\nstarted consuming the source events. When it is later than `period.start`, `used`\nleaves out the units of the month before it.\n')
+}).describe('A counter of the current UTC calendar month and the allowance of the current plan for it.\nA plan change applies the allowance of the new plan at once while the counter of the\nmonth continues. A counter above its allowance never blocks a plan change: only seats and\nstorage can refuse a downgrade (`billing.usage-exceeds-plan`).\n')
+}).describe('The monthly counters of the organization for the current calendar month in UTC. Every\nmetric is returned with its allowance, even while counting has not covered the whole\nmonth yet (`measuredSince`).\n')
+
+
+/**
  * Requires a signed token with the `billing-service` audience, an organization claim, and
  * issuer `organization-service` or `storage-service`. The actor must be of type `system`
  * and its ID must match the issuer. Billing reads only the organization in the verified
@@ -560,10 +627,10 @@ export const ListBillingPlansInternalResponse = zod.object({
   "limits": zod.object({
   "seatLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10\nmembres").\n'),
   "storageByteLimit": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 Go de stockage").\n'),
-  "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per calendar month.'),
-  "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per calendar month.'),
+  "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per UTC calendar month: 10,000 on Free and 500,000 on Team.\n`null` on Enterprise means the contract sets the allowance (`contract`).\n'),
+  "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per UTC calendar month: 10,000 on Team. `null` on Free means\nno limit (`unlimited`); `null` on Enterprise means the contract sets the allowance\n(`contract`).\n'),
   "auditLogRetentionDays": zod.int().min(1).max(listBillingPlansInternalResponsePlansItemLimitsAuditLogRetentionDaysMax).nullable().describe('Days the organization\'s audit log keeps an entry.')
-}).describe('Published allowances of the plan. Where Organisation › Facturation and the Tarifs\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card.\n'),
+}).describe('Published allowances of the plan. Where Organisation › Facturation and the Tarifs\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card. `getBillingUsage` measures the current month against the\nmonthly allowances and states each one explicitly (`BillingAllowance`).\n'),
   "features": zod.array(zod.string().describe('A capability the plan card lists, the union of Organisation › Facturation and the\nTarifs section of the public site. The web application turns each key into its copy:\n\n- Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),\n  `all-views-and-documents` ("Les huit vues et les documents").\n- Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres\n  illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en\n  deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`\n  ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").\n- Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),\n  `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),\n  `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`\n  ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").\n\nA plan includes the features of the smaller plans; each plan lists only its own.\nConsumers must ignore keys they do not know.\n')).max(listBillingPlansInternalResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
   "prices": zod.array(zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),

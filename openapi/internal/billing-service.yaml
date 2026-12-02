@@ -153,6 +153,85 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /internal/v1/billing/usage:
+    get:
+      operationId: getBillingUsageInternal
+      summary: Read the monthly counters for the signed organization
+      description: |
+        Requires an `api-gateway` token with a `user` actor, an organization and a
+        `billing-service` audience. The gateway verifies an active owner membership with
+        Organization before calling this operation. Billing reads only the organization
+        in the verified token.
+
+        Return the counters of the current calendar month in UTC (`[period.start, period.end)`)
+        from Billing's own records, deduplicated by event `id`. `apiCalls` sums the `calls` of
+        `api-usage.recorded.v1` whose `windowStart` falls in the month; `automationRuns` counts
+        `automation.executed.v1` by the month of its `occurredAt`. `measuredSince` is when Billing
+        started consuming the events of the metric; a metric is returned with its allowance even
+        when counting started during the month. A source event can still be in delivery when the
+        counters are read. `apiCalls.used` is a lower bound: the windows an api-gateway instance
+        drops beyond its cap of 60 pending windows, or loses when it stops or crashes before
+        JetStream acknowledges them, never reach Billing (`asyncapi/api-gateway.yaml`).
+
+        Derive each `allowance` from the current plan: `limited` with the value of the plan
+        catalog, `unlimited` where the Free catalog publishes `null` (automation runs), `contract`
+        on Enterprise. A plan change applies the new allowance at once and the counter of the
+        month continues. These counters never refuse a downgrade. Return 503 if the counters or
+        the current plan are unavailable.
+      tags: [billing]
+      responses:
+        '200':
+          description: The monthly counters of the signed organization.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing.yaml#/components/schemas/BillingUsage'
+              examples:
+                team:
+                  summary: Atelier Nord on the Team plan in December 2026
+                  value:
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      used: 48210
+                      allowance:
+                        kind: limited
+                        limit: 500000
+                      measuredSince: '2026-12-01T00:00:00Z'
+                    automationRuns:
+                      used: 1250
+                      allowance:
+                        kind: limited
+                        limit: 10000
+                      measuredSince: '2026-12-01T00:00:00Z'
+                enterprise:
+                  summary: An Enterprise organization, counted since mid-month
+                  value:
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      used: 912400
+                      allowance:
+                        kind: contract
+                      measuredSince: '2026-12-14T09:30:00Z'
+                    automationRuns:
+                      used: 18320
+                      allowance:
+                        kind: contract
+                      measuredSince: '2026-12-14T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /internal/v1/billing/entitlement:
     get:
       operationId: getBillingEntitlementInternal

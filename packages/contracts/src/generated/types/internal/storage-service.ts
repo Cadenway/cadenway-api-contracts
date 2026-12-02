@@ -2885,6 +2885,113 @@ export interface BillingSubscription {
 }
 
 /**
+ * Calendar month in UTC that the monthly counters measure, as the half-open interval
+ * `[start, end)`: `start` is midnight UTC on the first day of the month and `end` midnight
+ * UTC on the first day of the next month. It does not follow the billing period of a paid
+ * subscription.
+ */
+export interface BillingUsagePeriod {
+  /** First instant of the month, included. */
+  start: string;
+  /** First instant of the next month, excluded. */
+  end: string;
+}
+
+export type BillingLimitedAllowanceKind = typeof BillingLimitedAllowanceKind[keyof typeof BillingLimitedAllowanceKind];
+
+
+export const BillingLimitedAllowanceKind = {
+  limited: 'limited',
+} as const;
+
+/**
+ * The plan includes a published number of units per month.
+ */
+export interface BillingLimitedAllowance {
+  kind: BillingLimitedAllowanceKind;
+  /**
+     * Units included per UTC calendar month, the value of the plan catalog.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  limit: number;
+}
+
+export type BillingUnlimitedAllowanceKind = typeof BillingUnlimitedAllowanceKind[keyof typeof BillingUnlimitedAllowanceKind];
+
+
+export const BillingUnlimitedAllowanceKind = {
+  unlimited: 'unlimited',
+} as const;
+
+/**
+ * The plan sets no limit for this metric.
+ */
+export interface BillingUnlimitedAllowance {
+  kind: BillingUnlimitedAllowanceKind;
+}
+
+export type BillingContractAllowanceKind = typeof BillingContractAllowanceKind[keyof typeof BillingContractAllowanceKind];
+
+
+export const BillingContractAllowanceKind = {
+  contract: 'contract',
+} as const;
+
+/**
+ * The Enterprise contract of the organization sets the allowance; Billing does not hold it,
+ * so the application shows the count without a limit and refers to the contract.
+ */
+export interface BillingContractAllowance {
+  kind: BillingContractAllowanceKind;
+}
+
+/**
+ * Monthly allowance of the current plan for one metric, which Billing derives from the plan
+ * at the time of the read. A value of the plan catalog (`BillingPlanLimits`) is `limited`.
+ * A catalog `null` is `unlimited` on Free, whose automation runs have no limit, and
+ * `contract` on Enterprise, whose allowances the Enterprise contract sets and Billing does
+ * not know yet. A plan change applies the allowance of the new plan at once.
+ */
+export type BillingAllowance = BillingLimitedAllowance | BillingUnlimitedAllowance | BillingContractAllowance;
+
+/**
+ * A counter of the current UTC calendar month and the allowance of the current plan for it.
+ * A plan change applies the allowance of the new plan at once while the counter of the
+ * month continues. A counter above its allowance never blocks a plan change: only seats and
+ * storage can refuse a downgrade (`billing.usage-exceeds-plan`).
+ */
+export interface BillingMonthlyUsage {
+  /**
+     * Units Billing counted in the month from its own records, since `measuredSince` when
+     * that instant falls inside the month. It is a lower bound: a source event that never
+     * reaches Billing is not counted (for `apiCalls`, the windows a gateway instance drops or
+     * loses, as `BillingUsage.apiCalls` explains).
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  used: number;
+  allowance: BillingAllowance;
+  /**
+     * When Billing started counting this metric for the organization, that is when it
+     * started consuming the source events. When it is later than `period.start`, `used`
+     * leaves out the units of the month before it.
+     */
+  measuredSince: string;
+}
+
+/**
+ * The monthly counters of the organization for the current calendar month in UTC. Every
+ * metric is returned with its allowance, even while counting has not covered the whole
+ * month yet (`measuredSince`).
+ */
+export interface BillingUsage {
+  period: BillingUsagePeriod;
+  apiCalls: BillingMonthlyUsage;
+  automationRuns: BillingMonthlyUsage;
+}
+
+/**
  * `request.invalid` for invalid query parameters or a malformed cursor, including a cursor for a different operation or tenant.
  */
 export type BillingUsageBadRequestResponse = Problem;

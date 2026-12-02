@@ -1,0 +1,166 @@
+asyncapi: 3.0.0
+info:
+  title: api-gateway events
+  version: 1.0.0
+  description: |
+    The API gateway meters the public API calls of each organization for its monthly allowance
+    (`apiCalls` of `getBillingUsage`). A call is a request to the public API authenticated
+    by a personal API token that passes authentication and the per-minute rate limit, whatever the
+    answer of the route. Requests of a browser session and requests refused by authentication or
+    by the rate limit are not counted.
+
+    Each gateway instance aggregates the calls in memory per organization, token and window, and
+    closes a window after one minute at the latest and at every UTC month boundary. When it closes
+    a window, the instance publishes one record to `EVENTS` directly, without an outbox, with the
+    JetStream message id (`Nats-Msg-Id`) equal to the event `id`, and retries with the same `id`
+    until JetStream acknowledges it: delivery is at least once and a call is never counted twice.
+
+    **The count is a lower bound.** Until JetStream acknowledges them, an instance keeps its
+    closed windows in memory as pending windows. It holds a bounded number of them, at most 60
+    per instance: beyond that it drops the oldest pending window and logs the number of calls it
+    dropped. A stopped or crashed instance loses all its pending windows. A broker outage longer
+    than the cap, or a restart of an instance during an outage, therefore understates the count
+    by the calls of the dropped or lost windows; this undercount is accepted.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+  tags:
+    - name: usage
+      description: Metered use of the public API.
+  x-consumers:
+    - repository: cadenway-billing-service
+      uses: Sums api-usage.recorded.v1 per organization and UTC calendar month of windowStart, once per event id, into apiCalls of getBillingUsageInternal.
+servers:
+  nats:
+    host: nats:4222
+    protocol: nats
+    description: NATS JetStream of each environment, on its internal network.
+defaultContentType: application/json
+channels:
+  apiUsageRecordedV1:
+    address: evt.api-usage.recorded.v1
+    description: Emitted by api-gateway on EVENTS. Consumer cadenway-billing-service.
+    messages:
+      apiUsageRecordedV1:
+        $ref: '#/components/messages/apiUsageRecordedV1'
+operations:
+  publishApiUsageRecordedV1:
+    action: send
+    summary: Publish the public API calls of one token during one closed window.
+    description: >
+      Sent when a gateway instance closes a window, with the JetStream message id set to the event
+      `id` and the same `id` on every retry until JetStream acknowledges it. A pending window
+      dropped beyond the cap of 60 per instance, or lost when the instance stops, is never sent.
+      Delivery order is unspecified.
+    channel:
+      $ref: '#/channels/apiUsageRecordedV1'
+    messages:
+      - $ref: '#/channels/apiUsageRecordedV1/messages/apiUsageRecordedV1'
+components:
+  schemas:
+    EventHeaders:
+      type: object
+      properties:
+        traceparent:
+          type: string
+          description: W3C Trace Context of the flush that published the record.
+  messages:
+    apiUsageRecordedV1:
+      name: api-usage.recorded.v1
+      title: API usage recorded
+      summary: A gateway instance counted the public API calls of one token during one window.
+      description: |
+        The actor is the api-gateway system actor (`type: system`, `id: api-gateway`). The window
+        is the half-open interval `[windowStart, windowEnd)`, at most one minute long and inside
+        one UTC calendar month. Several instances record their own windows for the same token, so
+        windows of one token can overlap: a consumer adds their `calls`.
+
+        Billing-service deduplicates by event `id` and adds `calls` to the counter of the
+        organization for the UTC calendar month of `windowStart`.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        additionalProperties: false
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            apiTokenId,
+            windowStart,
+            windowEnd,
+            calls,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Event deduplication key and JetStream message id, stable across retries.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the gateway instance closed the window, at or after `windowEnd`.
+          organizationId:
+            type: string
+            format: uuid
+            description: Organization of the personal API token, whose allowance the calls use.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            const: 1
+            description: Version of the record, which never changes after it is published.
+          apiTokenId:
+            type: string
+            format: uuid
+            description: Id of the personal API token that authenticated the calls (`ApiToken.id`).
+          windowStart:
+            type: string
+            format: date-time
+            description: First instant of the window, included; its UTC month is the counted month.
+          windowEnd:
+            type: string
+            format: date-time
+            description: |
+              End of the window, excluded: after `windowStart`, at most one minute after it, and no
+              later than the first instant of the next UTC month.
+          calls:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            description: Calls counted in the window. A window without calls publishes nothing.
+      examples:
+        - name: atelierNordGitlabSyncMinute
+          summary: The GitLab synchronization token of Atelier Nord made 42 calls in one minute.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d70
+            occurredAt: '2026-12-02T09:15:00.120Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: system
+              id: api-gateway
+            version: 1
+            apiTokenId: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d71
+            windowStart: '2026-12-02T09:14:00Z'
+            windowEnd: '2026-12-02T09:15:00Z'
+            calls: 42
+        - name: atelierNordMonthEnd
+          summary: A window closes at midnight UTC so that the calls of January start a new window.
+          payload:
+            id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d72
+            occurredAt: '2027-01-01T00:00:00.080Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: system
+              id: api-gateway
+            version: 1
+            apiTokenId: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d71
+            windowStart: '2026-12-31T23:59:30Z'
+            windowEnd: '2027-01-01T00:00:00Z'
+            calls: 7
