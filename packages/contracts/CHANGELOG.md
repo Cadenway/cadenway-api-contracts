@@ -1,5 +1,13 @@
 # @cadenway/contracts
 
+## 0.53.0
+
+### Minor Changes
+
+- 236f80f: Add the monthly counters of public API calls and automation runs for the owner: `GET /v1/billing/usage` (`getBillingUsage`, session only, with `If-Organization-Match` and `Cache-Control: private, no-store`) and its internal route `getBillingUsageInternal` of billing-service. The response `BillingUsage` holds `period` (`{ start, end }`, the current calendar month in UTC as `[start, end)`), `apiCalls` and `automationRuns`, each `{ used, allowance, measuredSince }`. `used` is counted from Billing's own records and `measuredSince` is when Billing started consuming the source events of the metric. `allowance` is derived from the current plan, as `{ kind: 'limited', limit }` for a value of the plan catalog, `{ kind: 'unlimited' }` for the Free automation runs, or `{ kind: 'contract' }` on Enterprise, whose allowances the contract sets. A plan change applies its allowance at once and the month's counter continues; these counters never refuse a downgrade, which `billing.usage-exceeds-plan` keeps to seats and storage. An API call is a request to the public API authenticated by a personal API token that passes authentication and the per-minute rate limit, whatever the answer; session requests and requests refused by authentication or the rate limit are not counted. `BillingSubscription` is unchanged, and the `BillingPlanLimits` descriptions now state what a catalog `null` means per plan.
+  
+  Add `asyncapi/api-gateway.yaml` with `api-usage.recorded.v1` on `evt.api-usage.recorded.v1` (stream `EVENTS`), emitted by api-gateway and consumed by billing-service: each gateway instance aggregates the calls per organization, personal API token and window of at most one minute that never crosses a UTC month boundary, then publishes `{ id, occurredAt, organizationId, actor (system api-gateway), version: 1, apiTokenId, windowStart, windowEnd, calls }` at least once with the JetStream message id equal to `id`; consumers deduplicate by `id`. The count is a lower bound: an instance keeps closed windows in memory until JetStream acknowledges them, holds at most 60 pending windows and drops the oldest beyond that (logging the dropped call count), and loses its pending windows when it stops or crashes, so a broker outage longer than the cap, or a restart during one, understates `apiCalls.used` by those calls. Billing-service becomes an active consumer of `automation.executed.v1`, counted by the UTC month of `occurredAt` once per event `id`. The API token guide points the organization's API call count at `getBillingUsage`.
+
 ## 0.52.1
 
 ### Patch Changes
