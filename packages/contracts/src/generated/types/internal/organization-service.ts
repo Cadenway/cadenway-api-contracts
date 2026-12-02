@@ -406,11 +406,14 @@ export interface DeletedOrganizationDeletionState {
   organizationId: string;
   status: DeletedOrganizationDeletionStateStatus;
   /**
-     * The `deletionSequence` of the final deletion, kept in the tombstone.
+     * The `deletionSequence` of the final deletion, kept in the tombstone; `null` when the
+     * tombstone predates the recorded sequence. A `deleted` state is final whatever this
+     * value: a consumer applies it as a tombstone without comparing sequences.
      * @minimum 2
      * @maximum 9007199254740991
+     * @nullable
      */
-  deletionSequence: number;
+  deletionSequence: number | null;
   /** @nullable */
   pendingDeletion: null;
 }

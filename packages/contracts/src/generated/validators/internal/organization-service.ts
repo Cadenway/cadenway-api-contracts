@@ -2032,7 +2032,8 @@ export const ReserveAccountDeletionInternalResponse = zod.void()
  * `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
  * commit. A tombstone holds the organization id, its deletion time, its owner at that time
  * (`ownerUserId`), its name and the `deletionSequence` of the final deletion (returned by
- * `POST /internal/v1/organization-deletion-states/lookup` only), nothing else, so that a
+ * `POST /internal/v1/organization-deletion-states/lookup` only, `null` for a tombstone that
+ * predates it), nothing else, so that a
  * consumer that discovers a deletion here
  * completes its final side effects as from `organization.deleted.v1` (notification-service
  * sends the last email of the owner); it is never removed. An organization whose deletion is only scheduled is not listed: it may still be
@@ -2157,7 +2158,9 @@ export const ListPendingOrganizationDeletionsInternalResponse = zod.object({
  *   answered from the tombstone (see "Deletion of an organization");
  * - `deletionSequence`: the current `deletionSequence` of the organization, read in the same
  *   snapshot as `status`; `0` for an organization that never had a deletion transition, the
- *   sequence of the final deletion for a deleted one;
+ *   sequence of the final deletion for a deleted one, or `null` when its tombstone predates
+ *   the recorded sequence; a `deleted` state is final whatever this value, as
+ *   `organization.deleted.v1` is;
  * - `pendingDeletion`: the `deletionId` and `deleteAt` of the pending deletion, `null` unless
  *   `status` is `pending-deletion`.
  *
@@ -2171,8 +2174,8 @@ export const ListPendingOrganizationDeletionsInternalResponse = zod.object({
  * releases the stop only when `status` is `active`, `pendingDeletion` is `null` and
  * `deletionSequence` is at least the sequence it applied for the organization, applying that
  * sequence as the cancellation; it keeps the stop on any other answer, on an error and while
- * the route is unavailable (see "Reconciliation of the stops" in
- * `asyncapi/organization-service.yaml`).
+ * the route is unavailable, and applies a `deleted` answer as a tombstone without comparing
+ * sequences (see "Reconciliation of the stops" in `asyncapi/organization-service.yaml`).
  *
  * A `POST` with a read body rather than a `GET` with a repeated query parameter, as the other
  * lookups by ids of this document: up to 100 UUIDs exceed the query length that proxies and
@@ -2225,7 +2228,7 @@ export const GetOrganizationDeletionStatesInternalResponse = zod.object({
 }).describe('An organization whose deletion is scheduled, neither cancelled nor finalized.'),zod.object({
   "organizationId": zod.uuid(),
   "status": zod.enum(['deleted']),
-  "deletionSequence": zod.int().min(getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMin).max(getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMax).describe('The `deletionSequence` of the final deletion, kept in the tombstone.'),
+  "deletionSequence": zod.int().min(getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMin).max(getOrganizationDeletionStatesInternalResponseItemsItemThreeDeletionSequenceMax).nullable().describe('The `deletionSequence` of the final deletion, kept in the tombstone; `null` when the\ntombstone predates the recorded sequence. A `deleted` state is final whatever this\nvalue: a consumer applies it as a tombstone without comparing sequences.\n'),
   "pendingDeletion": zod.null()
 }).describe('An organization deleted for good, answered from its tombstone.')])).max(getOrganizationDeletionStatesInternalResponseItemsMax).describe('One entry per requested organization that exists or was deleted for good.'),
   "unknown": zod.array(zod.uuid()).max(getOrganizationDeletionStatesInternalResponseUnknownMax).describe('The requested ids that never named an organization. A consumer keeps a stop whose\norganization is listed here.\n')

@@ -206,7 +206,9 @@ info:
       and, in one transaction, ends it, moves the version of the organization by one, increments
       its `deletionSequence`, writes the
       tombstone of the organization (its id, when it was deleted, its owner at that time, its
-      name and the `deletionSequence` of the final deletion, nothing else), records the durable erasure work it owns, and appends
+      name and the `deletionSequence` of the final deletion, nothing else; a tombstone written
+      before the sequence was recorded gets it by a backfill while the organization row still
+      exists, and keeps it `null` otherwise), records the durable erasure work it owns, and appends
       `organization.deleted.v1` with the same owner and name and the actor
       `{ type: 'system', id: 'organization-service' }`, the last event of the organization; no
       `member.removed.v1` or other event of it follows. Since the tombstone commits with the end
@@ -232,7 +234,9 @@ info:
       `GET /internal/v1/pending-organization-deletions` to apply a missed scheduling, and confirms
       each remaining stop with `POST /internal/v1/organization-deletion-states/lookup` before it
       releases it ("Reconciliation of the stops" in `asyncapi/organization-service.yaml`). The
-      absence of a tombstone never proves a cancellation: the final deletion may be late.
+      absence of a tombstone never proves a cancellation: the final deletion may be late. A
+      `deleted` answer is final whatever its sequence. A reconciliation applies the state only;
+      notification-service tracks its emails apart from it.
       organization-service enables the scheduling only once every affected deployed service
       consumes the three events and that recovery (see "Rollout of the deletion" in the public
       document).
@@ -315,7 +319,7 @@ info:
         rebuild its seat usage projection. Reads the current active seat count for Checkout.
         Planned, reads the deleted organizations before a rebuild and, required before the deletion is enabled, to recover missed deletions.
     - repository: cadenway-notification-service
-      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the reminders and digests of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states.
+      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the reminders and digests of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states, applying the state only; it tracks its scheduling and cancellation emails apart from the applied sequence, so the event of a reconciled transition still sends its email exactly once when it arrives.
     - repository: cadenway-task-service
       uses: Checks the current membership of the author and recipient of authorized Git and Automation actions. Planned, required before the deletion is enabled, recovers missed deletions from the deleted organizations. Planned, on each full recovery scan, reconciles the stops of the public intake forms of organizations whose deletion is pending through the export of pending deletions and the lookup of deletion states.
     - repository: cadenway-realtime-gateway
@@ -2810,7 +2814,8 @@ paths:
         `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
         commit. A tombstone holds the organization id, its deletion time, its owner at that time
         (`ownerUserId`), its name and the `deletionSequence` of the final deletion (returned by
-        `POST /internal/v1/organization-deletion-states/lookup` only), nothing else, so that a
+        `POST /internal/v1/organization-deletion-states/lookup` only, `null` for a tombstone that
+        predates it), nothing else, so that a
         consumer that discovers a deletion here
         completes its final side effects as from `organization.deleted.v1` (notification-service
         sends the last email of the owner); it is never removed. An organization whose deletion is only scheduled is not listed: it may still be
@@ -2938,7 +2943,9 @@ paths:
           answered from the tombstone (see "Deletion of an organization");
         - `deletionSequence`: the current `deletionSequence` of the organization, read in the same
           snapshot as `status`; `0` for an organization that never had a deletion transition, the
-          sequence of the final deletion for a deleted one;
+          sequence of the final deletion for a deleted one, or `null` when its tombstone predates
+          the recorded sequence; a `deleted` state is final whatever this value, as
+          `organization.deleted.v1` is;
         - `pendingDeletion`: the `deletionId` and `deleteAt` of the pending deletion, `null` unless
           `status` is `pending-deletion`.
 
@@ -2952,8 +2959,8 @@ paths:
         releases the stop only when `status` is `active`, `pendingDeletion` is `null` and
         `deletionSequence` is at least the sequence it applied for the organization, applying that
         sequence as the cancellation; it keeps the stop on any other answer, on an error and while
-        the route is unavailable (see "Reconciliation of the stops" in
-        `asyncapi/organization-service.yaml`).
+        the route is unavailable, and applies a `deleted` answer as a tombstone without comparing
+        sequences (see "Reconciliation of the stops" in `asyncapi/organization-service.yaml`).
 
         A `POST` with a read body rather than a `GET` with a repeated query parameter, as the other
         lookups by ids of this document: up to 100 UUIDs exceed the query length that proxies and
@@ -4859,10 +4866,13 @@ components:
         organizationId: { type: string, format: uuid }
         status: { type: string, const: deleted }
         deletionSequence:
-          type: integer
+          type: [integer, 'null']
           minimum: 2
           maximum: 9007199254740991
-          description: The `deletionSequence` of the final deletion, kept in the tombstone.
+          description: |
+            The `deletionSequence` of the final deletion, kept in the tombstone; `null` when the
+            tombstone predates the recorded sequence. A `deleted` state is final whatever this
+            value: a consumer applies it as a tombstone without comparing sequences.
         pendingDeletion: { type: 'null' }
     Email:
       type: string
