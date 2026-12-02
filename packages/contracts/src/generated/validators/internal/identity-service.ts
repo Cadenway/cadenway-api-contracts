@@ -109,7 +109,14 @@ export const StartFederatedSignInInternalResponse = zod.object({
  * resolves the stable user ID through the configured authenticated user API. Provider
  * access tokens are short-lived inputs for this flow and are never returned to Gateway.
  * Success issues only a continuation receipt and does not create a Cadenway session.
- * Internal token: actor `anonymous`, no organization.
+ *
+ * The receipt of a sign-in flow carries no `intent`. For a flow of intent `link`, a
+ * matched state always answers `200` with a receipt of intent `link`: a provider denial, a response that does not verify or an unavailable
+ * provider is recorded as the outcome of the receipt instead of answering `422` or `503`,
+ * and the link finish reports it. A verified link response also captures the display label
+ * of the provider account (the `email` claim for Google and Microsoft, the `login` of the
+ * GitHub user and the `preferred_username` claim for GitLab, when present). The intent is
+ * never taken from the request. Internal token: actor `anonymous`, no organization.
  * @summary Validate an OAuth callback and issue a continuation receipt
  */
 export const completeOAuthSignInInternalBodyStateMin = 32;
@@ -150,6 +157,7 @@ export const completeOAuthSignInInternalResponseReceiptRegExp = new RegExp('^[A-
 
 export const CompleteOAuthSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeOAuthSignInInternalResponseReceiptMin).max(completeOAuthSignInInternalResponseReceiptMax).regex(completeOAuthSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
+  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -197,13 +205,16 @@ export const completeSamlSignInInternalResponseReceiptRegExp = new RegExp('^[A-Z
 
 export const CompleteSamlSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeSamlSignInInternalResponseReceiptMin).max(completeSamlSignInInternalResponseReceiptMax).regex(completeSamlSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
+  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
 
 /**
  * Consumes the unexpired receipt once and proves the account through the existing link for
- * the verified provider, issuer and subject. SAML additionally requires an active
+ * the verified provider, issuer and subject. A receipt of intent `link` is refused
+ * (`422 auth.federated-sign-in-refused`). A sign-in that opens a session or a challenge
+ * through a social link records its `lastUsedAt` and refreshes its display label from the verified response. SAML additionally requires an active
  * membership in the organization bound to the flow, verified with Organization before
  * issuing a challenge or opening a session. A revoked link, disabled account or
  * now-disallowed method cannot open a session. The receipt preserves the chosen
@@ -278,6 +289,23 @@ export const FinishFederatedSignInInternalResponse = zod.object({
   "expiresAt": zod.iso.datetime({"offset":true}).describe('30 days after the answer.')
 }).optional().describe('The device the answer of a challenge with `trustDevice` made trusted. The gateway writes\n`token` into `__Host-cw_trusted_device` (`Path=/; Secure; HttpOnly; SameSite=Strict;\nMax-Age=2592000`, 30 days, which is `expiresAt`), and passes nothing of it on in the public\nbody.\n')
 })
+
+
+/**
+ * Returns the providers whose client `SOCIAL_SIGN_IN_CONFIG` configures, in the order
+ * Google, GitHub, Microsoft, GitLab; an empty list when the variable is unset. Reads the
+ * configuration only. Internal token: actor `anonymous`, no organization.
+ * @summary List the configured social sign-in providers
+ */
+export const listEnabledSignInProvidersInternalResponseProvidersMax = 4;
+
+
+
+export const ListEnabledSignInProvidersInternalResponse = zod.object({
+  "providers": zod.array(zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab'])
+})).max(listEnabledSignInProvidersInternalResponseProvidersMax).describe('In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no\nprovider is configured.\n')
+}).describe('The social providers whose OAuth client is configured in this deployment.')
 
 
 /**
@@ -2398,6 +2426,174 @@ export const RemoveSecurityKeyInternalBody = zod.object({
 })
 
 export const RemoveSecurityKeyInternalResponse = zod.void()
+
+
+/**
+ * Returns the active social links of the actor, at most one per provider, each with
+ * `enabled` from the current configuration, and whether the account has a password. Revoked
+ * links and SAML links are not listed. Another user id, or an unknown one, answers
+ * `404 user.not-found`. Internal token: actor `user`, no organization.
+ * @summary List the sign-in providers linked to a user
+ */
+export const ListLinkedSignInProvidersInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account, the actor.')
+})
+
+export const listLinkedSignInProvidersInternalResponseItemsItemAccountLabelMax = 254;
+
+export const listLinkedSignInProvidersInternalResponseItemsMax = 4;
+
+
+
+export const ListLinkedSignInProvidersInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']),
+  "accountLabel": zod.string().max(listLinkedSignInProvidersInternalResponseItemsItemAccountLabelMax).nullable().describe('How the row names the provider account ("Associé · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
+  "enabled": zod.boolean().describe('Whether the provider is configured in this deployment. `false`: the link signs\nnobody in and the provider cannot be linked again until it is configured again;\nthe link can still be removed.\n'),
+  "linkedAt": zod.iso.datetime({"offset":true}).describe('When the link was made.'),
+  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last federated sign-in through the link that opened a session or a two-step\nchallenge; `null` before the first.\n')
+}).describe('A provider account linked to the account: its verified provider subject signs in to it.\nThe provider account\'s address may differ from the address of the account.\n')).max(listLinkedSignInProvidersInternalResponseItemsMax).describe('The links of the account, at most one per provider, in the order Google, GitHub,\nMicrosoft, GitLab. Empty when none is linked.\n'),
+  "hasPassword": zod.boolean().describe('Whether the account has a password, the method the card keeps besides the links\n("Gardez au moins une méthode : mot de passe ou fournisseur associé.").\n')
+}).describe('The card "Fournisseurs de connexion" of an account.')
+
+
+/**
+ * Starts the federated flow of `provider` as `POST /internal/v1/auth/sign-in/federated/start`
+ * does (state, S256 PKCE, nonce for OIDC, browser binding, at most 10 minutes), with the
+ * intent `link`, bound to the actor and `sessionId`. The checks run in this order: the
+ * provider is configured (`409 auth.provider-not-enabled`), the actor has no active link of
+ * it (`409 auth.provider-already-linked`), then the recent authentication of `sessionId`
+ * (`403 auth.reauthentication-required`). Another user id, or an unknown one, answers
+ * `404 user.not-found`; a `sessionId` that is not an open session of the actor,
+ * `404 session.not-found`. Internal token: actor `user`, no organization.
+ * @summary Start a federated flow that links a provider to a user
+ */
+export const StartSignInProviderLinkInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account, the actor.')
+})
+
+export const StartSignInProviderLinkInternalBody = zod.strictObject({
+  "sessionId": zod.uuid().describe('The session of the public request, whose recent authentication is checked and which the flow belongs to.'),
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab'])
+})
+
+export const startSignInProviderLinkInternalResponseAuthorizationUrlMax = 8192;
+
+
+export const startSignInProviderLinkInternalResponseAuthorizationUrlRegExp = new RegExp('^https:[/][/]');
+export const startSignInProviderLinkInternalResponseBrowserBindingMin = 32;
+export const startSignInProviderLinkInternalResponseBrowserBindingMax = 128;
+
+
+export const startSignInProviderLinkInternalResponseBrowserBindingRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const StartSignInProviderLinkInternalResponse = zod.object({
+  "authorizationUrl": zod.url().max(startSignInProviderLinkInternalResponseAuthorizationUrlMax).regex(startSignInProviderLinkInternalResponseAuthorizationUrlRegExp),
+  "browserBinding": zod.string().min(startSignInProviderLinkInternalResponseBrowserBindingMin).max(startSignInProviderLinkInternalResponseBrowserBindingMax).regex(startSignInProviderLinkInternalResponseBrowserBindingRegExp).describe('Opaque, single-flow browser credential generated by Identity.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('Expiration of the flow and browser binding, at most ten minutes after issue.')
+})
+
+
+/**
+ * Consumes the unexpired receipt once. It must be of intent `link` and bound to the actor
+ * and `sessionId`; otherwise `422 auth.provider-link-expired`, which also answers an
+ * unknown, expired or used receipt. Then, by the outcome recorded at the callback: a
+ * provider denial answers `422 auth.provider-link-cancelled`, a failed verification or an
+ * unavailable provider `422 auth.provider-link-failed`. For a verified identity, in one
+ * transaction: the provider is still configured (`409 auth.provider-not-enabled`), no
+ * active link of another account has this issuer and subject
+ * (`409 auth.provider-account-linked-elsewhere`, never a merge, never naming the account),
+ * and the actor has no active link of this provider (`409 auth.provider-already-linked`);
+ * then it stores the link with its display label and emits
+ * `user.sign-in-provider-linked.v1` with the device of `client`, moving the account to its
+ * next version. The address of the provider account is never compared with the address of
+ * the account. Each refusal carries `details.provider` once the receipt is matched.
+ * Recent authentication is not required again. Another user id, or an unknown one, answers
+ * `404 user.not-found`; a `sessionId` that is not an open session of the actor,
+ * `404 session.not-found`. Internal token: actor `user`, no organization.
+ * @summary Redeem a link receipt and link the provider identity to a user
+ */
+export const FinishSignInProviderLinkInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account, the actor.')
+})
+
+export const finishSignInProviderLinkInternalBodyReceiptMin = 32;
+export const finishSignInProviderLinkInternalBodyReceiptMax = 128;
+
+
+export const finishSignInProviderLinkInternalBodyReceiptRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+export const finishSignInProviderLinkInternalBodyClientIpAddressMin = 2;
+export const finishSignInProviderLinkInternalBodyClientIpAddressMax = 45;
+
+export const finishSignInProviderLinkInternalBodyClientUserAgentMax = 1024;
+
+
+
+export const FinishSignInProviderLinkInternalBody = zod.strictObject({
+  "sessionId": zod.uuid().describe('The session of the public request, which must be the session that started the flow.'),
+  "receipt": zod.string().min(finishSignInProviderLinkInternalBodyReceiptMin).max(finishSignInProviderLinkInternalBodyReceiptMax).regex(finishSignInProviderLinkInternalBodyReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
+  "client": zod.object({
+  "ipAddress": zod.string().min(finishSignInProviderLinkInternalBodyClientIpAddressMin).max(finishSignInProviderLinkInternalBodyClientIpAddressMax).describe('IPv4 or IPv6 address of the browser, from the one proxy hop the gateway trusts.'),
+  "userAgent": zod.string().max(finishSignInProviderLinkInternalBodyClientUserAgentMax).nullable().describe('`User-Agent` header of the browser, `null` when it sent none.')
+}).describe('The browser of the link, shown in the security email.')
+})
+
+export const finishSignInProviderLinkInternalResponseAccountLabelMax = 254;
+
+
+
+export const FinishSignInProviderLinkInternalResponse = zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']),
+  "accountLabel": zod.string().max(finishSignInProviderLinkInternalResponseAccountLabelMax).nullable().describe('How the row names the provider account ("Associé · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
+  "enabled": zod.boolean().describe('Whether the provider is configured in this deployment. `false`: the link signs\nnobody in and the provider cannot be linked again until it is configured again;\nthe link can still be removed.\n'),
+  "linkedAt": zod.iso.datetime({"offset":true}).describe('When the link was made.'),
+  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last federated sign-in through the link that opened a session or a two-step\nchallenge; `null` before the first.\n')
+}).describe('A provider account linked to the account: its verified provider subject signs in to it.\nThe provider account\'s address may differ from the address of the account.\n')
+
+
+/**
+ * Revokes the active link of `provider` of the actor and emits
+ * `user.sign-in-provider-unlinked.v1` with the device of `client`, moving the account to its
+ * next version, in one transaction. The checks run in this order: an active link of
+ * `provider` (`404 sign-in-provider.not-found`), the recent authentication of `sessionId`
+ * (`403 auth.reauthentication-required`), then, under a lock of the account, a sign-in
+ * method left without it (`409 auth.last-sign-in-method`): a password credential, another
+ * active link whose provider is configured, or an active SAML link whose connection is
+ * configured and whose originating organization membership is still active, as a SAML
+ * sign-in requires. When only SAML links could remain, identity-service verifies that
+ * membership with organization-service (`GET /internal/v1/search-membership`), never with
+ * its copy alone; when it cannot, it fails closed with `503 organization.unavailable` and
+ * keeps the link, which the gateway answers as `503 upstream.unavailable` for
+ * identity-service. A link whose provider is not configured never counts and its removal
+ * is never refused. A pending two-step challenge bound to the link stops working; sessions and
+ * trusted devices stay. The revoked identity can be linked again later, to any account.
+ * Another user id, or an unknown one, answers `404 user.not-found`; a `sessionId` that is
+ * not an open session of the actor, `404 session.not-found`. Internal token: actor `user`,
+ * no organization.
+ * @summary Remove the link of a provider from a user
+ */
+export const UnlinkSignInProviderInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account, the actor.'),
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']).describe('The provider of the link.')
+})
+
+export const unlinkSignInProviderInternalBodyClientIpAddressMin = 2;
+export const unlinkSignInProviderInternalBodyClientIpAddressMax = 45;
+
+export const unlinkSignInProviderInternalBodyClientUserAgentMax = 1024;
+
+
+
+export const UnlinkSignInProviderInternalBody = zod.strictObject({
+  "sessionId": zod.uuid().describe('The session of the public request, whose recent authentication is checked.'),
+  "client": zod.object({
+  "ipAddress": zod.string().min(unlinkSignInProviderInternalBodyClientIpAddressMin).max(unlinkSignInProviderInternalBodyClientIpAddressMax).describe('IPv4 or IPv6 address of the browser, from the one proxy hop the gateway trusts.'),
+  "userAgent": zod.string().max(unlinkSignInProviderInternalBodyClientUserAgentMax).nullable().describe('`User-Agent` header of the browser, `null` when it sent none.')
+}).describe('The browser of the removal, shown in the security email.')
+})
+
+export const UnlinkSignInProviderInternalResponse = zod.void()
 
 
 /**

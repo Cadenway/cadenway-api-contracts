@@ -1,5 +1,5 @@
 # Events of identity-service: accounts, their verified address, profile, status message, password,
-# address change, two-step verification and deletion, their activity in each organization, sessions,
+# address change, two-step verification, linked sign-in providers and deletion, their activity in each organization, sessions,
 # and the restricted events that carry a single-use code or link to cadenway-notification-service
 # only.
 asyncapi: 3.0.0
@@ -18,7 +18,8 @@ info:
 
     **Aggregates.** An event of the account (`user.*`) carries the version of the account, which
     the sign-up, the verification, a change of the profile, of the password, of the address or of
-    the two-step verification, the scheduling and the cancellation of the deletion, and the
+    the two-step verification, the link or the removal of a sign-in provider, the scheduling and
+    the cancellation of the deletion, and the
     deletion each move to the next one. Avatar events track the image generation or the
     terminal upload reservation version independently of the account profile. Status message
     events carry the version of the status message of the account, independently of the account
@@ -64,7 +65,7 @@ info:
       description: Single-use password reset links sent by email.
   x-consumers:
     - repository: cadenway-notification-service
-      uses: one-time-code.issued.v1, to send the verification, sign-in and change of address code emails; password-reset-link.issued.v1, user.password-changed.v1, user.email-changed.v1, session.opened-on-new-device.v1, user.deletion-scheduled.v1, user.deletion-cancelled.v1 and user.two-step-verification-changed.v1, to send the security emails. Planned, user.signed-up.v1, user.profile-updated.v1, user.email-changed.v1 and user.deleted.v1 for its projection of user profiles.
+      uses: one-time-code.issued.v1, to send the verification, sign-in and change of address code emails; password-reset-link.issued.v1, user.password-changed.v1, user.email-changed.v1, session.opened-on-new-device.v1, user.deletion-scheduled.v1, user.deletion-cancelled.v1 and user.two-step-verification-changed.v1, to send the security emails. Planned, user.sign-in-provider-linked.v1 and user.sign-in-provider-unlinked.v1, to send the security emails of the links of sign-in providers. Planned, user.signed-up.v1, user.profile-updated.v1, user.email-changed.v1 and user.deleted.v1 for its projection of user profiles.
     - repository: cadenway-realtime-gateway
       uses: Planned, session.revoked.v1 and session.organization-changed.v1, to close revoked sockets and sockets bound to a previous organization context. Planned, user.status-message-changed.v1, relayed with the same version as the empty notice user.status-message-changed.v1 to the personal room of every ready connection of the account, so that the other tabs and devices of the person read the message again, and as member.status-message-changed.v1, naming only the local membership, to the room of each organization of the account, so that its colleagues read the member again.
     - repository: cadenway-organization-service
@@ -151,6 +152,22 @@ channels:
     messages:
       userTwoStepVerificationChangedV1:
         $ref: '#/components/messages/userTwoStepVerificationChangedV1'
+  userSignInProviderLinkedV1:
+    address: evt.user.sign-in-provider-linked.v1
+    description: |
+      A social provider account was linked to an account. Emitted by identity-service. Planned
+      consumer: cadenway-notification-service.
+    messages:
+      userSignInProviderLinkedV1:
+        $ref: '#/components/messages/userSignInProviderLinkedV1'
+  userSignInProviderUnlinkedV1:
+    address: evt.user.sign-in-provider-unlinked.v1
+    description: |
+      The link of a social provider account was removed from an account. Emitted by
+      identity-service. Planned consumer: cadenway-notification-service.
+    messages:
+      userSignInProviderUnlinkedV1:
+        $ref: '#/components/messages/userSignInProviderUnlinkedV1'
   userDeletionScheduledV1:
     address: evt.user.deletion-scheduled.v1
     description: |
@@ -299,6 +316,22 @@ operations:
       $ref: '#/channels/userTwoStepVerificationChangedV1'
     messages:
       - $ref: '#/channels/userTwoStepVerificationChangedV1/messages/userTwoStepVerificationChangedV1'
+  publishUserSignInProviderLinkedV1:
+    action: send
+    summary: identity-service publishes the link of a sign-in provider to an account.
+    description: Sent from the outbox of identity-service once the link is committed.
+    channel:
+      $ref: '#/channels/userSignInProviderLinkedV1'
+    messages:
+      - $ref: '#/channels/userSignInProviderLinkedV1/messages/userSignInProviderLinkedV1'
+  publishUserSignInProviderUnlinkedV1:
+    action: send
+    summary: identity-service publishes the removal of a sign-in provider from an account.
+    description: Sent from the outbox of identity-service once the removal is committed.
+    channel:
+      $ref: '#/channels/userSignInProviderUnlinkedV1'
+    messages:
+      - $ref: '#/channels/userSignInProviderUnlinkedV1/messages/userSignInProviderUnlinkedV1'
   publishUserDeletionScheduledV1:
     action: send
     summary: identity-service publishes the scheduling of a deletion.
@@ -439,6 +472,23 @@ components:
             Version of the operating system; `null` when the `User-Agent` does not tell it
             reliably (Windows 10 and 11 look alike, macOS is frozen).
           examples: ['18.1']
+    SignInProvider:
+      type: string
+      minLength: 1
+      maxLength: 32
+      description: |
+        The social provider of the link: `google`, `github`, `microsoft` or `gitlab` today. Later
+        versions may add providers without a new event version: a consumer names an unknown
+        provider generically.
+      examples: [github]
+    SignInProviderAccountLabel:
+      type: [string, 'null']
+      maxLength: 254
+      description: |
+        How the provider account was shown when the event was committed: its address for Google
+        and Microsoft, its username prefixed with `@` for GitHub and GitLab; `null` when the
+        provider gave none. Display only, never compared with the address of the account.
+      examples: ['@cmartin']
     Client:
       type: object
       description: |
@@ -1476,6 +1526,209 @@ components:
             methods: [authenticator-app, security-key]
             backupCodesRemaining: 10
             securityKey: { id: 019a6c52-1d2e-7f3a-8b4c-5d6e7f8a9b01, name: YubiKey 5C NFC }
+            client:
+              device:
+                type: desktop
+                browser: Firefox
+                browserVersion: '132'
+                os: Windows
+                osVersion: null
+              ipAddress: 192.0.2.14
+            recipient: { email: camille.martin@ateliernord.fr, name: Camille Martin }
+            language: fr
+            timeZone: Europe/Paris
+    userSignInProviderLinkedV1:
+      name: user.sign-in-provider-linked.v1
+      title: User sign-in provider linked
+      summary: A social provider account was linked to an account, as a new way to sign in.
+      description: |
+        Emitted when `POST /v1/me/sign-in-providers/linking/finish` links a provider account to
+        the account of the person (`openapi/public/auth.yaml`, tag `sign-in-providers`). From then
+        on that provider account signs in to the account. `actor` is the user. A sign-in through
+        an existing link emits nothing here.
+
+        notification-service sends one security email per event to `recipient` ("Sécurité ·
+        toujours envoyé"; new template, new copy: the provider named from `provider`, the
+        provider account from `accountLabel` when present, the rows "Appareil", "Adresse IP" and
+        "Date" from `client` and `occurredAt` in `timeZone`, a button to
+        `<web application>/account/security`, and what to do if it was not the person). The email
+        goes to the address of the account, whatever the address of the provider account.
+
+        Personal data: `recipient` (address and name of the account), `accountLabel` (address or
+        username of the provider account), `client` (device and IP address of the browser),
+        `language` and `timeZone`. No provider token, code or subject.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            userId,
+            provider,
+            accountLabel,
+            client,
+            recipient,
+            language,
+            timeZone,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key and the idempotency key of the email.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the link was committed.
+          organizationId:
+            type: [string, 'null']
+            format: uuid
+            description: Always `null`, an account belongs to no organization.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 2
+            description: Version of the account after the change.
+          userId:
+            type: string
+            format: uuid
+          provider:
+            $ref: '#/components/schemas/SignInProvider'
+          accountLabel:
+            $ref: '#/components/schemas/SignInProviderAccountLabel'
+          client:
+            $ref: '#/components/schemas/Client'
+          recipient:
+            $ref: '#/components/schemas/Recipient'
+          language:
+            type: string
+            description: BCP 47 language tag of the email, the language of the account.
+            examples: [fr]
+          timeZone:
+            type: string
+            minLength: 1
+            maxLength: 64
+            description: IANA time zone of the account, in which the email shows the date.
+            examples: [Europe/Paris]
+      examples:
+        - name: githubLinked
+          summary: Camille Martin links her GitHub account
+          payload:
+            id: 019a6b44-0a1b-7c2d-8e3f-4a5b6c7d8e10
+            occurredAt: '2026-11-09T13:24:00Z'
+            organizationId: null
+            actor: { type: user, id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+            version: 10
+            userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            provider: github
+            accountLabel: '@cmartin'
+            client:
+              device:
+                type: desktop
+                browser: Firefox
+                browserVersion: '132'
+                os: Windows
+                osVersion: null
+              ipAddress: 192.0.2.14
+            recipient: { email: camille.martin@ateliernord.fr, name: Camille Martin }
+            language: fr
+            timeZone: Europe/Paris
+    userSignInProviderUnlinkedV1:
+      name: user.sign-in-provider-unlinked.v1
+      title: User sign-in provider unlinked
+      summary: The link of a social provider account was removed from an account.
+      description: |
+        Emitted when `DELETE /v1/me/sign-in-providers/{provider}` removes a link of the account
+        of the person (`openapi/public/auth.yaml`, tag `sign-in-providers`). From then on that
+        provider account no longer signs in to the account. `actor` is the user. The deletion of
+        the account, which ends its links with it, emits `user.deleted.v1` only.
+
+        notification-service sends one security email per event to `recipient` ("Sécurité ·
+        toujours envoyé"; new template, new copy: the provider named from `provider`, the
+        provider account from `accountLabel` when present, the rows "Appareil", "Adresse IP" and
+        "Date" from `client` and `occurredAt` in `timeZone`, and what to do if it was not the
+        person).
+
+        Personal data: `recipient` (address and name of the account), `accountLabel` (address or
+        username of the provider account), `client` (device and IP address of the browser),
+        `language` and `timeZone`. No provider token, code or subject.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            userId,
+            provider,
+            accountLabel,
+            client,
+            recipient,
+            language,
+            timeZone,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key and the idempotency key of the email.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the removal was committed.
+          organizationId:
+            type: [string, 'null']
+            format: uuid
+            description: Always `null`, an account belongs to no organization.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 2
+            description: Version of the account after the change.
+          userId:
+            type: string
+            format: uuid
+          provider:
+            $ref: '#/components/schemas/SignInProvider'
+          accountLabel:
+            $ref: '#/components/schemas/SignInProviderAccountLabel'
+          client:
+            $ref: '#/components/schemas/Client'
+          recipient:
+            $ref: '#/components/schemas/Recipient'
+          language:
+            type: string
+            description: BCP 47 language tag of the email, the language of the account.
+            examples: [fr]
+          timeZone:
+            type: string
+            minLength: 1
+            maxLength: 64
+            description: IANA time zone of the account, in which the email shows the date.
+            examples: [Europe/Paris]
+      examples:
+        - name: googleUnlinked
+          summary: Camille Martin removes her Google account
+          payload:
+            id: 019a6b44-0a1b-7c2d-8e3f-4a5b6c7d8e11
+            occurredAt: '2026-11-09T13:26:00Z'
+            organizationId: null
+            actor: { type: user, id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+            version: 11
+            userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            provider: google
+            accountLabel: camille.martin@ateliernord.fr
             client:
               device:
                 type: desktop

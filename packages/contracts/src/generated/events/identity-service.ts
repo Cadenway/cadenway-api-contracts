@@ -979,6 +979,220 @@ export const userProfileUpdatedV1Schema = zod.object({
   changed: zod.array(zod.string()).min(1),
 }) satisfies zod.ZodType<UserProfileUpdatedV1>;
 
+/** Name of the event `user.sign-in-provider-linked.v1`. A social provider account was linked to an account, as a new way to sign in. */
+export const USER_SIGN_IN_PROVIDER_LINKED_V1 = 'user.sign-in-provider-linked.v1';
+
+/** Payload of the event `user.sign-in-provider-linked.v1`. */
+export interface UserSignInProviderLinkedV1 {
+  /** Id of the event, the deduplication key and the idempotency key of the email. */
+  id: string;
+  /** When the link was committed. */
+  occurredAt: string;
+  /** Always `null`, an account belongs to no organization. */
+  organizationId: string | null;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the account after the change. */
+  version: number;
+  userId: string;
+  /**
+   * The social provider of the link: `google`, `github`, `microsoft` or `gitlab` today. Later
+   * versions may add providers without a new event version: a consumer names an unknown
+   * provider generically.
+   */
+  provider: string;
+  /**
+   * How the provider account was shown when the event was committed: its address for Google
+   * and Microsoft, its username prefixed with `@` for GitHub and GitLab; `null` when the
+   * provider gave none. Display only, never compared with the address of the account.
+   */
+  accountLabel: string | null;
+  /**
+   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
+   * email. No place ("Lieu (approximatif)") is derived from the address.
+   */
+  client: {
+    /**
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * Windows"). A member it cannot read is `null`.
+     */
+    device: {
+      /**
+       * `desktop`, `mobile`, `tablet` or `unknown` today. Later versions may add types without
+       * a new event version: a consumer treats an unknown value as `unknown`.
+       */
+      type: string;
+      /** Name of the browser or client. */
+      browser: string | null;
+      /** Major version of the browser. */
+      browserVersion: string | null;
+      /** Name of the operating system. */
+      os: string | null;
+      /**
+       * Version of the operating system; `null` when the `User-Agent` does not tell it
+       * reliably (Windows 10 and 11 look alike, macOS is frozen).
+       */
+      osVersion: string | null;
+    };
+    /** IPv4 or IPv6 address of the browser, as the gateway saw it. */
+    ipAddress: string;
+  };
+  /** Who receives the email of the event. */
+  recipient: {
+    /** Address to send to. */
+    email: string;
+    /** Full name of the account, for the greeting. */
+    name: string;
+  };
+  /** BCP 47 language tag of the email, the language of the account. */
+  language: string;
+  /** IANA time zone of the account, in which the email shows the date. */
+  timeZone: string;
+}
+
+/** Validator of the payload of the event `user.sign-in-provider-linked.v1`. */
+export const userSignInProviderLinkedV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid().nullable(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(2),
+  userId: zod.uuid(),
+  provider: zod.string().min(1).max(32),
+  accountLabel: zod.string().max(254).nullable(),
+  client: zod.object({
+    device: zod.object({
+      type: zod.string(),
+      browser: zod.string().max(60).nullable(),
+      browserVersion: zod.string().max(20).nullable(),
+      os: zod.string().max(60).nullable(),
+      osVersion: zod.string().max(20).nullable(),
+    }),
+    ipAddress: zod.string().min(2).max(45),
+  }),
+  recipient: zod.object({
+    email: zod.email().max(254),
+    name: zod.string().min(1).max(120),
+  }),
+  language: zod.string(),
+  timeZone: zod.string().min(1).max(64),
+}) satisfies zod.ZodType<UserSignInProviderLinkedV1>;
+
+/** Name of the event `user.sign-in-provider-unlinked.v1`. The link of a social provider account was removed from an account. */
+export const USER_SIGN_IN_PROVIDER_UNLINKED_V1 = 'user.sign-in-provider-unlinked.v1';
+
+/** Payload of the event `user.sign-in-provider-unlinked.v1`. */
+export interface UserSignInProviderUnlinkedV1 {
+  /** Id of the event, the deduplication key and the idempotency key of the email. */
+  id: string;
+  /** When the removal was committed. */
+  occurredAt: string;
+  /** Always `null`, an account belongs to no organization. */
+  organizationId: string | null;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the account after the change. */
+  version: number;
+  userId: string;
+  /**
+   * The social provider of the link: `google`, `github`, `microsoft` or `gitlab` today. Later
+   * versions may add providers without a new event version: a consumer names an unknown
+   * provider generically.
+   */
+  provider: string;
+  /**
+   * How the provider account was shown when the event was committed: its address for Google
+   * and Microsoft, its username prefixed with `@` for GitHub and GitLab; `null` when the
+   * provider gave none. Display only, never compared with the address of the account.
+   */
+  accountLabel: string | null;
+  /**
+   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
+   * email. No place ("Lieu (approximatif)") is derived from the address.
+   */
+  client: {
+    /**
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * Windows"). A member it cannot read is `null`.
+     */
+    device: {
+      /**
+       * `desktop`, `mobile`, `tablet` or `unknown` today. Later versions may add types without
+       * a new event version: a consumer treats an unknown value as `unknown`.
+       */
+      type: string;
+      /** Name of the browser or client. */
+      browser: string | null;
+      /** Major version of the browser. */
+      browserVersion: string | null;
+      /** Name of the operating system. */
+      os: string | null;
+      /**
+       * Version of the operating system; `null` when the `User-Agent` does not tell it
+       * reliably (Windows 10 and 11 look alike, macOS is frozen).
+       */
+      osVersion: string | null;
+    };
+    /** IPv4 or IPv6 address of the browser, as the gateway saw it. */
+    ipAddress: string;
+  };
+  /** Who receives the email of the event. */
+  recipient: {
+    /** Address to send to. */
+    email: string;
+    /** Full name of the account, for the greeting. */
+    name: string;
+  };
+  /** BCP 47 language tag of the email, the language of the account. */
+  language: string;
+  /** IANA time zone of the account, in which the email shows the date. */
+  timeZone: string;
+}
+
+/** Validator of the payload of the event `user.sign-in-provider-unlinked.v1`. */
+export const userSignInProviderUnlinkedV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid().nullable(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(2),
+  userId: zod.uuid(),
+  provider: zod.string().min(1).max(32),
+  accountLabel: zod.string().max(254).nullable(),
+  client: zod.object({
+    device: zod.object({
+      type: zod.string(),
+      browser: zod.string().max(60).nullable(),
+      browserVersion: zod.string().max(20).nullable(),
+      os: zod.string().max(60).nullable(),
+      osVersion: zod.string().max(20).nullable(),
+    }),
+    ipAddress: zod.string().min(2).max(45),
+  }),
+  recipient: zod.object({
+    email: zod.email().max(254),
+    name: zod.string().min(1).max(120),
+  }),
+  language: zod.string(),
+  timeZone: zod.string().min(1).max(64),
+}) satisfies zod.ZodType<UserSignInProviderUnlinkedV1>;
+
 /** Name of the event `user.signed-up.v1`. An account was created, not verified yet. */
 export const USER_SIGNED_UP_V1 = 'user.signed-up.v1';
 
@@ -1241,7 +1455,7 @@ export const userTwoStepVerificationChangedV1Schema = zod.object({
 }) satisfies zod.ZodType<UserTwoStepVerificationChangedV1>;
 
 /** Names of the events of this document. */
-export const EVENT_NAMES = [ONE_TIME_CODE_ISSUED_V1, PASSWORD_RESET_LINK_ISSUED_V1, SESSION_OPENED_ON_NEW_DEVICE_V1, SESSION_ORGANIZATION_CHANGED_V1, SESSION_REVOKED_V1, USER_ACTIVITY_RECORDED_V1, USER_AVATAR_CHANGED_V1, USER_AVATAR_UPLOAD_ABANDONED_V1, USER_DELETED_V1, USER_DELETION_CANCELLED_V1, USER_DELETION_SCHEDULED_V1, USER_EMAIL_CHANGED_V1, USER_EMAIL_VERIFIED_V1, USER_PASSWORD_CHANGED_V1, USER_PROFILE_UPDATED_V1, USER_SIGNED_UP_V1, USER_STATUS_MESSAGE_CHANGED_V1, USER_TWO_STEP_VERIFICATION_CHANGED_V1] as const;
+export const EVENT_NAMES = [ONE_TIME_CODE_ISSUED_V1, PASSWORD_RESET_LINK_ISSUED_V1, SESSION_OPENED_ON_NEW_DEVICE_V1, SESSION_ORGANIZATION_CHANGED_V1, SESSION_REVOKED_V1, USER_ACTIVITY_RECORDED_V1, USER_AVATAR_CHANGED_V1, USER_AVATAR_UPLOAD_ABANDONED_V1, USER_DELETED_V1, USER_DELETION_CANCELLED_V1, USER_DELETION_SCHEDULED_V1, USER_EMAIL_CHANGED_V1, USER_EMAIL_VERIFIED_V1, USER_PASSWORD_CHANGED_V1, USER_PROFILE_UPDATED_V1, USER_SIGN_IN_PROVIDER_LINKED_V1, USER_SIGN_IN_PROVIDER_UNLINKED_V1, USER_SIGNED_UP_V1, USER_STATUS_MESSAGE_CHANGED_V1, USER_TWO_STEP_VERIFICATION_CHANGED_V1] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -1273,6 +1487,8 @@ export interface EventPayloads {
   'user.email-verified.v1': UserEmailVerifiedV1;
   'user.password-changed.v1': UserPasswordChangedV1;
   'user.profile-updated.v1': UserProfileUpdatedV1;
+  'user.sign-in-provider-linked.v1': UserSignInProviderLinkedV1;
+  'user.sign-in-provider-unlinked.v1': UserSignInProviderUnlinkedV1;
   'user.signed-up.v1': UserSignedUpV1;
   'user.status-message-changed.v1': UserStatusMessageChangedV1;
   'user.two-step-verification-changed.v1': UserTwoStepVerificationChangedV1;
@@ -1295,6 +1511,8 @@ export const eventSchemas = {
   'user.email-verified.v1': userEmailVerifiedV1Schema,
   'user.password-changed.v1': userPasswordChangedV1Schema,
   'user.profile-updated.v1': userProfileUpdatedV1Schema,
+  'user.sign-in-provider-linked.v1': userSignInProviderLinkedV1Schema,
+  'user.sign-in-provider-unlinked.v1': userSignInProviderUnlinkedV1Schema,
   'user.signed-up.v1': userSignedUpV1Schema,
   'user.status-message-changed.v1': userStatusMessageChangedV1Schema,
   'user.two-step-verification-changed.v1': userTwoStepVerificationChangedV1Schema,

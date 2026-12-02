@@ -337,6 +337,14 @@ export {
   type RevokeSessionClientResult,
 } from './generated/public/auth/sessions/sessions.service';
 export {
+  SignInProvidersService,
+  type FinishSignInProviderLinkClientResult,
+  type ListEnabledSignInProvidersClientResult,
+  type ListLinkedSignInProvidersClientResult,
+  type StartSignInProviderLinkClientResult,
+  type UnlinkSignInProviderClientResult,
+} from './generated/public/auth/sign-in-providers/sign-in-providers.service';
+export {
   TwoStepVerificationService,
   type AddSecurityKeyClientResult,
   type ConfirmAuthenticatorAppSetupClientResult,
@@ -381,6 +389,8 @@ export type { EmailChangeRequest } from './generated/public/auth/model/emailChan
 export type { EmailNotVerifiedResponse } from './generated/public/auth/model/emailNotVerifiedResponse';
 export type { EmailTakenResponse } from './generated/public/auth/model/emailTakenResponse';
 export type { EmailUnchangedResponse } from './generated/public/auth/model/emailUnchangedResponse';
+export type { EnabledSignInProvider } from './generated/public/auth/model/enabledSignInProvider';
+export type { EnabledSignInProviders } from './generated/public/auth/model/enabledSignInProviders';
 export type { FederatedAuthorization } from './generated/public/auth/model/federatedAuthorization';
 export type { FederatedAuthorizationUrl } from './generated/public/auth/model/federatedAuthorizationUrl';
 export type { FederatedBadRequestResponse } from './generated/public/auth/model/federatedBadRequestResponse';
@@ -398,6 +408,9 @@ export type { FederatedSignInStart } from './generated/public/auth/model/federat
 export type { FederatedState } from './generated/public/auth/model/federatedState';
 export type { FederatedUnavailableResponse } from './generated/public/auth/model/federatedUnavailableResponse';
 export type { Language } from './generated/public/auth/model/language';
+export type { LastSignInMethodResponse } from './generated/public/auth/model/lastSignInMethodResponse';
+export type { LinkedSignInProvider } from './generated/public/auth/model/linkedSignInProvider';
+export type { LinkedSignInProviders } from './generated/public/auth/model/linkedSignInProviders';
 export type { ListDensity } from './generated/public/auth/model/listDensity';
 export type { ListSessionsParams } from './generated/public/auth/model/listSessionsParams';
 export type { MfaRequiredByOrganizationResponse } from './generated/public/auth/model/mfaRequiredByOrganizationResponse';
@@ -462,6 +475,11 @@ export type { SignInChallengeSecurityKeysItem } from './generated/public/auth/mo
 export type { SignInMethod } from './generated/public/auth/model/signInMethod';
 export type { SignInMethods } from './generated/public/auth/model/signInMethods';
 export type { SignInMethodsRequest } from './generated/public/auth/model/signInMethodsRequest';
+export type { SignInProviderLinkConflictResponse } from './generated/public/auth/model/signInProviderLinkConflictResponse';
+export type { SignInProviderLinkNotStartableResponse } from './generated/public/auth/model/signInProviderLinkNotStartableResponse';
+export type { SignInProviderLinkRefusedResponse } from './generated/public/auth/model/signInProviderLinkRefusedResponse';
+export type { SignInProviderLinkStart } from './generated/public/auth/model/signInProviderLinkStart';
+export type { SignInProviderNotFoundResponse } from './generated/public/auth/model/signInProviderNotFoundResponse';
 export type { SignOutRequest } from './generated/public/auth/model/signOutRequest';
 export type { SignUpRefusedResponse } from './generated/public/auth/model/signUpRefusedResponse';
 export type { SignUpRequest } from './generated/public/auth/model/signUpRequest';

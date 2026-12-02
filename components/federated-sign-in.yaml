@@ -83,3 +83,86 @@ components:
       minLength: 4
       maxLength: 262144
       contentEncoding: base64
+    EnabledSignInProviders:
+      type: object
+      additionalProperties: false
+      required: [providers]
+      description: The social providers whose OAuth client is configured in this deployment.
+      properties:
+        providers:
+          type: array
+          maxItems: 4
+          description: |
+            In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no
+            provider is configured.
+          items:
+            $ref: '#/components/schemas/EnabledSignInProvider'
+    EnabledSignInProvider:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider:
+          $ref: '#/components/schemas/OAuthSignInProvider'
+    SignInProviderLinkStart:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider:
+          $ref: '#/components/schemas/OAuthSignInProvider'
+    LinkedSignInProviders:
+      type: object
+      additionalProperties: false
+      required: [items, hasPassword]
+      description: The card "Fournisseurs de connexion" of an account.
+      properties:
+        items:
+          type: array
+          maxItems: 4
+          description: |
+            The links of the account, at most one per provider, in the order Google, GitHub,
+            Microsoft, GitLab. Empty when none is linked.
+          items:
+            $ref: '#/components/schemas/LinkedSignInProvider'
+        hasPassword:
+          type: boolean
+          description: |
+            Whether the account has a password, the method the card keeps besides the links
+            ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+    LinkedSignInProvider:
+      type: object
+      additionalProperties: false
+      required: [provider, accountLabel, enabled, linkedAt, lastUsedAt]
+      description: |
+        A provider account linked to the account: its verified provider subject signs in to it.
+        The provider account's address may differ from the address of the account.
+      properties:
+        provider:
+          $ref: '#/components/schemas/OAuthSignInProvider'
+        accountLabel:
+          type: [string, 'null']
+          maxLength: 254
+          description: |
+            How the row names the provider account ("Associé · <accountLabel>"): its address for
+            Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
+            from the verified provider response at the link and refreshed by each sign-in
+            through it; `null` when the provider gave none. Display only: never an identifier,
+            never compared with the address of the account.
+          examples: [camille.martin@ateliernord.fr, '@cmartin']
+        enabled:
+          type: boolean
+          description: |
+            Whether the provider is configured in this deployment. `false`: the link signs
+            nobody in and the provider cannot be linked again until it is configured again;
+            the link can still be removed.
+        linkedAt:
+          type: string
+          format: date-time
+          description: When the link was made.
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            Last federated sign-in through the link that opened a session or a two-step
+            challenge; `null` before the first.
