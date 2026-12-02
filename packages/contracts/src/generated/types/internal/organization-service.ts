@@ -400,15 +400,16 @@ export const DeletedOrganizationDeletionStateStatus = {
 } as const;
 
 /**
- * An organization deleted for good, answered from its tombstone.
+ * An organization deleted for good, answered from its tombstone. It carries none of the
+ * final-deletion data: a consumer keeps its stop and records the tombstone only from
+ * `organization.deleted.v1` or `GET /internal/v1/deleted-organizations`.
  */
 export interface DeletedOrganizationDeletionState {
   organizationId: string;
   status: DeletedOrganizationDeletionStateStatus;
   /**
      * The `deletionSequence` of the final deletion, kept in the tombstone; `null` when the
-     * tombstone predates the recorded sequence. A `deleted` state is final whatever this
-     * value: a consumer applies it as a tombstone without comparing sequences.
+     * tombstone predates the recorded sequence.
      * @minimum 2
      * @maximum 9007199254740991
      * @nullable
