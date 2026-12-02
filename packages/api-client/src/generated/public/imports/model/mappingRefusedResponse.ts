@@ -5,7 +5,9 @@
 import type { Problem } from './problem';
 
 /**
- * `import.mapping-invalid` with `details.issues` (see `ImportStart`), or
- * `import.member-invalid` with `details.userIds`.
+ * `import.mapping-invalid` with `details.issues` (see `ImportStart`),
+ * `import.member-invalid` with `details.userIds`, or `import.status-hidden` with
+ * `details.statuses` and `details.values` for a mapping to a status the space no longer
+ * uses.
  */
 export type MappingRefusedResponse = Problem;

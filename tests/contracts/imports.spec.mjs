@@ -128,7 +128,75 @@ describe('spreadsheet-safe report cells', () => {
   });
 });
 
+describe('write-time checks', () => {
+  const schemas = components.components.schemas;
+
+  it('documents the fail-closed outcomes of the write transaction', () => {
+    expect(schemas.ImportIssueCode['x-extensible-enum']).toEqual(
+      expect.arrayContaining(['status-hidden', 'member-no-longer-eligible']),
+    );
+    expect(schemas.ImportFailureCode['x-extensible-enum']).toContain('membership-unavailable');
+  });
+
+  it('reads a completed import with write-time adjustments', () => {
+    const example = schemas.Import.examples[0];
+    const issues = [
+      {
+        sourceRef: 'Abc12345',
+        line: null,
+        outcome: 'adjusted',
+        code: 'member-no-longer-eligible',
+        taskKey: 'PRO-4',
+      },
+      {
+        sourceRef: 'KdP0qL2x',
+        line: null,
+        outcome: 'adjusted',
+        code: 'status-hidden',
+        taskKey: 'PRO-5',
+      },
+    ];
+    const adjusted = { ...example, result: { ...example.result, adjustedCount: 2, issues } };
+    expect(GetImportResponse.parse(adjusted)).toEqual(adjusted);
+    const failed = {
+      ...example,
+      status: 'failed',
+      result: null,
+      failure: { code: 'membership-unavailable' },
+    };
+    expect(GetImportResponse.parse(failed)).toEqual(failed);
+  });
+});
+
 describe('import mapping bodies', () => {
+  it.each([
+    ['public', RemapImportColumnsBody],
+    ['internal', RemapImportColumnsInternalBody],
+  ])(
+    '%s column action keeps every Jira reading, repeated labels and comments included',
+    (_surface, body) => {
+      const jira = {
+        columnMapping: [
+          { index: 0, field: 'list' },
+          { index: 1, field: 'name' },
+          { index: 2, field: 'sourceId' },
+          { index: 3, field: 'reference' },
+          { index: 4, field: 'parentSourceId' },
+          { index: 5, field: 'status' },
+          { index: 6, field: 'statusCategory' },
+          { index: 7, field: 'resolution' },
+          { index: 8, field: 'assignees' },
+          { index: 9, field: 'assigneeName' },
+          { index: 10, field: 'labels' },
+          { index: 11, field: 'labels' },
+          { index: 12, field: 'comment' },
+          { index: 13, field: 'comment' },
+        ],
+      };
+      expect(body.parse(jira)).toEqual(jira);
+    },
+  );
+
   it('reads the shared import example', () => {
     const example = components.components.schemas.Import.examples[0];
     expect(GetImportResponse.parse(example)).toEqual(example);

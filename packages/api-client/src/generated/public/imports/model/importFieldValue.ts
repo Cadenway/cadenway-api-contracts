@@ -4,6 +4,6 @@
  */
 
 /**
- * Field suggested for a column; a later version may add fields.
+ * Field a column is read as (see `ImportField`); a later version may add fields.
  */
 export type ImportFieldValue = string;

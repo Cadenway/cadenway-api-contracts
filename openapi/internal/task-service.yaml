@@ -4066,11 +4066,15 @@ paths:
       operationId: startImportInternal
       summary: Start a ready import with its mapping
       description: |
-        Validates the mapping against the stored analysis and the current members, records it and
-        queues the run job, as `POST /v1/imports/{importId}/start` says. The run reads the file
-        again from Storage, prepares every list, task, checklist item and comment in memory, then
-        writes them in one tenant transaction that rechecks the space and the actor's `edit`, takes
-        the keys of the space, records each creation in the activity logs and appends
+        Validates the mapping against the stored analysis, the current members and the statuses
+        the space uses, records it and queues the run job, as `POST /v1/imports/{importId}/start`
+        says. The run reads the file again from Storage, prepares every list, task, checklist item
+        and comment in memory, then writes them in one tenant transaction that rechecks the space
+        and the actor's `edit`, reads the space's statuses and the membership state of every
+        mapped account in that same transaction (a hidden status falls back to `todo` with
+        `status-hidden`; an account no longer an active member, or now a guest, is not assigned,
+        with `member-no-longer-eligible`; an unreadable membership state rolls back and fails the
+        import with `membership-unavailable`), takes the keys of the space, records each creation in the activity logs and appends
         `list.created.v1` and `task.created.v1` (with `importId`) to the outbox, without
         `task.assigned.v1` or `comment.created.v1`. After the import ends, task-service deletes the
         file with `deleteImportSourceInternal`. The condition compares the import version.
@@ -9360,8 +9364,10 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     ImportMappingRefused:
       description: |
-        `import.mapping-invalid` with `details.issues`, or `import.member-invalid` with
-        `details.userIds` for accounts that are not current members other than guests.
+        `import.mapping-invalid` with `details.issues`, `import.member-invalid` with
+        `details.userIds` for accounts that are not current members other than guests, or
+        `import.status-hidden` with `details.statuses` and `details.values` for a mapping to a
+        status the space no longer uses.
       content:
         application/problem+json:
           schema:

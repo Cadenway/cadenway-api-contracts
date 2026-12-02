@@ -12,7 +12,12 @@ import type { ImportStatusMapping } from './importStatusMapping';
  * the file again first, so that `analysis.statuses` and `analysis.members` list the values
  * of the columns the run will read. Refusals answer `422 import.mapping-invalid` with
  * `details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a
- * value given twice.
+ * value given twice. A status the target space no longer uses answers
+ * `422 import.status-hidden` with `details.statuses` (the hidden keys) and
+ * `details.values` (the source values mapped to them); a suggested status hidden since the
+ * analysis is not refused: like any status hidden before the write, it falls back to `todo`
+ * (`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again
+ * in the write transaction.
  */
 export interface ImportStart {
   /** @maxItems 200 */

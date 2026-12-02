@@ -69,8 +69,11 @@ info:
     review`, `code review` to `review`; `testing`, `qa`, `in test` to `testing`; `waiting`, `on
     hold` to `waiting`; `blocked` to `blocked`; `done`, `closed`, `resolved`, `complete` to
     `done`; `cancelled`, `canceled`, `won't do` to `cancelled`. A status the space no longer uses
-    is never suggested. An unmatched value with no mapping creates the task in `todo` with the
-    value as a label (`status-unmatched`). A task created in `cancelled` takes the reason
+    is never suggested, and `start` refuses a mapping to one (`422 import.status-hidden`). An
+    unmatched value with no mapping creates the task in `todo` with the value as a label
+    (`status-unmatched`). The write transaction reads the space's statuses again: a task whose
+    mapped or suggested status was hidden in the meantime is created in `todo`, always used by
+    a space, with the source value as a label (`status-hidden`). A task created in `cancelled` takes the reason
     `duplicate` for the Jira resolution `Duplicate`, `wontdo` for `Won't Do` or `Won't Fix`,
     and `obsolete` otherwise. A task created in `done` gets `completedAt` at the import.
 
@@ -79,7 +82,12 @@ info:
     same e-mail address first, then a unique member with the same name) and sends the pairs in
     `memberMapping`. A person without a pair leaves the task unassigned (`member-unmatched`):
     the import invites no one and keeps no trace of the person except in the report and in
-    comment headers. Mapped accounts must be current members other than guests.
+    comment headers. Mapped accounts must be current members other than guests at `start`
+    (`422 import.member-invalid`) and again in the write transaction, which reads
+    task-service's membership state: an account that left the organization or became a guest
+    meanwhile is not assigned (`member-no-longer-eligible`) and the import goes on; if that
+    state cannot be read, the import fails closed (`membership-unavailable`) with nothing
+    written.
 
     **Comments.** A comment is created by the caller, in source order, its body starting with a
     header line `**<source author>**, <YYYY-MM-DD>:` (the date in `timeZone`) followed by an
@@ -109,27 +117,33 @@ info:
     from the file and cannot be imported. Cards carry no priority: every task is `moyenne`.
 
     **Jira (`jira`).** The CSV export of a filter or a board ("Exporter", "Exporter Excel CSV
-    (tous les champs)"), with English headers. Columns are recognized by header; repeated
-    `Labels`, `Comment` and `Sprint` columns are read together.
+    (tous les champs)"), with English headers. Every column is recognized by header as a field
+    of `ImportField`, the Jira-only ones included, and shown in `analysis.columns`; repeated
+    `Labels` and `Comment` columns all carry their field. `POST /v1/imports/{importId}/columns`
+    replaces the whole set, so a remapping that sends back the other columns unchanged keeps
+    their Jira reading, and a column it leaves out is ignored.
 
-    | Jira column | Cadenway |
-    | --- | --- |
-    | `Project name` (or `Project key`) | One list per project, in order of first appearance |
-    | `Summary` | Name (required column) |
-    | `Issue key`, `Issue id` | `sourceRef` of the report, and the identity of the parent links |
-    | `Parent id`, `Parent`, `Parent key` | Parent: sub-tasks, and children of an epic, become subtasks of that task |
-    | `Status`, then `Status Category` | Status through `statusMapping`; the category (`To Do`, `In Progress`, `Done`) refines the suggestion |
-    | `Resolution` | Cancel reason of a task mapped to `cancelled` |
-    | `Priority` | `Highest`, `Blocker`, `Critical` to `urgente`; `High`, `Major` to `haute`; `Medium`, `Normal` to `moyenne`; `Low`, `Lowest`, `Minor`, `Trivial` to `basse` |
-    | `Assignee Id` (else `Assignee`) | The assignee through `memberMapping` |
-    | `Labels` | Labels |
-    | `Due date`, `Start date` | `dueDate`, `startDate` |
-    | `Original Estimate` | Estimate, seconds rounded up to minutes, 60,000 at most |
-    | `Description` | Description (Jira wiki markup is kept as text) |
-    | `Comment` | Comments: `<date>;<author account id>;<text>` |
+    | Jira column | Field | Cadenway |
+    | --- | --- | --- |
+    | `Project name` (else `Project key`) | `list` | One list per project, in order of first appearance |
+    | `Summary` | `name` | Name (required column) |
+    | `Issue id` | `sourceId` | Identity of the parent links |
+    | `Issue key` | `reference` | `sourceRef` of the report |
+    | `Parent id` (else `Parent`) | `parentSourceId` | Parent: sub-tasks, and children of an epic, become subtasks of that task |
+    | `Status` | `status` | Status through `statusMapping` |
+    | `Status Category` | `statusCategory` | `To Do`, `In Progress`, `Done` refine the suggestion of an unmatched status |
+    | `Resolution` | `resolution` | Cancel reason of a task mapped to `cancelled` |
+    | `Priority` | `priority` | `Highest`, `Blocker`, `Critical` to `urgente`; `High`, `Major` to `haute`; `Medium`, `Normal` to `moyenne`; `Low`, `Lowest`, `Minor`, `Trivial` to `basse` |
+    | `Assignee Id` (else `Assignee`) | `assignees` | The assignee through `memberMapping` |
+    | `Assignee` (beside `Assignee Id`) | `assigneeName` | `displayName` of the person in the analysis |
+    | `Labels` | `labels` | Labels |
+    | `Due date`, `Start date` | `dueDate`, `startDate` | Calendar dates |
+    | `Original Estimate` | `estimate` | Seconds rounded up to minutes, 60,000 at most |
+    | `Description` | `description` | Description (Jira wiki markup is kept as text) |
+    | `Comment` | `comment` | Comments: `<date>;<author account id>;<text>` |
 
-    Dropped: `Issue Type` (only its parent link counts), `Reporter`, `Sprint` (no sprint list is
-    created), `Fix Version/s`, `Component/s`, story points, watchers, links between issues,
+    Read as no field, hence dropped: `Issue Type` (only its parent link counts), `Project key`
+    beside `Project name`, `Reporter`, `Sprint` (no sprint list is created), `Fix Version/s`, `Component/s`, story points, watchers, links between issues,
     attachments (`attachment-dropped`) and every custom field. A subtask follows its parent's
     list; three levels at most (`depth-exceeded`) and 25 direct subtasks (`subtask-limit`).
 
@@ -152,6 +166,10 @@ info:
     | `list` | list, liste, group, groupe; one list per distinct value |
     | `sourceId` | id, identifier, identifiant, key, clé |
     | `parentSourceId` | parent, parent id, tâche parente |
+    | `reference` | reference, référence, ref; the report shows `sourceId` without it |
+
+    The Jira-only fields (`statusCategory`, `resolution`, `assigneeName`, `comment`) are refused
+    for a `csv` import.
 
     Without a `list` column, the import creates one list named after the file without its
     extension. Unrecognized columns are ignored (custom fields are not created). Dates are ISO
@@ -494,7 +512,10 @@ paths:
         Starts a `ready` import with the given mapping and answers `202` in `queued`; the run then
         writes everything in one transaction (see "Flow"). Rechecks `edit` on the space
         (`403 access.role-insufficient`) and that every mapped account is a current member other
-        than a guest (`422 import.member-invalid` with `details.userIds`). The same body again,
+        than a guest (`422 import.member-invalid` with `details.userIds`), and that no mapped
+        status is one the space no longer uses (`422 import.status-hidden` with
+        `details.statuses` and `details.values`); the write transaction checks members and
+        statuses again (see "People" and "Statuses"). The same body again,
         while `queued`, `running` or `completed`, answers `202` with the current import;
         another body answers `409 import.already-started`. Before the analysis ends it answers
         `409 import.not-ready`; once `failed`, `cancelled` or `expired`, `409 import.ended` with
@@ -870,8 +891,10 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
     MappingRefused:
       description: |
-        `import.mapping-invalid` with `details.issues` (see `ImportStart`), or
-        `import.member-invalid` with `details.userIds`.
+        `import.mapping-invalid` with `details.issues` (see `ImportStart`),
+        `import.member-invalid` with `details.userIds`, or `import.status-hidden` with
+        `details.statuses` and `details.values` for a mapping to a status the space no longer
+        uses.
       content:
         application/problem+json:
           schema:

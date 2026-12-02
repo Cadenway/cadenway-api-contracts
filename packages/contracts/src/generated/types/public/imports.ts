@@ -201,10 +201,22 @@ export interface ImportCreation {
 export type ImportStatus = string;
 
 /**
- * Task field a CSV column fills: `name` (required once), `description`, `status`,
- * `priority`, `assignees`, `labels`, `dueDate`, `startDate`, `estimate`, `list` (the list
- * of the row), `sourceId` (the row's own identifier) and `parentSourceId` (the identifier
- * of its parent row, which makes it a subtask).
+ * What a column of a `jira` or `csv` file is read as:
+ *
+ * - every source: `name` (required, once), `description`, `status`, `priority`,
+ *   `assignees`, `labels`, `dueDate`, `startDate`, `estimate` (seconds for `jira`, minutes
+ *   or hours and minutes for `csv`), `list` (the list of the row, the project for `jira`),
+ *   `sourceId` (the row's own identifier, the `Issue id` for `jira`), `parentSourceId`
+ *   (the identifier of its parent row, which makes it a subtask) and `reference` (the
+ *   identifier shown in the report as `sourceRef`, the `Issue key` for `jira`; `sourceId`
+ *   when no column carries it);
+ * - `jira` only (`422 import.mapping-invalid` for `csv`): `statusCategory` (refines the
+ *   suggested status), `resolution` (the cancel reason of a task mapped to `cancelled`),
+ *   `assigneeName` (the display name paired with `assignees`, shown as
+ *   `analysis.members[].displayName`) and `comment` (`<date>;<author account id>;<text>`).
+ *
+ * `labels` and `comment` may be given to several columns, whose values are combined in
+ * column order, as Jira repeats them; every other field goes to one column at most.
  */
 export type ImportField = typeof ImportField[keyof typeof ImportField];
 
@@ -222,10 +234,15 @@ export const ImportField = {
   list: 'list',
   sourceId: 'sourceId',
   parentSourceId: 'parentSourceId',
+  reference: 'reference',
+  statusCategory: 'statusCategory',
+  resolution: 'resolution',
+  assigneeName: 'assigneeName',
+  comment: 'comment',
 } as const;
 
 /**
- * Field suggested for a column; a later version may add fields.
+ * Field a column is read as (see `ImportField`); a later version may add fields.
  */
 export type ImportFieldValue = string;
 
@@ -287,8 +304,9 @@ export interface ImportSourceStatus {
   /** @minimum 0 */
   taskCount: number;
   /**
-     * Status proposed from the name, or `null` when none matches; the run then uses `todo`
-     * and adds the value as a label (`status-unmatched`).
+     * Status proposed from the name, never one the target space no longer uses, or `null`
+     * when none matches; the run then uses `todo` and adds the value as a label
+     * (`status-unmatched`).
      */
   suggestedStatus: StatusKey | null;
 }
@@ -442,7 +460,12 @@ export interface ImportMemberMapping {
   value: string;
   /**
      * Account of a current member of the organization other than a guest
-     * (`422 import.member-invalid` otherwise, with `details.userIds`).
+     * (`422 import.member-invalid` otherwise, with `details.userIds`). The write
+     * transaction checks every mapped account again against task-service's membership
+     * state, read in that transaction: an account no longer an active member, or now a
+     * guest, is not assigned (`member-no-longer-eligible`) and the import continues; when
+     * that state cannot be read, the import fails with `membership-unavailable` and writes
+     * nothing.
      */
   userId: string;
 }
@@ -459,10 +482,15 @@ export interface ImportColumnMapping {
 
 /**
  * Reads a `jira` or `csv` file again with these fields. Replaces the fields of the current
- * analysis entirely: the columns not listed are ignored. Exactly one column carries `name`;
- * no field goes to two columns. Refusals answer `422 import.mapping-invalid` with
- * `details.issues`: an index absent from `analysis.columns`, an index given twice, a field
- * given to two columns, no `name`, or any column mapping for a `trello` import.
+ * analysis entirely, for both sources: the columns not listed are ignored. The first
+ * analysis of a `jira` file reads every Jira column, the Jira-only ones included
+ * (`Status Category`, `Resolution`, `Assignee`, `Comment`, `Issue key`, `Project name`), as
+ * a field of `ImportField`, so sending back `analysis.columns` with one change keeps every
+ * other reading; a Jira column left out is ignored like any other. Exactly one column
+ * carries `name`; only `labels` and `comment` go to several columns. Refusals answer
+ * `422 import.mapping-invalid` with `details.issues`: an index absent from
+ * `analysis.columns`, an index given twice, another field given to two columns, no `name`,
+ * a `jira`-only field for a `csv` import, or any column mapping for a `trello` import.
  */
 export interface ImportColumns {
   /**
@@ -479,7 +507,12 @@ export interface ImportColumns {
  * the file again first, so that `analysis.statuses` and `analysis.members` list the values
  * of the columns the run will read. Refusals answer `422 import.mapping-invalid` with
  * `details.issues`: a value absent from `analysis.statuses` or `analysis.members`, or a
- * value given twice.
+ * value given twice. A status the target space no longer uses answers
+ * `422 import.status-hidden` with `details.statuses` (the hidden keys) and
+ * `details.values` (the source values mapped to them); a suggested status hidden since the
+ * analysis is not refused: like any status hidden before the write, it falls back to `todo`
+ * (`status-hidden`). Mapped accounts are checked as `ImportMemberMapping` says, then again
+ * in the write transaction.
  */
 export interface ImportStart {
   /** @maxItems 200 */
@@ -512,8 +545,11 @@ export interface ImportCreatedList {
  * - adjusted: `parent-missing` (parent absent or in a cycle: created top-level),
  *   `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct
  *   subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the
- *   source value added as a label), `priority-unmatched` (created as `moyenne`),
- *   `member-unmatched` (left unassigned), `date-unreadable`, `estimate-unreadable` (field
+ *   source value added as a label), `status-hidden` (its mapped or suggested status was
+ *   hidden in the space before the write: created as `todo`, the source value added as a
+ *   label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left
+ *   unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active
+ *   member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field
  *   left empty), `name-truncated` (300 characters), `description-truncated` (50,000),
  *   `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`
  *   (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),
@@ -613,6 +649,9 @@ export interface ImportResult {
  * - `column-limit-exceeded`: more than 100 columns.
  * - `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left
  *   the organization, before the write.
+ * - `membership-unavailable`: the write transaction could not read the membership state
+ *   needed to check the mapped accounts; it fails closed and writes nothing. The person may
+ *   start a new import.
  * - `timed-out`: the analysis or the run exceeded 10 minutes.
  * - `internal-error`: anything else; the person may start a new import.
  */
@@ -2995,8 +3034,10 @@ export type NotCancellableResponse = Problem;
 export type ReportUnavailableResponse = Problem;
 
 /**
- * `import.mapping-invalid` with `details.issues` (see `ImportStart`), or
- * `import.member-invalid` with `details.userIds`.
+ * `import.mapping-invalid` with `details.issues` (see `ImportStart`),
+ * `import.member-invalid` with `details.userIds`, or `import.status-hidden` with
+ * `details.statuses` and `details.values` for a mapping to a status the space no longer
+ * uses.
  */
 export type MappingRefusedResponse = Problem;
 

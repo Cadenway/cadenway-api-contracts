@@ -16,6 +16,9 @@
  * - `column-limit-exceeded`: more than 100 columns.
  * - `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left
  *   the organization, before the write.
+ * - `membership-unavailable`: the write transaction could not read the membership state
+ *   needed to check the mapped accounts; it fails closed and writes nothing. The person may
+ *   start a new import.
  * - `timed-out`: the analysis or the run exceeded 10 minutes.
  * - `internal-error`: anything else; the person may start a new import.
  */

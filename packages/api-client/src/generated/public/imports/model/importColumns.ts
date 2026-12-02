@@ -6,10 +6,15 @@ import type { ImportColumnMapping } from './importColumnMapping';
 
 /**
  * Reads a `jira` or `csv` file again with these fields. Replaces the fields of the current
- * analysis entirely: the columns not listed are ignored. Exactly one column carries `name`;
- * no field goes to two columns. Refusals answer `422 import.mapping-invalid` with
- * `details.issues`: an index absent from `analysis.columns`, an index given twice, a field
- * given to two columns, no `name`, or any column mapping for a `trello` import.
+ * analysis entirely, for both sources: the columns not listed are ignored. The first
+ * analysis of a `jira` file reads every Jira column, the Jira-only ones included
+ * (`Status Category`, `Resolution`, `Assignee`, `Comment`, `Issue key`, `Project name`), as
+ * a field of `ImportField`, so sending back `analysis.columns` with one change keeps every
+ * other reading; a Jira column left out is ignored like any other. Exactly one column
+ * carries `name`; only `labels` and `comment` go to several columns. Refusals answer
+ * `422 import.mapping-invalid` with `details.issues`: an index absent from
+ * `analysis.columns`, an index given twice, another field given to two columns, no `name`,
+ * a `jira`-only field for a `csv` import, or any column mapping for a `trello` import.
  */
 export interface ImportColumns {
   /**

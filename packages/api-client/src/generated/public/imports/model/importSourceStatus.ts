@@ -17,8 +17,9 @@ export interface ImportSourceStatus {
   /** @minimum 0 */
   taskCount: number;
   /**
-     * Status proposed from the name, or `null` when none matches; the run then uses `todo`
-     * and adds the value as a label (`status-unmatched`).
+     * Status proposed from the name, never one the target space no longer uses, or `null`
+     * when none matches; the run then uses `todo` and adds the value as a label
+     * (`status-unmatched`).
      */
   suggestedStatus: StatusKey | null;
 }

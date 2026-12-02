@@ -12,8 +12,11 @@
  * - adjusted: `parent-missing` (parent absent or in a cycle: created top-level),
  *   `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct
  *   subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the
- *   source value added as a label), `priority-unmatched` (created as `moyenne`),
- *   `member-unmatched` (left unassigned), `date-unreadable`, `estimate-unreadable` (field
+ *   source value added as a label), `status-hidden` (its mapped or suggested status was
+ *   hidden in the space before the write: created as `todo`, the source value added as a
+ *   label), `priority-unmatched` (created as `moyenne`), `member-unmatched` (left
+ *   unassigned), `member-no-longer-eligible` (a mapped account that was no longer an active
+ *   member, or had become a guest, at the write: not assigned), `date-unreadable`, `estimate-unreadable` (field
  *   left empty), `name-truncated` (300 characters), `description-truncated` (50,000),
  *   `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`
  *   (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),

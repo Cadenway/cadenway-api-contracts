@@ -4,10 +4,22 @@
  */
 
 /**
- * Task field a CSV column fills: `name` (required once), `description`, `status`,
- * `priority`, `assignees`, `labels`, `dueDate`, `startDate`, `estimate`, `list` (the list
- * of the row), `sourceId` (the row's own identifier) and `parentSourceId` (the identifier
- * of its parent row, which makes it a subtask).
+ * What a column of a `jira` or `csv` file is read as:
+ *
+ * - every source: `name` (required, once), `description`, `status`, `priority`,
+ *   `assignees`, `labels`, `dueDate`, `startDate`, `estimate` (seconds for `jira`, minutes
+ *   or hours and minutes for `csv`), `list` (the list of the row, the project for `jira`),
+ *   `sourceId` (the row's own identifier, the `Issue id` for `jira`), `parentSourceId`
+ *   (the identifier of its parent row, which makes it a subtask) and `reference` (the
+ *   identifier shown in the report as `sourceRef`, the `Issue key` for `jira`; `sourceId`
+ *   when no column carries it);
+ * - `jira` only (`422 import.mapping-invalid` for `csv`): `statusCategory` (refines the
+ *   suggested status), `resolution` (the cancel reason of a task mapped to `cancelled`),
+ *   `assigneeName` (the display name paired with `assignees`, shown as
+ *   `analysis.members[].displayName`) and `comment` (`<date>;<author account id>;<text>`).
+ *
+ * `labels` and `comment` may be given to several columns, whose values are combined in
+ * column order, as Jira repeats them; every other field goes to one column at most.
  */
 export type ImportField = typeof ImportField[keyof typeof ImportField];
 
@@ -25,4 +37,9 @@ export const ImportField = {
   list: 'list',
   sourceId: 'sourceId',
   parentSourceId: 'parentSourceId',
+  reference: 'reference',
+  statusCategory: 'statusCategory',
+  resolution: 'resolution',
+  assigneeName: 'assigneeName',
+  comment: 'comment',
 } as const;

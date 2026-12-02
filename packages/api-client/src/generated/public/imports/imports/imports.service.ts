@@ -369,7 +369,10 @@ export class ImportsService {
  * Starts a `ready` import with the given mapping and answers `202` in `queued`; the run then
  * writes everything in one transaction (see "Flow"). Rechecks `edit` on the space
  * (`403 access.role-insufficient`) and that every mapped account is a current member other
- * than a guest (`422 import.member-invalid` with `details.userIds`). The same body again,
+ * than a guest (`422 import.member-invalid` with `details.userIds`), and that no mapped
+ * status is one the space no longer uses (`422 import.status-hidden` with
+ * `details.statuses` and `details.values`); the write transaction checks members and
+ * statuses again (see "People" and "Statuses"). The same body again,
  * while `queued`, `running` or `completed`, answers `202` with the current import;
  * another body answers `409 import.already-started`. Before the analysis ends it answers
  * `409 import.not-ready`; once `failed`, `cancelled` or `expired`, `409 import.ended` with
