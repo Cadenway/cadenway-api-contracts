@@ -12,7 +12,7 @@ info:
     as the successful execution record. The relay publishes after commit to `EVENTS` with
     at-least-once delivery. Billing-service counts the successful automation executions of the
     organization per UTC calendar month of `occurredAt`, once per event `id`, as
-    `automationRuns` of `getBillingSubscription`.
+    `automationRuns` of `getBillingUsage`.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -24,7 +24,7 @@ info:
       description: Committed execution of automation rules.
   x-consumers:
     - repository: cadenway-billing-service
-      uses: Counts automation.executed.v1 per organization and UTC calendar month of occurredAt, once per event id, into automationRuns of getBillingSubscriptionInternal.
+      uses: Counts automation.executed.v1 per organization and UTC calendar month of occurredAt, once per event id, into automationRuns of getBillingUsageInternal.
 servers:
   nats:
     host: nats:4222

@@ -547,6 +547,7 @@ export {
   type CancelBillingSeatChangeClientResult,
   type GetBillingSubscriptionClientResult,
   type GetBillingSubscriptionDetailsClientResult,
+  type GetBillingUsageClientResult,
   type ListBillingInvoicesClientResult,
   type ListBillingPlansClientResult,
   type OpenBillingPortalClientResult,
@@ -557,14 +558,19 @@ export {
   type UpdateBillingSeatsClientResult,
 } from './generated/public/billing/billing/billing.service';
 export type { BillingAddress } from './generated/public/billing/model/billingAddress';
+export type { BillingAllowance } from './generated/public/billing/model/billingAllowance';
 export type { BillingCheckoutRequest } from './generated/public/billing/model/billingCheckoutRequest';
 export { BillingCheckoutRequestInterval } from './generated/public/billing/model/billingCheckoutRequestInterval';
 export { BillingCheckoutRequestPlan } from './generated/public/billing/model/billingCheckoutRequestPlan';
 export type { BillingCheckoutSession } from './generated/public/billing/model/billingCheckoutSession';
 export type { BillingContact } from './generated/public/billing/model/billingContact';
+export type { BillingContractAllowance } from './generated/public/billing/model/billingContractAllowance';
+export { BillingContractAllowanceKind } from './generated/public/billing/model/billingContractAllowanceKind';
 export type { BillingInterval } from './generated/public/billing/model/billingInterval';
 export type { BillingInvoice } from './generated/public/billing/model/billingInvoice';
 export type { BillingInvoicePage } from './generated/public/billing/model/billingInvoicePage';
+export type { BillingLimitedAllowance } from './generated/public/billing/model/billingLimitedAllowance';
+export { BillingLimitedAllowanceKind } from './generated/public/billing/model/billingLimitedAllowanceKind';
 export type { BillingMonthlyUsage } from './generated/public/billing/model/billingMonthlyUsage';
 export type { BillingPaymentMethod } from './generated/public/billing/model/billingPaymentMethod';
 export type { BillingPeriod } from './generated/public/billing/model/billingPeriod';
@@ -596,7 +602,10 @@ export type { BillingSubscriptionDetails } from './generated/public/billing/mode
 export type { BillingSubscriptionPart } from './generated/public/billing/model/billingSubscriptionPart';
 export type { BillingSubscriptionStatus } from './generated/public/billing/model/billingSubscriptionStatus';
 export type { BillingTaxId } from './generated/public/billing/model/billingTaxId';
+export type { BillingUnlimitedAllowance } from './generated/public/billing/model/billingUnlimitedAllowance';
+export { BillingUnlimitedAllowanceKind } from './generated/public/billing/model/billingUnlimitedAllowanceKind';
 export type { BillingUpcomingInvoice } from './generated/public/billing/model/billingUpcomingInvoice';
+export type { BillingUsage } from './generated/public/billing/model/billingUsage';
 export type { BillingUsagePeriod } from './generated/public/billing/model/billingUsagePeriod';
 export type { ListBillingInvoicesParams } from './generated/public/billing/model/listBillingInvoicesParams';
 export type { OwnerWriteForbiddenResponse } from './generated/public/billing/model/ownerWriteForbiddenResponse';

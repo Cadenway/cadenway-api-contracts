@@ -41,13 +41,6 @@ paths:
         admins and members consume seats. Active guests are counted separately. The storage usage
         field measures verified ready attachment bytes. Its limit is the organization's storage
         allowance.
-
-        `period`, `apiCalls` and `automationRuns` count the current calendar month in UTC; each is
-        absent until Billing measures it. `apiCalls` counts the requests authenticated by a
-        personal API token that pass authentication and the rate limit; `automationRuns` counts
-        successful automation executions. A `limit` of `null` means no limit for that metric. A
-        plan change applies the new limit at once and the month's counter continues; these
-        counters never block a downgrade.
       tags: [billing]
       security:
         - sessionCookie: []
@@ -73,26 +66,106 @@ paths:
                     storage:
                       attachmentBytesUsed: 120000000
                       limitBytes: 5000000000
-                teamWithMonthlyUsage:
-                  summary: Atelier Nord on the Team plan, with the counters of December 2026
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/billing/usage:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getBillingUsage
+      summary: Read the monthly API call and automation run counters
+      description: |
+        The selected organization comes from the verified browser session. The gateway checks
+        the caller's current membership with Organization. Only an active owner can read the
+        usage. When Billing cannot read its counters or the current plan, the route returns 503.
+
+        The counters cover the current calendar month in UTC, `[period.start, period.end)`.
+        `apiCalls` counts the requests authenticated by a personal API token that pass
+        authentication and the per-minute rate limit, whatever the answer; requests of a browser
+        session are not counted. `automationRuns` counts successful automation executions. Each
+        counter starts when Billing starts consuming its source events (`measuredSince`).
+
+        Each `allowance` comes from the current plan: `limited` with the catalog value,
+        `unlimited` for the Free automation runs, `contract` on Enterprise. A plan change applies
+        the new allowance at once and the counter of the month continues. These counters never
+        refuse a downgrade.
+      tags: [billing]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The monthly counters of the selected organization.
+          headers:
+            Cache-Control:
+              $ref: '../../components/billing.yaml#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/billing.yaml#/components/schemas/BillingUsage'
+              examples:
+                free:
+                  summary: Atelier Nord on the Free plan in December 2026
                   value:
-                    plan: team
-                    seats:
-                      used: 18
-                      limit: 25
-                    guestCount: 2
-                    storage:
-                      attachmentBytesUsed: 12400000000
-                      limitBytes: 100000000000
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      used: 2140
+                      allowance:
+                        kind: limited
+                        limit: 10000
+                      measuredSince: '2026-12-01T00:00:00Z'
+                    automationRuns:
+                      used: 37
+                      allowance:
+                        kind: unlimited
+                      measuredSince: '2026-12-01T00:00:00Z'
+                team:
+                  summary: Atelier Nord on the Team plan in December 2026
+                  value:
                     period:
                       start: '2026-12-01T00:00:00Z'
                       end: '2027-01-01T00:00:00Z'
                     apiCalls:
                       used: 48210
-                      limit: 500000
+                      allowance:
+                        kind: limited
+                        limit: 500000
+                      measuredSince: '2026-12-01T00:00:00Z'
                     automationRuns:
                       used: 1250
-                      limit: 10000
+                      allowance:
+                        kind: limited
+                        limit: 10000
+                      measuredSince: '2026-12-01T00:00:00Z'
+                enterprise:
+                  summary: An Enterprise organization, counted since mid-month
+                  value:
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      used: 912400
+                      allowance:
+                        kind: contract
+                      measuredSince: '2026-12-14T09:30:00Z'
+                    automationRuns:
+                      used: 18320
+                      allowance:
+                        kind: contract
+                      measuredSince: '2026-12-14T09:30:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     The API gateway meters the public API calls of each organization for its monthly allowance
-    (`apiCalls` of `getBillingSubscription`). A call is a request to the public API authenticated
+    (`apiCalls` of `getBillingUsage`). A call is a request to the public API authenticated
     by a personal API token that passes authentication and the per-minute rate limit, whatever the
     answer of the route. Requests of a browser session and requests refused by authentication or
     by the rate limit are not counted.
@@ -27,7 +27,7 @@ info:
       description: Metered use of the public API.
   x-consumers:
     - repository: cadenway-billing-service
-      uses: Sums api-usage.recorded.v1 per organization and UTC calendar month of windowStart, once per event id, into apiCalls of getBillingSubscriptionInternal.
+      uses: Sums api-usage.recorded.v1 per organization and UTC calendar month of windowStart, once per event id, into apiCalls of getBillingUsageInternal.
 servers:
   nats:
     host: nats:4222

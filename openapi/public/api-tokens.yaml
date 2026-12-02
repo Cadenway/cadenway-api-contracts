@@ -64,7 +64,7 @@ info:
     the web application shows to the person, the English reason phrase otherwise.
 
     **API call counts.** The calls of the organization this calendar month in UTC ("Appels d'API
-    d'Atelier Nord ce mois") are `apiCalls` of `getBillingSubscription`
+    d'Atelier Nord ce mois") are `apiCalls` of `getBillingUsage`
     (`openapi/public/billing.yaml`): every request authenticated by a personal token that passes
     authentication and the rate limit counts, whatever the answer; session requests do not.
 
