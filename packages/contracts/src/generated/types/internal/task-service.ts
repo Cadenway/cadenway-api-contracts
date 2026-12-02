@@ -6047,6 +6047,12 @@ export type ImportUploadConflictResponse = Problem;
 export type ImportUploadRefusedResponse = Problem;
 
 /**
+ * `import.upload-used`: an import was already created from this reservation, which is no
+ * longer released.
+ */
+export type ImportUploadUsedResponse = Problem;
+
+/**
  * `idempotency.request-in-progress`, `import.upload-used` when an import already came from
  * the reservation, or `import.already-active` with `details.importId` when another import
  * of the actor in the organization is not terminal.

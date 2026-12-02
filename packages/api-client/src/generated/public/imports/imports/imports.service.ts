@@ -158,9 +158,13 @@ export class ImportsService {
  * organization and returns the signed transfer. Every member but the guests may import
  * (`403 organization.role-forbidden`). A person holds 5 unused reservations at most
  * (`409 import.upload-limit-reached`); a reservation is unused until an import is created
- * from it, and lapses one hour after it was made. The same Idempotency-Key and body replay
- * the original response and Location for 24 hours, with the original expiry. All responses
- * carry `Cache-Control: no-store`.
+ * from it, and lapses one hour after it was made. When Storage fails to sign the transfer,
+ * or its answer is refused, the gateway releases the reservation before it answers the
+ * error: a failed attempt leaves no reservation and does not count toward the limit, so a
+ * retry after a Storage outage is not locked out. The same Idempotency-Key and body replay
+ * the original response and Location for 24 hours, with the original expiry; after a
+ * released attempt the same key reserves anew, with a new upload id. All responses carry
+ * `Cache-Control: no-store`.
  * @summary Reserve the upload of an import file
  */
  startImportUpload<TData = ImportUpload>(startImportUploadBody: StartImportUpload, options?: HttpClientBodyOptions): Observable<TData>;

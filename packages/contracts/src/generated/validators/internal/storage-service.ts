@@ -513,7 +513,9 @@ export const PrepareProfileMediaInternalResponse = zod.object({
 
 /**
  * The gateway calls only after task-service allocated this id for the verified actor,
- * organization, declaration and expiry (`reserveImportUploadInternal`). Issues one multipart
+ * organization, declaration and expiry (`reserveImportUploadInternal`), and never for an id
+ * it released after a failed or refused signing (`releaseImportUploadInternal`); Storage's
+ * own signing state for the id still fences any later attempt. Issues one multipart
  * upload capability restricted to one staging key, the declared media type and the exact
  * declared length, 20,971,520 bytes at most. A `ticket` form field selects the transfer
  * accepted by `receiveUploadTransferInternal`. The capability expires at the reservation's

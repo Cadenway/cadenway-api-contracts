@@ -63,7 +63,7 @@ info:
     | `GET` and `PATCH /v1/me/onboarding` | `GET` and `PATCH /internal/v1/users/{userId}/onboarding` with that same user |
     | `PATCH /v1/me/onboarding/checklist` | `PATCH /internal/v1/users/{userId}/onboarding/checklist` |
     | `POST /v1/me/onboarding/finish` | `POST /internal/v1/users/{userId}/onboarding/finish` |
-    | `POST /v1/import-uploads` | `POST /internal/v1/import-uploads`, then `POST /internal/v1/import-sources/{uploadId}/transfer` of storage-service |
+    | `POST /v1/import-uploads` | `POST /internal/v1/import-uploads`, then `POST /internal/v1/import-sources/{uploadId}/transfer` of storage-service; when that signing fails or is refused, `DELETE /internal/v1/import-uploads/{uploadId}` before answering |
     | `POST /v1/imports` and `GET /v1/imports` | `POST` and `GET /internal/v1/imports` |
     | `GET /v1/imports/{importId}` | `GET /internal/v1/imports/{importId}` |
     | `POST /v1/imports/{importId}/columns` | `POST /internal/v1/imports/{importId}/columns` |
@@ -233,6 +233,8 @@ info:
         openapi/public/intake.yaml. It checks access for openapi/public/attachments.yaml before
         relaying to storage-service. It also composes the task detail and checks visibility and
         display data for the inbox and reminders and checks task visibility for automation runs.
+        For openapi/public/imports.yaml it reserves import uploads before storage-service signs
+        them, releases a reservation whose signing failed, and relays the import routes.
         Planned, counts the spaces and tasks of the deletion impact of an organization.
     - repository: cadenway-realtime-gateway
       uses: Checks list or task access before a room join and verifies notification subject visibility before relay.
@@ -3856,7 +3858,9 @@ paths:
         (`422 import.file-too-large`) and an extension or media type that does not fit the
         source (`422 import.file-type-unsupported`). A reservation lapses one hour after it was
         made unless an import was created from it. The gateway forwards the Idempotency-Key; a
-        matching replay returns the original reservation and expiry.
+        matching replay returns the original reservation and expiry, unless that reservation was
+        released (`releaseImportUploadInternal`): the release forgets the key, and the same key
+        then allocates a new reservation with a new upload id.
         Internal token: issuer `api-gateway`, actor `user`, organization required.
       tags: [imports]
       parameters:
@@ -3907,6 +3911,41 @@ paths:
           $ref: '#/components/responses/ImportUploadConflict'
         '422':
           $ref: '#/components/responses/ImportUploadRefused'
+  /internal/v1/import-uploads/{uploadId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportUploadId'
+    delete:
+      operationId: releaseImportUploadInternal
+      summary: Release an unused import upload reservation
+      description: |
+        Releases a reservation of the actor in the organization from which no import was created,
+        so that a failed upload attempt does not hold one of the 5 slots of
+        `reserveImportUploadInternal` until it lapses. The gateway calls it only when
+        `signImportSourceTransferInternal` of storage-service failed or its answer was refused,
+        before it answers the client, and never signs the upload id after releasing it: a
+        released reservation must never be signed afterwards, and Storage still fences the id
+        through its own signing state. The slot is free as soon as this answers. The release also
+        forgets the reservation's Idempotency-Key and makes the id unusable by `createImport`
+        (`404 import.upload-not-found`).
+
+        Idempotent: an absent, lapsed or already released reservation, or one of another person
+        or organization, answers `204` without any change. A reservation an import was already
+        created from answers `409 import.upload-used` and stays as it is.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      responses:
+        '204':
+          description: The actor holds no unused reservation with this id any more.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/ImportUploadUsed'
   /internal/v1/imports:
     post:
       operationId: createImportInternal
@@ -7081,6 +7120,13 @@ components:
         type: string
         format: uuid
         examples: [019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01]
+    ImportUploadId:
+      name: uploadId
+      in: path
+      required: true
+      description: Upload id returned by `reserveImportUploadInternal`.
+      schema:
+        $ref: '../../components/imports.yaml#/components/schemas/ImportUploadId'
     ImportId:
       name: importId
       in: path
@@ -9330,6 +9376,19 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportUploadUsed:
+      description: |
+        `import.upload-used`: an import was already created from this reservation, which is no
+        longer released.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: import.upload-used
     ImportCreationConflict:
       description: |
         `idempotency.request-in-progress`, `import.upload-used` when an import already came from

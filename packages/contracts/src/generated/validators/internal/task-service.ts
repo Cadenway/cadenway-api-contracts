@@ -5680,7 +5680,9 @@ export const FinishOnboardingInternalResponse = zod.object({
  * (`422 import.file-too-large`) and an extension or media type that does not fit the
  * source (`422 import.file-type-unsupported`). A reservation lapses one hour after it was
  * made unless an import was created from it. The gateway forwards the Idempotency-Key; a
- * matching replay returns the original reservation and expiry.
+ * matching replay returns the original reservation and expiry, unless that reservation was
+ * released (`releaseImportUploadInternal`): the release forgets the key, and the same key
+ * then allocates a new reservation with a new upload id.
  * Internal token: issuer `api-gateway`, actor `user`, organization required.
  * @summary Reserve the upload of an import file
  */
@@ -5721,6 +5723,30 @@ export const ReserveImportUploadInternalResponse = zod.object({
   "sizeBytes": zod.int().min(1).max(reserveImportUploadInternalResponseSizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('Exclusive expiry of the transfer, five minutes after the reservation.')
 }).describe('Reservation allocated by task-service for the verified caller and organization, before the\ngateway asks Storage to sign the transfer. Replays keep the same id and expiry.\n')
+
+
+/**
+ * Releases a reservation of the actor in the organization from which no import was created,
+ * so that a failed upload attempt does not hold one of the 5 slots of
+ * `reserveImportUploadInternal` until it lapses. The gateway calls it only when
+ * `signImportSourceTransferInternal` of storage-service failed or its answer was refused,
+ * before it answers the client, and never signs the upload id after releasing it: a
+ * released reservation must never be signed afterwards, and Storage still fences the id
+ * through its own signing state. The slot is free as soon as this answers. The release also
+ * forgets the reservation's Idempotency-Key and makes the id unusable by `createImport`
+ * (`404 import.upload-not-found`).
+ *
+ * Idempotent: an absent, lapsed or already released reservation, or one of another person
+ * or organization, answers `204` without any change. A reservation an import was already
+ * created from answers `409 import.upload-used` and stays as it is.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Release an unused import upload reservation
+ */
+export const ReleaseImportUploadInternalParams = zod.object({
+  "uploadId": zod.uuid().describe('Upload id returned by `reserveImportUploadInternal`.')
+})
+
+export const ReleaseImportUploadInternalResponse = zod.void()
 
 
 /**
