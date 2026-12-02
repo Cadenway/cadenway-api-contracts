@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   GetBillingSubscriptionDetailsInternalResponse,
+  GetBillingSubscriptionInternalResponse,
   ListBillingPlansInternalResponse,
 } from '../../packages/contracts/src/generated/validators/internal/billing-service';
 import {
   GetBillingSubscriptionDetailsResponse,
+  GetBillingSubscriptionResponse,
   ListBillingPlansResponse,
   CancelBillingPlanChangeHeader,
   CancelBillingSeatChangeHeader,
@@ -68,7 +70,42 @@ const atelierNordTeamDetails: Record<string, unknown> = {
   partial: [],
 };
 
+/**
+ * Constant atelierNordTeamUsage
+ *
+ * @description
+ * Atelier Nord on the Team plan before Billing measures the monthly counters.
+ *
+ * @type {Record<string, unknown>}
+ */
+const atelierNordTeamUsage: Record<string, unknown> = {
+  plan: 'team',
+  seats: { used: 18, limit: 25 },
+  guestCount: 2,
+  storage: { attachmentBytesUsed: 12400000000, limitBytes: 100000000000 },
+};
+
 describe('Billing plan catalog and subscription management', () => {
+  it.each([
+    ['public', GetBillingSubscriptionResponse],
+    ['internal', GetBillingSubscriptionInternalResponse],
+  ])('accepts %s monthly counters, absent or with an unlimited allowance', (_side, usage) => {
+    expect(usage.safeParse(atelierNordTeamUsage).success).toBe(true);
+    const measured: Record<string, unknown> = {
+      ...atelierNordTeamUsage,
+      period: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+      apiCalls: { used: 48210, limit: 500000 },
+      automationRuns: { used: 0, limit: null },
+    };
+    expect(usage.safeParse(measured).success).toBe(true);
+    expect(usage.safeParse({ ...measured, apiCalls: { used: -1, limit: 500000 } }).success).toBe(
+      false,
+    );
+    expect(usage.safeParse({ ...measured, apiCalls: { used: 3, limit: 0 } }).success).toBe(false);
+    expect(usage.safeParse({ ...measured, automationRuns: { used: 3 } }).success).toBe(false);
+    expect(usage.safeParse({ ...measured, period: { start: '2026-12-01' } }).success).toBe(false);
+  });
+
   it.each([
     ['public', ListBillingPlansResponse],
     ['internal', ListBillingPlansInternalResponse],

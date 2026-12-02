@@ -215,7 +215,8 @@ components:
         (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
         allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
         storage through the entitlement it publishes; the other values are the published
-        allowances of the plan card.
+        allowances of the plan card. `apiCalls` and `automationRuns` of `BillingSubscription`
+        measure the current month against the monthly allowances, where `null` means no limit.
       properties:
         seatLimit:
           type: [integer, 'null']
@@ -237,13 +238,13 @@ components:
           type: [integer, 'null']
           minimum: 1
           maximum: 9007199254740991
-          description: Public API calls included per calendar month.
+          description: Public API calls included per UTC calendar month.
           example: 10000
         automationRunsPerMonth:
           type: [integer, 'null']
           minimum: 1
           maximum: 9007199254740991
-          description: Automation runs included per calendar month.
+          description: Automation runs included per UTC calendar month.
           example: 10000
         auditLogRetentionDays:
           type: [integer, 'null']

@@ -44,6 +44,13 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * admins and members consume seats. Active guests are counted separately. The storage usage
  * field measures verified ready attachment bytes. Its limit is the organization's storage
  * allowance.
+ *
+ * `period`, `apiCalls` and `automationRuns` count the current calendar month in UTC; each is
+ * absent until Billing measures it. `apiCalls` counts the requests authenticated by a
+ * personal API token that pass authentication and the rate limit; `automationRuns` counts
+ * successful automation executions. A `limit` of `null` means no limit for that metric. A
+ * plan change applies the new limit at once and the month's counter continues; these
+ * counters never block a downgrade.
  * @summary Read the current organization subscription
  */
 export const getBillingSubscriptionHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
@@ -66,6 +73,16 @@ export const getBillingSubscriptionResponseStorageAttachmentBytesUsedMax = 90071
 
 export const getBillingSubscriptionResponseStorageLimitBytesMax = 9007199254740991;
 
+export const getBillingSubscriptionResponseApiCallsUsedMin = 0;
+export const getBillingSubscriptionResponseApiCallsUsedMax = 9007199254740991;
+
+export const getBillingSubscriptionResponseApiCallsLimitMax = 9007199254740991;
+
+export const getBillingSubscriptionResponseAutomationRunsUsedMin = 0;
+export const getBillingSubscriptionResponseAutomationRunsUsedMax = 9007199254740991;
+
+export const getBillingSubscriptionResponseAutomationRunsLimitMax = 9007199254740991;
+
 
 
 export const GetBillingSubscriptionResponse = zod.object({
@@ -78,8 +95,20 @@ export const GetBillingSubscriptionResponse = zod.object({
   "storage": zod.object({
   "attachmentBytesUsed": zod.int().min(getBillingSubscriptionResponseStorageAttachmentBytesUsedMin).max(getBillingSubscriptionResponseStorageAttachmentBytesUsedMax).describe('Sum in bytes of verified attachments that are ready for the organization.'),
   "limitBytes": zod.int().min(1).max(getBillingSubscriptionResponseStorageLimitBytesMax).describe('Current storage quota in bytes. The Free plan includes 5,000,000,000 bytes.')
-})
-})
+}),
+  "period": zod.object({
+  "start": zod.iso.datetime({"offset":true}).describe('First instant of the month, included.'),
+  "end": zod.iso.datetime({"offset":true}).describe('First instant of the next month, excluded.')
+}).optional().describe('Calendar month in UTC that the monthly counters measure, as the half-open interval\n`[start, end)`: `start` is midnight UTC on the first day of the month and `end` midnight\nUTC on the first day of the next month. It does not follow the billing period of a paid\nsubscription.\n'),
+  "apiCalls": zod.object({
+  "used": zod.int().min(getBillingSubscriptionResponseApiCallsUsedMin).max(getBillingSubscriptionResponseApiCallsUsedMax).describe('Units counted since the start of the month.'),
+  "limit": zod.int().min(1).max(getBillingSubscriptionResponseApiCallsLimitMax).nullable().describe('Allowance of the current plan for the month, the matching value of\n`BillingPlanLimits`; `null` when the plan publishes no number, which means no limit\nfor this metric.\n')
+}).optional().describe('A counter of the current UTC calendar month and the allowance of the current plan for it.\nA plan change applies the allowance of the new plan at once while the counter of the\nmonth continues. A counter above its allowance never blocks a plan change: only seats and\nstorage can refuse a downgrade (`billing.usage-exceeds-plan`).\n'),
+  "automationRuns": zod.object({
+  "used": zod.int().min(getBillingSubscriptionResponseAutomationRunsUsedMin).max(getBillingSubscriptionResponseAutomationRunsUsedMax).describe('Units counted since the start of the month.'),
+  "limit": zod.int().min(1).max(getBillingSubscriptionResponseAutomationRunsLimitMax).nullable().describe('Allowance of the current plan for the month, the matching value of\n`BillingPlanLimits`; `null` when the plan publishes no number, which means no limit\nfor this metric.\n')
+}).optional().describe('A counter of the current UTC calendar month and the allowance of the current plan for it.\nA plan change applies the allowance of the new plan at once while the counter of the\nmonth continues. A counter above its allowance never blocks a plan change: only seats and\nstorage can refuse a downgrade (`billing.usage-exceeds-plan`).\n')
+}).describe('The plan and the measured usage of the organization. `period`, `apiCalls` and\n`automationRuns` are monthly counters: each is absent while Billing does not measure it\nyet, and `period` is present whenever `apiCalls` or `automationRuns` is.\n')
 
 
 /**
@@ -536,10 +565,10 @@ export const ListBillingPlansResponse = zod.object({
   "limits": zod.object({
   "seatLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10\nmembres").\n'),
   "storageByteLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 Go de stockage").\n'),
-  "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per calendar month.'),
-  "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per calendar month.'),
+  "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per UTC calendar month.'),
+  "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per UTC calendar month.'),
   "auditLogRetentionDays": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAuditLogRetentionDaysMax).nullable().describe('Days the organization\'s audit log keeps an entry.')
-}).describe('Published allowances of the plan. Where Organisation › Facturation and the Tarifs\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card.\n'),
+}).describe('Published allowances of the plan. Where Organisation › Facturation and the Tarifs\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card. `apiCalls` and `automationRuns` of `BillingSubscription`\nmeasure the current month against the monthly allowances, where `null` means no limit.\n'),
   "features": zod.array(zod.string().describe('A capability the plan card lists, the union of Organisation › Facturation and the\nTarifs section of the public site. The web application turns each key into its copy:\n\n- Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),\n  `all-views-and-documents` ("Les huit vues et les documents").\n- Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres\n  illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en\n  deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`\n  ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").\n- Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),\n  `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),\n  `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`\n  ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").\n\nA plan includes the features of the smaller plans; each plan lists only its own.\nConsumers must ignore keys they do not know.\n')).max(listBillingPlansResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
   "prices": zod.array(zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),

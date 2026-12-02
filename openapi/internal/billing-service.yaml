@@ -122,6 +122,13 @@ paths:
         includes ten seats and 5,000,000,000 bytes of storage. Return 503 if the subscription or
         a required source usage baseline is unavailable. A committed source change can still
         be in delivery when the initialized usage is read.
+
+        Return `period`, `apiCalls` and `automationRuns` once Billing measures them, for the
+        current calendar month in UTC (`[period.start, period.end)`). `apiCalls` sums the `calls`
+        of `api-usage.recorded.v1` whose window starts in the month; `automationRuns` counts
+        `automation.executed.v1` by the month of its `occurredAt`. Both deduplicate by event `id`.
+        A `limit` is the allowance of the current plan, `null` for no limit; a plan change applies
+        it at once and the counter continues. These counters never refuse a downgrade.
       tags: [billing]
       responses:
         '200':
@@ -145,6 +152,26 @@ paths:
                     storage:
                       attachmentBytesUsed: 120000000
                       limitBytes: 5000000000
+                teamWithMonthlyUsage:
+                  summary: Atelier Nord on the Team plan, with the counters of December 2026
+                  value:
+                    plan: team
+                    seats:
+                      used: 18
+                      limit: 25
+                    guestCount: 2
+                    storage:
+                      attachmentBytesUsed: 12400000000
+                      limitBytes: 100000000000
+                    period:
+                      start: '2026-12-01T00:00:00Z'
+                      end: '2027-01-01T00:00:00Z'
+                    apiCalls:
+                      used: 48210
+                      limit: 500000
+                    automationRuns:
+                      used: 1250
+                      limit: 10000
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

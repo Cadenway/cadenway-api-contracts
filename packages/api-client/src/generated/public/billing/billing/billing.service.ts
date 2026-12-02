@@ -169,6 +169,13 @@ export class BillingService {
  * admins and members consume seats. Active guests are counted separately. The storage usage
  * field measures verified ready attachment bytes. Its limit is the organization's storage
  * allowance.
+ *
+ * `period`, `apiCalls` and `automationRuns` count the current calendar month in UTC; each is
+ * absent until Billing measures it. `apiCalls` counts the requests authenticated by a
+ * personal API token that pass authentication and the rate limit; `automationRuns` counts
+ * successful automation executions. A `limit` of `null` means no limit for that metric. A
+ * plan change applies the new limit at once and the month's counter continues; these
+ * counters never block a downgrade.
  * @summary Read the current organization subscription
  */
  getBillingSubscription<TData = BillingSubscription>( options?: HttpClientBodyOptions): Observable<TData>;

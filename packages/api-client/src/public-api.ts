@@ -565,6 +565,7 @@ export type { BillingContact } from './generated/public/billing/model/billingCon
 export type { BillingInterval } from './generated/public/billing/model/billingInterval';
 export type { BillingInvoice } from './generated/public/billing/model/billingInvoice';
 export type { BillingInvoicePage } from './generated/public/billing/model/billingInvoicePage';
+export type { BillingMonthlyUsage } from './generated/public/billing/model/billingMonthlyUsage';
 export type { BillingPaymentMethod } from './generated/public/billing/model/billingPaymentMethod';
 export type { BillingPeriod } from './generated/public/billing/model/billingPeriod';
 export type { BillingPlan } from './generated/public/billing/model/billingPlan';
@@ -596,6 +597,7 @@ export type { BillingSubscriptionPart } from './generated/public/billing/model/b
 export type { BillingSubscriptionStatus } from './generated/public/billing/model/billingSubscriptionStatus';
 export type { BillingTaxId } from './generated/public/billing/model/billingTaxId';
 export type { BillingUpcomingInvoice } from './generated/public/billing/model/billingUpcomingInvoice';
+export type { BillingUsagePeriod } from './generated/public/billing/model/billingUsagePeriod';
 export type { ListBillingInvoicesParams } from './generated/public/billing/model/listBillingInvoicesParams';
 export type { OwnerWriteForbiddenResponse } from './generated/public/billing/model/ownerWriteForbiddenResponse';
 export type { PaymentUnavailableResponse } from './generated/public/billing/model/paymentUnavailableResponse';

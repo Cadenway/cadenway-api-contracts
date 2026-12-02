@@ -68,6 +68,48 @@ export interface BillingStorage {
   limitBytes: number;
 }
 
+/**
+ * Calendar month in UTC that the monthly counters measure, as the half-open interval
+ * `[start, end)`: `start` is midnight UTC on the first day of the month and `end` midnight
+ * UTC on the first day of the next month. It does not follow the billing period of a paid
+ * subscription.
+ */
+export interface BillingUsagePeriod {
+  /** First instant of the month, included. */
+  start: string;
+  /** First instant of the next month, excluded. */
+  end: string;
+}
+
+/**
+ * A counter of the current UTC calendar month and the allowance of the current plan for it.
+ * A plan change applies the allowance of the new plan at once while the counter of the
+ * month continues. A counter above its allowance never blocks a plan change: only seats and
+ * storage can refuse a downgrade (`billing.usage-exceeds-plan`).
+ */
+export interface BillingMonthlyUsage {
+  /**
+     * Units counted since the start of the month.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  used: number;
+  /**
+     * Allowance of the current plan for the month, the matching value of
+     * `BillingPlanLimits`; `null` when the plan publishes no number, which means no limit
+     * for this metric.
+     * @minimum 1
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  limit: number | null;
+}
+
+/**
+ * The plan and the measured usage of the organization. `period`, `apiCalls` and
+ * `automationRuns` are monthly counters: each is absent while Billing does not measure it
+ * yet, and `period` is present whenever `apiCalls` or `automationRuns` is.
+ */
 export interface BillingSubscription {
   plan: BillingPlan;
   seats: BillingSeats;
@@ -78,6 +120,9 @@ export interface BillingSubscription {
      */
   guestCount: number;
   storage: BillingStorage;
+  period?: BillingUsagePeriod;
+  apiCalls?: BillingMonthlyUsage;
+  automationRuns?: BillingMonthlyUsage;
 }
 
 /**
@@ -553,7 +598,8 @@ export type BillingPlanFeature = string;
  * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
  * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
  * storage through the entitlement it publishes; the other values are the published
- * allowances of the plan card.
+ * allowances of the plan card. `apiCalls` and `automationRuns` of `BillingSubscription`
+ * measure the current month against the monthly allowances, where `null` means no limit.
  */
 export interface BillingPlanLimits {
   /**
@@ -573,14 +619,14 @@ export interface BillingPlanLimits {
      */
   storageByteLimit: number | null;
   /**
-     * Public API calls included per calendar month.
+     * Public API calls included per UTC calendar month.
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
      */
   apiCallsPerMonth: number | null;
   /**
-     * Automation runs included per calendar month.
+     * Automation runs included per UTC calendar month.
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable

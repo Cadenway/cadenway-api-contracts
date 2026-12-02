@@ -10,7 +10,8 @@
  * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
  * allowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and
  * storage through the entitlement it publishes; the other values are the published
- * allowances of the plan card.
+ * allowances of the plan card. `apiCalls` and `automationRuns` of `BillingSubscription`
+ * measure the current month against the monthly allowances, where `null` means no limit.
  */
 export interface BillingPlanLimits {
   /**
@@ -30,14 +31,14 @@ export interface BillingPlanLimits {
      */
   storageByteLimit: number | null;
   /**
-     * Public API calls included per calendar month.
+     * Public API calls included per UTC calendar month.
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
      */
   apiCallsPerMonth: number | null;
   /**
-     * Automation runs included per calendar month.
+     * Automation runs included per UTC calendar month.
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable

@@ -63,8 +63,12 @@ info:
     **Errors.** As in `openapi/public/auth.yaml`: a stable `code`, a French `title` for the codes
     the web application shows to the person, the English reason phrase otherwise.
 
-    **Later versions** add, without changing what is here: the API call counts of the
-    organization ("Appels d'API d'Atelier Nord ce mois", billing) and new scopes.
+    **API call counts.** The calls of the organization this calendar month in UTC ("Appels d'API
+    d'Atelier Nord ce mois") are `apiCalls` of `getBillingSubscription`
+    (`openapi/public/billing.yaml`): every request authenticated by a personal token that passes
+    authentication and the rate limit counts, whatever the answer; session requests do not.
+
+    **Later versions** add new scopes without changing what is here.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
