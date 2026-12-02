@@ -539,6 +539,15 @@ export interface SearchMembership {
      * @maximum 9007199254740991
      */
   version: number;
+  /**
+     * The instant from which personal API tokens created in the organization are valid: the
+     * commit of the latest cancellation of a deletion of the organization, `null` when no
+     * deletion was ever cancelled. identity-service treats a token created before it as
+     * inactive when it introspects the token. A release of organization-service from before
+     * the deletion leaves it out; a caller reads it as `null`. Other callers ignore it.
+     * @nullable
+     */
+  apiTokensValidFrom?: string | null;
 }
 
 export interface SearchTaskCandidate {

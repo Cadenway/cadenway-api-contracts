@@ -86,9 +86,8 @@ info:
       it answers `404 organization.not-found` to everybody, the owner included, and every session
       acting on it loses its current organization: its next organization-scoped request answers
       `403 organization.not-selected` and the web application shows the picker. The personal API
-      tokens created in it stop working (`401 auth.api-token-invalid`) and identity-service
-      revokes them, those created up to the scheduling and never a later one; no token can be
-      created in the organization while its deletion is pending. A pending transfer of ownership is cancelled
+      tokens created in it stop working (`401 auth.api-token-invalid`), and no token can be
+      created in it while its deletion is pending. A pending transfer of ownership is cancelled
       (`organization.ownership-transfer-cancelled.v1`, `reason: organization-deletion-scheduled`),
       the invitation link is disabled and the pending invitations can no longer be accepted
       (`404 invitation.not-found`, `404 invitation-link.not-found`). The public intake forms, the
@@ -100,15 +99,19 @@ info:
       `POST /v1/me/organization-deletions/{deletionId}/cancellation` ("Annuler la suppression").
       Access comes back for every member and guest, and the pending invitations that have not
       expired can be accepted again; the invitation link stays disabled, the transfer stays
-      cancelled and the revoked personal API tokens stay revoked. Nobody else can cancel it.
+      cancelled, and every personal API token created before the cancellation stays invalid for
+      good (`401 auth.api-token-invalid`): organization-service records the instant of the
+      cancellation and identity-service refuses older tokens at every request; tokens created
+      after it work. Nobody else can cancel it.
     - **At `deleteAt`**, organization-service deletes the organization for good
       (`organization.deleted.v1`, its last event) and every service erases its data in resumable
       batches: spaces, lists, tasks, documents, files, comments, automations, Git connections,
       notifications, search entries, members, invitations and the audit log. Nothing brings it
       back, and its address is free again. Invoices stay with Stripe.
-    - **Billing.** The paid subscription stops renewing at the end of its current period from the
-      scheduling, and starts renewing again on a cancellation while that period runs; the final
-      deletion cancels it at once, without refund.
+    - **Billing.** The scheduling and the cancellation change nothing in billing: the paid
+      subscription runs on, so a renewal can occur during the 30 days of grace. An owner who wants
+      to avoid it downgrades or cancels the plan first. The final deletion cancels the
+      subscription at once, without refund.
     - **Emails.** notification-service tells the owner of the scheduling (with the date and a
       link "Cancel deletion" to the organization picker), of a cancellation and of the final
       deletion.
@@ -1093,6 +1096,11 @@ paths:
         outbox. From the commit, its membership proof refuses the organization, so the
         introspection of every session and personal API token gives no context in it.
 
+        **Billing.** The plan never prevents the deletion, and the scheduling changes nothing in
+        billing: the paid subscription runs on during the 30 days of grace, so a renewal can occur
+        then. An owner who wants to avoid it downgrades or cancels the plan before scheduling the
+        deletion; the final deletion cancels the subscription at once, without refund.
+
         **Retries.** The key is scoped to the verified organization, the acting user and this
         operation; the same key in another organization or from another user never replays. A
         replay happens only once steps 1 and 2 pass again, and `If-Organization-Match` too;
@@ -1216,8 +1224,10 @@ paths:
         once identity-service has applied the cancellation, within seconds (the web application
         retries `PUT /v1/session/organization` for a few seconds, as after a creation). Pending
         invitations that have not expired can be accepted again. The invitation link stays
-        disabled, the cancelled transfer of ownership stays cancelled and the revoked personal API
-        tokens stay revoked. The paid subscription renews again if its period still runs.
+        disabled, the cancelled transfer of ownership stays cancelled, and every personal API token
+        created before the cancellation stays invalid (`401 auth.api-token-invalid`): the
+        cancellation records its commit instant, `apiTokensValidFrom`, which identity-service
+        checks at every request. Billing is unchanged by the scheduling and the cancellation.
 
         Owner only, and from outside the organization: it needs no current organization and no
         recent authentication. A deletion that does not exist, of an organization the caller does

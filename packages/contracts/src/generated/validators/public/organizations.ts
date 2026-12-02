@@ -731,6 +731,11 @@ export const GetOrganizationDeletionImpactResponse = zod.object({
  * outbox. From the commit, its membership proof refuses the organization, so the
  * introspection of every session and personal API token gives no context in it.
  *
+ * **Billing.** The plan never prevents the deletion, and the scheduling changes nothing in
+ * billing: the paid subscription runs on during the 30 days of grace, so a renewal can occur
+ * then. An owner who wants to avoid it downgrades or cancels the plan before scheduling the
+ * deletion; the final deletion cancels the subscription at once, without refund.
+ *
  * **Retries.** The key is scoped to the verified organization, the acting user and this
  * operation; the same key in another organization or from another user never replays. A
  * replay happens only once steps 1 and 2 pass again, and `If-Organization-Match` too;
@@ -822,8 +827,10 @@ export const ListOwnedOrganizationDeletionsResponse = zod.object({
  * once identity-service has applied the cancellation, within seconds (the web application
  * retries `PUT /v1/session/organization` for a few seconds, as after a creation). Pending
  * invitations that have not expired can be accepted again. The invitation link stays
- * disabled, the cancelled transfer of ownership stays cancelled and the revoked personal API
- * tokens stay revoked. The paid subscription renews again if its period still runs.
+ * disabled, the cancelled transfer of ownership stays cancelled, and every personal API token
+ * created before the cancellation stays invalid (`401 auth.api-token-invalid`): the
+ * cancellation records its commit instant, `apiTokensValidFrom`, which identity-service
+ * checks at every request. Billing is unchanged by the scheduling and the cancellation.
  *
  * Owner only, and from outside the organization: it needs no current organization and no
  * recent authentication. A deletion that does not exist, of an organization the caller does

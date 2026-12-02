@@ -2658,7 +2658,9 @@ export const RevokeApiTokenInternalResponse = zod.void()
  * its context from it, as for a session.
  *
  * A token is active when it is known by its hash, neither revoked nor expired, and
- * organization-service confirms its user's current membership and role. A token of a removed
+ * organization-service confirms its user's current membership and role, and, when the
+ * proof carries `apiTokensValidFrom`, it was created at or after that instant (see
+ * "Personal API tokens of an organization whose deletion was cancelled"). A token of a removed
  * member is inactive while the person is not a member, and active again, until revoked or
  * expired, once they join the organization again with a new membership. Any other token,
  * malformed ones and session tokens included, answers `200` with `active: false`, never an

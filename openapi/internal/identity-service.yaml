@@ -228,13 +228,16 @@ info:
     sockets. On the cancellation, it gives the memberships back; sessions choose the
     organization again.
 
-    The revocation of the personal API tokens is the irreversible effect of a scheduling. It runs
-    for every scheduling, even one older than the applied sequence, idempotently per
-    `deletionId`, and revokes only the tokens of the organization created at or before its
-    `scheduledAt`, never one created after it. While a deletion is pending the organization has
-    no context, so no token can be created in it; after a cancellation, new tokens are created
-    after `scheduledAt`, and the revoked ones stay revoked. The final deletion is final and wins
-    regardless: it erases the memberships, the authentication policy and the tokens of the
+    **Personal API tokens of an organization whose deletion was cancelled.** The guarantee is
+    synchronous and owned by organization-service: the current membership proof carries
+    `apiTokensValidFrom`, the commit instant of the latest cancellation of a deletion of the
+    organization, and `POST /internal/v1/api-tokens/introspect` answers `active: false` for a
+    token created before it, which the gateway answers `401 auth.api-token-invalid`. Since nobody
+    has the context of the organization while its deletion is pending, every token created
+    before the cancellation commit, an in-flight creation included, is invalid, and a token
+    created after it works. identity-service may also revoke those tokens when it applies the
+    events, as housekeeping only; it never relies on the order of the events for it. The final
+    deletion is final and wins regardless: it erases the memberships, the authentication policy and the tokens of the
     organization and keeps a tombstone of the organization, so that a later event of it changes
     nothing. It recovers missed deletions from `GET /internal/v1/deleted-organizations` of
     organization-service; organization-service enables the deletion only once identity-service
@@ -3295,7 +3298,9 @@ paths:
         its context from it, as for a session.
 
         A token is active when it is known by its hash, neither revoked nor expired, and
-        organization-service confirms its user's current membership and role. A token of a removed
+        organization-service confirms its user's current membership and role, and, when the
+        proof carries `apiTokensValidFrom`, it was created at or after that instant (see
+        "Personal API tokens of an organization whose deletion was cancelled"). A token of a removed
         member is inactive while the person is not a member, and active again, until revoked or
         expired, once they join the organization again with a new membership. Any other token,
         malformed ones and session tokens included, answers `200` with `active: false`, never an

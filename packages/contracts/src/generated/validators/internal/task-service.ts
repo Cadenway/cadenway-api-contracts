@@ -273,7 +273,8 @@ export const ResolveTaskSearchAccessInternalBody = zod.strictObject({
   "membership": zod.object({
   "memberId": zod.uuid(),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
-  "version": zod.int().min(1).max(resolveTaskSearchAccessInternalBodyMembershipVersionMax).describe('Version of the active membership.')
+  "version": zod.int().min(1).max(resolveTaskSearchAccessInternalBodyMembershipVersionMax).describe('Version of the active membership.'),
+  "apiTokensValidFrom": zod.iso.datetime({"offset":true}).nullish().describe('The instant from which personal API tokens created in the organization are valid: the\ncommit of the latest cancellation of a deletion of the organization, `null` when no\ndeletion was ever cancelled. identity-service treats a token created before it as\ninactive when it introspects the token. A release of organization-service from before\nthe deletion leaves it out; a caller reads it as `null`. Other callers ignore it.\n')
 }),
   "candidates": zod.array(zod.union([zod.object({
   "kind": zod.literal("task"),

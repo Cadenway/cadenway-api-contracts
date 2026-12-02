@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { eventSchemas } from '../../packages/contracts/src/generated/events/organization-service';
 import {
+  GetSearchMembershipInternalResponse,
   ListDeletedOrganizationsInternalResponse,
   ScheduleOrganizationDeletionInternalHeader,
 } from '../../packages/contracts/src/generated/validators/internal/organization-service';
@@ -67,7 +68,6 @@ const SCHEDULED_EVENT: Record<string, unknown> = {
   version: 5,
   deletionId: DELETION_ID,
   deletionSequence: 1,
-  scheduledAt: '2026-12-02T10:00:00Z',
   deleteAt: '2027-01-01T10:00:00Z',
   organization: { name: 'Atelier Nord' },
 };
@@ -179,18 +179,52 @@ describe('deletion of an organization', () => {
     ).toBe(true);
   });
 
-  it('exports the tombstones of the organizations deleted for good', () => {
+  it('exports the tombstones with what the final side effects need', () => {
+    const tombstone: Record<string, unknown> = {
+      organizationId: ORGANIZATION_ID,
+      deletedAt: '2027-01-01T10:00:05Z',
+      ownerUserId: CAMILLE_ID,
+      organization: { name: 'Atelier Nord' },
+    };
+
+    expect(
+      ListDeletedOrganizationsInternalResponse.safeParse({ items: [tombstone], nextCursor: null })
+        .success,
+    ).toBe(true);
     expect(
       ListDeletedOrganizationsInternalResponse.safeParse({
         items: [{ organizationId: ORGANIZATION_ID, deletedAt: '2027-01-01T10:00:05Z' }],
         nextCursor: null,
       }).success,
-    ).toBe(true);
+    ).toBe(false);
     expect(
       ListDeletedOrganizationsInternalResponse.safeParse({
-        items: [{ organizationId: ORGANIZATION_ID }],
+        items: [{ ...tombstone, organization: {} }],
         nextCursor: null,
       }).success,
+    ).toBe(false);
+  });
+
+  it('proves a membership with the instant from which API tokens of the organization are valid', () => {
+    const proof: Record<string, unknown> = {
+      memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e40',
+      role: 'owner',
+      version: 2,
+    };
+
+    expect(GetSearchMembershipInternalResponse.safeParse(proof).success).toBe(true);
+    expect(
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokensValidFrom: null }).success,
+    ).toBe(true);
+    expect(
+      GetSearchMembershipInternalResponse.safeParse({
+        ...proof,
+        apiTokensValidFrom: '2026-12-05T08:30:00Z',
+      }).success,
+    ).toBe(true);
+    expect(
+      GetSearchMembershipInternalResponse.safeParse({ ...proof, apiTokensValidFrom: 'yesterday' })
+        .success,
     ).toBe(false);
   });
 
@@ -233,9 +267,6 @@ describe('deletion of an organization', () => {
       scheduledSchema.safeParse({ ...SCHEDULED_EVENT, deletionSequence: undefined }).success,
     ).toBe(false);
     expect(scheduledSchema.safeParse({ ...SCHEDULED_EVENT, deletionSequence: 0 }).success).toBe(
-      false,
-    );
-    expect(scheduledSchema.safeParse({ ...SCHEDULED_EVENT, scheduledAt: undefined }).success).toBe(
       false,
     );
 

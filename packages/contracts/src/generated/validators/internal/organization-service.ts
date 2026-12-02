@@ -1853,7 +1853,10 @@ export const LookupQuotaNotificationRecipientsInternalResponse = zod.object({
  * The membership ID changes after removal and rejoining. The version is the version of
  * that membership, independent of the organization's version. An unknown organization,
  * an organization whose deletion is pending or done, or an absent active membership yields
- * the same `404 organization.not-found`. Search uses this
+ * the same `404 organization.not-found`. `apiTokensValidFrom` is the commit instant of the
+ * latest cancellation of a deletion of the organization, or `null`: identity-service treats
+ * a personal API token of the organization created before it as inactive (see "Deletion of
+ * an organization"). Search uses this
  * proof to check that Task evaluates candidate access against the same membership identity
  * and version. Identity uses the current role and compares the membership ID before exposing
  * a session's selected organization. Task checks the current membership before applying
@@ -1868,7 +1871,8 @@ export const getSearchMembershipInternalResponseVersionMax = 9007199254740991;
 export const GetSearchMembershipInternalResponse = zod.object({
   "memberId": zod.uuid(),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
-  "version": zod.int().min(1).max(getSearchMembershipInternalResponseVersionMax).describe('Version of the active membership.')
+  "version": zod.int().min(1).max(getSearchMembershipInternalResponseVersionMax).describe('Version of the active membership.'),
+  "apiTokensValidFrom": zod.iso.datetime({"offset":true}).nullish().describe('The instant from which personal API tokens created in the organization are valid: the\ncommit of the latest cancellation of a deletion of the organization, `null` when no\ndeletion was ever cancelled. identity-service treats a token created before it as\ninactive when it introspects the token. A release of organization-service from before\nthe deletion leaves it out; a caller reads it as `null`. Other callers ignore it.\n')
 })
 
 
@@ -2021,8 +2025,10 @@ export const ReserveAccountDeletionInternalResponse = zod.void()
  * still holds of it and ignores any later event of it. organization-service writes each
  * tombstone in the transaction that ends the deletion and appends its
  * `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
- * commit. A tombstone holds the organization id and its deletion time only, and is never
- * removed. An organization whose deletion is only scheduled is not listed: it may still be
+ * commit. A tombstone holds the organization id, its deletion time, its owner at that time
+ * (`ownerUserId`) and its name, nothing else, so that a consumer that discovers a deletion here
+ * completes its final side effects as from `organization.deleted.v1` (notification-service
+ * sends the last email of the owner); it is never removed. An organization whose deletion is only scheduled is not listed: it may still be
  * cancelled.
  *
  * Requires a `system` actor whose id is the issuer, one of `identity-service`,
@@ -2053,6 +2059,8 @@ export const ListDeletedOrganizationsInternalQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(listDeletedOrganizationsInternalQueryLimitMax).default(listDeletedOrganizationsInternalQueryLimitDefault).describe('Page size.')
 })
 
+export const listDeletedOrganizationsInternalResponseItemsItemOrganizationNameMax = 120;
+
 export const listDeletedOrganizationsInternalResponseItemsMax = 100;
 
 
@@ -2060,7 +2068,11 @@ export const listDeletedOrganizationsInternalResponseItemsMax = 100;
 export const ListDeletedOrganizationsInternalResponse = zod.object({
   "items": zod.array(zod.object({
   "organizationId": zod.uuid(),
-  "deletedAt": zod.iso.datetime({"offset":true}).describe('When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`.')
+  "deletedAt": zod.iso.datetime({"offset":true}).describe('When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`.'),
+  "ownerUserId": zod.uuid().describe('The owner at the final deletion, the `ownerUserId` of its `organization.deleted.v1`.'),
+  "organization": zod.object({
+  "name": zod.string().min(1).max(listDeletedOrganizationsInternalResponseItemsItemOrganizationNameMax)
+}).describe('What the last email of the owner shows of the organization.')
 }).describe('The tombstone of an organization deleted for good; nothing else of it is kept.')).max(listDeletedOrganizationsInternalResponseItemsMax),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })

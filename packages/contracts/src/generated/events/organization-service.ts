@@ -418,13 +418,6 @@ export interface OrganizationDeletionScheduledV1 {
    * the transaction of the transition; the order of the deletion state.
    */
   deletionSequence: number;
-  /**
-   * The instant the scheduling committed, the bound of its irreversible effects: only
-   * what existed at or before it (the personal API tokens of the organization) is
-   * revoked. It may equal `occurredAt`, which organization-service sets from the same
-   * commit.
-   */
-  scheduledAt: string;
   /** When the organization will be deleted for good, 30 days later, unless the owner cancels it. */
   deleteAt: string;
   /** What the emails of the deletion show of the organization. */
@@ -445,7 +438,6 @@ export const organizationDeletionScheduledV1Schema = zod.object({
   version: zod.int().min(2),
   deletionId: zod.uuid(),
   deletionSequence: zod.int().min(1),
-  scheduledAt: zod.iso.datetime(),
   deleteAt: zod.iso.datetime(),
   organization: zod.object({
     name: zod.string().min(1).max(120),

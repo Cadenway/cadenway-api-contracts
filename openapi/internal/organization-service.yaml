@@ -159,7 +159,7 @@ info:
     document).
 
     - **Scheduling** (`POST /internal/v1/organization/deletion`): one tenant transaction records
-      the deletion with `scheduledAt`, the instant of its commit, moves the version of the
+      the deletion, moves the version of the
       organization by one, increments its `deletionSequence`, cancels a pending transfer of
       ownership (`organization.ownership-transfer-cancelled.v1`,
       `reason: organization-deletion-scheduled`), disables the invitation link, records the
@@ -182,17 +182,26 @@ info:
       still emits `member.removed.v1`.
     - **Cancellation** (`POST /internal/v1/users/{userId}/organization-deletions/{deletionId}/cancellation`):
       by the owner before `deleteAt` only, in one tenant transaction that ends the deletion, moves
-      the version of the organization by one, increments its `deletionSequence`, records the audit entry
-      `organization.deletion-cancelled` and appends `organization.deletion-cancelled.v1`. The
-      routes, the proof and the exports serve the organization again; the pending invitations that
+      the version of the organization by one, increments its `deletionSequence`, sets
+      `apiTokensValidFrom` of the organization to the instant of its commit, records the audit
+      entry `organization.deletion-cancelled` and appends `organization.deletion-cancelled.v1`.
+      The routes, the proof and the exports serve the organization again; the pending invitations that
       have not expired can be accepted again; the invitation link stays disabled and the
       cancelled transfer stays cancelled.
+    - **Personal API tokens.** The current membership proof (`GET /internal/v1/search-membership`)
+      carries `apiTokensValidFrom`, and identity-service checks it synchronously at every
+      introspection of a personal API token: a token created before it is inactive
+      (`401 auth.api-token-invalid` at the gateway). Since nobody has the context of the
+      organization while its deletion is pending, every token created before the cancellation
+      commit, an in-flight creation included, is invalid, and a token created after it works. This
+      check is the guarantee; identity-service may also revoke those tokens when it applies the
+      events, as housekeeping only.
     - **Final deletion.** At `deleteAt`, a job of `@cadenway/nest-jobs` claims each due deletion
       and, in one transaction, ends it, moves the version of the organization by one, increments
       its `deletionSequence`, writes the
-      tombstone of the organization (its id and when it was deleted, nothing else), records the
-      durable erasure work it owns, and appends `organization.deleted.v1` with the owner and the
-      name of the organization and the actor
+      tombstone of the organization (its id, when it was deleted, its owner at that time and its
+      name, nothing else), records the durable erasure work it owns, and appends
+      `organization.deleted.v1` with the same owner and name and the actor
       `{ type: 'system', id: 'organization-service' }`, the last event of the organization; no
       `member.removed.v1` or other event of it follows. Since the tombstone commits with the end
       of the deletion and its event, `GET /internal/v1/deleted-organizations`, which reads the
@@ -2557,7 +2566,10 @@ paths:
         The membership ID changes after removal and rejoining. The version is the version of
         that membership, independent of the organization's version. An unknown organization,
         an organization whose deletion is pending or done, or an absent active membership yields
-        the same `404 organization.not-found`. Search uses this
+        the same `404 organization.not-found`. `apiTokensValidFrom` is the commit instant of the
+        latest cancellation of a deletion of the organization, or `null`: identity-service treats
+        a personal API token of the organization created before it as inactive (see "Deletion of
+        an organization"). Search uses this
         proof to check that Task evaluates candidate access against the same membership identity
         and version. Identity uses the current role and compares the membership ID before exposing
         a session's selected organization. Task checks the current membership before applying
@@ -2782,8 +2794,10 @@ paths:
         still holds of it and ignores any later event of it. organization-service writes each
         tombstone in the transaction that ends the deletion and appends its
         `organization.deleted.v1`, so every committed deletion is here, and nothing that did not
-        commit. A tombstone holds the organization id and its deletion time only, and is never
-        removed. An organization whose deletion is only scheduled is not listed: it may still be
+        commit. A tombstone holds the organization id, its deletion time, its owner at that time
+        (`ownerUserId`) and its name, nothing else, so that a consumer that discovers a deletion here
+        completes its final side effects as from `organization.deleted.v1` (notification-service
+        sends the last email of the owner); it is never removed. An organization whose deletion is only scheduled is not listed: it may still be
         cancelled.
 
         Requires a `system` actor whose id is the issuer, one of `identity-service`,
@@ -2818,6 +2832,9 @@ paths:
                 items:
                   - organizationId: 019a5f40-2b6d-7e1a-8c3f-5d7e9a1b3c50
                     deletedAt: '2026-11-20T03:00:00Z'
+                    ownerUserId: 019a5f3c-a1b2-7c3d-8e4f-5a6b7c8d9e32
+                    organization:
+                      name: Studio Pivot
                 nextCursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -4499,7 +4516,7 @@ components:
     DeletedOrganization:
       type: object
       additionalProperties: false
-      required: [organizationId, deletedAt]
+      required: [organizationId, deletedAt, ownerUserId, organization]
       description: The tombstone of an organization deleted for good; nothing else of it is kept.
       properties:
         organizationId:
@@ -4509,6 +4526,21 @@ components:
           type: string
           format: date-time
           description: When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`.
+        ownerUserId:
+          type: string
+          format: uuid
+          description: The owner at the final deletion, the `ownerUserId` of its `organization.deleted.v1`.
+        organization:
+          type: object
+          additionalProperties: false
+          required: [name]
+          description: What the last email of the owner shows of the organization.
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 120
+              examples: [Studio Pivot]
     Email:
       type: string
       format: email

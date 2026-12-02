@@ -190,6 +190,15 @@ export interface SearchMembership {
      * @maximum 9007199254740991
      */
   version: number;
+  /**
+     * The instant from which personal API tokens created in the organization are valid: the
+     * commit of the latest cancellation of a deletion of the organization, `null` when no
+     * deletion was ever cancelled. identity-service treats a token created before it as
+     * inactive when it introspects the token. A release of organization-service from before
+     * the deletion leaves it out; a caller reads it as `null`. Other callers ignore it.
+     * @nullable
+     */
+  apiTokensValidFrom?: string | null;
 }
 
 /**
@@ -259,12 +268,27 @@ export interface OwnedOrganizationDeletionPage {
 }
 
 /**
+ * What the last email of the owner shows of the organization.
+ */
+export type DeletedOrganizationOrganization = {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+};
+
+/**
  * The tombstone of an organization deleted for good; nothing else of it is kept.
  */
 export interface DeletedOrganization {
   organizationId: string;
   /** When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`. */
   deletedAt: string;
+  /** The owner at the final deletion, the `ownerUserId` of its `organization.deleted.v1`. */
+  ownerUserId: string;
+  /** What the last email of the owner shows of the organization. */
+  organization: DeletedOrganizationOrganization;
 }
 
 export interface DeletedOrganizationPage {
