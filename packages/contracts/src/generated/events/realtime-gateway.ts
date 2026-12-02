@@ -1268,6 +1268,12 @@ export interface TaskCreatedV1 {
    * monthly clamps to the last day while retaining the chain's original day.
    */
   recurrence?: 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  /**
+   * Import that created the task (`openapi/public/imports.yaml`); absent for every other
+   * creation. A consumer that reacts to creations as triggers can leave imported tasks
+   * out; one that keeps a copy applies them like any other creation.
+   */
+  importId?: string;
 }
 
 /** Validator of the payload of the event `task.created.v1`. */
@@ -1296,6 +1302,7 @@ export const taskCreatedV1Schema = zod.object({
   completedAt: zod.iso.datetime().nullable(),
   milestone: zod.boolean().optional(),
   recurrence: zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional(),
+  importId: zod.uuid().optional(),
 }) satisfies zod.ZodType<TaskCreatedV1>;
 
 /** Name of the event `task.purged.v1`. A task of the trash was erased for good. */

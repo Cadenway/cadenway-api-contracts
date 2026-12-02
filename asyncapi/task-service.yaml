@@ -71,7 +71,10 @@ info:
     consumers reacting to a fact deduplicate by event ID. Projections retain the relevant
     aggregate version, with separate access and content watermarks where applicable. Ordinary
     task and list creation, update and lifecycle facts still accompany bulk operations, copies and
-    occurrences. Favorites are personal preferences without a downstream fact. Events contain no
+    occurrences. An import (`openapi/public/imports.yaml`) emits `list.created.v1` and
+    `task.created.v1` with `importId`, but no `task.assigned.v1` and no `comment.created.v1`, so
+    that importing a board notifies no one and fires no assignment rule; it has no fact of its
+    own, since no consumer needs one. Favorites are personal preferences without a downstream fact. Events contain no
     Markdown, comment quotes or attachment content. A notification consumer suppresses the actor,
     deduplicates mention, reply and watcher recipients, and rechecks visibility before delivery.
 
@@ -957,6 +960,7 @@ components:
         Emitted in the comment creation transaction. Eligible mentions and effective watchers are
         snapshotted at commit. Reply IDs are included only for an eligible human reply recipient;
         the consumer deduplicates recipients and suppresses the actor. No comment text travels.
+        The comments an import creates with its tasks emit none.
 
         Personal data: IDs only.
       headers:
@@ -2482,8 +2486,9 @@ components:
       summary: A task was created.
       description: |
         Emitted once per task, in the transaction that creates it: one per subtask created with its
-        parent, the parent first. Followed by one `task.assigned.v1` per assignee. `actor` is who
-        created it.
+        parent, the parent first. Followed by one `task.assigned.v1` per assignee, except for a
+        task created by an import (`importId`), whose assignees travel in `assigneeIds` only.
+        `actor` is who created it: for an import, the person who started it.
 
         Personal data: none beyond the ids; the name and the labels are content of the
         organization.
@@ -2584,6 +2589,13 @@ components:
             description: Whether the task is a milestone; absent when not reported by an older producer.
           recurrence:
             $ref: '../components/task.yaml#/components/schemas/Recurrence'
+          importId:
+            type: string
+            format: uuid
+            description: |
+              Import that created the task (`openapi/public/imports.yaml`); absent for every other
+              creation. A consumer that reacts to creations as triggers can leave imported tasks
+              out; one that keeps a copy applies them like any other creation.
       examples:
         - name: cad482
           summary: CAD-482 created in Sprint 14
@@ -2611,6 +2623,33 @@ components:
             completedAt: null
             milestone: false
             recurrence: none
+        - name: imported
+          summary: PRO-4 created by a Trello import
+          payload:
+            id: 019a7011-6f7a-7b8c-9d0e-1f2a3b4c5d06
+            occurredAt: '2026-11-08T10:21:10Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor:
+              type: user
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            version: 1
+            key: PRO-4
+            spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
+            listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31
+            parentKey: null
+            name: Préparer la campagne de rentrée
+            status: progress
+            cancelReason: null
+            priority: moyenne
+            assigneeIds: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
+            dueDate: '2026-11-20'
+            startDate: null
+            estimateMinutes: null
+            labels: [Campagnes]
+            completedAt: null
+            milestone: false
+            recurrence: none
+            importId: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
     taskUpdatedV1:
       name: task.updated.v1
       title: Task updated
@@ -2914,7 +2953,8 @@ components:
         beside `task.created.v1` or `task.updated.v1` and with their `version`. `assigneeId` is the
         person added; `assigneeIds` all the assignees after the change. The actor assigned
         themself when `actor.id` is `assigneeId` ("s’est assigné la tâche"). No event follows a
-        removal from the assignees but `task.updated.v1`.
+        removal from the assignees but `task.updated.v1`. An import does not emit it for the
+        assignees of the tasks it creates (see `importId` of `task.created.v1`).
 
         Personal data: none beyond the ids.
       headers:

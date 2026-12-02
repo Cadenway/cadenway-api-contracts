@@ -715,6 +715,65 @@ export type { LimitParameter } from './generated/public/goals/model/limitParamet
 export type { ListGoalsParams } from './generated/public/goals/model/listGoalsParams';
 export type { UpdateGoalParams } from './generated/public/goals/model/updateGoalParams';
 
+// openapi/public/imports.yaml
+export {
+  ImportsService,
+  type CancelImportClientResult,
+  type CreateImportClientResult,
+  type GetImportClientResult,
+  type GetImportReportClientResult,
+  type ListImportsClientResult,
+  type StartImportClientResult,
+  type StartImportUploadClientResult,
+} from './generated/public/imports/imports/imports.service';
+export type { CancelImportBody } from './generated/public/imports/model/cancelImportBody';
+export type { CreationConflictResponse } from './generated/public/imports/model/creationConflictResponse';
+export type { Import } from './generated/public/imports/model/import';
+export type { ImportAnalysis } from './generated/public/imports/model/importAnalysis';
+export type { ImportAnalysisList } from './generated/public/imports/model/importAnalysisList';
+export type { ImportColumnMapping } from './generated/public/imports/model/importColumnMapping';
+export { ImportContentType } from './generated/public/imports/model/importContentType';
+export type { ImportCreatedList } from './generated/public/imports/model/importCreatedList';
+export type { ImportCreation } from './generated/public/imports/model/importCreation';
+export { ImportDateOrder } from './generated/public/imports/model/importDateOrder';
+export type { ImportFailure } from './generated/public/imports/model/importFailure';
+export type { ImportFailureCode } from './generated/public/imports/model/importFailureCode';
+export { ImportField } from './generated/public/imports/model/importField';
+export type { ImportFieldValue } from './generated/public/imports/model/importFieldValue';
+export type { ImportFileName } from './generated/public/imports/model/importFileName';
+export type { ImportFileSize } from './generated/public/imports/model/importFileSize';
+export type { ImportId } from './generated/public/imports/model/importId';
+export type { ImportIssue } from './generated/public/imports/model/importIssue';
+export type { ImportIssueCode } from './generated/public/imports/model/importIssueCode';
+export type { ImportIssueOutcome } from './generated/public/imports/model/importIssueOutcome';
+export type { ImportMemberMapping } from './generated/public/imports/model/importMemberMapping';
+export type { ImportNotFoundResponse } from './generated/public/imports/model/importNotFoundResponse';
+export type { ImportPage } from './generated/public/imports/model/importPage';
+export type { ImportProgress } from './generated/public/imports/model/importProgress';
+export type { ImportResult } from './generated/public/imports/model/importResult';
+export { ImportSource } from './generated/public/imports/model/importSource';
+export type { ImportSourceColumn } from './generated/public/imports/model/importSourceColumn';
+export type { ImportSourceMember } from './generated/public/imports/model/importSourceMember';
+export type { ImportSourceStatus } from './generated/public/imports/model/importSourceStatus';
+export type { ImportSourceValue } from './generated/public/imports/model/importSourceValue';
+export type { ImportStart } from './generated/public/imports/model/importStart';
+export type { ImportStatus } from './generated/public/imports/model/importStatus';
+export type { ImportStatusMapping } from './generated/public/imports/model/importStatusMapping';
+export type { ImportUpload } from './generated/public/imports/model/importUpload';
+export type { ImportUploadFields } from './generated/public/imports/model/importUploadFields';
+export type { ImportUploadId } from './generated/public/imports/model/importUploadId';
+export type { ImportUploadReservation } from './generated/public/imports/model/importUploadReservation';
+export type { ListImportsParams } from './generated/public/imports/model/listImportsParams';
+export type { MappingRefusedResponse } from './generated/public/imports/model/mappingRefusedResponse';
+export type { NotCancellableResponse } from './generated/public/imports/model/notCancellableResponse';
+export type { ReportUnavailableResponse } from './generated/public/imports/model/reportUnavailableResponse';
+export type { SignImportSourceTransfer } from './generated/public/imports/model/signImportSourceTransfer';
+export type { SpaceWriteForbiddenResponse } from './generated/public/imports/model/spaceWriteForbiddenResponse';
+export type { StartConflictResponse } from './generated/public/imports/model/startConflictResponse';
+export type { StartImportUpload } from './generated/public/imports/model/startImportUpload';
+export type { UploadConflictResponse } from './generated/public/imports/model/uploadConflictResponse';
+export type { UploadRefusedResponse } from './generated/public/imports/model/uploadRefusedResponse';
+
 // openapi/public/inbox.yaml
 export {
   InboxService,
@@ -1258,7 +1317,6 @@ export type { SpaceCreationConflictResponse } from './generated/public/spaces/mo
 export type { SpaceCreationForbiddenResponse } from './generated/public/spaces/model/spaceCreationForbiddenResponse';
 export type { SpaceOverview } from './generated/public/spaces/model/spaceOverview';
 export type { SpacePage } from './generated/public/spaces/model/spacePage';
-export type { SpaceWriteForbiddenResponse } from './generated/public/spaces/model/spaceWriteForbiddenResponse';
 export type { StatusRequiredResponse } from './generated/public/spaces/model/statusRequiredResponse';
 export type { TemplateCreateConflictResponse } from './generated/public/spaces/model/templateCreateConflictResponse';
 export type { TemplateCreateRefusedResponse } from './generated/public/spaces/model/templateCreateRefusedResponse';

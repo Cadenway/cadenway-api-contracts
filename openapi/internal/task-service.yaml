@@ -3,7 +3,8 @@
 # queries, "Mes tâches" and "Accueil" of openapi/public/tasks.yaml, the grants and access requests
 # of openapi/public/access.yaml, the archives of openapi/public/archives.yaml, the trash of
 # openapi/public/trash.yaml, the work logs, status durations and timesheets of openapi/public/time.yaml,
-# goals and reports, the intake form and attachment access. Both gateways check notification
+# goals and reports, the intake form and attachment access, and the imports of
+# openapi/public/imports.yaml. Both gateways check notification
 # subject visibility. The realtime gateway checks access before a socket joins a room, and
 # document-service resolves the actor's current role on the spaces that contain documents.
 # Integration and Automation submit dedicated status and task actions.
@@ -62,6 +63,12 @@ info:
     | `GET` and `PATCH /v1/me/onboarding` | `GET` and `PATCH /internal/v1/users/{userId}/onboarding` with that same user |
     | `PATCH /v1/me/onboarding/checklist` | `PATCH /internal/v1/users/{userId}/onboarding/checklist` |
     | `POST /v1/me/onboarding/finish` | `POST /internal/v1/users/{userId}/onboarding/finish` |
+    | `POST /v1/import-uploads` | `POST /internal/v1/import-uploads`, then `POST /internal/v1/import-sources/{uploadId}/transfer` of storage-service |
+    | `POST /v1/imports` and `GET /v1/imports` | `POST` and `GET /internal/v1/imports` |
+    | `GET /v1/imports/{importId}` | `GET /internal/v1/imports/{importId}` |
+    | `POST /v1/imports/{importId}/start` | `POST /internal/v1/imports/{importId}/start` |
+    | `POST /v1/imports/{importId}/cancel` | `POST /internal/v1/imports/{importId}/cancel` |
+    | `GET /v1/imports/{importId}/report` | `GET /internal/v1/imports/{importId}/report` |
     | `DELETE /v1/spaces/{spaceId}` | `DELETE /internal/v1/spaces/{spaceId}` |
     | `DELETE /v1/lists/{listId}` | `DELETE /internal/v1/lists/{listId}` |
     | `GET /v1/spaces/{spaceId}/grants` | `GET /internal/v1/spaces/{spaceId}/grants` |
@@ -114,6 +121,10 @@ info:
 
     Integration-service and automation-service submit dedicated write commands with no public
     counterpart. Their responses report only the disposition of the command.
+
+    The import jobs of task-service read and delete the uploaded files through
+    `readImportSourceInternal` and `deleteImportSourceInternal` of storage-service, with the
+    `task-service` issuer and system actor in the import's organization.
 
     **Internal token.** Every call carries the internal token of `@cadenway/nest-common`
     (`Authorization: Bearer`, Ed25519, 60 seconds, `aud` = `task-service`). Every route accepts the
@@ -266,6 +277,8 @@ tags:
     description: List form configuration, applicant routes and protected task contacts.
   - name: search-projections
     description: Authorized exports for the Search service's index.
+  - name: imports
+    description: Imports of Trello, Jira and CSV files into a space.
 paths:
   /internal/v1/task-search-projections:
     get:
@@ -3830,6 +3843,301 @@ paths:
           $ref: '#/components/responses/VersionMismatch'
         '422':
           $ref: '#/components/responses/IdempotencyKeyReused'
+  /internal/v1/import-uploads:
+    post:
+      operationId: reserveImportUploadInternal
+      summary: Reserve the upload of an import file
+      description: |
+        Allocates an upload id and a five-minute expiry for the actor's declared file, as
+        `POST /v1/import-uploads` says, before the gateway asks Storage to sign the transfer with
+        `signImportSourceTransferInternal`. Refuses a guest (`403 organization.role-forbidden`),
+        a sixth unused reservation (`409 import.upload-limit-reached`), an oversized file
+        (`422 import.file-too-large`) and an extension or media type that does not fit the
+        source (`422 import.file-type-unsupported`). A reservation lapses one hour after it was
+        made unless an import was created from it. The gateway forwards the Idempotency-Key; a
+        matching replay returns the original reservation and expiry.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/StartImportUpload'
+            example:
+              {
+                source: trello,
+                fileName: produit.json,
+                contentType: application/json,
+                sizeBytes: 2457600,
+              }
+      responses:
+        '201':
+          description: The reservation.
+          headers:
+            Location:
+              required: true
+              description: Relative URL `/internal/v1/import-uploads/<uploadId>` of the reservation.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/ImportUploadReservation'
+              example:
+                uploadId: 019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50
+                source: trello
+                fileName: produit.json
+                contentType: application/json
+                sizeBytes: 2457600
+                expiresAt: '2026-11-08T10:15:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/ImportUploadConflict'
+        '422':
+          $ref: '#/components/responses/ImportUploadRefused'
+  /internal/v1/imports:
+    post:
+      operationId: createImportInternal
+      summary: Create an import from an uploaded file
+      description: |
+        Creates the import in `analyzing`, as `POST /v1/imports` says, in the tenant transaction
+        that consumes the reservation, and schedules its analysis job. The job reads the file with
+        `readImportSourceInternal` of storage-service, under the `task-service` issuer and system
+        actor in the same organization, and stores the analysis; nothing is written into the
+        space before start. The gateway forwards the Idempotency-Key; a matching replay returns
+        the original response.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportCreation'
+      responses:
+        '201':
+          description: The import exists, in `analyzing`.
+          headers:
+            Location:
+              required: true
+              description: Relative URL `/internal/v1/imports/<importId>` of the import.
+              schema:
+                type: string
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/ImportSpaceWriteForbidden'
+        '404':
+          $ref: '#/components/responses/ImportCreationTargetNotFound'
+        '409':
+          $ref: '#/components/responses/ImportCreationConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+    get:
+      operationId: listImportsInternal
+      summary: List the actor's imports
+      description: |
+        Lists the actor's own imports in the organization, newest first by `(createdAt,id)`, as
+        `GET /v1/imports` says. The opaque cursor is bound to the actor, the organization and the
+        ordering.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of imports.
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/ImportPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      operationId: getImportInternal
+      summary: Read an import
+      description: |
+        Reads one of the actor's imports, as `GET /v1/imports/{importId}` says.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      responses:
+        '200':
+          description: The import.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+  /internal/v1/imports/{importId}/start:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      operationId: startImportInternal
+      summary: Start a ready import with its mapping
+      description: |
+        Validates the mapping against the stored analysis and the current members, records it and
+        queues the run job, as `POST /v1/imports/{importId}/start` says. The run reads the file
+        again from Storage, prepares every list, task, checklist item and comment in memory, then
+        writes them in one tenant transaction that rechecks the space and the actor's `edit`, takes
+        the keys of the space, records each creation in the activity logs and appends
+        `list.created.v1` and `task.created.v1` (with `importId`) to the outbox, without
+        `task.assigned.v1` or `comment.created.v1`. After the import ends, task-service deletes the
+        file with `deleteImportSourceInternal`. The condition compares the import version.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/ImportStart'
+      responses:
+        '202':
+          description: The import is queued, or was already started with this body.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/ImportSpaceWriteForbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/ImportStartConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/ImportMappingRefused'
+  /internal/v1/imports/{importId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      operationId: cancelImportInternal
+      summary: Cancel an import before it writes
+      description: |
+        Cancels the import before its write transaction begins, as
+        `POST /v1/imports/{importId}/cancel` says; a run job that finds the import cancelled stops
+        without writing. Then deletes the file with `deleteImportSourceInternal`. The condition
+        compares the import version.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: The import, cancelled.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/Import'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/ImportNotCancellable'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+  /internal/v1/imports/{importId}/report:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      operationId: getImportReportInternal
+      summary: Stream the report of a completed import
+      description: |
+        Streams the CSV report of a `completed` import, as `GET /v1/imports/{importId}/report`
+        says, from the outcomes task-service kept for each source item; the gateway relays the body
+        and `Content-Disposition` unchanged.
+        Internal token: issuer `api-gateway`, actor `user`, organization required.
+      tags: [imports]
+      responses:
+        '200':
+          description: The report.
+          headers:
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          $ref: '#/components/responses/ImportReportUnavailable'
   /internal/v1/spaces/{spaceId}/grants:
     parameters:
       - $ref: '#/components/parameters/SpaceId'
@@ -6719,6 +7027,13 @@ components:
         type: string
         format: uuid
         examples: [019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01]
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      description: Id of one of the actor's imports; another person's answers `404 import.not-found`.
+      schema:
+        $ref: '../../components/imports.yaml#/components/schemas/ImportId'
     UserId:
       name: userId
       in: path
@@ -8908,6 +9223,98 @@ components:
           examples:
             taskArchived:
               $ref: '#/components/examples/TaskArchived'
+    ImportSpaceWriteForbidden:
+      description: |
+        - `organization.role-forbidden`: a guest does not import;
+        - `access.role-insufficient`: the actor sees the target space without `edit` on it;
+          `details.role` is their role there, `details.requiredRole` is `edit`;
+        - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, `auth.organization-required`: see
+          the internal token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            roleInsufficient:
+              $ref: '#/components/examples/RoleInsufficient'
+            actorNotAllowed:
+              $ref: '#/components/examples/ActorNotAllowed'
+    ImportNotFound:
+      description: |
+        `import.not-found` for an unknown import, another person's, or one ended more than 30 days
+        ago; `organization.not-found`, see `OrganizationNotFound`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: import.not-found
+    ImportCreationTargetNotFound:
+      description: |
+        `space.not-found` for a space the actor does not see, `import.upload-not-found` for an
+        unknown, lapsed or foreign reservation, or `organization.not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportUploadConflict:
+      description: |
+        `idempotency.request-in-progress`, or `import.upload-limit-reached` when the actor already
+        holds 5 unused reservations in the organization.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportUploadRefused:
+      description: |
+        `import.file-too-large` above 20,971,520 bytes, `import.file-type-unsupported` for an
+        extension or media type that does not fit the source, or `idempotency.key-reused`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportCreationConflict:
+      description: |
+        `idempotency.request-in-progress`, `import.upload-used` when an import already came from
+        the reservation, or `import.already-active` with `details.importId` when another import
+        of the actor in the organization is not terminal.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportStartConflict:
+      description: |
+        `import.not-ready` while `analyzing`, `import.already-started` for another body once
+        started, or `import.ended` with `details.status` once `failed`, `cancelled` or `expired`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportNotCancellable:
+      description: |
+        `import.not-cancellable` with `details.status` once the write transaction has begun or the
+        import is `completed`, `failed` or `expired`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportReportUnavailable:
+      description: '`import.report-unavailable` with `details.status` for an import not `completed`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportMappingRefused:
+      description: |
+        `import.mapping-invalid` with `details.issues`, or `import.member-invalid` with
+        `details.userIds` for accounts that are not current members other than guests.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
     OrganizationNotFound:
       description: |
         `organization.not-found`: task-service does not hold the actor as a member of the

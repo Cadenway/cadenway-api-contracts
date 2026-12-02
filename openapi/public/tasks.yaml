@@ -3181,7 +3181,8 @@ paths:
         as for `POST /v1/spaces`. The prefix is explicit and subject to the ordinary reservation
         rules. Each created list and task uses the normal creation policies and keys, and the
         command emits the ordinary space, list and task creation facts. Invitations use the
-        organization invitation route. Import is deferred.
+        organization invitation route. An import of the wizard's `import` step targets the
+        provisioned space afterwards, through `POST /v1/imports` (`openapi/public/imports.yaml`).
 
         | Preset | Lists in creation order | Example task names |
         | --- | --- | --- |

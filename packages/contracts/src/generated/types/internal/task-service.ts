@@ -3546,7 +3546,9 @@ export interface TaskDetailCore {
 }
 
 /**
- * Wizard screen. The import screen can be skipped and does not start an import.
+ * Wizard screen. The import screen can be skipped; saving it starts nothing. An import is
+ * started separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the
+ * provisioned space.
  */
 export type OnboardingWizardStep = typeof OnboardingWizardStep[keyof typeof OnboardingWizardStep];
 
@@ -4158,6 +4160,575 @@ export const SheetExportDirection = {
   asc: 'asc',
   desc: 'desc',
 } as const;
+
+/**
+ * UUID v7 of an import.
+ */
+export type ImportId = string;
+
+/**
+ * UUID v7 allocated by task-service for one upload reservation of an import file. Storage
+ * uses it as the identifier of the temporary source object. Knowing it grants no access.
+ */
+export type ImportUploadId = string;
+
+/**
+ * Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),
+ * `jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header
+ * row). A closed input set: a later version adds a source as a new value of
+ * `ImportSourceValue` first.
+ */
+export type ImportSource = typeof ImportSource[keyof typeof ImportSource];
+
+
+export const ImportSource = {
+  trello: 'trello',
+  jira: 'jira',
+  csv: 'csv',
+} as const;
+
+/**
+ * Source of an import as a response reports it; a later version may add sources.
+ */
+export type ImportSourceValue = string;
+
+/**
+ * Name of the file as the person chose it, without a path; surrounding spaces are removed.
+ * `trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring
+ * case (`422 import.file-type-unsupported` otherwise).
+ * @minLength 5
+ * @maxLength 255
+ */
+export type ImportFileName = string;
+
+/**
+ * Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.
+ * Any other pairing answers `422 import.file-type-unsupported`.
+ */
+export type ImportContentType = typeof ImportContentType[keyof typeof ImportContentType];
+
+
+export const ImportContentType = {
+  'application/json': 'application/json',
+  'text/csv': 'text/csv',
+} as const;
+
+/**
+ * Exact length of the file in bytes, 20,971,520 (20 MiB) at most
+ * (`422 import.file-too-large` above). The transfer must send exactly this length.
+ * @minimum 1
+ * @maximum 20971520
+ */
+export type ImportFileSize = number;
+
+/**
+ * Declaration of the file to upload before an import is created from it.
+ */
+export interface StartImportUpload {
+  source: ImportSource;
+  fileName: ImportFileName;
+  contentType: ImportContentType;
+  sizeBytes: ImportFileSize;
+}
+
+/**
+ * Reservation allocated by task-service for the verified caller and organization, before the
+ * gateway asks Storage to sign the transfer. Replays keep the same id and expiry.
+ */
+export interface ImportUploadReservation {
+  uploadId: ImportUploadId;
+  source: ImportSource;
+  fileName: ImportFileName;
+  contentType: ImportContentType;
+  sizeBytes: ImportFileSize;
+  /** Exclusive expiry of the transfer, five minutes after the reservation. */
+  expiresAt: string;
+}
+
+/**
+ * Trusted declaration the gateway copies from the task-service reservation when it asks
+ * Storage to sign the transfer of the same upload id.
+ */
+export interface SignImportSourceTransfer {
+  /** Expiry of the task-service reservation; the signed transfer never outlives it. */
+  expiresAt: string;
+  fileName: ImportFileName;
+  contentType: ImportContentType;
+  sizeBytes: ImportFileSize;
+}
+
+/**
+ * Signed form fields to append unchanged before the file part.
+ */
+export type ImportUploadFields = {[key: string]: string};
+
+/**
+ * Short-lived capability to send the file to Storage. Append every form field unchanged,
+ * then the file as the final part named `file`, and send the multipart POST without
+ * application credentials. Keep the URL and the fields out of logs.
+ */
+export interface ImportUpload {
+  uploadId: ImportUploadId;
+  method: 'POST';
+  /** Signed multipart destination, valid for at most five minutes. */
+  url: string;
+  /** Signed form fields to append unchanged before the file part. */
+  fields: ImportUploadFields;
+  /** Exclusive expiry of the signed transfer. */
+  expiresAt: string;
+}
+
+/**
+ * How a numeric date such as `03/11/2026` of a `jira` or `csv` file is read: `day-first`
+ * (3 November, the default) or `month-first` (11 March). ISO 8601 dates and Jira dates with a
+ * month name are unambiguous and ignore it. A `trello` file carries ISO 8601 instants only.
+ */
+export type ImportDateOrder = typeof ImportDateOrder[keyof typeof ImportDateOrder];
+
+
+export const ImportDateOrder = {
+  'day-first': 'day-first',
+  'month-first': 'month-first',
+} as const;
+
+/**
+ * Creates an import from an uploaded file into an existing space. The analysis starts at
+ * once; nothing is written into the space before `POST /v1/imports/{importId}/start`.
+ */
+export interface ImportCreation {
+  uploadId: ImportUploadId;
+  /**
+     * Space that receives the lists and tasks: the caller needs `edit` on it, as to create
+     * a list. The first-launch wizard passes the space `finishOnboarding` provisioned.
+     */
+  spaceId: string;
+  /**
+     * IANA time zone of the person (`Europe/Paris`), used to turn source instants (Trello
+     * due dates, Jira dates with a time) into calendar dates and to date comment headers.
+     * An unknown zone answers `400 request.invalid`.
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone: string;
+  dateOrder?: ImportDateOrder;
+}
+
+/**
+ * - `analyzing`: task-service reads and checks the file; nothing is written yet.
+ * - `ready`: `analysis` is available; the import waits for `start`, for 24 hours at most.
+ * - `queued`, `running`: started with `mapping`; `progress` counts the tasks prepared.
+ * - `completed`: everything was written in one transaction; `result` says what.
+ * - `failed`: `failure` says why; nothing was written into the space.
+ * - `cancelled`: cancelled before its write; nothing was written into the space.
+ * - `expired`: left `ready` for 24 hours; nothing was written and the file is deleted.
+ *
+ * `completed`, `failed`, `cancelled` and `expired` are terminal.
+ */
+export type ImportStatus = string;
+
+/**
+ * Task field a CSV column fills: `name` (required once), `description`, `status`,
+ * `priority`, `assignees`, `labels`, `dueDate`, `startDate`, `estimate`, `list` (the list
+ * of the row), `sourceId` (the row's own identifier) and `parentSourceId` (the identifier
+ * of its parent row, which makes it a subtask).
+ */
+export type ImportField = typeof ImportField[keyof typeof ImportField];
+
+
+export const ImportField = {
+  name: 'name',
+  description: 'description',
+  status: 'status',
+  priority: 'priority',
+  assignees: 'assignees',
+  labels: 'labels',
+  dueDate: 'dueDate',
+  startDate: 'startDate',
+  estimate: 'estimate',
+  list: 'list',
+  sourceId: 'sourceId',
+  parentSourceId: 'parentSourceId',
+} as const;
+
+/**
+ * Field suggested for a column; a later version may add fields.
+ */
+export type ImportFieldValue = string;
+
+/**
+ * A list the import will create, in creation order.
+ */
+export interface ImportAnalysisList {
+  /** The board id, the Jira project key or the value of the CSV `list` column. */
+  sourceRef: string;
+  name: ListName;
+  /**
+     * Tasks and subtasks the list will receive, skipped items excluded.
+     * @minimum 0
+     */
+  taskCount: number;
+}
+
+/**
+ * A distinct status of the source, with the Cadenway status proposed for it.
+ */
+export interface ImportSourceStatus {
+  /**
+     * Trello list name, Jira status or CSV status cell, as found (trimmed).
+     * @minLength 1
+     * @maxLength 255
+     */
+  value: string;
+  /** @minimum 0 */
+  taskCount: number;
+  /**
+     * Status proposed from the name, or `null` when none matches; the run then uses `todo`
+     * and adds the value as a label (`status-unmatched`).
+     */
+  suggestedStatus: StatusKey | null;
+}
+
+/**
+ * A distinct person of the source. task-service never matches people itself: the web
+ * application proposes a member for each from the member directory (e-mail address first,
+ * then a unique exact name) and sends the confirmed pairs in `memberMapping`.
+ */
+export interface ImportSourceMember {
+  /**
+     * Key to send back in `memberMapping`: the Trello `username`, the Jira account id (or
+     * the display name when the export has no id), or the CSV cell value.
+     * @minLength 1
+     * @maxLength 255
+     */
+  value: string;
+  /**
+     * Name shown in the source, when the file gives one.
+     * @maxLength 255
+     * @nullable
+     */
+  displayName: string | null;
+  /**
+     * E-mail address, only when the file itself contains one (a CSV cell).
+     * @maxLength 254
+     * @nullable
+     */
+  email: string | null;
+  /**
+     * Tasks this person is assigned to in the source.
+     * @minimum 0
+     */
+  taskCount: number;
+  /**
+     * Comments this person wrote in the source.
+     * @minimum 0
+     */
+  commentCount: number;
+}
+
+/**
+ * A column of a `jira` or `csv` file, with the field recognized from its header.
+ */
+export interface ImportSourceColumn {
+  /**
+     * Zero-based position of the column.
+     * @minimum 0
+     * @maximum 99
+     */
+  index: number;
+  /**
+     * Header cell, trimmed.
+     * @maxLength 255
+     */
+  header: string;
+  /** Field recognized from the header, or `null` when the column is ignored. */
+  suggestedField: ImportFieldValue | null;
+  /**
+     * The first three non-empty cells of the column, each cut to 100 characters.
+     * @maxItems 3
+     * @items.maxLength 100
+     */
+  samples: string[];
+}
+
+/**
+ * What the file holds, read without writing anything. Counts already exclude the items the
+ * run will skip (archived cards, rows without a name).
+ */
+export interface ImportAnalysis {
+  /**
+     * Top-level tasks to create.
+     * @minimum 0
+     */
+  taskCount: number;
+  /**
+     * Subtasks to create.
+     * @minimum 0
+     */
+  subtaskCount: number;
+  /** @minimum 0 */
+  commentCount: number;
+  /** @minimum 0 */
+  checklistItemCount: number;
+  /**
+     * Source items that will not become tasks; the report gives each reason.
+     * @minimum 0
+     */
+  skippedCount: number;
+  /**
+     * Attachments referenced by the source, which are never copied.
+     * @minimum 0
+     */
+  attachmentCount: number;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  lists: ImportAnalysisList[];
+  /**
+     * Distinct source statuses, most used first.
+     * @maxItems 200
+     */
+  statuses: ImportSourceStatus[];
+  /**
+     * Distinct source people, most used first.
+     * @maxItems 200
+     */
+  members: ImportSourceMember[];
+  /**
+     * People beyond the first 200, who stay unassigned.
+     * @minimum 0
+     */
+  membersOmitted: number;
+  /**
+     * The columns of a `jira` or `csv` file in order; empty for `trello`.
+     * @maxItems 100
+     */
+  columns: ImportSourceColumn[];
+}
+
+export interface ImportStatusMapping {
+  /**
+     * A `value` of `analysis.statuses`.
+     * @minLength 1
+     * @maxLength 255
+     */
+  value: string;
+  status: StatusKey;
+}
+
+export interface ImportMemberMapping {
+  /**
+     * A `value` of `analysis.members`.
+     * @minLength 1
+     * @maxLength 255
+     */
+  value: string;
+  /**
+     * Account of a current member of the organization other than a guest
+     * (`422 import.member-invalid` otherwise, with `details.userIds`).
+     */
+  userId: string;
+}
+
+export interface ImportColumnMapping {
+  /**
+     * An `index` of `analysis.columns`.
+     * @minimum 0
+     * @maximum 99
+     */
+  index: number;
+  field: ImportField;
+}
+
+/**
+ * The mapping the run applies. Every member is optional: an omitted status takes its
+ * `suggestedStatus`, an omitted person stays unassigned, and omitted `columnMapping` keeps
+ * the suggested fields. Refusals answer `422 import.mapping-invalid` with `details.issues`:
+ * a value or index absent from the analysis, a value or index given twice, a field given to
+ * two columns, a column mapping without `name`, or `columnMapping` for a `trello` import.
+ */
+export interface ImportStart {
+  /** @maxItems 200 */
+  statusMapping?: ImportStatusMapping[];
+  /** @maxItems 200 */
+  memberMapping?: ImportMemberMapping[];
+  /**
+     * Replaces the suggested fields of a `jira` or `csv` file entirely: the columns not
+     * listed are ignored. Exactly one column carries `name`.
+     * @maxItems 100
+     */
+  columnMapping?: ImportColumnMapping[];
+}
+
+/**
+ * Tasks prepared so far during `queued` and `running`; the write happens at the end.
+ */
+export interface ImportProgress {
+  /** @minimum 0 */
+  done: number;
+  /** @minimum 0 */
+  total: number;
+}
+
+export interface ImportCreatedList {
+  listId: string;
+  name: ListName;
+}
+
+/**
+ * Why a source item was skipped or adjusted:
+ *
+ * - skipped: `archived` (archived Trello card, or card of an archived Trello list),
+ *   `name-missing` (no name once trimmed), `row-malformed` (a CSV row whose cells do not
+ *   parse), `duplicate-source-id` (a second row with the same `sourceId`);
+ * - adjusted: `parent-missing` (parent absent or in a cycle: created top-level),
+ *   `depth-exceeded` (attached to its level-2 ancestor), `subtask-limit` (the 26th direct
+ *   subtask and beyond are created top-level), `status-unmatched` (created as `todo`, the
+ *   source value added as a label), `priority-unmatched` (created as `moyenne`),
+ *   `member-unmatched` (left unassigned), `date-unreadable`, `estimate-unreadable` (field
+ *   left empty), `name-truncated` (300 characters), `description-truncated` (50,000),
+ *   `label-truncated` (32), `label-limit` (labels beyond 20 dropped), `assignee-limit`
+ *   (assignees beyond 20 dropped), `checklist-limit` (items beyond 100 dropped),
+ *   `checklist-item-truncated` (300), `comment-truncated` (5,000), `comment-limit`
+ *   (comments beyond 20,000 per import dropped), `attachment-dropped` (attachments are not
+ *   copied).
+ */
+export type ImportIssueCode = string;
+
+/**
+ * `skipped`: no task was created for the item; `adjusted`: created with a change.
+ */
+export type ImportIssueOutcome = string;
+
+/**
+ * One skipped or adjusted source item.
+ */
+export interface ImportIssue {
+  /**
+     * Trello card short link, Jira issue key, or the CSV `sourceId` of the row.
+     * @maxLength 255
+     */
+  sourceRef: string;
+  /**
+     * One-based line of the row in a `jira` or `csv` file; `null` for `trello`.
+     * @minimum 1
+     * @nullable
+     */
+  line: number | null;
+  outcome: ImportIssueOutcome;
+  code: ImportIssueCode;
+  /** Key of the task created for the item; `null` when it was skipped. */
+  taskKey: TaskKey | null;
+}
+
+/**
+ * What a completed import wrote, in the order of the source.
+ */
+export interface ImportResult {
+  /**
+     * The lists created, in creation order; the first opens after the import.
+     * @minItems 1
+     * @maxItems 20
+     */
+  lists: ImportCreatedList[];
+  /**
+     * Top-level tasks created.
+     * @minimum 0
+     */
+  tasksCreated: number;
+  /** @minimum 0 */
+  subtasksCreated: number;
+  /** @minimum 0 */
+  commentsCreated: number;
+  /** @minimum 0 */
+  checklistItemsCreated: number;
+  /**
+     * Source items for which no task was created ("ligne ignorée").
+     * @minimum 0
+     */
+  skippedCount: number;
+  /**
+     * Tasks created with at least one adjustment.
+     * @minimum 0
+     */
+  adjustedCount: number;
+  /**
+     * The first 50 issues, skipped first; the report lists all of them.
+     * @maxItems 50
+     */
+  issues: ImportIssue[];
+  /**
+     * Issues beyond the first 50, available in the report.
+     * @minimum 0
+     */
+  issuesOmitted: number;
+}
+
+/**
+ * - `file-missing`: the transfer never reached Storage before the reservation expired, or
+ *   the stored file no longer matches its declaration.
+ * - `file-unreadable`: not UTF-8 (a byte order mark is allowed), not valid JSON, or a CSV
+ *   that does not parse.
+ * - `format-unrecognized`: valid JSON that is not a Trello board export, or a CSV without a
+ *   header row or, for `jira`, without a `Summary` column.
+ * - `task-limit-exceeded`: more than 5,000 tasks and subtasks (`details` is not given;
+ *   the person splits the file).
+ * - `list-limit-exceeded`: more than 20 lists (Jira projects or CSV `list` values).
+ * - `column-limit-exceeded`: more than 100 columns.
+ * - `space-unavailable`: the space was deleted, or the caller lost `edit` on it or left
+ *   the organization, before the write.
+ * - `timed-out`: the analysis or the run exceeded 10 minutes.
+ * - `internal-error`: anything else; the person may start a new import.
+ */
+export type ImportFailureCode = string;
+
+export interface ImportFailure {
+  code: ImportFailureCode;
+}
+
+/**
+ * An import of the caller in the current organization. Only the person who created it
+ * reads, starts or cancels it. It stays readable for 30 days after it ends.
+ */
+export interface Import {
+  id: ImportId;
+  source: ImportSourceValue;
+  fileName: ImportFileName;
+  sizeBytes: ImportFileSize;
+  /** Space that receives the import. */
+  spaceId: string;
+  status: ImportStatus;
+  /** Available from `ready` on; `null` while `analyzing` or after a failed analysis. */
+  analysis: ImportAnalysis | null;
+  /** The body of `start`, from `queued` on; `null` before. */
+  mapping: ImportStart | null;
+  /** During `queued` and `running`; `null` otherwise. */
+  progress: ImportProgress | null;
+  /** When `completed`; `null` otherwise. */
+  result: ImportResult | null;
+  /** When `failed`; `null` otherwise. */
+  failure: ImportFailure | null;
+  createdAt: string;
+  updatedAt: string;
+  /**
+     * While `ready`, when it expires unstarted; once terminal, when it stops being readable
+     * (30 days after it ended). In the other states, the deadline of the current phase.
+     */
+  expiresAt: string;
+  /**
+     * Version of the import, returned as `ETag`; every change of state increments it.
+     * @minimum 1
+     */
+  version: number;
+}
+
+/**
+ * The caller's imports in the current organization, newest first by `(createdAt,id)`.
+ */
+export interface ImportPage {
+  items: Import[];
+  nextCursor: NextCursor | null;
+}
 
 /**
  * Form heading supplied by a list editor. The service trims surrounding whitespace.
@@ -5379,6 +5950,69 @@ export type AttachmentTaskNotFoundResponse = Problem;
 export type AttachmentTaskArchivedResponse = Problem;
 
 /**
+ * - `organization.role-forbidden`: a guest does not import;
+ * - `access.role-insufficient`: the actor sees the target space without `edit` on it;
+ *   `details.role` is their role there, `details.requiredRole` is `edit`;
+ * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, `auth.organization-required`: see
+ *   the internal token.
+ */
+export type ImportSpaceWriteForbiddenResponse = Problem;
+
+/**
+ * `import.not-found` for an unknown import, another person's, or one ended more than 30 days
+ * ago; `organization.not-found`, see `OrganizationNotFound`.
+ */
+export type ImportNotFoundResponse = Problem;
+
+/**
+ * `space.not-found` for a space the actor does not see, `import.upload-not-found` for an
+ * unknown, lapsed or foreign reservation, or `organization.not-found`.
+ */
+export type ImportCreationTargetNotFoundResponse = Problem;
+
+/**
+ * `idempotency.request-in-progress`, or `import.upload-limit-reached` when the actor already
+ * holds 5 unused reservations in the organization.
+ */
+export type ImportUploadConflictResponse = Problem;
+
+/**
+ * `import.file-too-large` above 20,971,520 bytes, `import.file-type-unsupported` for an
+ * extension or media type that does not fit the source, or `idempotency.key-reused`.
+ */
+export type ImportUploadRefusedResponse = Problem;
+
+/**
+ * `idempotency.request-in-progress`, `import.upload-used` when an import already came from
+ * the reservation, or `import.already-active` with `details.importId` when another import
+ * of the actor in the organization is not terminal.
+ */
+export type ImportCreationConflictResponse = Problem;
+
+/**
+ * `import.not-ready` while `analyzing`, `import.already-started` for another body once
+ * started, or `import.ended` with `details.status` once `failed`, `cancelled` or `expired`.
+ */
+export type ImportStartConflictResponse = Problem;
+
+/**
+ * `import.not-cancellable` with `details.status` once the write transaction has begun or the
+ * import is `completed`, `failed` or `expired`.
+ */
+export type ImportNotCancellableResponse = Problem;
+
+/**
+ * `import.report-unavailable` with `details.status` for an import not `completed`.
+ */
+export type ImportReportUnavailableResponse = Problem;
+
+/**
+ * `import.mapping-invalid` with `details.issues`, or `import.member-invalid` with
+ * `details.userIds` for accounts that are not current members other than guests.
+ */
+export type ImportMappingRefusedResponse = Problem;
+
+/**
  * `organization.not-found`: task-service does not hold the actor as a member of the
  * organization of the token, removed or not yet learnt.
  */
@@ -6307,6 +6941,17 @@ export type GetHomeInternalParams = {
    * tasks, the tasks due that day and the current sprints are counted against it.
    */
   today: TodayParameter;
+};
+
+export type ListImportsInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
 };
 
 export type ListSpaceGrantsInternalParams = {

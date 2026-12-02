@@ -28,6 +28,12 @@ info:
     task-service. Only a successful claim can publish ready task metadata and the normal uploaded
     fact. Storage never receives the form's public key, the applicant's private draft key, or
     their contact details.
+
+    Import sources are the temporary files of `openapi/public/imports.yaml`. The gateway signs
+    their transfer after task-service reserved them for a `user` actor and an organization.
+    Only task-service reads and deletes them, with its own issuer and system actor. They are
+    not attachments, count toward no quota, and are deleted at the latest 48 hours after their
+    transfer expiry.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -43,6 +49,8 @@ info:
       uses: Rebuilds and refreshes its index of ready task attachment filenames through the internal search projection routes.
     - repository: cadenway-billing-service
       uses: Rebuilds its storage usage projection from verified sizes and versions of ready task attachments and the terminal versions of deletions.
+    - repository: cadenway-task-service
+      uses: Reads the uploaded import file during the analysis and the run of an import, then deletes it once the import ends.
 servers:
   - url: http://storage-service:3015
     description: Internal service endpoint.
@@ -56,7 +64,9 @@ tags:
   - name: profile-media
     description: Signed transfers, verified raster preparation and authorized image reads.
   - name: upload-transfers
-    description: Temporary capability transfers for attachments and profile images.
+    description: Temporary capability transfers for attachments, profile images and import files.
+  - name: import-sources
+    description: Temporary files uploaded for an import, read and deleted by task-service.
   - name: search-projections
     description: Bounded snapshots and current attachment metadata for the search index.
   - name: billing-usage
@@ -72,7 +82,8 @@ paths:
         the `ticket` form field unchanged, followed by exactly one file part. Send no application
         cookies, personal API token or internal token. The file part must match the exact byte
         length and media type of the reservation. The maximum is 25 MiB for an attachment or
-        intake file and 5 MiB for an avatar or logo. The ticket expires at the original expiry,
+        intake file, 20 MiB for an import file and 5 MiB for an avatar or logo. The ticket
+        expires at the original expiry,
         at most five minutes after issuance.
 
         Storage durably claims the ticket before sending one write to its object store. The claim
@@ -83,7 +94,8 @@ paths:
         restarting after a restore. Upload URLs, ticket values and file data are omitted from logs
         and traces.
 
-        This transfer alone does not publish an attachment or update the current image.
+        This transfer alone does not publish an attachment, update the current image or start
+        an import.
       tags: [upload-transfers]
       security: []
       requestBody:
@@ -629,6 +641,130 @@ paths:
           $ref: '#/components/responses/ProfileMediaUploadRefused'
         '503':
           $ref: '#/components/responses/ProfileMediaUnavailable'
+  /internal/v1/import-sources/{uploadId}/transfer:
+    parameters:
+      - $ref: '#/components/parameters/ImportUploadId'
+    post:
+      operationId: signImportSourceTransferInternal
+      summary: Sign the transfer of an import file reserved by task-service
+      description: |
+        The gateway calls only after task-service allocated this id for the verified actor,
+        organization, declaration and expiry (`reserveImportUploadInternal`). Issues one multipart
+        upload capability restricted to one staging key, the declared media type and the exact
+        declared length, 20,971,520 bytes at most. A `ticket` form field selects the transfer
+        accepted by `receiveUploadTransferInternal`. The capability expires at the reservation's
+        expiry, at most five minutes after it. An authorized repeat for the same id and declaration
+        returns the original response with the same expiry; another declaration for the id
+        answers `422 idempotency.key-reused`. After the expiry, an id with no issued response is
+        refused (`409 import-source.upload-expired`).
+
+        An import source is not an attachment: it creates no attachment metadata or fact, is
+        excluded from the storage quota and from the Billing usage snapshots, and is readable only
+        by task-service. Storage deletes it on `deleteImportSourceInternal`, and in any case 48
+        hours after the transfer expiry. Do not log the destination, the form fields or the file.
+        Internal token: issuer `api-gateway`, actor `user`, organization required; the source is
+        bound to that organization and uploader.
+      tags: [import-sources]
+      x-cadenway-strict-body: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/imports.yaml#/components/schemas/SignImportSourceTransfer'
+            example:
+              expiresAt: '2026-11-08T10:15:00Z'
+              fileName: produit.json
+              contentType: application/json
+              sizeBytes: 2457600
+      responses:
+        '200':
+          description: The short-lived signed upload capability.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/imports.yaml#/components/schemas/ImportUpload'
+              example:
+                uploadId: 019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50
+                method: POST
+                url: https://files.example.com/fixtures/import-upload
+                fields: { ticket: fixture-ticket }
+                expiresAt: '2026-11-08T10:15:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '409':
+          $ref: '#/components/responses/ImportSourceTransferConflict'
+        '422':
+          $ref: '#/components/responses/ImportSourceTransferRefused'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /internal/v1/import-sources/{uploadId}/content:
+    parameters:
+      - $ref: '#/components/parameters/ImportUploadId'
+    get:
+      operationId: readImportSourceInternal
+      summary: Read the bytes of an uploaded import file
+      description: |
+        Streams the stored file of the organization's import source after checking that its length
+        and media type match the declaration (a JSON or CSV detection, no further parsing). The
+        analysis and the run of an import read it; each read returns the same immutable bytes.
+        Internal token: issuer `task-service`, actor `{ type: system, id: task-service }`,
+        organization required; a source of another organization answers
+        `404 import-source.not-found`.
+      tags: [import-sources]
+      responses:
+        '200':
+          description: The file, exactly as uploaded.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/ImportSourceNotFound'
+        '409':
+          $ref: '#/components/responses/ImportSourceStateConflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /internal/v1/import-sources/{uploadId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportUploadId'
+    delete:
+      operationId: deleteImportSourceInternal
+      summary: Delete an import file
+      description: |
+        Deletes the stored file and any staged object of the import source, and fences a transfer
+        not yet made. Deleting an absent or already deleted source answers `204` again.
+        Internal token: issuer `task-service`, actor `{ type: system, id: task-service }`,
+        organization required.
+      tags: [import-sources]
+      responses:
+        '204':
+          description: The import source no longer exists.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /internal/v1/avatars/{assetId}:
     parameters:
       - name: assetId
@@ -958,6 +1094,13 @@ components:
       description: Stable key of the target task.
       schema:
         $ref: '../../components/task.yaml#/components/schemas/TaskKey'
+    ImportUploadId:
+      name: uploadId
+      in: path
+      required: true
+      description: Upload id allocated by task-service for the import file.
+      schema:
+        $ref: '../../components/imports.yaml#/components/schemas/ImportUploadId'
     AttachmentId:
       name: attachmentId
       in: path
@@ -1144,6 +1287,39 @@ components:
     ProfileMediaUnavailable:
       description: |
         `storage.unavailable` when the dependency or durable media state is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportSourceNotFound:
+      description: |
+        `import-source.not-found` for an unknown or deleted source, or one of another organization.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportSourceTransferConflict:
+      description: |
+        `idempotency.request-in-progress` while an equivalent signing runs, or
+        `import-source.upload-expired` when the reservation expired before a transfer was signed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportSourceTransferRefused:
+      description: |
+        `import-source.file-too-large` above 20,971,520 bytes, `import-source.unsupported-type`
+        for a media type other than `application/json` or `text/csv`, or `idempotency.key-reused`
+        for another declaration of the same id.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    ImportSourceStateConflict:
+      description: |
+        `import-source.upload-not-ready` when the file never arrived, or
+        `import-source.upload-metadata-mismatch` when its length or detected type differs from the
+        declaration. Task-service fails the import with `file-missing` for both.
       content:
         application/problem+json:
           schema:

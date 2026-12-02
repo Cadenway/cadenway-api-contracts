@@ -40,7 +40,8 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * the `ticket` form field unchanged, followed by exactly one file part. Send no application
  * cookies, personal API token or internal token. The file part must match the exact byte
  * length and media type of the reservation. The maximum is 25 MiB for an attachment or
- * intake file and 5 MiB for an avatar or logo. The ticket expires at the original expiry,
+ * intake file, 20 MiB for an import file and 5 MiB for an avatar or logo. The ticket
+ * expires at the original expiry,
  * at most five minutes after issuance.
  *
  * Storage durably claims the ticket before sending one write to its object store. The claim
@@ -51,7 +52,8 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * restarting after a restore. Upload URLs, ticket values and file data are omitted from logs
  * and traces.
  *
- * This transfer alone does not publish an attachment or update the current image.
+ * This transfer alone does not publish an attachment, update the current image or start
+ * an import.
  * @summary Consume a temporary upload ticket
  */
 
@@ -507,6 +509,82 @@ export const PrepareProfileMediaInternalResponse = zod.object({
   "height": zod.int().min(1).max(prepareProfileMediaInternalResponseHeightMax).describe('The width or height of the square prepared PNG in pixels.'),
   "sizeBytes": zod.int().min(1).max(prepareProfileMediaInternalResponseSizeBytesMax).describe('Image size in bytes, up to 5 MiB.')
 }).describe('Verified PNG metadata for the immutable upload. Storage verifies the same source bytes it\nprepares, limits each decoded dimension to 4096 pixels and the decoded image to 4096²\npixels, and produces a square PNG of at most 512 pixels per side without source metadata.\nA supported static SVG logo is rasterized with limits on resources and no external access.\n')
+
+
+/**
+ * The gateway calls only after task-service allocated this id for the verified actor,
+ * organization, declaration and expiry (`reserveImportUploadInternal`). Issues one multipart
+ * upload capability restricted to one staging key, the declared media type and the exact
+ * declared length, 20,971,520 bytes at most. A `ticket` form field selects the transfer
+ * accepted by `receiveUploadTransferInternal`. The capability expires at the reservation's
+ * expiry, at most five minutes after it. An authorized repeat for the same id and declaration
+ * returns the original response with the same expiry; another declaration for the id
+ * answers `422 idempotency.key-reused`. After the expiry, an id with no issued response is
+ * refused (`409 import-source.upload-expired`).
+ *
+ * An import source is not an attachment: it creates no attachment metadata or fact, is
+ * excluded from the storage quota and from the Billing usage snapshots, and is readable only
+ * by task-service. Storage deletes it on `deleteImportSourceInternal`, and in any case 48
+ * hours after the transfer expiry. Do not log the destination, the form fields or the file.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required; the source is
+ * bound to that organization and uploader.
+ * @summary Sign the transfer of an import file reserved by task-service
+ */
+export const SignImportSourceTransferInternalParams = zod.object({
+  "uploadId": zod.uuid().describe('Upload id allocated by task-service for the import file.')
+})
+
+export const signImportSourceTransferInternalBodyFileNameMin = 5;
+export const signImportSourceTransferInternalBodyFileNameMax = 255;
+
+export const signImportSourceTransferInternalBodySizeBytesMax = 20971520;
+
+
+
+export const SignImportSourceTransferInternalBody = zod.strictObject({
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('Expiry of the task-service reservation; the signed transfer never outlives it.'),
+  "fileName": zod.string().min(signImportSourceTransferInternalBodyFileNameMin).refine((value) => Array.from(value).length <= signImportSourceTransferInternalBodyFileNameMax, { message: 'At most 255 Unicode code points' }).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
+  "contentType": zod.enum(['application/json', 'text/csv']).describe('Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.\nAny other pairing answers `422 import.file-type-unsupported`.\n'),
+  "sizeBytes": zod.int().min(1).max(signImportSourceTransferInternalBodySizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n')
+}).describe('Trusted declaration the gateway copies from the task-service reservation when it asks\nStorage to sign the transfer of the same upload id.\n')
+
+export const SignImportSourceTransferInternalResponse = zod.object({
+  "uploadId": zod.uuid().describe('UUID v7 allocated by task-service for one upload reservation of an import file. Storage\nuses it as the identifier of the temporary source object. Knowing it grants no access.\n'),
+  "method": zod.literal("POST"),
+  "url": zod.url().describe('Signed multipart destination, valid for at most five minutes.'),
+  "fields": zod.record(zod.string(), zod.string()).describe('Signed form fields to append unchanged before the file part.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('Exclusive expiry of the signed transfer.')
+}).describe('Short-lived capability to send the file to Storage. Append every form field unchanged,\nthen the file as the final part named `file`, and send the multipart POST without\napplication credentials. Keep the URL and the fields out of logs.\n')
+
+
+/**
+ * Streams the stored file of the organization's import source after checking that its length
+ * and media type match the declaration (a JSON or CSV detection, no further parsing). The
+ * analysis and the run of an import read it; each read returns the same immutable bytes.
+ * Internal token: issuer `task-service`, actor `{ type: system, id: task-service }`,
+ * organization required; a source of another organization answers
+ * `404 import-source.not-found`.
+ * @summary Read the bytes of an uploaded import file
+ */
+export const ReadImportSourceInternalParams = zod.object({
+  "uploadId": zod.uuid().describe('Upload id allocated by task-service for the import file.')
+})
+
+export const ReadImportSourceInternalResponse = zod.unknown()
+
+
+/**
+ * Deletes the stored file and any staged object of the import source, and fences a transfer
+ * not yet made. Deleting an absent or already deleted source answers `204` again.
+ * Internal token: issuer `task-service`, actor `{ type: system, id: task-service }`,
+ * organization required.
+ * @summary Delete an import file
+ */
+export const DeleteImportSourceInternalParams = zod.object({
+  "uploadId": zod.uuid().describe('Upload id allocated by task-service for the import file.')
+})
+
+export const DeleteImportSourceInternalResponse = zod.void()
 
 
 /**
