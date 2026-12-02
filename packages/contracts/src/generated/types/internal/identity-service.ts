@@ -2012,6 +2012,16 @@ export type SessionOrOrganizationNotFoundResponse = Problem;
 export type ApiTokenNotFoundResponse = Problem;
 
 /**
+ * - `organization.not-found`: organization-service's current membership proof confirms no
+ *   membership of the actor in the organization of the internal token: an unknown
+ *   organization, a removed membership, or an organization whose deletion is pending or
+ *   done;
+ * - `session.not-found`: `sessionId` is not an open session of the actor acting on that
+ *   organization. The gateway answers it as `401 auth.session-expired`.
+ */
+export type ApiTokenSessionOrOrganizationNotFoundResponse = Problem;
+
+/**
  * `request.version-mismatch`: `If-Match` is not the current version, with `details.version`.
  */
 export type VersionMismatchResponse = Problem;
