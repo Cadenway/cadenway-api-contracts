@@ -152,12 +152,15 @@ info:
 
     **Deletion of an organization.** organization-service keeps at most one pending deletion per
     organization (`openapi/public/organizations.yaml`), with its id, its owner and `deleteAt`, 30
-    days after the scheduling. The rules below hold from the release that enables the deletion
+    days after the scheduling. It also keeps, per organization, a `deletionSequence`, which every
+    deletion transition (scheduling, cancellation, final deletion) increments in its own transaction
+    and carries in its event, so that consumers order the deletion state by it. The rules below hold from the release that enables the deletion
     routes; until then it does not serve them (see "Rollout of the deletion" in the public
     document).
 
     - **Scheduling** (`POST /internal/v1/organization/deletion`): one tenant transaction records
-      the deletion, moves the version of the organization by one, cancels a pending transfer of
+      the deletion with `scheduledAt`, the instant of its commit, moves the version of the
+      organization by one, increments its `deletionSequence`, cancels a pending transfer of
       ownership (`organization.ownership-transfer-cancelled.v1`,
       `reason: organization-deletion-scheduled`), disables the invitation link, records the
       audit entry `organization.deletion-scheduled` and appends
@@ -179,15 +182,17 @@ info:
       still emits `member.removed.v1`.
     - **Cancellation** (`POST /internal/v1/users/{userId}/organization-deletions/{deletionId}/cancellation`):
       by the owner before `deleteAt` only, in one tenant transaction that ends the deletion, moves
-      the version of the organization by one, records the audit entry
+      the version of the organization by one, increments its `deletionSequence`, records the audit entry
       `organization.deletion-cancelled` and appends `organization.deletion-cancelled.v1`. The
       routes, the proof and the exports serve the organization again; the pending invitations that
       have not expired can be accepted again; the invitation link stays disabled and the
       cancelled transfer stays cancelled.
     - **Final deletion.** At `deleteAt`, a job of `@cadenway/nest-jobs` claims each due deletion
-      and, in one transaction, ends it, moves the version of the organization by one, writes the
+      and, in one transaction, ends it, moves the version of the organization by one, increments
+      its `deletionSequence`, writes the
       tombstone of the organization (its id and when it was deleted, nothing else), records the
-      durable erasure work it owns, and appends `organization.deleted.v1` with the actor
+      durable erasure work it owns, and appends `organization.deleted.v1` with the owner and the
+      name of the organization and the actor
       `{ type: 'system', id: 'organization-service' }`, the last event of the organization; no
       `member.removed.v1` or other event of it follows. Since the tombstone commits with the end
       of the deletion and its event, `GET /internal/v1/deleted-organizations`, which reads the
@@ -201,8 +206,9 @@ info:
       deletion of an organization still counts as an ownership of its owner until then
       (`409 account.organization-owner` of the account deletion reservation).
     - **Other services** erase their own data of the organization on `organization.deleted.v1`
-      and keep a tombstone of it (`asyncapi/organization-service.yaml`). They apply the three
-      deletion events by `deletionId`, never by the version of the organization, and
+      and keep a tombstone of it (`asyncapi/organization-service.yaml`). They apply the state
+      effects of a scheduling or a cancellation only for a `deletionSequence` greater than the one
+      they applied for the organization, never by the version of the organization, and
       `organization.deleted.v1` is final ("Ordering of the deletion events" there). Each recovers
       missed deletions, and each rebuild starts, from `GET /internal/v1/deleted-organizations`.
       organization-service enables the scheduling only once every affected deployed service

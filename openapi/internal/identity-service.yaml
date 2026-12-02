@@ -218,17 +218,23 @@ info:
     introspection then gives no context in it, to a session or a personal API token, whatever
     the projection says. identity-service consumes `organization.deletion-scheduled.v1`,
     `organization.deletion-cancelled.v1` and `organization.deleted.v1`
-    (`asyncapi/organization-service.yaml`), applied by `deletionId` (scheduled, then cancelled
-    or deleted), never discarded because of a greater version of the organization. On the
-    scheduling, it withholds the organization from its copy of the memberships (the choice of
-    the organization answers `404 organization.not-found`), clears it from every session whose
-    current organization it is, each with `session.organization-changed.v1` so that the realtime
-    gateway evicts its sockets, and revokes the personal API tokens created in it. On the
-    cancellation, it gives the memberships back; sessions choose the organization again, and the
-    revoked tokens stay revoked. A cancellation that arrives before its scheduling is recorded:
-    the late scheduling then only revokes the tokens, its irreversible effect, and neither
-    withholds the memberships nor clears the sessions. The final deletion is final whatever came
-    before: it erases the memberships, the authentication policy and the tokens of the
+    (`asyncapi/organization-service.yaml`). It keeps, per organization, the highest
+    `deletionSequence` it applied, and applies the state effects of a scheduling or a
+    cancellation only when its sequence is greater; an older one changes no state. The version
+    of the organization never orders them. On the scheduling, it withholds the organization from
+    its copy of the memberships (the choice of the organization answers
+    `404 organization.not-found`) and clears it from every session whose current organization it
+    is, each with `session.organization-changed.v1` so that the realtime gateway evicts its
+    sockets. On the cancellation, it gives the memberships back; sessions choose the
+    organization again.
+
+    The revocation of the personal API tokens is the irreversible effect of a scheduling. It runs
+    for every scheduling, even one older than the applied sequence, idempotently per
+    `deletionId`, and revokes only the tokens of the organization created at or before its
+    `scheduledAt`, never one created after it. While a deletion is pending the organization has
+    no context, so no token can be created in it; after a cancellation, new tokens are created
+    after `scheduledAt`, and the revoked ones stay revoked. The final deletion is final and wins
+    regardless: it erases the memberships, the authentication policy and the tokens of the
     organization and keeps a tombstone of the organization, so that a later event of it changes
     nothing. It recovers missed deletions from `GET /internal/v1/deleted-organizations` of
     organization-service; organization-service enables the deletion only once identity-service

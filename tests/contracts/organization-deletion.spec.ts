@@ -66,6 +66,8 @@ const SCHEDULED_EVENT: Record<string, unknown> = {
   actor: { type: 'user', id: CAMILLE_ID },
   version: 5,
   deletionId: DELETION_ID,
+  deletionSequence: 1,
+  scheduledAt: '2026-12-02T10:00:00Z',
   deleteAt: '2027-01-01T10:00:00Z',
   organization: { name: 'Atelier Nord' },
 };
@@ -216,19 +218,26 @@ describe('deletion of an organization', () => {
     ).toBe(true);
   });
 
-  it('schedules, cancels and deletes with the version of the organization', () => {
+  it('orders the deletion transitions by an organization-wide deletion sequence', () => {
     const scheduledSchema: (typeof eventSchemas)['organization.deletion-scheduled.v1'] =
       eventSchemas['organization.deletion-scheduled.v1'];
     const cancelledSchema: (typeof eventSchemas)['organization.deletion-cancelled.v1'] =
       eventSchemas['organization.deletion-cancelled.v1'];
-    const deletedSchema: (typeof eventSchemas)['organization.deleted.v1'] =
-      eventSchemas['organization.deleted.v1'];
 
     expect(scheduledSchema.parse(SCHEDULED_EVENT)).toEqual(SCHEDULED_EVENT);
     expect(scheduledSchema.safeParse({ ...SCHEDULED_EVENT, deleteAt: undefined }).success).toBe(
       false,
     );
     expect(scheduledSchema.safeParse({ ...SCHEDULED_EVENT, version: 1 }).success).toBe(false);
+    expect(
+      scheduledSchema.safeParse({ ...SCHEDULED_EVENT, deletionSequence: undefined }).success,
+    ).toBe(false);
+    expect(scheduledSchema.safeParse({ ...SCHEDULED_EVENT, deletionSequence: 0 }).success).toBe(
+      false,
+    );
+    expect(scheduledSchema.safeParse({ ...SCHEDULED_EVENT, scheduledAt: undefined }).success).toBe(
+      false,
+    );
 
     const cancelled: Record<string, unknown> = {
       id: '019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f22',
@@ -237,20 +246,36 @@ describe('deletion of an organization', () => {
       actor: { type: 'user', id: CAMILLE_ID },
       version: 6,
       deletionId: DELETION_ID,
+      deletionSequence: 2,
     };
 
     expect(cancelledSchema.parse(cancelled)).toEqual(cancelled);
     expect(cancelledSchema.safeParse({ ...cancelled, deletionId: undefined }).success).toBe(false);
+    expect(cancelledSchema.safeParse({ ...cancelled, deletionSequence: 1 }).success).toBe(false);
+  });
 
+  it('carries the owner and the name in the final, system-made deletion', () => {
+    const deletedSchema: (typeof eventSchemas)['organization.deleted.v1'] =
+      eventSchemas['organization.deleted.v1'];
     const deleted: Record<string, unknown> = {
-      ...cancelled,
       id: '019b7a10-2b3c-7d4e-8f5a-6b7c8d9e0f23',
       occurredAt: '2027-01-01T10:00:05Z',
+      organizationId: ORGANIZATION_ID,
       actor: { type: 'system', id: 'organization-service' },
+      version: 6,
+      deletionId: DELETION_ID,
+      deletionSequence: 2,
+      ownerUserId: CAMILLE_ID,
+      organization: { name: 'Atelier Nord' },
     };
 
     expect(deletedSchema.parse(deleted)).toEqual(deleted);
     expect(deletedSchema.safeParse({ ...deleted, version: 2 }).success).toBe(false);
+    expect(deletedSchema.safeParse({ ...deleted, ownerUserId: undefined }).success).toBe(false);
+    expect(deletedSchema.safeParse({ ...deleted, organization: {} }).success).toBe(false);
+    expect(deletedSchema.safeParse({ ...deleted, deletionSequence: undefined }).success).toBe(
+      false,
+    );
   });
 
   it('cancels a pending transfer of ownership with an extensible reason', () => {

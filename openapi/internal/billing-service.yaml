@@ -90,11 +90,12 @@ info:
     organization (`POST /v1/organization/deletion` of `openapi/public/organizations.yaml`).
     Billing consumes `organization.deletion-scheduled.v1`, `organization.deletion-cancelled.v1`
     and `organization.deleted.v1` (`asyncapi/organization-service.yaml`), each as a subscription
-    mutation serialized as above. It applies them by `deletionId` (scheduled, then cancelled or
-    deleted), never discarding one because of a greater version of the organization: a
-    cancellation that arrives before its scheduling is recorded, and the late scheduling then
-    changes nothing, since billing has no irreversible effect at the scheduling;
-    `organization.deleted.v1` is final whatever came before. It recovers missed deletions from
+    mutation serialized as above. It keeps, per organization, the highest `deletionSequence` it
+    applied and applies a scheduling or a cancellation only when its sequence is greater; an
+    older one changes nothing (a cancellation of one deletion after the scheduling of a newer
+    one, or a scheduling after its own cancellation), since billing has no irreversible effect
+    at the scheduling. The version of the organization never orders them.
+    `organization.deleted.v1` is final and wins regardless. It recovers missed deletions from
     `GET /internal/v1/deleted-organizations` of organization-service, which enables the deletion
     only once billing-service consumes the three events:
 

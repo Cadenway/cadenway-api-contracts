@@ -308,6 +308,20 @@ export interface OrganizationDeletedV1 {
   version: number;
   /** The deletion that was carried out. */
   deletionId: string;
+  /**
+   * Position of this transition among every deletion transition of the organization, its
+   * last; the event is final whatever sequence a consumer applied before.
+   */
+  deletionSequence: number;
+  /**
+   * Account of the owner at the final deletion, who scheduled it, to whom
+   * notification-service sends the last email.
+   */
+  ownerUserId: string;
+  /** What the last email shows of the organization. */
+  organization: {
+    name: string;
+  };
 }
 
 /** Validator of the payload of the event `organization.deleted.v1`. */
@@ -321,6 +335,11 @@ export const organizationDeletedV1Schema = zod.object({
   }),
   version: zod.int().min(3),
   deletionId: zod.uuid(),
+  deletionSequence: zod.int().min(2),
+  ownerUserId: zod.uuid(),
+  organization: zod.object({
+    name: zod.string().min(1).max(120),
+  }),
 }) satisfies zod.ZodType<OrganizationDeletedV1>;
 
 /** Name of the event `organization.deletion-cancelled.v1`. The owner cancelled the pending deletion of an organization. */
@@ -342,11 +361,16 @@ export interface OrganizationDeletionCancelledV1 {
   };
   /**
    * Version of the organization after the cancellation, for information: a consumer
-   * orders the deletion events by `deletionId`, not by this version.
+   * orders the deletion events by `deletionSequence`, not by this version.
    */
   version: number;
   /** The deletion that was cancelled. */
   deletionId: string;
+  /**
+   * Position of this transition among every deletion transition of the organization,
+   * incremented in its transaction; greater than that of the scheduling it cancels.
+   */
+  deletionSequence: number;
 }
 
 /** Validator of the payload of the event `organization.deletion-cancelled.v1`. */
@@ -360,6 +384,7 @@ export const organizationDeletionCancelledV1Schema = zod.object({
   }),
   version: zod.int().min(3),
   deletionId: zod.uuid(),
+  deletionSequence: zod.int().min(2),
 }) satisfies zod.ZodType<OrganizationDeletionCancelledV1>;
 
 /** Name of the event `organization.deletion-scheduled.v1`. The owner scheduled the deletion of an organization. */
@@ -382,11 +407,24 @@ export interface OrganizationDeletionScheduledV1 {
   };
   /**
    * Version of the organization after the scheduling, for information: a consumer orders
-   * the deletion events by `deletionId`, not by this version.
+   * the deletion events by `deletionSequence`, not by this version.
    */
   version: number;
   /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
   deletionId: string;
+  /**
+   * Position of this transition among every deletion transition of the organization
+   * (scheduling, cancellation, final deletion), incremented by organization-service in
+   * the transaction of the transition; the order of the deletion state.
+   */
+  deletionSequence: number;
+  /**
+   * The instant the scheduling committed, the bound of its irreversible effects: only
+   * what existed at or before it (the personal API tokens of the organization) is
+   * revoked. It may equal `occurredAt`, which organization-service sets from the same
+   * commit.
+   */
+  scheduledAt: string;
   /** When the organization will be deleted for good, 30 days later, unless the owner cancels it. */
   deleteAt: string;
   /** What the emails of the deletion show of the organization. */
@@ -406,6 +444,8 @@ export const organizationDeletionScheduledV1Schema = zod.object({
   }),
   version: zod.int().min(2),
   deletionId: zod.uuid(),
+  deletionSequence: zod.int().min(1),
+  scheduledAt: zod.iso.datetime(),
   deleteAt: zod.iso.datetime(),
   organization: zod.object({
     name: zod.string().min(1).max(120),

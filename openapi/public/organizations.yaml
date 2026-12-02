@@ -87,7 +87,8 @@ info:
       acting on it loses its current organization: its next organization-scoped request answers
       `403 organization.not-selected` and the web application shows the picker. The personal API
       tokens created in it stop working (`401 auth.api-token-invalid`) and identity-service
-      revokes them. A pending transfer of ownership is cancelled
+      revokes them, those created up to the scheduling and never a later one; no token can be
+      created in the organization while its deletion is pending. A pending transfer of ownership is cancelled
       (`organization.ownership-transfer-cancelled.v1`, `reason: organization-deletion-scheduled`),
       the invitation link is disabled and the pending invitations can no longer be accepted
       (`404 invitation.not-found`, `404 invitation-link.not-found`). The public intake forms, the
