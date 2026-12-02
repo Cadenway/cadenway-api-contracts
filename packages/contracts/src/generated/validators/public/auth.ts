@@ -1460,7 +1460,9 @@ export const ConfirmEmailChangeResponse = zod.object({
  *    (`member.joined.v1` gives the owner of an organization at its creation), without calling
  *    organization-service. An organization created in the seconds before may not be in the
  *    copy yet: identity-service checks the copy again at `deleteAt` and does not delete an
- *    account that owns an organization then.
+ *    account that owns an organization then. An organization whose deletion is scheduled
+ *    (`POST /v1/organization/deletion`) still belongs to its owner until its final deletion:
+ *    it counts here, and the owner deletes their account once the organization is gone.
  * 2. Recent authentication of this session (`403 auth.reauthentication-required`).
  *
  * Emits `user.deletion-scheduled.v1`, from which notification-service sends "La suppression

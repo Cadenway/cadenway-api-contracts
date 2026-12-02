@@ -262,6 +262,10 @@ export const ResolveTaskSearchProjectionsInternalResponse = zod.object({
  */
 export const resolveTaskSearchAccessInternalBodyMembershipVersionMax = 9007199254740991;
 
+export const resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationDefault = 0;
+export const resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMin = 0;
+export const resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMax = 9007199254740991;
+
 export const resolveTaskSearchAccessInternalBodyCandidatesItemOneIdRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 export const resolveTaskSearchAccessInternalBodyCandidatesItemTwoIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
 export const resolveTaskSearchAccessInternalBodyCandidatesItemThreeIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
@@ -273,7 +277,8 @@ export const ResolveTaskSearchAccessInternalBody = zod.strictObject({
   "membership": zod.object({
   "memberId": zod.uuid(),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
-  "version": zod.int().min(1).max(resolveTaskSearchAccessInternalBodyMembershipVersionMax).describe('Version of the active membership.')
+  "version": zod.int().min(1).max(resolveTaskSearchAccessInternalBodyMembershipVersionMax).describe('Version of the active membership.'),
+  "apiTokenGeneration": zod.int().min(resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMin).max(resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationMax).default(resolveTaskSearchAccessInternalBodyMembershipApiTokenGenerationDefault).describe('Generation of the personal API tokens of the organization: `0` until a deletion of the\norganization is cancelled, then one more in the transaction of each cancellation.\nidentity-service stores, with each new token, the generation of the proof that\nauthorized its creation, and treats a token whose stored generation is lower than the\ncurrent one as inactive. A release of organization-service from before the deletion\nleaves it out; a caller reads it as `0`. Other callers ignore it.\n')
 }),
   "candidates": zod.array(zod.union([zod.object({
   "kind": zod.literal("task"),
@@ -322,6 +327,33 @@ export const ResolveTaskSearchAccessInternalResponse = zod.object({
   "directSpace": zod.boolean().describe('The actor has a current role on the space itself. List grants alone do not confer this role.')
 })])).max(resolveTaskSearchAccessInternalResponseResultsMax)
 })
+
+
+/**
+ * Counts, in one read of the tenant of the token, the spaces and the tasks that the deletion
+ * of the organization removes, for `GET /v1/organization/deletion-impact` of
+ * `openapi/public/organizations.yaml`: the spaces that are not in the trash, and the tasks
+ * that are not in the trash, subtasks and archived tasks included. The counts cover the
+ * whole organization, including the private spaces and the tasks the actor does not see,
+ * since the deletion removes them all; the answer holds the two numbers only.
+ *
+ * Owner only, from task-service's own copy of the members (`403 organization.role-forbidden`
+ * for any other role); the gateway calls it after organization-service confirmed the owner.
+ * An actor the copy does not hold as a member answers `404 organization.not-found`. When
+ * this call fails, the gateway answers the impact with `partial: [content]`. Emits nothing.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Count the spaces and tasks of the organization of the token
+ */
+export const getOrganizationCountsInternalResponseSpacesMin = 0;
+
+export const getOrganizationCountsInternalResponseTasksMin = 0;
+
+
+
+export const GetOrganizationCountsInternalResponse = zod.object({
+  "spaces": zod.int().min(getOrganizationCountsInternalResponseSpacesMin).describe('Spaces of the organization that are not in the trash.'),
+  "tasks": zod.int().min(getOrganizationCountsInternalResponseTasksMin).describe('Tasks of the organization that are not in the trash, subtasks and archived tasks included.')
+}).describe('What the deletion of the organization removes in task-service, counted in one read.')
 
 
 /**

@@ -85,6 +85,28 @@ info:
     current period, commits the higher seat limit and publishes `subscription.changed.v1` and
     `subscription.changed.v2` (`seats-increased`, system actor). No member is removed. Each
     raise is a subscription mutation, serialized as above.
+
+    **Deletion of an organization (planned).** The plan never prevents the deletion of an
+    organization (`POST /v1/organization/deletion` of `openapi/public/organizations.yaml`).
+    Billing does nothing at the scheduling or the cancellation of a deletion: nobody has the
+    context of the organization during the 30 days of grace, so no billing route is reached for
+    it, and the subscription runs on unchanged. A renewal can therefore occur during the grace
+    period; an owner who wants to avoid it downgrades or cancels the plan before scheduling the
+    deletion.
+
+    Billing consumes `organization.deleted.v1` only (`asyncapi/organization-service.yaml`), as a
+    subscription mutation serialized as above, final whatever it applied before: it cancels the
+    Stripe subscription at once, without proration or refund, keeps the invoices at Stripe, and
+    erases its own rows of the organization (record, entitlement snapshots, usage counters,
+    reservations, idempotency records) in resumable batches, keeping a tombstone so that a late
+    event or webhook delivery of the organization changes nothing. A Stripe event for a deleted
+    organization is acknowledged and ignored. It recovers missed deletions from
+    `GET /internal/v1/deleted-organizations` of organization-service, which enables the
+    deletion only once billing-service consumes `organization.deleted.v1` with that recovery.
+
+    The API gateway reads `storage.attachmentBytesUsed` of `getBillingSubscriptionInternal` for
+    the deletion impact of an organization (`GET /v1/organization/deletion-impact`), after
+    organization-service confirmed the owner.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts
@@ -93,7 +115,7 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-api-gateway
-      uses: Relays authorized organization billing operations and raw Stripe deliveries, and (planned) reads getBillingQuotaStatusInternal to refuse personal API token requests once the monthly API call allowance is used up.
+      uses: Relays authorized organization billing operations and raw Stripe deliveries, and (planned) reads getBillingQuotaStatusInternal to refuse personal API token requests once the monthly API call allowance is used up, and the storage used for the deletion impact of an organization.
     - repository: cadenway-organization-service
       uses: Reads committed entitlement snapshots to recover its seat admission projection.
     - repository: cadenway-storage-service

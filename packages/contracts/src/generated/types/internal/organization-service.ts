@@ -190,6 +190,113 @@ export interface SearchMembership {
      * @maximum 9007199254740991
      */
   version: number;
+  /**
+     * Generation of the personal API tokens of the organization: `0` until a deletion of the
+     * organization is cancelled, then one more in the transaction of each cancellation.
+     * identity-service stores, with each new token, the generation of the proof that
+     * authorized its creation, and treats a token whose stored generation is lower than the
+     * current one as inactive. A release of organization-service from before the deletion
+     * leaves it out; a caller reads it as `0`. Other callers ignore it.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  apiTokenGeneration?: number;
+}
+
+/**
+ * The people of the organization who lose access when it is deleted, counted by
+ * organization-service from its own members in one read.
+ */
+export interface OrganizationMemberCounts {
+  /**
+     * Members that take a seat (the owner, the admins and the members).
+     * @minimum 1
+     */
+  members: number;
+  /**
+     * Guests, who take no seat.
+     * @minimum 0
+     */
+  guests: number;
+}
+
+export interface OrganizationDeletionRequest {
+  /**
+     * What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its
+     * surrounding white space is removed, it must be exactly the current name of the
+     * organization, case and accents included; otherwise
+     * `422 organization.deletion-confirmation-mismatch`.
+     * @minLength 1
+     * @maxLength 200
+     */
+  confirmationName: string;
+}
+
+/**
+ * The deletion that `POST /v1/organization/deletion` scheduled.
+ */
+export interface OrganizationDeletionScheduled {
+  /**
+     * Id of the scheduled deletion, a UUID v7: the `deletionId` of
+     * `POST /v1/me/organization-deletions/{deletionId}/cancellation` and of the events.
+     */
+  id: string;
+  /**
+     * When the organization will be deleted for good, 30 days after the scheduling, unless
+     * the owner cancels it first.
+     */
+  deleteAt: string;
+}
+
+/**
+ * A pending deletion of an organization the caller owns, which the owner can still cancel
+ * ("Annuler la suppression").
+ */
+export interface OwnedOrganizationDeletion {
+  /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
+  id: string;
+  /** The organization that will be deleted. */
+  organizationId: string;
+  name: string;
+  /** Address of the organization, kept for it until its final deletion. */
+  slug: string;
+  /** When the organization will be deleted for good unless the owner cancels it. */
+  deleteAt: string;
+}
+
+export interface OwnedOrganizationDeletionPage {
+  items: OwnedOrganizationDeletion[];
+  nextCursor: NextCursor | null;
+}
+
+/**
+ * What the last email of the owner shows of the organization.
+ */
+export type DeletedOrganizationOrganization = {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+};
+
+/**
+ * The tombstone of an organization deleted for good; nothing else of it is kept.
+ */
+export interface DeletedOrganization {
+  organizationId: string;
+  /** When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`. */
+  deletedAt: string;
+  /** The owner at the final deletion, the `ownerUserId` of its `organization.deleted.v1`. */
+  ownerUserId: string;
+  /** What the last email of the owner shows of the organization. */
+  organization: DeletedOrganizationOrganization;
+}
+
+export interface DeletedOrganizationPage {
+  /** @maxItems 100 */
+  items: DeletedOrganization[];
+  nextCursor: NextCursor | null;
 }
 
 /**
@@ -336,6 +443,17 @@ export interface OrganizationCreated {
   invitations: InvitationResult[];
 }
 
+/**
+ * The pending deletion of an organization, shown to its owner only ("Suppression
+ * programmée le 9 janvier").
+ */
+export interface OrganizationDeletionState {
+  /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
+  id: string;
+  /** When the organization will be deleted for good unless the owner cancels it. */
+  deleteAt: string;
+}
+
 export interface MyOrganization {
   id: string;
   name: string;
@@ -346,6 +464,11 @@ export interface MyOrganization {
   /** Latest plan entitlement applied from Billing, or `free` before the first entitlement. */
   plan: string;
   joinedAt: string;
+  /**
+     * The pending deletion of the organization on the owner's entry; `null` otherwise. A
+     * release from before the deletion leaves it out.
+     */
+  deletion?: OrganizationDeletionState | null;
 }
 
 export interface MyOrganizationPage {
@@ -525,7 +648,7 @@ export interface ReceivedInvitationPage {
 }
 
 /**
- * Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
+ * Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership, deletion),
  * `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
  * revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
  * categories (`x-extensible-enum`); a client shows an unknown one without a label.
@@ -537,6 +660,9 @@ export type AuditCategory = string;
  *
  * - `organization.created`, `organization.updated` (`details.changed` names the members of
  *   the profile that moved), `organization.logo-changed`;
+ * - `organization.deletion-scheduled` (`details.deleteAt`) and
+ *   `organization.deletion-cancelled`, by the owner, with the organization as target; the
+ *   final deletion erases the log, so no entry records it;
  * - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
  *   the proposed owner as target, and `organization.ownership-transferred`, with the new
  *   owner as target and the previous owner in `details.previousOwnerUserId` and
@@ -682,9 +808,12 @@ export interface AuditDetails {
   allowedEmailDomain?: string | null;
   /**
      * Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
-     * `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+     * `declined`, `recipient-ineligible` or `organization-deletion-scheduled` (the owner
+     * scheduled the deletion of the organization) today (`x-extensible-enum`).
      */
   reason?: string;
+  /** When a scheduled deletion of the organization will happen, 30 days after it. */
+  deleteAt?: string;
   /**
      * Account of the previous owner of a transfer of ownership, by which organization-service
      * finds the entry when that account is deleted.
@@ -1145,6 +1274,55 @@ export interface ProfileMediaPreparation {
 }
 
 /**
+ * What the deletion of the current organization removes, for the row "Supprimer
+ * l'organisation" ("6 espaces, 1 284 tâches et 1,2 Go de fichiers supprimés après 30
+ * jours.") and the dialog ("16 membres et 2 invités perdront l’accès à 6 espaces et 1 284
+ * tâches. Restauration possible pendant 30 jours, puis suppression définitive."). The
+ * gateway composes it: `members` and `guests` from organization-service, `spaces` and
+ * `tasks` from task-service, `storageBytes` from billing-service. A part it could not read
+ * is `null` and named in `partial`.
+ */
+export interface OrganizationDeletionImpact {
+  /**
+     * Members that take a seat (the owner, the admins and the members).
+     * @minimum 1
+     */
+  members: number;
+  /**
+     * Guests, who take no seat.
+     * @minimum 0
+     */
+  guests: number;
+  /**
+     * Spaces of the organization that are not in the trash, whoever sees them; `null` when
+     * `partial` names `content`.
+     * @minimum 0
+     * @nullable
+     */
+  spaces: number | null;
+  /**
+     * Tasks of the organization that are not in the trash, subtasks and archived tasks
+     * included, whoever sees them; `null` when `partial` names `content`.
+     * @minimum 0
+     * @nullable
+     */
+  tasks: number | null;
+  /**
+     * Bytes of the ready attachments of the organization, as billing-service measures them
+     * for its storage quota; `null` when `partial` names `storage`.
+     * @minimum 0
+     * @nullable
+     */
+  storageBytes: number | null;
+  /**
+     * The parts the gateway could not read, the rest being complete; empty when every part
+     * is there. `content` (spaces and tasks, task-service) or `storage` (billing-service).
+     * Later versions may name other parts (`x-extensible-enum`).
+     */
+  partial: string[];
+}
+
+/**
  * The organization's plan identifier. Consumers must handle later plan identifiers.
  */
 export type BillingPlan = string;
@@ -1486,6 +1664,42 @@ export type AccountDeletionReservationNotFoundResponse = Problem;
 export type AccountDeletionReservationConflictResponse = Problem;
 
 /**
+ * - `organization.deletion-scheduled`: a deletion of the organization is already pending;
+ *   `details.deleteAt` is when it happens;
+ * - `organization.deletion-replay-superseded`: the key replays a request whose deletion was
+ *   cancelled or carried out since; `details.deletionId` is that deletion;
+ * - `idempotency.request-in-progress`: the original request with this key is still running.
+ * Nothing changed.
+ */
+export type OrganizationDeletionConflictResponse = Problem;
+
+/**
+ * - `organization.deletion-confirmation-mismatch`: `confirmationName`, without its
+ *   surrounding white space, is not exactly the current name of the organization;
+ * - `idempotency.key-reused`: this key was already used with another body.
+ */
+export type OrganizationDeletionUnprocessableResponse = Problem;
+
+/**
+ * - `organization-deletion.not-found`: no pending deletion with this id belongs to an
+ *   organization the actor owns, or its `deleteAt` has passed;
+ * - `user.not-found`: the `userId` of the path is not the actor.
+ */
+export type OrganizationDeletionOrUserNotFoundResponse = Problem;
+
+/**
+ * `auth.issuer-not-allowed` for an issuer that does not erase tenant data,
+ * `auth.actor-not-allowed` for another actor type or ID or for a delegated role or scopes,
+ * or `auth.organization-not-allowed` for an organization-scoped token.
+ */
+export type DeletedOrganizationsAccessRefusedResponse = Problem;
+
+/**
+ * `organization.unavailable` when Organization cannot read the tombstones; no partial page is returned.
+ */
+export type DeletedOrganizationsUnavailableResponse = Problem;
+
+/**
  * `idempotency.request-in-progress` when the equivalent signing or owner reservation is running.
  */
 export type ProfileMediaReservationConflictResponse = Problem;
@@ -1820,6 +2034,17 @@ export type ListReceivedOwnershipTransfersInternalParams = {
   limit?: number;
 };
 
+export type ListOwnedOrganizationDeletionsInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
 export type ListAuditLogInternalParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
@@ -1969,6 +2194,17 @@ export type ListIdentityMembershipsInternalParams = {
 export type ListAccountMembershipsInternalParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListDeletedOrganizationsInternalParams = {
+  /** Opaque authenticated cursor returned as `nextCursor` by the preceding page. */
+  cursor?: IdentityMembershipCursorParameter;
   /**
    * Page size.
    * @minimum 1

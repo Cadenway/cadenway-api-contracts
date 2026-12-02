@@ -97,7 +97,8 @@ info:
     (`POST /v1/api-tokens`, `openapi/public/api-tokens.yaml`), changing the authentication policy
     of an organization (`PATCH /v1/organization/authentication-policy`,
     `openapi/public/organizations.yaml`), requesting a transfer of ownership of an organization
-    (`POST /v1/organization/ownership-transfer`, same document), every change of the two-step verification that starts or
+    (`POST /v1/organization/ownership-transfer`, same document), scheduling the deletion of an
+    organization (`POST /v1/organization/deletion`, same document), every change of the two-step verification that starts or
     removes something (setting up or reconfiguring the app, turning it off, regenerating the backup
     codes, starting the registration of a security key and removing one), and, for an account with
     two-step verification, changing the password (`PUT /v1/me/password`) need a session whose
@@ -1761,7 +1762,9 @@ paths:
            (`member.joined.v1` gives the owner of an organization at its creation), without calling
            organization-service. An organization created in the seconds before may not be in the
            copy yet: identity-service checks the copy again at `deleteAt` and does not delete an
-           account that owns an organization then.
+           account that owns an organization then. An organization whose deletion is scheduled
+           (`POST /v1/organization/deletion`) still belongs to its owner until its final deletion:
+           it counts here, and the owner deletes their account once the organization is gone.
         2. Recent authentication of this session (`403 auth.reauthentication-required`).
 
         Emits `user.deletion-scheduled.v1`, from which notification-service sends "La suppression
@@ -3293,7 +3296,9 @@ components:
         `account.organization-owner`: the person owns at least one organization, which must first
         have another owner. `details.organizationIds` lists them, as identity-service's copy of
         the memberships knows them; the web application names them from `GET /v1/organizations`
-        ("Atelier Nord doit d’abord avoir un autre propriétaire.").
+        ("Atelier Nord doit d’abord avoir un autre propriétaire."). An organization whose deletion
+        is pending is listed too, until its final deletion; the web application names it from
+        `GET /v1/me/organization-deletions`.
       content:
         application/problem+json:
           schema:

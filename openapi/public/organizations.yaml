@@ -1,17 +1,18 @@
 # Public routes of organizations: create one, list those of the caller (the picker), read and update
-# the current organization and its authentication policy, transfer its ownership, read its audit
-# log, and choose the current organization of the session. Served by cadenway-api-gateway, which
-# calls openapi/internal/organization-service.yaml, and openapi/internal/identity-service.yaml for
-# the choice of the current organization, the authentication policy and the recent authentication
-# a transfer of ownership needs.
+# the current organization and its authentication policy, transfer its ownership, delete it and
+# cancel its deletion, read its audit log, and choose the current organization of the session.
+# Served by cadenway-api-gateway, which calls openapi/internal/organization-service.yaml, and
+# openapi/internal/identity-service.yaml for the choice of the current organization, the
+# authentication policy and the recent authentication a transfer of ownership or a deletion needs.
 openapi: 3.1.0
 info:
   title: Cadenway organizations
   version: 1.0.0
   description: |
     How a signed-in person creates an organization, finds the organizations they belong to, reads
-    and changes the current one and its authentication policy, transfers its ownership, reads its
-    audit log, and moves the session from one organization to another. The API gateway serves these routes: organization-service answers the
+    and changes the current one and its authentication policy, transfers its ownership, deletes it
+    or cancels its deletion, reads its audit log, and moves the session from one organization to
+    another. The API gateway serves these routes: organization-service answers the
     organizations, identity-service keeps the current organization of the session and the
     authentication policy of each organization, which it applies (decision D5).
 
@@ -71,6 +72,72 @@ info:
     enabled them does not serve them, and the gateway answers `503 upstream.unavailable` with
     `details.service: organization-service`; the web application keeps the action unavailable.
 
+    **Deletion of an organization.** The owner, and nobody else, deletes the organization ("Zone
+    sensible", "Supprimer l'organisation", "Supprimer Atelier Nord ?"):
+    `POST /v1/organization/deletion`, which needs a recent authentication of the session and the
+    name of the organization typed again ("Saisissez « Atelier Nord » pour confirmer"). The plan
+    never prevents it. The deletion is scheduled 30 days later ("Restauration possible pendant 30
+    jours, puis suppression définitive."); `GET /v1/organization/deletion-impact` gives the
+    numbers of the dialog.
+
+    - **At once**, in the transaction that schedules it, nobody keeps the organization: its
+      members and guests lose access ("16 membres et 2 invités perdront l’accès"). It leaves their
+      list (`GET /v1/organizations`, except the owner's entry, which carries `deletion`), choosing
+      it answers `404 organization.not-found` to everybody, the owner included, and every request
+      with that organization context is refused at once, since organization-service's membership
+      proof refuses the organization: an organization-scoped request of a session answers
+      `403 organization.not-selected` and the web application shows the picker, and a personal API
+      token created in it answers `401 auth.api-token-invalid`. No token can be created in it while
+      its deletion is pending. identity-service also clears the organization from the session
+      contexts that hold it, as housekeeping. A pending transfer of ownership is cancelled
+      (`organization.ownership-transfer-cancelled.v1`, `reason: organization-deletion-scheduled`),
+      the invitation link is disabled and the pending invitations can no longer be accepted
+      (`404 invitation.not-found`, `404 invitation-link.not-found`). The public intake forms, the
+      inbound Git webhooks, the automations, the reminders and the digests of the organization
+      stop.
+    - **Until `deleteAt`**, the owner finds the pending deletion outside the organization, under
+      `GET /v1/me/organization-deletions` and in the `deletion` of its entry of
+      `GET /v1/organizations`, and cancels it with
+      `POST /v1/me/organization-deletions/{deletionId}/cancellation` ("Annuler la suppression").
+      Access comes back at once for every member and guest, and the pending invitations that have
+      not expired can be accepted again; nothing is restored in the sessions, so a person selects
+      the organization again only if their session context was cleared. The invitation link stays
+      disabled, the transfer stays cancelled, and every personal API token created before the
+      cancellation stays invalid for good (`401 auth.api-token-invalid`): the cancellation moves
+      the API token generation of the organization, and identity-service refuses a token of an
+      older generation at every request; tokens created after it work. Nobody else can cancel it.
+    - **At `deleteAt`**, organization-service deletes the organization for good
+      (`organization.deleted.v1`, its last event) and every service erases its data in resumable
+      batches: spaces, lists, tasks, documents, files, comments, automations, Git connections,
+      notifications, search entries, members, invitations and the audit log. Nothing brings it
+      back, and its address is free again. Invoices stay with Stripe.
+    - **Billing.** The scheduling and the cancellation change nothing in billing: the paid
+      subscription runs on, so a renewal can occur during the 30 days of grace. An owner who wants
+      to avoid it downgrades or cancels the plan first. The final deletion cancels the
+      subscription at once, without refund.
+    - **Emails.** notification-service tells the owner of the scheduling (with the date and a
+      link "Cancel deletion" to the organization picker), of a cancellation and of the final
+      deletion.
+    - **The owner's account.** While the owner owns an organization whose deletion is pending,
+      their own account cannot be deleted: `POST /v1/me/deletion` answers
+      `409 account.organization-owner` (`openapi/public/auth.yaml`) until the final deletion.
+
+    The audit log records the scheduling and the cancellation
+    (`organization.deletion-scheduled`, `organization.deletion-cancelled`); the final deletion
+    erases the log with the rest.
+
+    **Rollout of the deletion.** organization-service enables the four deletion routes only once
+    every deployed service affected by a deletion consumes `organization.deletion-scheduled.v1`,
+    `organization.deletion-cancelled.v1` and `organization.deleted.v1` with its scheduling,
+    cancellation and deletion handlers, and recovers missed deletions through
+    `GET /internal/v1/deleted-organizations`: identity-service, billing-service,
+    notification-service, task-service (intake stop and erasure), automation-service (runs stop
+    and erasure), integration-service (inbound webhooks stop and erasure), storage-service,
+    document-service, search-service and realtime-gateway (erasure)
+    (`asyncapi/organization-service.yaml`). A release of organization-service that has not enabled
+    them does not serve them, and the gateway answers `503 upstream.unavailable` with
+    `details.service: organization-service`; the web application keeps the action unavailable.
+
     **Isolation.** An organization the caller does not belong to answers `404`, never `403`.
 
     **Credentials and scopes.** Each operation declares in `security` what may call it. These
@@ -128,8 +195,8 @@ info:
 
     **Later versions** add, without changing what is here: the plan,
     seats and quotas (billing; `plan` is `free` until then), verified domains and auto-join (the
-    reusable invitation link is in `openapi/public/members.yaml`), the deletion of an
-    organization, more audit actions as their producers publish them, filters of the audit log in the web
+    reusable invitation link is in `openapi/public/members.yaml`), an acknowledgement that every
+    service erased a deleted organization, more audit actions as their producers publish them, filters of the audit log in the web
     application, and, in the authentication policy, single sign-on and the allowed sign-in
     methods.
   contact:
@@ -140,9 +207,9 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-api-gateway
-      uses: Serves every route, through openapi/internal/organization-service.yaml and, for the current organization of the session, the authentication policy and the recent authentication of a transfer of ownership, openapi/internal/identity-service.yaml.
+      uses: Serves every route, through openapi/internal/organization-service.yaml and, for the current organization of the session, the authentication policy and the recent authentication of a transfer of ownership or a deletion, openapi/internal/identity-service.yaml; planned, the deletion routes, composing the deletion impact with openapi/internal/task-service.yaml and openapi/internal/billing-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (picker, creation form, organization switcher, settings "Général" with its transfer of ownership, "Sécurité et SSO" and "Journal d'audit" with its CSV export, and the answer of a proposed owner).
+      uses: Calls every route through @cadenway/api-client (picker, creation form, organization switcher, settings "Général" with its transfer of ownership, "Sécurité et SSO" and "Journal d'audit" with its CSV export, and the answer of a proposed owner); planned, the deletion of "Zone sensible" and the cancellation of a pending deletion from the picker.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -155,6 +222,8 @@ tags:
     description: The authentication policy of the current organization, which identity-service applies.
   - name: ownership-transfer
     description: The transfer of ownership of the current organization, and the answer of the proposed owner.
+  - name: organization-deletion
+    description: The deletion of the current organization, and its cancellation by the owner.
   - name: audit-log
     description: The audit log of the current organization, kept by organization-service.
 paths:
@@ -264,8 +333,10 @@ paths:
         Lists the organizations the caller is a member of, whatever the current one, sorted by name
         without regard to case or accents, then by id: the picker ("Vos organisations") and the
         organization switcher. Works without a current organization. The last opening of each
-        organization ("Ouverte hier") is not in this version. Session only: a personal API token
-        cannot call it.
+        organization ("Ouverte hier") is not in this version. An organization whose deletion is
+        scheduled is listed to its owner only, with `deletion`, so that the picker offers to cancel
+        it rather than to open it; its other members and guests no longer see it. Session only: a
+        personal API token cannot call it.
       tags: [organizations]
       security:
         - sessionCookie: []
@@ -920,6 +991,285 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/organization/deletion-impact:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    get:
+      operationId: getOrganizationDeletionImpact
+      summary: Read what the deletion of the current organization removes
+      description: |
+        Returns the numbers of the row "Supprimer l'organisation" and of its dialog: the members
+        and guests who lose access, the spaces and tasks, and the bytes of files that the deletion
+        removes. Owner only (`403 organization.role-forbidden`); a caller who is not a member of
+        the current organization answers `404 organization.not-found`.
+
+        The gateway composes it. It first asks organization-service
+        (`GET /internal/v1/organization/deletion-impact`), which checks the owner and counts the
+        members and guests; then, in parallel, task-service for the spaces and tasks
+        (`GET /internal/v1/organizations/current/counts`) and billing-service for the storage
+        (`storage.attachmentBytesUsed` of `GET /internal/v1/billing/subscription`). A part that
+        task-service or billing-service cannot give is `null` and named in `partial` (`content`,
+        `storage`); the web application then leaves that number out. Counts include what the
+        owner does not see, since the deletion removes everything; they are numbers only. The
+        rollout of the deletion applies ("Rollout of the deletion" above). Session only.
+      tags: [organization-deletion]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: What the deletion removes.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDeletionImpact'
+              examples:
+                atelierNord:
+                  summary: Atelier Nord in the mockup
+                  value:
+                    members: 16
+                    guests: 2
+                    spaces: 6
+                    tasks: 1284
+                    storageBytes: 1240000000
+                    partial: []
+                storageMissing:
+                  summary: billing-service did not answer
+                  value:
+                    members: 16
+                    guests: 2
+                    spaces: 6
+                    tasks: 1284
+                    storageBytes: null
+                    partial: [storage]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/OrganizationReadForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/organization/deletion:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+    post:
+      operationId: scheduleOrganizationDeletion
+      summary: Schedule the deletion of the current organization
+      description: |
+        Schedules the deletion of the current organization in 30 days ("Supprimer
+        l'organisation"), with the effects of "Deletion of an organization" above: at once,
+        nobody keeps the organization, and the owner alone can cancel the deletion until
+        `deleteAt`, from `/v1/me/organization-deletions`.
+
+        The checks run in this order, after the session, the cross-site check and the current
+        organization (`403 organization.not-selected`, `403 organization.mfa-required`):
+
+        1. The caller is the owner: `403 organization.role-forbidden` otherwise, before any
+           question of recent authentication. The gateway checks it from the role of the
+           introspection, and organization-service checks it again from its members.
+        2. A recent authentication of this session (the sign-in, a password or a code of the app
+           in the last 10 minutes, see "Recent authentication" in `openapi/public/auth.yaml`),
+           which the gateway asks identity-service for before it calls organization-service:
+           `403 auth.reauthentication-required` with `details.methods` otherwise, so that a
+           stolen session cannot delete the organization.
+        3. `Idempotency-Key`, required (`400 request.invalid` without it): see "Retries" below.
+        4. `If-Match`, optional: the version of the organization the owner saw, as
+           `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
+        5. `confirmationName`, once its surrounding white space is removed, is exactly the
+           current name of the organization: `422 organization.deletion-confirmation-mismatch`
+           otherwise.
+        6. No deletion of the organization is pending: `409 organization.deletion-scheduled` with
+           `details.deleteAt` otherwise.
+
+        In one transaction, organization-service then records the deletion with `deleteAt` 30
+        days from now, moves the version of the organization by one, cancels a pending transfer
+        of ownership (`organization.ownership-transfer-cancelled.v1` with
+        `reason: organization-deletion-scheduled`), disables the invitation link, makes the
+        pending invitations unacceptable, records the audit entry
+        `organization.deletion-scheduled` and appends `organization.deletion-scheduled.v1` to its
+        outbox. From the commit, its membership proof refuses the organization, so the
+        introspection of every session and personal API token gives no context in it: the access
+        is cut synchronously. The exports for projection rebuilds keep the organization until its
+        final deletion, so a rebuild during the grace period keeps it and a cancellation needs no
+        reimport.
+
+        **Billing.** The plan never prevents the deletion, and the scheduling changes nothing in
+        billing: the paid subscription runs on during the 30 days of grace, so a renewal can occur
+        then. An owner who wants to avoid it downgrades or cancels the plan before scheduling the
+        deletion; the final deletion cancels the subscription at once, without refund.
+
+        **Retries.** The key is scoped to the verified organization, the acting user and this
+        operation; the same key in another organization or from another user never replays. A
+        replay happens only once steps 1 and 2 pass again, and `If-Organization-Match` too;
+        otherwise the request answers as a fresh one would. Then, within 24 hours of the original
+        answer:
+
+        - the same key with an equivalent body replays the original `202` and body, and changes
+          nothing, as long as the deletion it scheduled is still pending (same `id`);
+        - once that deletion was cancelled or carried out, the replay answers
+          `409 organization.deletion-replay-superseded` with `details.deletionId` and changes
+          nothing;
+        - the same key with another body answers `422 idempotency.key-reused`;
+        - while the original request is still running, `409 idempotency.request-in-progress`.
+
+        Only a `202` is stored; an error is not, and the same key may run again. The deletion,
+        its event in the outbox and the replay record commit in one transaction. Since the
+        organization leaves every context at the commit, a retry sent after it usually stops at
+        the gateway (`403 organization.not-selected` or `404 organization.not-found`) before any
+        replay: the web application then reads `GET /v1/me/organization-deletions` to learn
+        whether its request was scheduled.
+
+        A caller who is not a member of the current organization answers
+        `404 organization.not-found`. The rollout of the deletion applies ("Rollout of the
+        deletion" above). An action: answers `202` with the scheduled deletion. Session only: a
+        personal API token cannot call it.
+      tags: [organization-deletion]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/organization-deletion.yaml#/components/parameters/OrganizationDeletionIdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationDeletionRequest'
+            example:
+              confirmationName: Atelier Nord
+      responses:
+        '202':
+          description: |
+            The deletion is scheduled; nobody keeps the organization from now on, and the web
+            application shows the picker.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDeletionScheduled'
+              example:
+                id: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+                deleteAt: '2027-01-01T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/PolicyWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/OrganizationDeletionConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/OrganizationDeletionUnprocessable'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/organization-deletions:
+    get:
+      operationId: listOwnedOrganizationDeletions
+      summary: List the pending deletions of the organizations the caller owns
+      description: |
+        Lists the deletions, still pending (`deleteAt` not reached), of the organizations the
+        caller owns, sorted by `deleteAt` then by id: the organizations the owner can still
+        restore. Works without a current organization, like `GET /v1/me/ownership-transfers`,
+        since nobody has the context of an organization whose deletion is scheduled. Empty for a
+        caller who owns none. The rollout of the deletion applies ("Rollout of the deletion"
+        above). Session only.
+      tags: [organization-deletion]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of the pending deletions of the organizations the caller owns.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOrganizationDeletionPage'
+              example:
+                items:
+                  - id: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+                    organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                    name: Atelier Nord
+                    slug: atelier-nord
+                    deleteAt: '2027-01-01T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionReadForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/me/organization-deletions/{deletionId}/cancellation:
+    parameters:
+      - $ref: '../../components/organization-deletion.yaml#/components/parameters/DeletionId'
+    post:
+      operationId: cancelOrganizationDeletion
+      summary: Cancel the pending deletion of an organization the caller owns
+      description: |
+        Cancels a pending deletion ("Annuler la suppression") and gives the organization back to
+        its members and guests at once, from the commit: organization-service's membership proof
+        accepts it again, and it is in their list again. Nothing is restored in the sessions: a
+        person selects it again (`PUT /v1/session/organization`) only if their session context was
+        cleared meanwhile; a session whose context was not cleared works again at once. Pending
+        invitations that have not expired can be accepted again. The invitation link stays
+        disabled, the cancelled transfer of ownership stays cancelled, and every personal API token
+        created before the cancellation stays invalid (`401 auth.api-token-invalid`): the
+        cancellation increments `apiTokenGeneration` of the organization, and identity-service
+        refuses a token created under an older generation at every request. Billing is unchanged by the scheduling and the cancellation.
+
+        Owner only, and from outside the organization: it needs no current organization and no
+        recent authentication. A deletion that does not exist, of an organization the caller does
+        not own, already cancelled, or whose `deleteAt` has passed answers
+        `404 organization-deletion.not-found`: nothing can stop a final deletion once due.
+
+        In one transaction, organization-service ends the deletion, moves the version of the
+        organization by one, records the audit entry `organization.deletion-cancelled` and appends
+        `organization.deletion-cancelled.v1` to its outbox. The rollout of the deletion applies
+        ("Rollout of the deletion" above). An action: answers `204`. Session only.
+      tags: [organization-deletion]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '204':
+          description: The deletion is cancelled; the organization is back for its members.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/SessionWriteForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationDeletionNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/organization/audit-log:
     parameters:
       - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
@@ -1391,7 +1741,8 @@ components:
           `details.organizationId` names it, and the web application offers to set it up from the
           account;
         - `organization.role-forbidden`: only the owner and the admins read the authentication
-          policy and the audit log, and only the owner reads the pending transfer of ownership;
+          policy and the audit log, and only the owner reads the pending transfer of ownership
+          and what a deletion of the organization removes;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
         application/problem+json:
@@ -1435,8 +1786,8 @@ components:
         - `auth.reauthentication-required`: the person of this session has not proved who they are
           in the last 10 minutes; `details.methods` lists the ways they can
           (`POST /v1/auth/reauthentication`), and the web application asks, confirms, then repeats
-          the request. A change of the authentication policy and a request of transfer of
-          ownership need it;
+          the request. A change of the authentication policy, a request of transfer of
+          ownership and the deletion of the organization need it;
         - `auth.csrf-rejected`, `auth.api-token-not-accepted`: see `SessionWriteForbidden`.
       content:
         application/problem+json:
@@ -1720,6 +2071,82 @@ components:
                 code: ownership-transfer.not-pending
                 details:
                   status: cancelled
+    OrganizationDeletionConflict:
+      description: |
+        - `organization.deletion-scheduled`: a deletion of the organization is already pending;
+          `details.deleteAt` is when it happens. Nothing changed;
+        - `organization.deletion-replay-superseded`: the key replays a request whose deletion was
+          cancelled or carried out since; `details.deletionId` is that deletion. Nothing changed;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            deletionScheduled:
+              summary: A deletion is already pending
+              value:
+                type: about:blank
+                title: La suppression de cette organisation est déjà programmée.
+                status: 409
+                code: organization.deletion-scheduled
+                details:
+                  deleteAt: '2027-01-01T10:00:00Z'
+            replaySuperseded:
+              summary: The scheduled deletion was cancelled since
+              value:
+                type: about:blank
+                title: 'Cette suppression a changé entre-temps : rechargez la page.'
+                status: 409
+                code: organization.deletion-replay-superseded
+                details:
+                  deletionId: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+            requestInProgress:
+              summary: The original request is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    OrganizationDeletionUnprocessable:
+      description: |
+        - `organization.deletion-confirmation-mismatch`: `confirmationName`, without its
+          surrounding white space, is not exactly the current name of the organization. Nothing
+          changed;
+        - `idempotency.key-reused`: this key was already used with another body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            confirmationMismatch:
+              summary: The typed name is not the name of the organization
+              value:
+                type: about:blank
+                title: Saisissez le nom exact de l’organisation pour confirmer.
+                status: 422
+                code: organization.deletion-confirmation-mismatch
+            keyReused:
+              summary: Same key, other body
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: idempotency.key-reused
+    OrganizationDeletionNotFound:
+      description: |
+        `organization-deletion.not-found`: no pending deletion with this id belongs to an
+        organization the caller owns: it does not exist, it was cancelled, or its `deleteAt` has
+        passed and the organization is deleted for good.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Cette suppression n’est plus annulable.
+            status: 404
+            code: organization-deletion.not-found
     AuditExportRowLimitReached:
       description: |
         `audit-log.export-row-limit-reached` when more than 10,000 entries match. `details.maxRows`
@@ -2048,6 +2475,18 @@ components:
           type: string
           format: date-time
           description: When the caller joined it; the web application marks a recent one "Nouveau".
+        deletion:
+          oneOf:
+            - $ref: '#/components/schemas/OrganizationDeletionState'
+            - type: 'null'
+          description: |
+            The pending deletion of the organization, present on the owner's entry only, since
+            nobody else sees an organization whose deletion is scheduled; `null` when none is
+            pending. Choosing such an organization answers `404 organization.not-found`: the
+            picker offers "Annuler la suppression" instead
+            (`POST /v1/me/organization-deletions/{deletionId}/cancellation`). A release of
+            organization-service from before the deletion leaves the member out; a client reads
+            it as `null`.
     MyOrganizationPage:
       type: object
       required: [items, nextCursor]
@@ -2153,3 +2592,13 @@ components:
       $ref: '../../components/ownership-transfer.yaml#/components/schemas/OwnershipTransferRequest'
     ReceivedOwnershipTransferPage:
       $ref: '../../components/ownership-transfer.yaml#/components/schemas/ReceivedOwnershipTransferPage'
+    OrganizationDeletionRequest:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionRequest'
+    OrganizationDeletionScheduled:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionScheduled'
+    OrganizationDeletionState:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionState'
+    OrganizationDeletionImpact:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionImpact'
+    OwnedOrganizationDeletionPage:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OwnedOrganizationDeletionPage'

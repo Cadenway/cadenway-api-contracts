@@ -1008,6 +1008,13 @@ export {
   type UpdateAuthenticationPolicyClientResult,
 } from './generated/public/organizations/authentication-policy/authentication-policy.service';
 export {
+  OrganizationDeletionService,
+  type CancelOrganizationDeletionClientResult,
+  type GetOrganizationDeletionImpactClientResult,
+  type ListOwnedOrganizationDeletionsClientResult,
+  type ScheduleOrganizationDeletionClientResult,
+} from './generated/public/organizations/organization-deletion/organization-deletion.service';
+export {
   OrganizationsService,
   type CreateOrganizationClientResult,
   type GetCurrentOrganizationClientResult,
@@ -1048,6 +1055,7 @@ export { DefaultLanguage } from './generated/public/organizations/model/defaultL
 export type { ExportAuditLogParams } from './generated/public/organizations/model/exportAuditLogParams';
 export type { ListAuditLogParams } from './generated/public/organizations/model/listAuditLogParams';
 export type { ListMyOrganizationsParams } from './generated/public/organizations/model/listMyOrganizationsParams';
+export type { ListOwnedOrganizationDeletionsParams } from './generated/public/organizations/model/listOwnedOrganizationDeletionsParams';
 export type { ListReceivedOwnershipTransfersParams } from './generated/public/organizations/model/listReceivedOwnershipTransfersParams';
 export type { MemberOrOrganizationNotFoundResponse } from './generated/public/organizations/model/memberOrOrganizationNotFoundResponse';
 export type { MyOrganization } from './generated/public/organizations/model/myOrganization';
@@ -1060,8 +1068,18 @@ export type { OrganizationCreation } from './generated/public/organizations/mode
 export type { OrganizationCreationLimitedResponse } from './generated/public/organizations/model/organizationCreationLimitedResponse';
 export { OrganizationCreationPrimaryUse } from './generated/public/organizations/model/organizationCreationPrimaryUse';
 export { OrganizationCreationTeamSize } from './generated/public/organizations/model/organizationCreationTeamSize';
+export type { OrganizationDeletionConflictResponse } from './generated/public/organizations/model/organizationDeletionConflictResponse';
+export type { OrganizationDeletionImpact } from './generated/public/organizations/model/organizationDeletionImpact';
+export type { OrganizationDeletionNotFoundResponse } from './generated/public/organizations/model/organizationDeletionNotFoundResponse';
+export type { OrganizationDeletionRequest } from './generated/public/organizations/model/organizationDeletionRequest';
+export type { OrganizationDeletionScheduled } from './generated/public/organizations/model/organizationDeletionScheduled';
+export type { OrganizationDeletionState } from './generated/public/organizations/model/organizationDeletionState';
+export type { OrganizationDeletionUnprocessableResponse } from './generated/public/organizations/model/organizationDeletionUnprocessableResponse';
+export type { OrganizationMemberCounts } from './generated/public/organizations/model/organizationMemberCounts';
 export type { OrganizationName } from './generated/public/organizations/model/organizationName';
 export type { OrganizationPatch } from './generated/public/organizations/model/organizationPatch';
+export type { OwnedOrganizationDeletion } from './generated/public/organizations/model/ownedOrganizationDeletion';
+export type { OwnedOrganizationDeletionPage } from './generated/public/organizations/model/ownedOrganizationDeletionPage';
 export type { OwnershipTransfer } from './generated/public/organizations/model/ownershipTransfer';
 export type { OwnershipTransferIdempotencyConflictResponse } from './generated/public/organizations/model/ownershipTransferIdempotencyConflictResponse';
 export type { OwnershipTransferNotFoundResponse } from './generated/public/organizations/model/ownershipTransferNotFoundResponse';

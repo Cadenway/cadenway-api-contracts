@@ -19,7 +19,7 @@ components:
     AuditCategory:
       type: string
       description: |
-        Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),
+        Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership, deletion),
         `members` (joins, role changes, removals), `invitations` (invitations sent, sent again or
         revoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add
         categories (`x-extensible-enum`); a client shows an unknown one without a label.
@@ -35,6 +35,9 @@ components:
 
         - `organization.created`, `organization.updated` (`details.changed` names the members of
           the profile that moved), `organization.logo-changed`;
+        - `organization.deletion-scheduled` (`details.deleteAt`) and
+          `organization.deletion-cancelled`, by the owner, with the organization as target; the
+          final deletion erases the log, so no entry records it;
         - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
           the proposed owner as target, and `organization.ownership-transferred`, with the new
           owner as target and the previous owner in `details.previousOwnerUserId` and
@@ -83,6 +86,8 @@ components:
           subscription.seat-change-cancelled,
           subscription.plan-change-scheduled,
           subscription.plan-change-cancelled,
+          organization.deletion-scheduled,
+          organization.deletion-cancelled,
         ]
     AuditRole:
       type: string
@@ -211,8 +216,14 @@ components:
           type: string
           description: |
             Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
-            `declined` or `recipient-ineligible` today (`x-extensible-enum`).
-          x-extensible-enum: [cancelled, replaced, declined, recipient-ineligible]
+            `declined`, `recipient-ineligible` or `organization-deletion-scheduled` (the owner
+            scheduled the deletion of the organization) today (`x-extensible-enum`).
+          x-extensible-enum:
+            [cancelled, replaced, declined, recipient-ineligible, organization-deletion-scheduled]
+        deleteAt:
+          type: string
+          format: date-time
+          description: When a scheduled deletion of the organization will happen, 30 days after it.
         previousOwnerUserId:
           type: string
           format: uuid

@@ -1,0 +1,191 @@
+# Components of the deletion of an organization, shared by the public and internal organization
+# contracts.
+openapi: 3.1.0
+info:
+  title: Cadenway shared organization deletion components
+  version: 1.0.0
+  description: |
+    The deletion of an organization that `openapi/public/organizations.yaml` and
+    `openapi/internal/organization-service.yaml` both describe. organization-service owns it: see
+    "Deletion of an organization" in both documents.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  parameters:
+    OrganizationDeletionIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required key of one request to delete the organization, chosen by the client (a UUID for
+        example) and sent again, unchanged, when the same request is retried. See
+        `POST /v1/organization/deletion`: the same key with an equivalent body replays the
+        original answer for 24 hours while the deletion it scheduled is still pending.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+        examples: [7c1e3a5b-2d4f-4a6c-8e0b-1f3d5a7c9e21]
+    DeletionId:
+      name: deletionId
+      in: path
+      required: true
+      description: |
+        Id of a scheduled deletion of an organization, as `GET /v1/me/organization-deletions`
+        gives it.
+      schema:
+        type: string
+        format: uuid
+        examples: [019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11]
+  schemas:
+    OrganizationDeletionRequest:
+      type: object
+      additionalProperties: false
+      required: [confirmationName]
+      properties:
+        confirmationName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: |
+            What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its
+            surrounding white space is removed, it must be exactly the current name of the
+            organization, case and accents included; otherwise
+            `422 organization.deletion-confirmation-mismatch`.
+          examples: [Atelier Nord]
+    OrganizationDeletionScheduled:
+      type: object
+      required: [id, deleteAt]
+      description: The deletion that `POST /v1/organization/deletion` scheduled.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Id of the scheduled deletion, a UUID v7: the `deletionId` of
+            `POST /v1/me/organization-deletions/{deletionId}/cancellation` and of the events.
+        deleteAt:
+          type: string
+          format: date-time
+          description: |
+            When the organization will be deleted for good, 30 days after the scheduling, unless
+            the owner cancels it first.
+    OrganizationDeletionState:
+      type: object
+      required: [id, deleteAt]
+      description: |
+        The pending deletion of an organization, shown to its owner only ("Suppression
+        programmée le 9 janvier").
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the scheduled deletion, the `deletionId` of its cancellation.
+        deleteAt:
+          type: string
+          format: date-time
+          description: When the organization will be deleted for good unless the owner cancels it.
+    OwnedOrganizationDeletion:
+      type: object
+      required: [id, organizationId, name, slug, deleteAt]
+      description: |
+        A pending deletion of an organization the caller owns, which the owner can still cancel
+        ("Annuler la suppression").
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the scheduled deletion, the `deletionId` of its cancellation.
+        organizationId:
+          type: string
+          format: uuid
+          description: The organization that will be deleted.
+        name:
+          type: string
+          examples: [Atelier Nord]
+        slug:
+          type: string
+          description: Address of the organization, kept for it until its final deletion.
+          examples: [atelier-nord]
+        deleteAt:
+          type: string
+          format: date-time
+          description: When the organization will be deleted for good unless the owner cancels it.
+    OwnedOrganizationDeletionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedOrganizationDeletion'
+        nextCursor:
+          $ref: './http.yaml#/components/schemas/NextCursor'
+    OrganizationMemberCounts:
+      type: object
+      additionalProperties: false
+      required: [members, guests]
+      description: |
+        The people of the organization who lose access when it is deleted, counted by
+        organization-service from its own members in one read.
+      properties:
+        members:
+          type: integer
+          minimum: 1
+          description: Members that take a seat (the owner, the admins and the members).
+        guests:
+          type: integer
+          minimum: 0
+          description: Guests, who take no seat.
+    OrganizationDeletionImpact:
+      type: object
+      required: [members, guests, spaces, tasks, storageBytes, partial]
+      description: |
+        What the deletion of the current organization removes, for the row "Supprimer
+        l'organisation" ("6 espaces, 1 284 tâches et 1,2 Go de fichiers supprimés après 30
+        jours.") and the dialog ("16 membres et 2 invités perdront l’accès à 6 espaces et 1 284
+        tâches. Restauration possible pendant 30 jours, puis suppression définitive."). The
+        gateway composes it: `members` and `guests` from organization-service, `spaces` and
+        `tasks` from task-service, `storageBytes` from billing-service. A part it could not read
+        is `null` and named in `partial`.
+      properties:
+        members:
+          type: integer
+          minimum: 1
+          description: Members that take a seat (the owner, the admins and the members).
+        guests:
+          type: integer
+          minimum: 0
+          description: Guests, who take no seat.
+        spaces:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            Spaces of the organization that are not in the trash, whoever sees them; `null` when
+            `partial` names `content`.
+        tasks:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            Tasks of the organization that are not in the trash, subtasks and archived tasks
+            included, whoever sees them; `null` when `partial` names `content`.
+        storageBytes:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            Bytes of the ready attachments of the organization, as billing-service measures them
+            for its storage quota; `null` when `partial` names `storage`.
+        partial:
+          type: array
+          description: |
+            The parts the gateway could not read, the rest being complete; empty when every part
+            is there. `content` (spaces and tasks, task-service) or `storage` (billing-service).
+            Later versions may name other parts (`x-extensible-enum`).
+          items:
+            type: string
+            x-extensible-enum: [content, storage]
