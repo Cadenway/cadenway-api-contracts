@@ -123,8 +123,10 @@ export const CreateOrganizationResponse = zod.object({
  * Lists the organizations the caller is a member of, whatever the current one, sorted by name
  * without regard to case or accents, then by id: the picker ("Vos organisations") and the
  * organization switcher. Works without a current organization. The last opening of each
- * organization ("Ouverte hier") is not in this version. Session only: a personal API token
- * cannot call it.
+ * organization ("Ouverte hier") is not in this version. An organization whose deletion is
+ * scheduled is listed to its owner only, with `deletion`, so that the picker offers to cancel
+ * it rather than to open it; its other members and guests no longer see it. Session only: a
+ * personal API token cannot call it.
  * @summary List the organizations of the caller
  */
 export const listMyOrganizationsQueryLimitDefault = 50;
@@ -148,7 +150,11 @@ export const ListMyOrganizationsResponse = zod.object({
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in it.'),
   "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.'),
   "plan": zod.string().describe('Latest Billing entitlement applied by Organization, or `free` before the first\nentitlement. A recent change may take time to reach this view.\n'),
-  "joinedAt": zod.iso.datetime({"offset":true}).describe('When the caller joined it; the web application marks a recent one "Nouveau".')
+  "joinedAt": zod.iso.datetime({"offset":true}).describe('When the caller joined it; the web application marks a recent one "Nouveau".'),
+  "deletion": zod.union([zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
+}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization, present on the owner\'s entry only, since\nnobody else sees an organization whose deletion is scheduled; `null` when none is\npending. Choosing such an organization answers `404 organization.not-found`: the\npicker offers "Annuler la suppression" instead\n(`POST /v1/me/organization-deletions/{deletionId}/cancellation`). A release of\norganization-service from before the deletion leaves the member out; a client reads\nit as `null`.\n')
 }).describe('An organization of the caller, as the picker shows it ("{rôle} · {n} membres · plan {plan}").')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
@@ -646,6 +652,202 @@ export const DeclineOwnershipTransferResponse = zod.void()
 
 
 /**
+ * Returns the numbers of the row "Supprimer l'organisation" and of its dialog: the members
+ * and guests who lose access, the spaces and tasks, and the bytes of files that the deletion
+ * removes. Owner only (`403 organization.role-forbidden`); a caller who is not a member of
+ * the current organization answers `404 organization.not-found`.
+ *
+ * The gateway composes it. It first asks organization-service
+ * (`GET /internal/v1/organization/deletion-impact`), which checks the owner and counts the
+ * members and guests; then, in parallel, task-service for the spaces and tasks
+ * (`GET /internal/v1/organizations/current/counts`) and billing-service for the storage
+ * (`storage.attachmentBytesUsed` of `GET /internal/v1/billing/subscription`). A part that
+ * task-service or billing-service cannot give is `null` and named in `partial` (`content`,
+ * `storage`); the web application then leaves that number out. Counts include what the
+ * owner does not see, since the deletion removes everything; they are numbers only. The
+ * rollout of the deletion applies ("Rollout of the deletion" above). Session only.
+ * @summary Read what the deletion of the current organization removes
+ */
+export const getOrganizationDeletionImpactHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const GetOrganizationDeletionImpactHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(getOrganizationDeletionImpactHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+
+export const getOrganizationDeletionImpactResponseGuestsMin = 0;
+
+export const getOrganizationDeletionImpactResponseSpacesMin = 0;
+
+export const getOrganizationDeletionImpactResponseTasksMin = 0;
+
+export const getOrganizationDeletionImpactResponseStorageBytesMin = 0;
+
+
+
+export const GetOrganizationDeletionImpactResponse = zod.object({
+  "members": zod.int().min(1).describe('Members that take a seat (the owner, the admins and the members).'),
+  "guests": zod.int().min(getOrganizationDeletionImpactResponseGuestsMin).describe('Guests, who take no seat.'),
+  "spaces": zod.int().min(getOrganizationDeletionImpactResponseSpacesMin).nullable().describe('Spaces of the organization that are not in the trash, whoever sees them; `null` when\n`partial` names `content`.\n'),
+  "tasks": zod.int().min(getOrganizationDeletionImpactResponseTasksMin).nullable().describe('Tasks of the organization that are not in the trash, subtasks and archived tasks\nincluded, whoever sees them; `null` when `partial` names `content`.\n'),
+  "storageBytes": zod.int().min(getOrganizationDeletionImpactResponseStorageBytesMin).nullable().describe('Bytes of the ready attachments of the organization, as billing-service measures them\nfor its storage quota; `null` when `partial` names `storage`.\n'),
+  "partial": zod.array(zod.string()).describe('The parts the gateway could not read, the rest being complete; empty when every part\nis there. `content` (spaces and tasks, task-service) or `storage` (billing-service).\nLater versions may name other parts (`x-extensible-enum`).\n')
+}).describe('What the deletion of the current organization removes, for the row "Supprimer\nl\'organisation" ("6 espaces, 1 284 tâches et 1,2 Go de fichiers supprimés après 30\njours.") and the dialog ("16 membres et 2 invités perdront l’accès à 6 espaces et 1 284\ntâches. Restauration possible pendant 30 jours, puis suppression définitive."). The\ngateway composes it: `members` and `guests` from organization-service, `spaces` and\n`tasks` from task-service, `storageBytes` from billing-service. A part it could not read\nis `null` and named in `partial`.\n')
+
+
+/**
+ * Schedules the deletion of the current organization in 30 days ("Supprimer
+ * l'organisation"), with the effects of "Deletion of an organization" above: at once,
+ * nobody keeps the organization, and the owner alone can cancel the deletion until
+ * `deleteAt`, from `/v1/me/organization-deletions`.
+ *
+ * The checks run in this order, after the session, the cross-site check and the current
+ * organization (`403 organization.not-selected`, `403 organization.mfa-required`):
+ *
+ * 1. The caller is the owner: `403 organization.role-forbidden` otherwise, before any
+ *    question of recent authentication. The gateway checks it from the role of the
+ *    introspection, and organization-service checks it again from its members.
+ * 2. A recent authentication of this session (the sign-in, a password or a code of the app
+ *    in the last 10 minutes, see "Recent authentication" in `openapi/public/auth.yaml`),
+ *    which the gateway asks identity-service for before it calls organization-service:
+ *    `403 auth.reauthentication-required` with `details.methods` otherwise, so that a
+ *    stolen session cannot delete the organization.
+ * 3. `Idempotency-Key`, required (`400 request.invalid` without it): see "Retries" below.
+ * 4. `If-Match`, optional: the version of the organization the owner saw, as
+ *    `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
+ * 5. `confirmationName`, once its surrounding white space is removed, is exactly the
+ *    current name of the organization: `422 organization.deletion-confirmation-mismatch`
+ *    otherwise.
+ * 6. No deletion of the organization is pending: `409 organization.deletion-scheduled` with
+ *    `details.deleteAt` otherwise.
+ *
+ * In one transaction, organization-service then records the deletion with `deleteAt` 30
+ * days from now, moves the version of the organization by one, cancels a pending transfer
+ * of ownership (`organization.ownership-transfer-cancelled.v1` with
+ * `reason: organization-deletion-scheduled`), disables the invitation link, makes the
+ * pending invitations unacceptable, records the audit entry
+ * `organization.deletion-scheduled` and appends `organization.deletion-scheduled.v1` to its
+ * outbox. From the commit, its membership proof refuses the organization, so the
+ * introspection of every session and personal API token gives no context in it.
+ *
+ * **Retries.** The key is scoped to the verified organization, the acting user and this
+ * operation; the same key in another organization or from another user never replays. A
+ * replay happens only once steps 1 and 2 pass again, and `If-Organization-Match` too;
+ * otherwise the request answers as a fresh one would. Then, within 24 hours of the original
+ * answer:
+ *
+ * - the same key with an equivalent body replays the original `202` and body, and changes
+ *   nothing, as long as the deletion it scheduled is still pending (same `id`);
+ * - once that deletion was cancelled or carried out, the replay answers
+ *   `409 organization.deletion-replay-superseded` with `details.deletionId` and changes
+ *   nothing;
+ * - the same key with another body answers `422 idempotency.key-reused`;
+ * - while the original request is still running, `409 idempotency.request-in-progress`.
+ *
+ * Only a `202` is stored; an error is not, and the same key may run again. The deletion,
+ * its event in the outbox and the replay record commit in one transaction. Since the
+ * organization leaves every context at the commit, a retry sent after it usually stops at
+ * the gateway (`403 organization.not-selected` or `404 organization.not-found`) before any
+ * replay: the web application then reads `GET /v1/me/organization-deletions` to learn
+ * whether its request was scheduled.
+ *
+ * A caller who is not a member of the current organization answers
+ * `404 organization.not-found`. The rollout of the deletion applies ("Rollout of the
+ * deletion" above). An action: answers `202` with the scheduled deletion. Session only: a
+ * personal API token cannot call it.
+ * @summary Schedule the deletion of the current organization
+ */
+export const scheduleOrganizationDeletionHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+export const scheduleOrganizationDeletionHeaderIdempotencyKeyMax = 255;
+
+
+export const scheduleOrganizationDeletionHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const ScheduleOrganizationDeletionHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(scheduleOrganizationDeletionHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n'),
+  "Idempotency-Key": zod.string().min(1).max(scheduleOrganizationDeletionHeaderIdempotencyKeyMax).regex(scheduleOrganizationDeletionHeaderIdempotencyKeyRegExp).describe('Required key of one request to delete the organization, chosen by the client (a UUID for\nexample) and sent again, unchanged, when the same request is retried. See\n`POST /v1/organization/deletion`: the same key with an equivalent body replays the\noriginal answer for 24 hours while the deletion it scheduled is still pending.\n'),
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
+}))
+
+export const scheduleOrganizationDeletionBodyConfirmationNameMax = 200;
+
+
+
+export const ScheduleOrganizationDeletionBody = zod.object({
+  "confirmationName": zod.string().min(1).max(scheduleOrganizationDeletionBodyConfirmationNameMax).describe('What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its\nsurrounding white space is removed, it must be exactly the current name of the\norganization, case and accents included; otherwise\n`422 organization.deletion-confirmation-mismatch`.\n')
+})
+
+export const ScheduleOrganizationDeletionResponse = zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, a UUID v7: the `deletionId` of\n`POST /v1/me/organization-deletions/{deletionId}/cancellation` and of the events.\n'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good, 30 days after the scheduling, unless\nthe owner cancels it first.\n')
+}).describe('The deletion that `POST /v1/organization/deletion` scheduled.')
+
+
+/**
+ * Lists the deletions, still pending (`deleteAt` not reached), of the organizations the
+ * caller owns, sorted by `deleteAt` then by id: the organizations the owner can still
+ * restore. Works without a current organization, like `GET /v1/me/ownership-transfers`,
+ * since nobody has the context of an organization whose deletion is scheduled. Empty for a
+ * caller who owns none. The rollout of the deletion applies ("Rollout of the deletion"
+ * above). Session only.
+ * @summary List the pending deletions of the organizations the caller owns
+ */
+export const listOwnedOrganizationDeletionsQueryLimitDefault = 50;
+export const listOwnedOrganizationDeletionsQueryLimitMax = 100;
+
+
+
+export const ListOwnedOrganizationDeletionsQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listOwnedOrganizationDeletionsQueryLimitMax).default(listOwnedOrganizationDeletionsQueryLimitDefault).describe('Page size.')
+})
+
+export const ListOwnedOrganizationDeletionsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
+  "organizationId": zod.uuid().describe('The organization that will be deleted.'),
+  "name": zod.string(),
+  "slug": zod.string().describe('Address of the organization, kept for it until its final deletion.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
+}).describe('A pending deletion of an organization the caller owns, which the owner can still cancel\n("Annuler la suppression").\n')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
+ * Cancels a pending deletion ("Annuler la suppression") and gives the organization back to
+ * its members and guests at once: it is in their list again, and they choose it as before,
+ * once identity-service has applied the cancellation, within seconds (the web application
+ * retries `PUT /v1/session/organization` for a few seconds, as after a creation). Pending
+ * invitations that have not expired can be accepted again. The invitation link stays
+ * disabled, the cancelled transfer of ownership stays cancelled and the revoked personal API
+ * tokens stay revoked. The paid subscription renews again if its period still runs.
+ *
+ * Owner only, and from outside the organization: it needs no current organization and no
+ * recent authentication. A deletion that does not exist, of an organization the caller does
+ * not own, already cancelled, or whose `deleteAt` has passed answers
+ * `404 organization-deletion.not-found`: nothing can stop a final deletion once due.
+ *
+ * In one transaction, organization-service ends the deletion, moves the version of the
+ * organization by one, records the audit entry `organization.deletion-cancelled` and appends
+ * `organization.deletion-cancelled.v1` to its outbox. The rollout of the deletion applies
+ * ("Rollout of the deletion" above). An action: answers `204`. Session only.
+ * @summary Cancel the pending deletion of an organization the caller owns
+ */
+export const CancelOrganizationDeletionParams = zod.object({
+  "deletionId": zod.uuid().describe('Id of a scheduled deletion of an organization, as `GET /v1/me/organization-deletions`\ngives it.\n')
+})
+
+export const CancelOrganizationDeletionBody = zod.object({
+
+}).describe('Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.')
+
+export const CancelOrganizationDeletionResponse = zod.void()
+
+
+/**
  * Lists the entries of the "Journal d'audit" of the current organization ("Actions sensibles
  * des 90 derniers jours"), the most recent first: `occurredAt` descending, then `id`
  * descending. Each entry says when (column "Date"), who (column "Auteur"), what and on what
@@ -714,8 +916,8 @@ export const ListAuditLogResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
   "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
-  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
-  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`, and `details.periodStart` for a monthly\n  allowance), with the metric as target: seats and storage come from\n  `quota.threshold-reached.v1`, the monthly API calls and automation runs from\n  `quota.threshold-reached.v2`;\n- from `subscription.changed.v2` of billing-service, with the owner as actor when the\n  change was made in the application: `subscription.seats-changed`\n  (`details.seatQuantity`), `subscription.seat-change-scheduled`\n  (`details.seatQuantity`, `details.effectiveAt`), `subscription.seat-change-cancelled`,\n  `subscription.plan-change-scheduled` (`details.plan`, `details.effectiveAt`) and\n  `subscription.plan-change-cancelled`, without target.\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership, deletion),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `organization.deletion-scheduled` (`details.deleteAt`) and\n  `organization.deletion-cancelled`, by the owner, with the organization as target; the\n  final deletion erases the log, so no entry records it;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`, and `details.periodStart` for a monthly\n  allowance), with the metric as target: seats and storage come from\n  `quota.threshold-reached.v1`, the monthly API calls and automation runs from\n  `quota.threshold-reached.v2`;\n- from `subscription.changed.v2` of billing-service, with the owner as actor when the\n  change was made in the application: `subscription.seats-changed`\n  (`details.seatQuantity`), `subscription.seat-change-scheduled`\n  (`details.seatQuantity`, `details.effectiveAt`), `subscription.seat-change-cancelled`,\n  `subscription.plan-change-scheduled` (`details.plan`, `details.effectiveAt`) and\n  `subscription.plan-change-cancelled`, without target.\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
   "actor": zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
@@ -739,7 +941,8 @@ export const ListAuditLogResponse = zod.object({
   "effectiveAt": zod.iso.datetime({"offset":true}).optional().describe('When a scheduled seat or plan change takes effect, the renewal.'),
   "validityDays": zod.int().min(1).optional().describe('How many days an invitation link works.'),
   "allowedEmailDomain": zod.string().max(listAuditLogResponseItemsItemDetailsAllowedEmailDomainMax).nullish().describe('The domain an invitation link is kept to, or `null` for anybody.'),
-  "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined` or `recipient-ineligible` today (`x-extensible-enum`).\n'),
+  "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined`, `recipient-ineligible` or `organization-deletion-scheduled` (the owner\nscheduled the deletion of the organization) today (`x-extensible-enum`).\n'),
+  "deleteAt": zod.iso.datetime({"offset":true}).optional().describe('When a scheduled deletion of the organization will happen, 30 days after it.'),
   "previousOwnerUserId": zod.uuid().optional().describe('Account of the previous owner of a transfer of ownership, by which organization-service\nfinds the entry when that account is deleted.\n'),
   "previousOwnerName": zod.string().max(listAuditLogResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account of `previousOwnerUserId` is deleted.\n')
 }).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')

@@ -1642,8 +1642,9 @@ export const ReauthenticateInternalResponse = zod.object({
 
 /**
  * Tells the gateway, before it calls another service for a route that needs a recent
- * authentication (the request of a transfer of ownership of
- * `openapi/public/organizations.yaml`, served by organization-service), whether the person
+ * authentication (the request of a transfer of ownership and the scheduling of the deletion
+ * of an organization, of `openapi/public/organizations.yaml`, served by
+ * organization-service), whether the person
  * of the session proved who they are in the last 10 minutes, by the rules of "Recent
  * authentication" above. Answers `200` with the window when they did, else
  * `403 auth.reauthentication-required` with `details.methods`, which the gateway forwards

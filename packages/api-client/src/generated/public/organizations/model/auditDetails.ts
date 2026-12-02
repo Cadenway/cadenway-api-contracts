@@ -61,9 +61,12 @@ export interface AuditDetails {
   allowedEmailDomain?: string | null;
   /**
      * Why a transfer of ownership ended without happening: `cancelled`, `replaced`,
-     * `declined` or `recipient-ineligible` today (`x-extensible-enum`).
+     * `declined`, `recipient-ineligible` or `organization-deletion-scheduled` (the owner
+     * scheduled the deletion of the organization) today (`x-extensible-enum`).
      */
   reason?: string;
+  /** When a scheduled deletion of the organization will happen, 30 days after it. */
+  deleteAt?: string;
   /**
      * Account of the previous owner of a transfer of ownership, by which organization-service
      * finds the entry when that account is deleted.

@@ -46,6 +46,10 @@ info:
     | `GET /v1/me/ownership-transfers` | `GET /internal/v1/users/{userId}/ownership-transfers` with the user the introspection returned |
     | `POST /v1/me/ownership-transfers/{transferId}/accept` | `POST /internal/v1/users/{userId}/ownership-transfers/{transferId}/accept` |
     | `POST /v1/me/ownership-transfers/{transferId}/decline` | `POST /internal/v1/users/{userId}/ownership-transfers/{transferId}/decline` |
+    | `GET /v1/organization/deletion-impact` | `GET /internal/v1/organization/deletion-impact`, then `GET /internal/v1/organizations/current/counts` of task-service and `GET /internal/v1/billing/subscription` of billing-service |
+    | `POST /v1/organization/deletion` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` of identity-service with the session the introspection returned, then `POST /internal/v1/organization/deletion` |
+    | `GET /v1/me/organization-deletions` | `GET /internal/v1/users/{userId}/organization-deletions` with the user the introspection returned |
+    | `POST /v1/me/organization-deletions/{deletionId}/cancellation` | `POST /internal/v1/users/{userId}/organization-deletions/{deletionId}/cancellation` with the user the introspection returned |
     | `GET /v1/organization/audit-log` | `GET /internal/v1/audit-log` |
     | `GET /v1/organization/audit-log/export` | `GET /internal/v1/audit-log/export` |
 
@@ -61,7 +65,9 @@ info:
     `realtime-gateway` for authenticated connections. The memberships of an account accept only
     `realtime-gateway` with its `system` actor and no organization.
     Quota notification recipient routes accept only the issuer `notification-service` and its
-    exact system actor, with an organization in the token.
+    exact system actor, with an organization in the token. The export of deleted organizations
+    accepts the services that erase tenant data, each with its own `system` actor and no
+    organization.
     Each operation says whether it requires an organization. An organization-scoped route acts on the organization of the token,
     the current organization of the session or the organization of the personal API token, and
     runs in the tenant transaction of that organization. A route that requires no organization
@@ -144,6 +150,56 @@ info:
     organization-service cancels it with `reason: recipient-ineligible`, as for any removal of
     the proposed owner.
 
+    **Deletion of an organization.** organization-service keeps at most one pending deletion per
+    organization (`openapi/public/organizations.yaml`), with its id, its owner and `deleteAt`, 30
+    days after the scheduling. The rules below hold from the release that enables the deletion
+    routes; until then it does not serve them (see "Rollout of the deletion" in the public
+    document).
+
+    - **Scheduling** (`POST /internal/v1/organization/deletion`): one tenant transaction records
+      the deletion, moves the version of the organization by one, cancels a pending transfer of
+      ownership (`organization.ownership-transfer-cancelled.v1`,
+      `reason: organization-deletion-scheduled`), disables the invitation link, records the
+      audit entry `organization.deletion-scheduled` and appends
+      `organization.deletion-scheduled.v1`. It takes the lock of the invitation link slot, so that
+      an acceptance of the link commits before it or is refused after it.
+    - **Access cut.** From that commit, every route of this document that acts on the
+      organization of the token answers `404 organization.not-found`, whoever the actor: the
+      current membership proof (`GET /internal/v1/search-membership`), so that identity-service,
+      task-service and realtime-gateway refuse it at once, the gateway routes, the per-tenant
+      exports and the quota recipient routes. The acceptance of an invitation, of an invitation
+      link and of a transfer of ownership of the organization answers their not-found code
+      (`404 invitation.not-found`, `404 invitation-link.not-found`,
+      `404 ownership-transfer.not-found`), under the locks they already take. The organization
+      leaves the lists of its members (`GET /internal/v1/organizations`), except the owner's,
+      where it carries `deletion`, and the received invitations. The organization ID exports
+      (`GET /internal/v1/search-organizations`, `GET /internal/v1/billing-organizations`) leave
+      out the organizations whose deletion is pending or done, so that a rebuilt projection does
+      not bring them back. A membership that ends meanwhile (`user.deleted.v1` of a member)
+      still emits `member.removed.v1`.
+    - **Cancellation** (`POST /internal/v1/users/{userId}/organization-deletions/{deletionId}/cancellation`):
+      by the owner before `deleteAt` only, in one tenant transaction that ends the deletion, moves
+      the version of the organization by one, records the audit entry
+      `organization.deletion-cancelled` and appends `organization.deletion-cancelled.v1`. The
+      routes, the proof and the exports serve the organization again; the pending invitations that
+      have not expired can be accepted again; the invitation link stays disabled and the
+      cancelled transfer stays cancelled.
+    - **Final deletion.** At `deleteAt`, a job of `@cadenway/nest-jobs` claims each due deletion
+      and, in one tenant transaction, ends it, moves the version of the organization by one and
+      appends `organization.deleted.v1` with the actor `{ type: 'system', id: 'organization-service' }`,
+      the last event of the organization; no `member.removed.v1` or other event of it follows. A
+      cancellation and the claim serialize on the row of the deletion: whichever commits first
+      wins, and the other answers `404 organization-deletion.not-found` or finds nothing to do.
+      The job then erases the tenant data in idempotent, resumable batches: the members, the
+      invitations and the invitation link, the transfers, the audit log, the replay records, the
+      logo reference and the organization itself. It keeps a tombstone (the organization id and
+      when it was deleted, nothing else) for `GET /internal/v1/deleted-organizations`, and frees
+      the address. The pending deletion of an organization still counts as an ownership of its
+      owner until then (`409 account.organization-owner` of the account deletion reservation).
+    - **Other services** erase their own data of the organization on `organization.deleted.v1`
+      and keep a tombstone of it (`asyncapi/organization-service.yaml`). A consumer that starts
+      late or rebuilds a projection reads `GET /internal/v1/deleted-organizations` first.
+
     **User directory.** organization-service keeps the id, name, address and verification of
     every account from `user.signed-up.v1`, `user.email-verified.v1`, `user.profile-updated.v1`
     and `user.email-changed.v1` (`asyncapi/identity-service.yaml`), to show names and addresses.
@@ -171,7 +227,9 @@ info:
     link included, with the event it publishes when there is one
     (`organization.created.v1`, `organization.updated.v1`, `organization.logo-changed.v1`,
     `organization.ownership-transfer-requested.v1`, `organization.ownership-transfer-cancelled.v1`,
-    `organization.ownership-transferred.v1`, `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`).
+    `organization.ownership-transferred.v1`, `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1`, `invitation.issued.v1`),
+    and the scheduling and the cancellation of a deletion (`organization.deletion-scheduled.v1`,
+    `organization.deletion-cancelled.v1`). The final deletion erases the log with the rest.
     It consumes `subscription.changed.v1` and `quota.threshold-reached.v1` of billing-service
     (`asyncapi/billing-service.yaml`) and records one entry per event `id`, so that a redelivery
     records nothing more. Once it subscribes to `subscription.changed.v2`, it records the
@@ -205,23 +263,34 @@ info:
         Relays the organization, member, logo and audit log routes exposed in the public specs,
         with the client address in `X-Forwarded-For`, and looks
         up names for list CSV export and authorized notification actors. Checks current membership
-        before signing a recipient proof for an automation rule.
+        before signing a recipient proof for an automation rule. Planned, relays the deletion
+        routes and reads the member counts of the deletion impact.
     - repository: cadenway-search-service
-      uses: Enumerates organization IDs for rebuilds and checks the current signed user's membership before disclosing search results.
+      uses: Enumerates organization IDs for rebuilds and checks the current signed user's membership before disclosing search results. Planned, reads the deleted organizations before a rebuild.
     - repository: cadenway-identity-service
       uses: >-
         Verifies current membership during token introspection, rebuilds the membership projection,
-        and reserves accounts for final deletion after Organization checks ownership.
+        and reserves accounts for final deletion after Organization checks ownership. Planned,
+        reads the deleted organizations before a rebuild.
     - repository: cadenway-billing-service
       uses: >-
         Enumerates organization IDs and reads active membership roles and removal versions to
         rebuild its seat usage projection. Reads the current active seat count for Checkout.
+        Planned, reads the deleted organizations before a rebuild.
     - repository: cadenway-notification-service
-      uses: Lists and revalidates the current owners and administrators eligible for quota alerts.
+      uses: Lists and revalidates the current owners and administrators eligible for quota alerts. Planned, reads the deleted organizations when it starts erasing them.
     - repository: cadenway-task-service
-      uses: Checks the current membership of the author and recipient of authorized Git and Automation actions.
+      uses: Checks the current membership of the author and recipient of authorized Git and Automation actions. Planned, reads the deleted organizations when it starts erasing them.
     - repository: cadenway-realtime-gateway
-      uses: Revalidates the membership bound to an authenticated connection, and lists the memberships of an account to relay a change of its status message to each of its organizations.
+      uses: Revalidates the membership bound to an authenticated connection, and lists the memberships of an account to relay a change of its status message to each of its organizations. Planned, reads the deleted organizations when it starts dropping them.
+    - repository: cadenway-storage-service
+      uses: Planned, reads the deleted organizations when it starts erasing their objects.
+    - repository: cadenway-document-service
+      uses: Planned, reads the deleted organizations when it starts erasing their documents.
+    - repository: cadenway-automation-service
+      uses: Planned, reads the deleted organizations when it starts erasing their rules.
+    - repository: cadenway-integration-service
+      uses: Planned, reads the deleted organizations when it starts erasing their connections.
 servers:
   - url: http://organization-service:3011
     description: organization-service on the internal network of each environment (`ORGANIZATION_SERVICE_URL`).
@@ -248,6 +317,8 @@ tags:
     description: Organization and membership snapshots for Billing usage reconciliation.
   - name: quota-notifications
     description: Current organization membership authority for quota alert recipients.
+  - name: organization-deletion
+    description: The deletion of the organization of the token, its cancellation by the owner, and the deleted organizations.
 paths:
   /internal/v1/organizations:
     post:
@@ -330,8 +401,9 @@ paths:
       summary: List the organizations of the actor
       description: |
         Lists the organizations the actor is a member of, sorted by name without regard to case or
-        accents, then by id. Reads across organizations with a filter on the actor. Internal token:
-        actor `user`, no organization.
+        accents, then by id. Reads across organizations with a filter on the actor. An
+        organization whose deletion is pending is listed to its owner only, with `deletion`;
+        `deletion` is `null` on every other entry. Internal token: actor `user`, no organization.
       tags: [organizations]
       parameters:
         - $ref: '../../components/http.yaml#/components/parameters/Cursor'
@@ -857,6 +929,175 @@ paths:
           $ref: '#/components/responses/OwnershipTransferOrUserNotFound'
         '409':
           $ref: '#/components/responses/OwnershipTransferNotPending'
+  /internal/v1/organization/deletion-impact:
+    get:
+      operationId: getOrganizationDeletionImpactInternal
+      summary: Count the people who lose access when the organization of the token is deleted
+      description: |
+        Counts, in one read of the tenant of the token, the members that take a seat (the owner,
+        the admins and the members) and the guests, for `GET /v1/organization/deletion-impact`,
+        which the gateway completes with task-service and billing-service. Owner only
+        (`403 organization.role-forbidden`), checked from the members of organization-service:
+        the gateway calls the two other services only after this answer. An actor who is not a
+        member of the organization of the token answers `404 organization.not-found`. Emits
+        nothing. Internal token: actor `user`, organization required.
+      tags: [organization-deletion]
+      responses:
+        '200':
+          description: The members and guests of the organization.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationMemberCounts'
+              example:
+                members: 16
+                guests: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+  /internal/v1/organization/deletion:
+    post:
+      operationId: scheduleOrganizationDeletionInternal
+      summary: Schedule the deletion of the organization of the token
+      description: |
+        Schedules the deletion of the organization of the token in 30 days, as
+        `POST /v1/organization/deletion` says, with its checks in this order: owner only
+        (`403 organization.role-forbidden`); `Idempotency-Key`, required, with the replay rules
+        of that route ("Retries"): a replay returns the stored `202` while its deletion is still
+        pending, else `409 organization.deletion-replay-superseded`, and changes nothing;
+        `If-Match` optional on the version of the organization (`412 request.version-mismatch`);
+        `confirmationName`, without its surrounding white space, exactly the current name
+        (`422 organization.deletion-confirmation-mismatch`); no pending deletion
+        (`409 organization.deletion-scheduled` with `details.deleteAt`).
+
+        Then, in one tenant transaction (see "Deletion of an organization" above): the deletion
+        with `deleteAt` 30 days from now and a new id, the version of the organization moved by
+        one, the pending transfer of ownership cancelled
+        (`organization.ownership-transfer-cancelled.v1`, `reason: organization-deletion-scheduled`),
+        the invitation link disabled, the pending invitations made unacceptable, the audit entry
+        `organization.deletion-scheduled` with the client address, the replay record and
+        `organization.deletion-scheduled.v1`. An actor who is not a member of the organization of
+        the token answers `404 organization.not-found`. The gateway has checked the recent
+        authentication of the session with identity-service before the call; this route does not
+        check it again. Internal token: actor `user`, organization required.
+      tags: [organization-deletion]
+      parameters:
+        - $ref: '../../components/organization-deletion.yaml#/components/parameters/OrganizationDeletionIdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationDeletionRequest'
+            example:
+              confirmationName: Atelier Nord
+      responses:
+        '202':
+          description: The deletion is scheduled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDeletionScheduled'
+              example:
+                id: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+                deleteAt: '2027-01-01T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RoleForbidden'
+        '404':
+          $ref: '#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '#/components/responses/OrganizationDeletionConflict'
+        '412':
+          $ref: '#/components/responses/VersionMismatch'
+        '422':
+          $ref: '#/components/responses/OrganizationDeletionUnprocessable'
+  /internal/v1/users/{userId}/organization-deletions:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: listOwnedOrganizationDeletionsInternal
+      summary: List the pending deletions of the organizations the actor owns
+      description: |
+        Lists the pending deletions, `deleteAt` not reached, of the organizations whose owner is
+        the actor, sorted by `deleteAt` then by id. Reads across organizations with an explicit
+        filter on the actor, outside a tenant transaction. A `userId` other than the actor
+        answers `404 user.not-found`. Internal token: actor `user`, no organization.
+      tags: [organization-deletion]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of pending deletions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnedOrganizationDeletionPage'
+              example:
+                items:
+                  - id: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+                    organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                    name: Atelier Nord
+                    slug: atelier-nord
+                    deleteAt: '2027-01-01T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+  /internal/v1/users/{userId}/organization-deletions/{deletionId}/cancellation:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '../../components/organization-deletion.yaml#/components/parameters/DeletionId'
+    post:
+      operationId: cancelOrganizationDeletionInternal
+      summary: Cancel the pending deletion of an organization the actor owns
+      description: |
+        Cancels a pending deletion whose organization the actor owns, in the tenant transaction
+        of that organization, serialized with the final deletion on the row of the deletion. A
+        deletion that does not exist, of an organization the actor does not own, already
+        cancelled, or whose `deleteAt` has passed answers `404 organization-deletion.not-found`.
+        Then, in the same transaction: the deletion ends, the version of the organization moves
+        by one, the audit entry `organization.deletion-cancelled` is recorded with the client
+        address, and `organization.deletion-cancelled.v1` is appended. Needs no recent
+        authentication. A `userId` other than the actor answers `404 user.not-found`. Internal
+        token: actor `user`, no organization.
+      tags: [organization-deletion]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '204':
+          description: The deletion is cancelled.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/OrganizationDeletionOrUserNotFound'
   /internal/v1/audit-log:
     get:
       operationId: listAuditLogInternal
@@ -1999,7 +2240,8 @@ paths:
         the issuer. The internal token has no organization claim. Identity carries no delegated
         role or scopes. Every response carries `Cache-Control: private, no-store`.
         Returns only organization IDs. Both callers sign each owner's export request with the
-        organization of that export.
+        organization of that export. An organization whose deletion is pending or done is left
+        out (see "Deletion of an organization").
 
         The first page fixes an upper organization ID in its read snapshot. Independent pages
         read ascending immutable IDs up to that inclusive upper bound. The opaque cursor binds
@@ -2042,7 +2284,9 @@ paths:
         Requires issuer `billing-service`, actor `{ type: 'system', id: 'billing-service' }`,
         and a null organization claim in the verified internal token. Every response carries
         `Cache-Control: private, no-store`. Only organization IDs are returned. IDs may use
-        historical UUID versions. Billing signs a separate token for each tenant export.
+        historical UUID versions. Billing signs a separate token for each tenant export. An
+        organization whose deletion is pending or done is left out (see "Deletion of an
+        organization").
 
         The first page fixes an inclusive upper organization ID in its read snapshot. Each page
         reads its own snapshot in ascending immutable UUID order above the last returned ID and
@@ -2296,8 +2540,9 @@ paths:
 
         Returns the active membership's ID, version and role in one current tenant snapshot.
         The membership ID changes after removal and rejoining. The version is the version of
-        that membership, independent of the organization's version. An unknown organization or
-        absent active membership yields the same `404 organization.not-found`. Search uses this
+        that membership, independent of the organization's version. An unknown organization,
+        an organization whose deletion is pending or done, or an absent active membership yields
+        the same `404 organization.not-found`. Search uses this
         proof to check that Task evaluates candidate access against the same membership identity
         and version. Identity uses the current role and compares the membership ID before exposing
         a session's selected organization. Task checks the current membership before applying
@@ -2458,7 +2703,8 @@ paths:
         transaction, serialized with operations that give the account ownership or a new
         membership: the acceptance of an invitation, of an invitation link and of a transfer of
         ownership (see "Account deletion reservations" above). A confirmed owner keeps their
-        account. A reserved account cannot become an owner or gain a new membership. A pending
+        account; an organization whose deletion is pending still counts as owned until its final
+        deletion. A reserved account cannot become an owner or gain a new membership. A pending
         invitation or transfer of ownership to the account does not prevent the reservation; it
         can no longer be accepted. The reservation persists through retry and until
         the account deletion event is applied. Expiration or absence of an HTTP response does
@@ -2510,6 +2756,58 @@ paths:
           $ref: '#/components/responses/AccountDeletionReservationConflict'
         '503':
           $ref: '#/components/responses/IdentityAuthorityUnavailable'
+  /internal/v1/deleted-organizations:
+    get:
+      operationId: listDeletedOrganizationsInternal
+      summary: List the organizations deleted for good
+      description: |
+        Lists the tombstones of the organizations deleted for good (`organization.deleted.v1`),
+        in the order of their deletion (`deletedAt`, then id), for a consumer that starts erasing
+        late, missed events, or rebuilds a projection: it records each organization as deleted,
+        erases what it still holds of it and ignores any later event of it. A tombstone holds
+        the organization id and its deletion time only, and is never removed. An organization
+        whose deletion is only scheduled is not listed: it may still be cancelled.
+
+        Requires a `system` actor whose id is the issuer, one of `identity-service`,
+        `task-service`, `storage-service`, `document-service`, `notification-service`,
+        `automation-service`, `integration-service`, `search-service`, `billing-service` and
+        `realtime-gateway`, and no organization, delegated role or scopes in the token
+        (`403 auth.organization-not-allowed` for an organization-scoped token). Every response
+        carries `Cache-Control: private, no-store`.
+
+        The opaque, authenticated cursor binds this operation and the last returned tombstone;
+        the next page starts strictly after it, so a deletion committed meanwhile appears on a
+        later page. An invalid cursor answers `400 request.invalid`. Only `nextCursor: null` marks
+        the end of the tombstones known at the time of the read. A consumer subscribes to
+        `organization.deleted.v1` before its first page, so that no deletion falls between the
+        two. Emits nothing.
+      tags: [organization-deletion]
+      parameters:
+        - $ref: '#/components/parameters/IdentityMembershipCursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of deleted organizations.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedOrganizationPage'
+              example:
+                items:
+                  - organizationId: 019a5f40-2b6d-7e1a-8c3f-5d7e9a1b3c50
+                    deletedAt: '2026-11-20T03:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/DeletedOrganizationsAccessRefused'
+        '503':
+          $ref: '#/components/responses/DeletedOrganizationsUnavailable'
 components:
   securitySchemes:
     internalToken:
@@ -2653,6 +2951,12 @@ components:
     AccountMembershipsPrivateNoStore:
       required: true
       description: Keeps the memberships of an account out of HTTP caches.
+      schema:
+        type: string
+        const: 'private, no-store'
+    OrganizationDeletionPrivateNoStore:
+      required: true
+      description: Keeps deletion counts and deleted organizations out of HTTP caches.
       schema:
         type: string
         const: 'private, no-store'
@@ -3173,6 +3477,106 @@ components:
                 title: Conflict
                 status: 409
                 code: account.deletion-reservation-conflict
+    OrganizationDeletionConflict:
+      description: |
+        - `organization.deletion-scheduled`: a deletion of the organization is already pending;
+          `details.deleteAt` is when it happens;
+        - `organization.deletion-replay-superseded`: the key replays a request whose deletion was
+          cancelled or carried out since; `details.deletionId` is that deletion;
+        - `idempotency.request-in-progress`: the original request with this key is still running.
+        Nothing changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            deletionScheduled:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: organization.deletion-scheduled
+                details:
+                  deleteAt: '2027-01-01T10:00:00Z'
+            replaySuperseded:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: organization.deletion-replay-superseded
+                details:
+                  deletionId: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+            requestInProgress:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    OrganizationDeletionUnprocessable:
+      description: |
+        - `organization.deletion-confirmation-mismatch`: `confirmationName`, without its
+          surrounding white space, is not exactly the current name of the organization;
+        - `idempotency.key-reused`: this key was already used with another body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            confirmationMismatch:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: organization.deletion-confirmation-mismatch
+            keyReused:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: idempotency.key-reused
+    OrganizationDeletionOrUserNotFound:
+      description: |
+        - `organization-deletion.not-found`: no pending deletion with this id belongs to an
+          organization the actor owns, or its `deleteAt` has passed;
+        - `user.not-found`: the `userId` of the path is not the actor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            deletionNotFound:
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: organization-deletion.not-found
+            userNotFound:
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: user.not-found
+    DeletedOrganizationsAccessRefused:
+      description: |
+        `auth.issuer-not-allowed` for an issuer that does not erase tenant data,
+        `auth.actor-not-allowed` for another actor type or ID or for a delegated role or scopes,
+        or `auth.organization-not-allowed` for an organization-scoped token.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+    DeletedOrganizationsUnavailable:
+      description: '`organization.unavailable` when Organization cannot read the tombstones; no partial page is returned.'
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/OrganizationDeletionPrivateNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
     ProfileMediaReservationConflict:
       description: |
         `idempotency.request-in-progress` when the equivalent signing or owner reservation is running.
@@ -4054,6 +4458,38 @@ components:
         nextCursor: { $ref: '../../components/http.yaml#/components/schemas/NextCursor' }
     SearchMembership:
       $ref: '../../components/search.yaml#/components/schemas/SearchMembership'
+    OrganizationMemberCounts:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationMemberCounts'
+    OrganizationDeletionRequest:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionRequest'
+    OrganizationDeletionScheduled:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionScheduled'
+    OwnedOrganizationDeletionPage:
+      $ref: '../../components/organization-deletion.yaml#/components/schemas/OwnedOrganizationDeletionPage'
+    DeletedOrganizationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DeletedOrganization'
+        nextCursor: { $ref: '../../components/http.yaml#/components/schemas/NextCursor' }
+    DeletedOrganization:
+      type: object
+      additionalProperties: false
+      required: [organizationId, deletedAt]
+      description: The tombstone of an organization deleted for good; nothing else of it is kept.
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        deletedAt:
+          type: string
+          format: date-time
+          description: When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`.
     Email:
       type: string
       format: email
@@ -4231,6 +4667,13 @@ components:
         joinedAt:
           type: string
           format: date-time
+        deletion:
+          oneOf:
+            - $ref: '../../components/organization-deletion.yaml#/components/schemas/OrganizationDeletionState'
+            - type: 'null'
+          description: |
+            The pending deletion of the organization on the owner's entry; `null` otherwise. A
+            release from before the deletion leaves it out.
     MyOrganizationPage:
       type: object
       required: [items, nextCursor]

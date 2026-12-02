@@ -283,6 +283,126 @@ export const organizationCreatedV1Schema = zod.object({
   primaryUse: zod.string(),
 }) satisfies zod.ZodType<OrganizationCreatedV1>;
 
+/** Name of the event `organization.deleted.v1`. An organization was deleted for good. */
+export const ORGANIZATION_DELETED_V1 = 'organization.deleted.v1';
+
+/** Payload of the event `organization.deleted.v1`. */
+export interface OrganizationDeletedV1 {
+  /** Id of the event, the deduplication key and the idempotency key of the email. */
+  id: string;
+  /** When the final deletion was committed. */
+  occurredAt: string;
+  /** The organization deleted for good. */
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the organization after the deletion, its last. */
+  version: number;
+  /** The deletion that was carried out. */
+  deletionId: string;
+}
+
+/** Validator of the payload of the event `organization.deleted.v1`. */
+export const organizationDeletedV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(3),
+  deletionId: zod.uuid(),
+}) satisfies zod.ZodType<OrganizationDeletedV1>;
+
+/** Name of the event `organization.deletion-cancelled.v1`. The owner cancelled the pending deletion of an organization. */
+export const ORGANIZATION_DELETION_CANCELLED_V1 = 'organization.deletion-cancelled.v1';
+
+/** Payload of the event `organization.deletion-cancelled.v1`. */
+export interface OrganizationDeletionCancelledV1 {
+  /** Id of the event, the deduplication key and the idempotency key of the email. */
+  id: string;
+  /** When the cancellation was committed. */
+  occurredAt: string;
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the organization after the cancellation. */
+  version: number;
+  /** The deletion that was cancelled. */
+  deletionId: string;
+}
+
+/** Validator of the payload of the event `organization.deletion-cancelled.v1`. */
+export const organizationDeletionCancelledV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(3),
+  deletionId: zod.uuid(),
+}) satisfies zod.ZodType<OrganizationDeletionCancelledV1>;
+
+/** Name of the event `organization.deletion-scheduled.v1`. The owner scheduled the deletion of an organization. */
+export const ORGANIZATION_DELETION_SCHEDULED_V1 = 'organization.deletion-scheduled.v1';
+
+/** Payload of the event `organization.deletion-scheduled.v1`. */
+export interface OrganizationDeletionScheduledV1 {
+  /** Id of the event, the deduplication key and the idempotency key of the email. */
+  id: string;
+  /** When the scheduling was committed. */
+  occurredAt: string;
+  /** The organization that will be deleted. */
+  organizationId: string;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the organization after the scheduling. */
+  version: number;
+  /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
+  deletionId: string;
+  /** When the organization will be deleted for good, 30 days later, unless the owner cancels it. */
+  deleteAt: string;
+  /** What the emails of the deletion show of the organization. */
+  organization: {
+    name: string;
+  };
+}
+
+/** Validator of the payload of the event `organization.deletion-scheduled.v1`. */
+export const organizationDeletionScheduledV1Schema = zod.object({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.uuid(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.int().min(2),
+  deletionId: zod.uuid(),
+  deleteAt: zod.iso.datetime(),
+  organization: zod.object({
+    name: zod.string().min(1).max(120),
+  }),
+}) satisfies zod.ZodType<OrganizationDeletionScheduledV1>;
+
 /** Name of the event `organization.logo-changed.v1`. The logo reference was set, replaced or removed. */
 export const ORGANIZATION_LOGO_CHANGED_V1 = 'organization.logo-changed.v1';
 
@@ -383,8 +503,9 @@ export interface OrganizationOwnershipTransferCancelledV1 {
   /** The account of the proposed owner. */
   recipientUserId: string;
   /**
-   * `cancelled`, `replaced`, `declined` or `recipient-ineligible` today; a consumer
-   * treats an unknown reason as a cancellation.
+   * `cancelled`, `replaced`, `declined`, `recipient-ineligible` or
+   * `organization-deletion-scheduled` today; a consumer treats an unknown reason as a
+   * cancellation.
    */
   reason: string;
 }
@@ -597,7 +718,7 @@ export const organizationUpdatedV1Schema = zod.object({
 }) satisfies zod.ZodType<OrganizationUpdatedV1>;
 
 /** Names of the events of this document. */
-export const EVENT_NAMES = [INVITATION_ISSUED_V1, MEMBER_JOINED_V1, MEMBER_REMOVED_V1, MEMBER_ROLE_CHANGED_V1, ORGANIZATION_CREATED_V1, ORGANIZATION_LOGO_CHANGED_V1, ORGANIZATION_LOGO_UPLOAD_ABANDONED_V1, ORGANIZATION_OWNERSHIP_TRANSFER_CANCELLED_V1, ORGANIZATION_OWNERSHIP_TRANSFER_REQUESTED_V1, ORGANIZATION_OWNERSHIP_TRANSFERRED_V1, ORGANIZATION_UPDATED_V1] as const;
+export const EVENT_NAMES = [INVITATION_ISSUED_V1, MEMBER_JOINED_V1, MEMBER_REMOVED_V1, MEMBER_ROLE_CHANGED_V1, ORGANIZATION_CREATED_V1, ORGANIZATION_DELETED_V1, ORGANIZATION_DELETION_CANCELLED_V1, ORGANIZATION_DELETION_SCHEDULED_V1, ORGANIZATION_LOGO_CHANGED_V1, ORGANIZATION_LOGO_UPLOAD_ABANDONED_V1, ORGANIZATION_OWNERSHIP_TRANSFER_CANCELLED_V1, ORGANIZATION_OWNERSHIP_TRANSFER_REQUESTED_V1, ORGANIZATION_OWNERSHIP_TRANSFERRED_V1, ORGANIZATION_UPDATED_V1] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -619,6 +740,9 @@ export interface EventPayloads {
   'member.removed.v1': MemberRemovedV1;
   'member.role-changed.v1': MemberRoleChangedV1;
   'organization.created.v1': OrganizationCreatedV1;
+  'organization.deleted.v1': OrganizationDeletedV1;
+  'organization.deletion-cancelled.v1': OrganizationDeletionCancelledV1;
+  'organization.deletion-scheduled.v1': OrganizationDeletionScheduledV1;
   'organization.logo-changed.v1': OrganizationLogoChangedV1;
   'organization.logo-upload-abandoned.v1': OrganizationLogoUploadAbandonedV1;
   'organization.ownership-transfer-cancelled.v1': OrganizationOwnershipTransferCancelledV1;
@@ -634,6 +758,9 @@ export const eventSchemas = {
   'member.removed.v1': memberRemovedV1Schema,
   'member.role-changed.v1': memberRoleChangedV1Schema,
   'organization.created.v1': organizationCreatedV1Schema,
+  'organization.deleted.v1': organizationDeletedV1Schema,
+  'organization.deletion-cancelled.v1': organizationDeletionCancelledV1Schema,
+  'organization.deletion-scheduled.v1': organizationDeletionScheduledV1Schema,
   'organization.logo-changed.v1': organizationLogoChangedV1Schema,
   'organization.logo-upload-abandoned.v1': organizationLogoUploadAbandonedV1Schema,
   'organization.ownership-transfer-cancelled.v1': organizationOwnershipTransferCancelledV1Schema,

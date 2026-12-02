@@ -5,6 +5,14 @@ info:
   description: |
     Subscription, measured usage, plan catalog, seats, hosted checkout, the Stripe Billing Portal
     and invoices for the selected organization.
+
+    **Deletion of an organization (planned).** The plan never prevents the deletion of an
+    organization (`openapi/public/organizations.yaml`). Once it is scheduled, nobody has the
+    organization as current any more, so these routes answer `403 organization.not-selected`; a
+    paid change that still reaches billing-service answers
+    `409 billing.organization-deletion-scheduled`. The subscription stops renewing at the end of
+    its current period, renews again if the owner cancels the deletion while that period runs,
+    and is cancelled at once, without refund, at the final deletion. Invoices stay with Stripe.
   contact:
     name: Cadenway
     url: https://github.com/Cadenway/cadenway-api-contracts

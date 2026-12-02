@@ -8,6 +8,9 @@
  *
  * - `organization.created`, `organization.updated` (`details.changed` names the members of
  *   the profile that moved), `organization.logo-changed`;
+ * - `organization.deletion-scheduled` (`details.deleteAt`) and
+ *   `organization.deletion-cancelled`, by the owner, with the organization as target; the
+ *   final deletion erases the log, so no entry records it;
  * - `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with
  *   the proposed owner as target, and `organization.ownership-transferred`, with the new
  *   owner as target and the previous owner in `details.previousOwnerUserId` and

@@ -221,8 +221,10 @@ export class OrganizationsService {
  * Lists the organizations the caller is a member of, whatever the current one, sorted by name
  * without regard to case or accents, then by id: the picker ("Vos organisations") and the
  * organization switcher. Works without a current organization. The last opening of each
- * organization ("Ouverte hier") is not in this version. Session only: a personal API token
- * cannot call it.
+ * organization ("Ouverte hier") is not in this version. An organization whose deletion is
+ * scheduled is listed to its owner only, with `deletion`, so that the picker offers to cancel
+ * it rather than to open it; its other members and guests no longer see it. Session only: a
+ * personal API token cannot call it.
  * @summary List the organizations of the caller
  */
  listMyOrganizations<TData = MyOrganizationPage>(params?: ListMyOrganizationsParams, options?: HttpClientBodyOptions): Observable<TData>;

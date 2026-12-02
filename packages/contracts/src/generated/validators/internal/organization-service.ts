@@ -105,8 +105,9 @@ export const CreateOrganizationInternalResponse = zod.object({
 
 /**
  * Lists the organizations the actor is a member of, sorted by name without regard to case or
- * accents, then by id. Reads across organizations with a filter on the actor. Internal token:
- * actor `user`, no organization.
+ * accents, then by id. Reads across organizations with a filter on the actor. An
+ * organization whose deletion is pending is listed to its owner only, with `deletion`;
+ * `deletion` is `null` on every other entry. Internal token: actor `user`, no organization.
  * @summary List the organizations of the actor
  */
 export const listMyOrganizationsInternalQueryLimitDefault = 50;
@@ -130,7 +131,11 @@ export const ListMyOrganizationsInternalResponse = zod.object({
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
   "memberCount": zod.int().min(1),
   "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
-  "joinedAt": zod.iso.datetime({"offset":true})
+  "joinedAt": zod.iso.datetime({"offset":true}),
+  "deletion": zod.union([zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
+}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
@@ -514,6 +519,132 @@ export const DeclineOwnershipTransferInternalResponse = zod.void()
 
 
 /**
+ * Counts, in one read of the tenant of the token, the members that take a seat (the owner,
+ * the admins and the members) and the guests, for `GET /v1/organization/deletion-impact`,
+ * which the gateway completes with task-service and billing-service. Owner only
+ * (`403 organization.role-forbidden`), checked from the members of organization-service:
+ * the gateway calls the two other services only after this answer. An actor who is not a
+ * member of the organization of the token answers `404 organization.not-found`. Emits
+ * nothing. Internal token: actor `user`, organization required.
+ * @summary Count the people who lose access when the organization of the token is deleted
+ */
+
+export const getOrganizationDeletionImpactInternalResponseGuestsMin = 0;
+
+
+
+export const GetOrganizationDeletionImpactInternalResponse = zod.object({
+  "members": zod.int().min(1).describe('Members that take a seat (the owner, the admins and the members).'),
+  "guests": zod.int().min(getOrganizationDeletionImpactInternalResponseGuestsMin).describe('Guests, who take no seat.')
+}).describe('The people of the organization who lose access when it is deleted, counted by\norganization-service from its own members in one read.\n')
+
+
+/**
+ * Schedules the deletion of the organization of the token in 30 days, as
+ * `POST /v1/organization/deletion` says, with its checks in this order: owner only
+ * (`403 organization.role-forbidden`); `Idempotency-Key`, required, with the replay rules
+ * of that route ("Retries"): a replay returns the stored `202` while its deletion is still
+ * pending, else `409 organization.deletion-replay-superseded`, and changes nothing;
+ * `If-Match` optional on the version of the organization (`412 request.version-mismatch`);
+ * `confirmationName`, without its surrounding white space, exactly the current name
+ * (`422 organization.deletion-confirmation-mismatch`); no pending deletion
+ * (`409 organization.deletion-scheduled` with `details.deleteAt`).
+ *
+ * Then, in one tenant transaction (see "Deletion of an organization" above): the deletion
+ * with `deleteAt` 30 days from now and a new id, the version of the organization moved by
+ * one, the pending transfer of ownership cancelled
+ * (`organization.ownership-transfer-cancelled.v1`, `reason: organization-deletion-scheduled`),
+ * the invitation link disabled, the pending invitations made unacceptable, the audit entry
+ * `organization.deletion-scheduled` with the client address, the replay record and
+ * `organization.deletion-scheduled.v1`. An actor who is not a member of the organization of
+ * the token answers `404 organization.not-found`. The gateway has checked the recent
+ * authentication of the session with identity-service before the call; this route does not
+ * check it again. Internal token: actor `user`, organization required.
+ * @summary Schedule the deletion of the organization of the token
+ */
+export const scheduleOrganizationDeletionInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const scheduleOrganizationDeletionInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const ScheduleOrganizationDeletionInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(scheduleOrganizationDeletionInternalHeaderIdempotencyKeyMax).regex(scheduleOrganizationDeletionInternalHeaderIdempotencyKeyRegExp).describe('Required key of one request to delete the organization, chosen by the client (a UUID for\nexample) and sent again, unchanged, when the same request is retried. See\n`POST /v1/organization/deletion`: the same key with an equivalent body replays the\noriginal answer for 24 hours while the deletion it scheduled is still pending.\n'),
+  "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
+}))
+
+export const scheduleOrganizationDeletionInternalBodyConfirmationNameMax = 200;
+
+
+
+export const ScheduleOrganizationDeletionInternalBody = zod.object({
+  "confirmationName": zod.string().min(1).max(scheduleOrganizationDeletionInternalBodyConfirmationNameMax).describe('What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its\nsurrounding white space is removed, it must be exactly the current name of the\norganization, case and accents included; otherwise\n`422 organization.deletion-confirmation-mismatch`.\n')
+})
+
+export const ScheduleOrganizationDeletionInternalResponse = zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, a UUID v7: the `deletionId` of\n`POST /v1/me/organization-deletions/{deletionId}/cancellation` and of the events.\n'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good, 30 days after the scheduling, unless\nthe owner cancels it first.\n')
+}).describe('The deletion that `POST /v1/organization/deletion` scheduled.')
+
+
+/**
+ * Lists the pending deletions, `deleteAt` not reached, of the organizations whose owner is
+ * the actor, sorted by `deleteAt` then by id. Reads across organizations with an explicit
+ * filter on the actor, outside a tenant transaction. A `userId` other than the actor
+ * answers `404 user.not-found`. Internal token: actor `user`, no organization.
+ * @summary List the pending deletions of the organizations the actor owns
+ */
+export const ListOwnedOrganizationDeletionsInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account of the actor, as the introspection returned it.')
+})
+
+export const listOwnedOrganizationDeletionsInternalQueryLimitDefault = 50;
+export const listOwnedOrganizationDeletionsInternalQueryLimitMax = 100;
+
+
+
+export const ListOwnedOrganizationDeletionsInternalQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listOwnedOrganizationDeletionsInternalQueryLimitMax).default(listOwnedOrganizationDeletionsInternalQueryLimitDefault).describe('Page size.')
+})
+
+export const ListOwnedOrganizationDeletionsInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
+  "organizationId": zod.uuid().describe('The organization that will be deleted.'),
+  "name": zod.string(),
+  "slug": zod.string().describe('Address of the organization, kept for it until its final deletion.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
+}).describe('A pending deletion of an organization the caller owns, which the owner can still cancel\n("Annuler la suppression").\n')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
+ * Cancels a pending deletion whose organization the actor owns, in the tenant transaction
+ * of that organization, serialized with the final deletion on the row of the deletion. A
+ * deletion that does not exist, of an organization the actor does not own, already
+ * cancelled, or whose `deleteAt` has passed answers `404 organization-deletion.not-found`.
+ * Then, in the same transaction: the deletion ends, the version of the organization moves
+ * by one, the audit entry `organization.deletion-cancelled` is recorded with the client
+ * address, and `organization.deletion-cancelled.v1` is appended. Needs no recent
+ * authentication. A `userId` other than the actor answers `404 user.not-found`. Internal
+ * token: actor `user`, no organization.
+ * @summary Cancel the pending deletion of an organization the actor owns
+ */
+export const CancelOrganizationDeletionInternalParams = zod.object({
+  "userId": zod.uuid().describe('Id of the account of the actor, as the introspection returned it.'),
+  "deletionId": zod.uuid().describe('Id of a scheduled deletion of an organization, as `GET /v1/me/organization-deletions`\ngives it.\n')
+})
+
+export const CancelOrganizationDeletionInternalBody = zod.object({
+
+}).describe('Empty object `{}`, the body the public route carried.')
+
+export const CancelOrganizationDeletionInternalResponse = zod.void()
+
+
+/**
  * Lists the audit entries of the organization of the token that its retention still keeps,
  * `occurredAt` descending then `id` descending, with the filters of
  * `GET /v1/organization/audit-log`; `occurredFrom` later than `occurredTo`, or a cursor sent
@@ -571,8 +702,8 @@ export const ListAuditLogInternalResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid().describe('Id of the entry, a UUID v7.'),
   "occurredAt": zod.iso.datetime({"offset":true}).describe('When the action was committed (column "Date"), a UTC instant.'),
-  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
-  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`, and `details.periodStart` for a monthly\n  allowance), with the metric as target: seats and storage come from\n  `quota.threshold-reached.v1`, the monthly API calls and automation runs from\n  `quota.threshold-reached.v2`;\n- from `subscription.changed.v2` of billing-service, with the owner as actor when the\n  change was made in the application: `subscription.seats-changed`\n  (`details.seatQuantity`), `subscription.seat-change-scheduled`\n  (`details.seatQuantity`, `details.effectiveAt`), `subscription.seat-change-cancelled`,\n  `subscription.plan-change-scheduled` (`details.plan`, `details.effectiveAt`) and\n  `subscription.plan-change-cancelled`, without target.\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
+  "category": zod.string().describe('Group of an audit action, for the filter of the log: `organization` (profile, logo, transfer of ownership, deletion),\n`members` (joins, role changes, removals), `invitations` (invitations sent, sent again or\nrevoked, and the invitation link) or `billing` (plan and quota facts of billing-service). Later versions add\ncategories (`x-extensible-enum`); a client shows an unknown one without a label.\n'),
+  "action": zod.string().describe('What happened, `<entity>.<fact>`, from the event or the action that recorded it:\n\n- `organization.created`, `organization.updated` (`details.changed` names the members of\n  the profile that moved), `organization.logo-changed`;\n- `organization.deletion-scheduled` (`details.deleteAt`) and\n  `organization.deletion-cancelled`, by the owner, with the organization as target; the\n  final deletion erases the log, so no entry records it;\n- `ownership-transfer.requested` and `ownership-transfer.cancelled` (`details.reason`), with\n  the proposed owner as target, and `organization.ownership-transferred`, with the new\n  owner as target and the previous owner in `details.previousOwnerUserId` and\n  `details.previousOwnerName`; the two role\n  changes of a transfer are part of its entry, not entries of their own;\n- `member.joined` (`details.role`), `member.role-changed` (`details.role`,\n  `details.previousRole`), `member.removed` (`details.role`, the role the member had);\n- `invitation.issued` (sent or sent again, `details.role`), `invitation.revoked`;\n- `invitation-link.created` (`details.role`, `details.validityDays`,\n  `details.allowedEmailDomain`), `invitation-link.regenerated`, `invitation-link.disabled`,\n  each with the link as target and never its token;\n- `subscription.changed` (`details.plan`, no target), `quota.threshold-reached`\n  (`details.metric`, `details.thresholdPercent`, and `details.periodStart` for a monthly\n  allowance), with the metric as target: seats and storage come from\n  `quota.threshold-reached.v1`, the monthly API calls and automation runs from\n  `quota.threshold-reached.v2`;\n- from `subscription.changed.v2` of billing-service, with the owner as actor when the\n  change was made in the application: `subscription.seats-changed`\n  (`details.seatQuantity`), `subscription.seat-change-scheduled`\n  (`details.seatQuantity`, `details.effectiveAt`), `subscription.seat-change-cancelled`,\n  `subscription.plan-change-scheduled` (`details.plan`, `details.effectiveAt`) and\n  `subscription.plan-change-cancelled`, without target.\n\nLater versions add actions as their producers publish the facts (`x-extensible-enum`); a\nclient shows an unknown action with a generic label rather than hiding the entry.\n'),
   "actor": zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogInternalResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
@@ -596,7 +727,8 @@ export const ListAuditLogInternalResponse = zod.object({
   "effectiveAt": zod.iso.datetime({"offset":true}).optional().describe('When a scheduled seat or plan change takes effect, the renewal.'),
   "validityDays": zod.int().min(1).optional().describe('How many days an invitation link works.'),
   "allowedEmailDomain": zod.string().max(listAuditLogInternalResponseItemsItemDetailsAllowedEmailDomainMax).nullish().describe('The domain an invitation link is kept to, or `null` for anybody.'),
-  "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined` or `recipient-ineligible` today (`x-extensible-enum`).\n'),
+  "reason": zod.string().optional().describe('Why a transfer of ownership ended without happening: `cancelled`, `replaced`,\n`declined`, `recipient-ineligible` or `organization-deletion-scheduled` (the owner\nscheduled the deletion of the organization) today (`x-extensible-enum`).\n'),
+  "deleteAt": zod.iso.datetime({"offset":true}).optional().describe('When a scheduled deletion of the organization will happen, 30 days after it.'),
   "previousOwnerUserId": zod.uuid().optional().describe('Account of the previous owner of a transfer of ownership, by which organization-service\nfinds the entry when that account is deleted.\n'),
   "previousOwnerName": zod.string().max(listAuditLogInternalResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account of `previousOwnerUserId` is deleted.\n')
 }).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
@@ -1205,7 +1337,11 @@ export const AcceptInvitationInternalResponse = zod.object({
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
   "memberCount": zod.int().min(1),
   "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
-  "joinedAt": zod.iso.datetime({"offset":true})
+  "joinedAt": zod.iso.datetime({"offset":true}),
+  "deletion": zod.union([zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
+}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })
 
 
@@ -1445,7 +1581,11 @@ export const AcceptInvitationLinkInternalResponse = zod.object({
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
   "memberCount": zod.int().min(1),
   "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
-  "joinedAt": zod.iso.datetime({"offset":true})
+  "joinedAt": zod.iso.datetime({"offset":true}),
+  "deletion": zod.union([zod.object({
+  "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
+  "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
+}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })
 
 
@@ -1454,7 +1594,8 @@ export const AcceptInvitationLinkInternalResponse = zod.object({
  * the issuer. The internal token has no organization claim. Identity carries no delegated
  * role or scopes. Every response carries `Cache-Control: private, no-store`.
  * Returns only organization IDs. Both callers sign each owner's export request with the
- * organization of that export.
+ * organization of that export. An organization whose deletion is pending or done is left
+ * out (see "Deletion of an organization").
  *
  * The first page fixes an upper organization ID in its read snapshot. Independent pages
  * read ascending immutable IDs up to that inclusive upper bound. The opaque cursor binds
@@ -1490,7 +1631,9 @@ export const ListSearchOrganizationsInternalResponse = zod.object({
  * Requires issuer `billing-service`, actor `{ type: 'system', id: 'billing-service' }`,
  * and a null organization claim in the verified internal token. Every response carries
  * `Cache-Control: private, no-store`. Only organization IDs are returned. IDs may use
- * historical UUID versions. Billing signs a separate token for each tenant export.
+ * historical UUID versions. Billing signs a separate token for each tenant export. An
+ * organization whose deletion is pending or done is left out (see "Deletion of an
+ * organization").
  *
  * The first page fixes an inclusive upper organization ID in its read snapshot. Each page
  * reads its own snapshot in ascending immutable UUID order above the last returned ID and
@@ -1708,8 +1851,9 @@ export const LookupQuotaNotificationRecipientsInternalResponse = zod.object({
  *
  * Returns the active membership's ID, version and role in one current tenant snapshot.
  * The membership ID changes after removal and rejoining. The version is the version of
- * that membership, independent of the organization's version. An unknown organization or
- * absent active membership yields the same `404 organization.not-found`. Search uses this
+ * that membership, independent of the organization's version. An unknown organization,
+ * an organization whose deletion is pending or done, or an absent active membership yields
+ * the same `404 organization.not-found`. Search uses this
  * proof to check that Task evaluates candidate access against the same membership identity
  * and version. Identity uses the current role and compares the membership ID before exposing
  * a session's selected organization. Task checks the current membership before applying
@@ -1846,7 +1990,8 @@ export const ListAccountMembershipsInternalResponse = zod.object({
  * transaction, serialized with operations that give the account ownership or a new
  * membership: the acceptance of an invitation, of an invitation link and of a transfer of
  * ownership (see "Account deletion reservations" above). A confirmed owner keeps their
- * account. A reserved account cannot become an owner or gain a new membership. A pending
+ * account; an organization whose deletion is pending still counts as owned until its final
+ * deletion. A reserved account cannot become an owner or gain a new membership. A pending
  * invitation or transfer of ownership to the account does not prevent the reservation; it
  * can no longer be accepted. The reservation persists through retry and until
  * the account deletion event is applied. Expiration or absence of an HTTP response does
@@ -1867,6 +2012,54 @@ export const ReserveAccountDeletionInternalParams = zod.object({
 })
 
 export const ReserveAccountDeletionInternalResponse = zod.void()
+
+
+/**
+ * Lists the tombstones of the organizations deleted for good (`organization.deleted.v1`),
+ * in the order of their deletion (`deletedAt`, then id), for a consumer that starts erasing
+ * late, missed events, or rebuilds a projection: it records each organization as deleted,
+ * erases what it still holds of it and ignores any later event of it. A tombstone holds
+ * the organization id and its deletion time only, and is never removed. An organization
+ * whose deletion is only scheduled is not listed: it may still be cancelled.
+ *
+ * Requires a `system` actor whose id is the issuer, one of `identity-service`,
+ * `task-service`, `storage-service`, `document-service`, `notification-service`,
+ * `automation-service`, `integration-service`, `search-service`, `billing-service` and
+ * `realtime-gateway`, and no organization, delegated role or scopes in the token
+ * (`403 auth.organization-not-allowed` for an organization-scoped token). Every response
+ * carries `Cache-Control: private, no-store`.
+ *
+ * The opaque, authenticated cursor binds this operation and the last returned tombstone;
+ * the next page starts strictly after it, so a deletion committed meanwhile appears on a
+ * later page. An invalid cursor answers `400 request.invalid`. Only `nextCursor: null` marks
+ * the end of the tombstones known at the time of the read. A consumer subscribes to
+ * `organization.deleted.v1` before its first page, so that no deletion falls between the
+ * two. Emits nothing.
+ * @summary List the organizations deleted for good
+ */
+export const listDeletedOrganizationsInternalQueryCursorTwoMax = 1024;
+
+export const listDeletedOrganizationsInternalQueryLimitDefault = 50;
+export const listDeletedOrganizationsInternalQueryLimitMax = 100;
+
+
+
+export const ListDeletedOrganizationsInternalQueryParams = zod.object({
+  "cursor": zod.string().and(zod.string().min(1).max(listDeletedOrganizationsInternalQueryCursorTwoMax)).optional().describe('Opaque authenticated cursor returned as `nextCursor` by the preceding page.'),
+  "limit": zod.coerce.number().int().min(1).max(listDeletedOrganizationsInternalQueryLimitMax).default(listDeletedOrganizationsInternalQueryLimitDefault).describe('Page size.')
+})
+
+export const listDeletedOrganizationsInternalResponseItemsMax = 100;
+
+
+
+export const ListDeletedOrganizationsInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "organizationId": zod.uuid(),
+  "deletedAt": zod.iso.datetime({"offset":true}).describe('When the final deletion committed, the `occurredAt` of its `organization.deleted.v1`.')
+}).describe('The tombstone of an organization deleted for good; nothing else of it is kept.')).max(listDeletedOrganizationsInternalResponseItemsMax),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
 
 
 /**

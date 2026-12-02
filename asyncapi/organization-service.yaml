@@ -29,6 +29,20 @@ info:
     new `memberId`. A consumer that keeps a copy reads the whole history of the events, not only
     those published after it subscribed.
 
+    **Deletion of an organization.** `organization.deletion-scheduled.v1` cuts the access to an
+    organization at once and starts 30 days during which its owner may cancel the deletion
+    (`organization.deletion-cancelled.v1`); `organization.deleted.v1`, at the end of those days,
+    is the last event of the organization (`openapi/public/organizations.yaml`). The three carry
+    the version of the organization: a consumer applies them, with `organization.updated.v1` and
+    `organization.ownership-transferred.v1`, by that version, so that a late scheduling never
+    cuts the access again after a cancellation. On `organization.deleted.v1`, every consumer
+    keeps a tombstone of the organization and drops any later event of it, whatever its subject
+    and version, then erases its own data of the organization in idempotent, resumable batches;
+    it emits no event per erased item. A consumer that starts late or rebuilds reads
+    `GET /internal/v1/deleted-organizations` (`openapi/internal/organization-service.yaml`)
+    first. This version is best effort: each service keeps its own tombstone and nobody
+    acknowledges the erasure; later versions add an erasure acknowledgement.
+
     **No restricted event.** `invitation.issued.v1` carries no secret: the invitation id of the
     email link is not a capability, since only the account whose verified address is the invited
     one can accept it. It travels on `evt.invitation.issued.v1`.
@@ -47,19 +61,25 @@ info:
       description: Invitations to join an organization.
   x-consumers:
     - repository: cadenway-identity-service
-      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, for its copy of the memberships (choice of the current organization, introspection of sessions and personal API tokens); planned, organization.ownership-transferred.v1 for the same copy, required before organization-service enables transfers of ownership.
+      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, for its copy of the memberships (choice of the current organization, introspection of sessions and personal API tokens); planned, organization.ownership-transferred.v1 for the same copy, required before organization-service enables transfers of ownership. Planned, required before organization-service enables the deletion, organization.deletion-scheduled.v1 (withhold the organization from its copy of the memberships, clear it from every session whose current organization it is, each with session.organization-changed.v1 so that realtime-gateway evicts the sockets, and revoke the personal API tokens created in it), organization.deletion-cancelled.v1 (give the memberships back; the revoked tokens stay revoked) and organization.deleted.v1 (erase the memberships, the authentication policy and the tokens of the organization and keep its tombstone); the owner's membership still counts as an ownership for account deletion until organization.deleted.v1.
     - repository: cadenway-notification-service
-      uses: invitation.issued.v1, to send the invitation email; planned, organization.ownership-transfer-requested.v1, to tell the proposed owner, and organization.ownership-transfer-cancelled.v1 and organization.ownership-transferred.v1, to tell the owner of the answer.
+      uses: invitation.issued.v1, to send the invitation email; planned, organization.ownership-transfer-requested.v1, to tell the proposed owner, and organization.ownership-transfer-cancelled.v1 and organization.ownership-transferred.v1, to tell the owner of the answer. Planned, required before organization-service enables the deletion, organization.deletion-scheduled.v1, organization.deletion-cancelled.v1 and organization.deleted.v1, to email the owner (the actor of the scheduling) at each step; it stops the reminders and digests of the organization at the scheduling, starts them again at a cancellation, and at organization.deleted.v1 erases the inbox items, reminders, preferences and send log of the organization, keeping a tombstone.
     - repository: cadenway-billing-service
-      uses: Planned, organization.created.v1, organization.ownership-transferred.v1, member.joined.v1, member.role-changed.v1 and member.removed.v1, for the subscription, its owner and the seats.
+      uses: Planned, organization.created.v1, organization.ownership-transferred.v1, member.joined.v1, member.role-changed.v1 and member.removed.v1, for the subscription, its owner and the seats. Planned, required before organization-service enables the deletion, organization.deletion-scheduled.v1 (Stripe subscription cancelled at the end of its period, paid mutations refused with 409 billing.organization-deletion-scheduled), organization.deletion-cancelled.v1 (end-of-period cancellation removed while the period runs) and organization.deleted.v1 (subscription cancelled at once without refund, invoices kept at Stripe, billing rows of the organization erased, tombstone kept), as openapi/internal/billing-service.yaml describes.
     - repository: cadenway-task-service
-      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, through the consumers task-service__project-member-joined, task-service__project-member-role-changed and task-service__project-member-removed, for its copy of the members and their roles (who sees and changes spaces, lists and tasks, who can be assigned), to unassign a removed member and to give the private spaces they owned to the owner of the organization; planned, organization.ownership-transferred.v1 for the same copy and the current owner, required before organization-service enables transfers of ownership.
+      uses: member.joined.v1, member.role-changed.v1 and member.removed.v1, through the consumers task-service__project-member-joined, task-service__project-member-role-changed and task-service__project-member-removed, for its copy of the members and their roles (who sees and changes spaces, lists and tasks, who can be assigned), to unassign a removed member and to give the private spaces they owned to the owner of the organization; planned, organization.ownership-transferred.v1 for the same copy and the current owner, required before organization-service enables transfers of ownership. Planned, organization.deletion-scheduled.v1 and organization.deletion-cancelled.v1, to refuse and accept again the submissions of the public intake forms of the organization, and organization.deleted.v1, to erase every tenant table of the organization (spaces, lists, tasks, comments, activity, grants, access requests, time entries, goals, saved views, the trash and its tombstones) and the personal data of its intake submissions, keeping a tombstone; it emits no task.purged.v1 for them.
     - repository: cadenway-realtime-gateway
-      uses: member.role-changed.v1 and member.removed.v1, through asyncapi/realtime-gateway.yaml, to revalidate open connections; planned, organization.ownership-transferred.v1 for the same purpose, required before organization-service enables transfers of ownership and added to asyncapi/realtime-gateway.yaml with the gateway's handler.
+      uses: member.role-changed.v1 and member.removed.v1, through asyncapi/realtime-gateway.yaml, to revalidate open connections; planned, organization.ownership-transferred.v1 for the same purpose, required before organization-service enables transfers of ownership and added to asyncapi/realtime-gateway.yaml with the gateway's handler. Planned, organization.deleted.v1, to drop the presence and rooms of the organization and keep a tombstone; sockets already leave at the scheduling through session.organization-changed.v1 and the membership revalidation.
     - repository: cadenway-search-service
-      uses: Planned, member events, to filter results by membership.
+      uses: Planned, member events, to filter results by membership. Planned, organization.deleted.v1, to delete every document of the organization from its index and keep a tombstone, so that a projection refresh never brings it back.
     - repository: cadenway-storage-service
-      uses: Planned in P4, organization.logo-changed.v1 and organization.logo-upload-abandoned.v1 to reconcile private image assets.
+      uses: Planned in P4, organization.logo-changed.v1 and organization.logo-upload-abandoned.v1 to reconcile private image assets. Planned, organization.deleted.v1, to delete every object under org/<organizationId>/ in every version, the intake objects and the logos of the organization, discard its pending uploads and keep a tombstone, so that a late claim or upload never restores one.
+    - repository: cadenway-document-service
+      uses: Planned, organization.deleted.v1, to erase the documents of the organization with their blocks and history, keeping a tombstone.
+    - repository: cadenway-automation-service
+      uses: Planned, organization.deletion-scheduled.v1 and organization.deletion-cancelled.v1, to stop and start again the runs of the rules of the organization, and organization.deleted.v1, to erase its rules and their run history, keeping a tombstone.
+    - repository: cadenway-integration-service
+      uses: Planned, organization.deletion-scheduled.v1 and organization.deletion-cancelled.v1, to ignore and accept again the inbound webhook deliveries of the organization's Git connections, and organization.deleted.v1, to erase its connections, webhook secrets, repository mappings and Git links, keeping a tombstone.
 servers:
   nats:
     host: nats:4222
@@ -160,6 +180,40 @@ channels:
     messages:
       invitationIssuedV1:
         $ref: '#/components/messages/invitationIssuedV1'
+  organizationDeletionScheduledV1:
+    address: evt.organization.deletion-scheduled.v1
+    description: |
+      The owner scheduled the deletion of an organization; nobody has access to it any more.
+      Emitted by organization-service. Consumers: none yet. Required before organization-service
+      enables the deletion: cadenway-identity-service, cadenway-billing-service and
+      cadenway-notification-service. Planned: cadenway-task-service,
+      cadenway-automation-service and cadenway-integration-service.
+    messages:
+      organizationDeletionScheduledV1:
+        $ref: '#/components/messages/organizationDeletionScheduledV1'
+  organizationDeletionCancelledV1:
+    address: evt.organization.deletion-cancelled.v1
+    description: |
+      The owner cancelled the pending deletion of an organization; access comes back. Emitted by
+      organization-service. Consumers: none yet. Required before organization-service enables
+      the deletion: cadenway-identity-service, cadenway-billing-service and
+      cadenway-notification-service. Planned: cadenway-task-service,
+      cadenway-automation-service and cadenway-integration-service.
+    messages:
+      organizationDeletionCancelledV1:
+        $ref: '#/components/messages/organizationDeletionCancelledV1'
+  organizationDeletedV1:
+    address: evt.organization.deleted.v1
+    description: |
+      An organization was deleted for good, the last event of the organization. Emitted by
+      organization-service. Consumers: none yet; planned, every service that keeps data of the
+      organization: cadenway-identity-service, cadenway-billing-service,
+      cadenway-notification-service, cadenway-task-service, cadenway-storage-service,
+      cadenway-document-service, cadenway-automation-service, cadenway-integration-service,
+      cadenway-search-service and cadenway-realtime-gateway.
+    messages:
+      organizationDeletedV1:
+        $ref: '#/components/messages/organizationDeletedV1'
 operations:
   publishOrganizationCreatedV1:
     action: send
@@ -249,6 +303,30 @@ operations:
       $ref: '#/channels/invitationIssuedV1'
     messages:
       - $ref: '#/channels/invitationIssuedV1/messages/invitationIssuedV1'
+  publishOrganizationDeletionScheduledV1:
+    action: send
+    summary: organization-service publishes the scheduling of the deletion of an organization.
+    description: Sent from the outbox of organization-service once the scheduling is committed.
+    channel:
+      $ref: '#/channels/organizationDeletionScheduledV1'
+    messages:
+      - $ref: '#/channels/organizationDeletionScheduledV1/messages/organizationDeletionScheduledV1'
+  publishOrganizationDeletionCancelledV1:
+    action: send
+    summary: organization-service publishes the cancellation of the deletion of an organization.
+    description: Sent from the outbox of organization-service once the cancellation is committed.
+    channel:
+      $ref: '#/channels/organizationDeletionCancelledV1'
+    messages:
+      - $ref: '#/channels/organizationDeletionCancelledV1/messages/organizationDeletionCancelledV1'
+  publishOrganizationDeletedV1:
+    action: send
+    summary: organization-service publishes the final deletion of an organization.
+    description: Sent from the outbox of organization-service once the final deletion is committed, before it erases its own data of the organization.
+    channel:
+      $ref: '#/channels/organizationDeletedV1'
+    messages:
+      - $ref: '#/channels/organizationDeletedV1/messages/organizationDeletedV1'
 components:
   schemas:
     EventHeaders:
@@ -850,7 +928,10 @@ components:
         `organization.ownership-transfer-requested.v1`. `declined`: the proposed owner declined
         it (`actor` the proposed owner). `recipient-ineligible`: the proposed owner was removed
         or became a guest (`actor` who removed them or changed their role, or the system for a
-        deleted account). Later versions may add reasons, which a consumer treats as a
+        deleted account). `organization-deletion-scheduled`: the owner scheduled the deletion of
+        the organization (`actor` the owner), in the same transaction as its
+        `organization.deletion-scheduled.v1`; a cancellation of the deletion does not bring the
+        transfer back. Later versions may add reasons, which a consumer treats as a
         cancellation. An expired transfer emits nothing.
 
         Personal data: none beyond the ids.
@@ -888,8 +969,9 @@ components:
           reason:
             type: string
             description: |
-              `cancelled`, `replaced`, `declined` or `recipient-ineligible` today; a consumer
-              treats an unknown reason as a cancellation.
+              `cancelled`, `replaced`, `declined`, `recipient-ineligible` or
+              `organization-deletion-scheduled` today; a consumer treats an unknown reason as a
+              cancellation.
             examples: [declined]
       examples:
         - name: inesDeclines
@@ -1124,3 +1206,193 @@ components:
             type: string
             description: BCP 47 tag of the email, the default language of the organization.
             examples: [fr]
+    organizationDeletionScheduledV1:
+      name: organization.deletion-scheduled.v1
+      title: Organization deletion scheduled
+      summary: The owner scheduled the deletion of an organization.
+      description: |
+        Emitted when the owner schedules the deletion of the organization
+        (`POST /v1/organization/deletion`), in the transaction that records it, moves the version
+        of the organization by one, cancels a pending transfer of ownership (with its
+        `organization.ownership-transfer-cancelled.v1`, `reason: organization-deletion-scheduled`),
+        disables the invitation link and makes the pending invitations unacceptable. `actor` is
+        the owner, `{ type: 'user', id }`, the only person who may cancel it.
+
+        From this event, nobody has access to the organization: organization-service already
+        refuses it in its membership proof. A consumer withholds it, as the `x-consumers` of this
+        document say: identity-service from its memberships, sessions and personal API tokens,
+        task-service from its public intake forms, integration-service from its inbound webhooks,
+        automation-service from its runs, notification-service from its reminders and digests.
+        Nothing is erased before `organization.deleted.v1`. notification-service sends the owner
+        an email (English source copy): the organization will be deleted on `deleteAt`, with a
+        link "Cancel deletion" to the organization picker of the web application, where the
+        owner cancels it.
+
+        Personal data: none beyond the ids. `organization.name` is the name the emails of the
+        deletion show; notification-service keeps it with the pending deletion for the emails of
+        its cancellation and of the final deletion, and forgets it after the last one.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required:
+          [id, occurredAt, organizationId, actor, version, deletionId, deleteAt, organization]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key and the idempotency key of the email.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the scheduling was committed.
+          organizationId:
+            type: string
+            format: uuid
+            description: The organization that will be deleted.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 2
+            description: Version of the organization after the scheduling.
+          deletionId:
+            type: string
+            format: uuid
+            description: Id of the scheduled deletion, the `deletionId` of its cancellation.
+          deleteAt:
+            type: string
+            format: date-time
+            description: When the organization will be deleted for good, 30 days later, unless the owner cancels it.
+          organization:
+            type: object
+            required: [name]
+            description: What the emails of the deletion show of the organization.
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+                examples: [Atelier Nord]
+      examples:
+        - name: camilleDeletesAtelierNord
+          summary: Camille Martin schedules the deletion of Atelier Nord
+          payload:
+            id: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f21
+            occurredAt: '2026-12-02T10:00:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+            version: 5
+            deletionId: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+            deleteAt: '2027-01-01T10:00:00Z'
+            organization:
+              name: Atelier Nord
+    organizationDeletionCancelledV1:
+      name: organization.deletion-cancelled.v1
+      title: Organization deletion cancelled
+      summary: The owner cancelled the pending deletion of an organization.
+      description: |
+        Emitted when the owner cancels a pending deletion
+        (`POST /v1/me/organization-deletions/{deletionId}/cancellation`), before `deleteAt`, in
+        the transaction that ends it and moves the version of the organization by one. `actor` is
+        the owner. Access comes back: a consumer gives the organization back as it was before the
+        scheduling, except what the scheduling ended for good (the cancelled transfer of
+        ownership, the disabled invitation link, the revoked personal API tokens). A consumer
+        that applied a greater version of the organization ignores it. notification-service tells
+        the owner that the deletion is cancelled.
+
+        Personal data: none beyond the ids.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required: [id, occurredAt, organizationId, actor, version, deletionId]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key and the idempotency key of the email.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the cancellation was committed.
+          organizationId:
+            type: string
+            format: uuid
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 3
+            description: Version of the organization after the cancellation.
+          deletionId:
+            type: string
+            format: uuid
+            description: The deletion that was cancelled.
+      examples:
+        - name: camilleRestoresAtelierNord
+          summary: Camille Martin cancels the deletion of Atelier Nord
+          payload:
+            id: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f22
+            occurredAt: '2026-12-05T08:30:00Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: user, id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
+            version: 6
+            deletionId: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11
+    organizationDeletedV1:
+      name: organization.deleted.v1
+      title: Organization deleted
+      summary: An organization was deleted for good.
+      description: |
+        Emitted when organization-service deletes an organization at the `deleteAt` of a
+        deletion that its owner did not cancel. `actor` is
+        `{ type: 'system', id: 'organization-service' }`. The last event of the organization:
+        no event of it follows, and no `member.removed.v1` is emitted for its members.
+
+        On it, every consumer records a tombstone of the organization, so that a later event of it
+        (whatever its subject and version, a late delivery or a retry included) is dropped, then
+        erases its own data of the organization in idempotent, resumable batches, as the
+        `x-consumers` of this document say for each service. A consumer treats the organization's
+        memberships as removed. Nothing is acknowledged in this version; later versions add an
+        erasure acknowledgement. notification-service tells the owner that the organization is
+        deleted, with the name it kept from `organization.deletion-scheduled.v1`.
+
+        Personal data: none beyond the ids.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        required: [id, occurredAt, organizationId, actor, version, deletionId]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key and the idempotency key of the email.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the final deletion was committed.
+          organizationId:
+            type: string
+            format: uuid
+            description: The organization deleted for good.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            minimum: 3
+            description: Version of the organization after the deletion, its last.
+          deletionId:
+            type: string
+            format: uuid
+            description: The deletion that was carried out.
+      examples:
+        - name: atelierNordDeleted
+          summary: Atelier Nord deleted on 1 January 2027
+          payload:
+            id: 019b7a10-2b3c-7d4e-8f5a-6b7c8d9e0f23
+            occurredAt: '2027-01-01T10:00:05Z'
+            organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+            actor: { type: system, id: organization-service }
+            version: 6
+            deletionId: 019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11

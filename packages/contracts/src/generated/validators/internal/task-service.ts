@@ -325,6 +325,33 @@ export const ResolveTaskSearchAccessInternalResponse = zod.object({
 
 
 /**
+ * Counts, in one read of the tenant of the token, the spaces and the tasks that the deletion
+ * of the organization removes, for `GET /v1/organization/deletion-impact` of
+ * `openapi/public/organizations.yaml`: the spaces that are not in the trash, and the tasks
+ * that are not in the trash, subtasks and archived tasks included. The counts cover the
+ * whole organization, including the private spaces and the tasks the actor does not see,
+ * since the deletion removes them all; the answer holds the two numbers only.
+ *
+ * Owner only, from task-service's own copy of the members (`403 organization.role-forbidden`
+ * for any other role); the gateway calls it after organization-service confirmed the owner.
+ * An actor the copy does not hold as a member answers `404 organization.not-found`. When
+ * this call fails, the gateway answers the impact with `partial: [content]`. Emits nothing.
+ * Internal token: issuer `api-gateway`, actor `user`, organization required.
+ * @summary Count the spaces and tasks of the organization of the token
+ */
+export const getOrganizationCountsInternalResponseSpacesMin = 0;
+
+export const getOrganizationCountsInternalResponseTasksMin = 0;
+
+
+
+export const GetOrganizationCountsInternalResponse = zod.object({
+  "spaces": zod.int().min(getOrganizationCountsInternalResponseSpacesMin).describe('Spaces of the organization that are not in the trash.'),
+  "tasks": zod.int().min(getOrganizationCountsInternalResponseTasksMin).describe('Tasks of the organization that are not in the trash, subtasks and archived tasks included.')
+}).describe('What the deletion of the organization removes in task-service, counted in one read.')
+
+
+/**
  * Creates a space owned by the actor and its list "Première liste", in one transaction, as
  * `POST /v1/spaces` says. A guest gets `403 organization.role-forbidden`; a current or former
  * prefix of another space, `409 space.prefix-taken`. Emits `space.created.v1` and
