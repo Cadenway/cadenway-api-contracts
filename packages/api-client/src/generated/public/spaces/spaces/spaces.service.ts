@@ -168,10 +168,15 @@ function filterParams(
 export class SpacesService {
   private readonly http = inject(HttpClient);
 /**
- * Creates a space whose owner is the caller ("Créer l’espace"), with a first list named
- * "Première liste", in one transaction ("Espace créé", "Ressources humaines · une première
- * liste est prête."). The answer carries both, so that the web application opens the list.
- * Every status of a new space keeps its default label and is used.
+ * Creates a space whose owner is the caller ("Créer l’espace"), with a first list, in one
+ * transaction ("Espace créé", "Ressources humaines · une première liste est prête."). The
+ * answer carries both, so that the web application opens the list. Every status of a new
+ * space keeps its default label and is used.
+ *
+ * - The first list is named in the optional `language` of the request: "Première liste"
+ *   when the tag is `fr` or starts with `fr-`, "First list" otherwise, and "First list"
+ *   when the request has no `language`. A client that predates the field, which sends
+ *   none, now gets English. The web application sends the locale of its build.
  *
  * - `prefix` is required: the form derives one from the name (its first three letters
  *   without accents, completed with `X`), the API does not. A prefix another space of the

@@ -9,7 +9,9 @@
 export type Email = string;
 
 /**
- * BCP 47 language tag of the account, used for its emails. `fr` by default.
+ * BCP 47 language tag of the account, used for its emails. `en` by default: an account
+ * created without a language is in `en`. Its emails are in French when the tag is `fr` or
+ * starts with `fr-`, in English otherwise.
  */
 export type Language = string;
 
@@ -55,6 +57,14 @@ export interface SignUpRequest {
      * `422 auth.terms-not-accepted`.
      */
   acceptTerms: boolean;
+  /**
+     * Locale of the web application build the person signs up from (`en`, or `fr` under
+     * `/fr/`). It becomes the language of the account, of the email that carries the
+     * sign-up code and of the later emails, until the person changes it ("Langue").
+     * Optional: without it the account is in `en`, so an older client that sends no
+     * language gets English.
+     */
+  language?: Language;
 }
 
 export interface CodeRequest {

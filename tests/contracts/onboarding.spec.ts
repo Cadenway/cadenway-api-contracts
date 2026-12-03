@@ -108,6 +108,19 @@ describe.each([
       expect(finish.safeParse({ ...blank, preset: 'import' }).success).toBe(false);
     });
 
+    it('takes the optional language of the preset content without adding one', () => {
+      const english: OnboardingFinish = {
+        name: 'Produit',
+        prefix: 'CAD',
+        preset: 'dev',
+        language: 'en',
+      };
+      expect(finish.parse(english)).toEqual(english);
+      expect(finish.parse({ ...english, language: 'fr' })).toEqual({ ...english, language: 'fr' });
+      const withoutLanguage: OnboardingFinish = { name: 'Produit', prefix: 'CAD', preset: 'dev' };
+      expect(finish.parse(withoutLanguage)).toEqual(withoutLanguage);
+    });
+
     it('keeps identities, provisioning and the first-task marker under server control', () => {
       expect(draft.safeParse({ step: 'team', organizationId: 'untrusted' }).success).toBe(false);
       expect(checklist.safeParse({ firstTaskCreated: true }).success).toBe(false);

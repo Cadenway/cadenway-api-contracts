@@ -30,6 +30,7 @@ import {
   ReauthenticateInternalBody,
   SignInWithCodeInternalBody,
   SignInWithPasswordInternalBody,
+  SignUpInternalBody,
   StartSecurityKeyRegistrationInternalResponse,
   StartSignInProviderLinkInternalBody,
   VerifySignUpInternalBody,
@@ -474,6 +475,25 @@ describe('routes of authentication', () => {
         acceptTerms: false,
       }).success,
     ).toBe(true);
+  });
+
+  it('keeps the language of a sign-up so that the gateway forwards it, and adds none', () => {
+    const signUp: {
+      name: string;
+      email: string;
+      password: string;
+      acceptTerms: boolean;
+      language?: string;
+    } = {
+      name: 'Camille Martin',
+      email: 'camille.martin@ateliernord.fr',
+      password: 'atelier-nord-sprint-14',
+      acceptTerms: true,
+    };
+    for (const body of [SignUpBody, SignUpInternalBody]) {
+      expect(body.parse({ ...signUp, language: 'fr' })).toEqual({ ...signUp, language: 'fr' });
+      expect(body.parse(signUp)).toEqual(signUp);
+    }
   });
 
   it('takes a code as six digits and does not keep the session by default', () => {

@@ -23,9 +23,12 @@ components:
       type: string
       enum: [dev, mkt, agency, blank]
       description: |
-        `dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and
-        Campagnes. `agency` creates Projets clients and Demandes. Those presets include the
-        corresponding example tasks. `blank` creates only Première liste, with no example tasks.
+        `dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns
+        ("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests
+        ("Projets clients", "Demandes"). Those presets include the corresponding example tasks.
+        `blank` creates only First list ("Première liste"), with no example tasks. The names are
+        in the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`
+        lists them in English and in French.
     OnboardingDraftName:
       description: Space name in the draft, or null when unset.
       oneOf:
@@ -159,15 +162,28 @@ components:
       additionalProperties: false
       description: |
         Provision the first space from the selected preset. The caller supplies the prefix
-        required by regular space creation. The command uses violet when color is omitted.
+        required by regular space creation. The command uses violet when color is omitted and
+        English when language is omitted.
       required: [name, prefix, preset]
       properties:
         name: { $ref: './task.yaml#/components/schemas/SpaceName' }
         prefix: { $ref: './task.yaml#/components/schemas/SpacePrefix' }
         preset: { $ref: '#/components/schemas/OnboardingPreset' }
         color: { $ref: './task.yaml#/components/schemas/LookColor' }
+        language:
+          type: string
+          description: |
+            BCP 47 tag of the language of the content the preset creates: the names of its lists
+            and of its example tasks. The web application sends the locale of its build (`en`, or
+            `fr` under `/fr/`). The content is in French when the tag is `fr` or starts with
+            `fr-`, in English otherwise. Optional: without it the content is in English, so a
+            client that predates the field, which sends none, now gets English. Status labels do
+            not depend on it: the statuses of the new space keep their default labels
+            (`name: null`), which each client shows in its own language.
+          examples: [en, fr]
       examples:
         - name: Produit
           prefix: CAD
           preset: blank
           color: violet
+          language: fr

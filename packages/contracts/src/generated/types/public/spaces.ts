@@ -593,6 +593,16 @@ export interface SpaceCreation {
   color?: SpaceCreationColor;
   /** `organization` ("Tout Atelier Nord", the default) or `private` ("Privé"). */
   visibility?: SpaceCreationVisibility;
+  /**
+     * BCP 47 tag of the language of the name of the first list the space is created with:
+     * "Première liste" when the tag is `fr` or starts with `fr-`, "First list" otherwise.
+     * The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
+     * Optional: without it the first list is "First list", so a client that predates the
+     * field, which sends none, now gets English. Status labels do not depend on it: the
+     * statuses of the new space keep their default labels (`name: null`), which each client
+     * shows in its own language.
+     */
+  language?: string;
 }
 
 /**
@@ -828,7 +838,10 @@ export interface ListSummary {
 
 export interface SpaceCreated {
   space: Space;
-  /** The list "Première liste" created with the space, which the web application opens. */
+  /**
+     * The first list created with the space ("First list", or "Première liste" in French),
+     * which the web application opens.
+     */
   firstList: TaskList;
 }
 

@@ -9,11 +9,22 @@ import type { SpacePrefix } from './spacePrefix';
 
 /**
  * Provision the first space from the selected preset. The caller supplies the prefix
- * required by regular space creation. The command uses violet when color is omitted.
+ * required by regular space creation. The command uses violet when color is omitted and
+ * English when language is omitted.
  */
 export interface OnboardingFinish {
   name: SpaceName;
   prefix: SpacePrefix;
   preset: OnboardingPreset;
   color?: LookColor;
+  /**
+     * BCP 47 tag of the language of the content the preset creates: the names of its lists
+     * and of its example tasks. The web application sends the locale of its build (`en`, or
+     * `fr` under `/fr/`). The content is in French when the tag is `fr` or starts with
+     * `fr-`, in English otherwise. Optional: without it the content is in English, so a
+     * client that predates the field, which sends none, now gets English. Status labels do
+     * not depend on it: the statuses of the new space keep their default labels
+     * (`name: null`), which each client shows in its own language.
+     */
+  language?: string;
 }

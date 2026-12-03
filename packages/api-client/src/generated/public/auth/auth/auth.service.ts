@@ -241,6 +241,15 @@ export class AuthService {
  *   `POST /v1/auth/sign-in/code`: 30 seconds between two, at most 5 in an hour.
  * - The password has 12 characters (Unicode code points) at least, no composition rule, and
  *   is refused when it appears in the list of compromised passwords identity-service embeds.
+ * - `language`, the locale of the web application build the person signs up from, becomes
+ *   the language of the account and of the email that carries the code. Without it the
+ *   account is in `en`: a client that predates the field, which sends none, now gets
+ *   English. A later sign-up of an address that is not verified yet also replaces the
+ *   language, with `en` when it sends none.
+ *
+ * This is the only route that creates an account: a federated sign-in opens a session only
+ * through a provider already linked to an account, and an invitation or the invitation link
+ * is accepted by an account that is signed in.
  *
  * No session needed. Scopes: none.
  * @summary Create an account

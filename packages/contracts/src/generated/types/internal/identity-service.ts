@@ -282,7 +282,9 @@ export interface RealtimeSession {
 export type Email = string;
 
 /**
- * BCP 47 language tag of the account, used for its emails. `fr` by default.
+ * BCP 47 language tag of the account, used for its emails. `en` by default: an account
+ * created without a language is in `en`. Its emails are in French when the tag is `fr` or
+ * starts with `fr-`, in English otherwise.
  */
 export type Language = string;
 
@@ -419,6 +421,13 @@ export interface SignUpRequest {
      */
   password: string;
   acceptTerms: boolean;
+  /**
+     * Locale of the web application build the person signs up from, as the public request
+     * carried it; the gateway forwards it unchanged and omits it when the request had none.
+     * It becomes the language of the account and of its emails. Optional: without it the
+     * account is in `en`.
+     */
+  language?: Language;
 }
 
 export interface CodeRequest {

@@ -1217,7 +1217,10 @@ export interface UserSignedUpV1 {
   email: string;
   /** Full name typed at the sign-up. */
   name: string;
-  /** BCP 47 language tag of the account. */
+  /**
+   * BCP 47 language tag of the account: the `language` of the sign-up, `en` when it
+   * carried none.
+   */
   language: string;
 }
 

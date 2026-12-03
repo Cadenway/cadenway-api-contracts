@@ -537,10 +537,13 @@ paths:
       operationId: createSpaceInternal
       summary: Create a space
       description: |
-        Creates a space owned by the actor and its list "Première liste", in one transaction, as
-        `POST /v1/spaces` says. A guest gets `403 organization.role-forbidden`; a current or former
-        prefix of another space, `409 space.prefix-taken`. Emits `space.created.v1` and
-        `list.created.v1`. Internal token: actor `user`, organization required.
+        Creates a space owned by the actor and its first list, in one transaction, as
+        `POST /v1/spaces` says. The first list is "Première liste" when `language` is `fr` or
+        starts with `fr-`, "First list" otherwise or without `language`; the gateway forwards
+        `language` unchanged and omits it when the public request had none. A guest gets
+        `403 organization.role-forbidden`; a current or former prefix of another space,
+        `409 space.prefix-taken`. Emits `space.created.v1` and `list.created.v1`. Internal token:
+        actor `user`, organization required.
       tags: [spaces]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -3804,8 +3807,11 @@ paths:
         list and task creation policies and outbox facts. Applies the prefix and role checks of
         space creation. The condition compares the onboarding aggregate version. The gateway
         forwards the idempotency key and a matching replay returns the original response.
-        The internal token must be from the API gateway, with a user actor and an organization.
-        A `userId` other than the verified actor answers `404 user.not-found`.
+        The gateway forwards `language` unchanged and omits it when the public request had none;
+        the lists and example tasks are created in it, in English without it (see
+        `OnboardingFinish`). The internal token must be from the API gateway, with a user actor
+        and an organization. A `userId` other than the verified actor answers
+        `404 user.not-found`.
       tags: [users]
       parameters:
         - $ref: '#/components/parameters/IfMatch'
