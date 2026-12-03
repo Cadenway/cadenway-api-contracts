@@ -41,7 +41,8 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * space keeps its default label and is used.
  *
  * - The first list is named in the optional `language` of the request: "Première liste"
- *   when the tag is `fr` or starts with `fr-`, "First list" otherwise, and "First list"
+ *   when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts
+ *   with `fr-` (`FR-ca` included), "First list" otherwise, and "First list"
  *   when the request has no `language`. A client that predates the field, which sends
  *   none, now gets English. The web application sends the locale of its build.
  *
@@ -80,7 +81,7 @@ export const CreateSpaceBody = zod.object({
   "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal(null)]).nullish().default(createSpaceBodyIconDefault).describe('One of the icons of `LookIcon`; `null`, the default, for the initial.'),
   "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).default(createSpaceBodyColorDefault).describe('One of the colors of `LookColor`; `gris` by default.'),
   "visibility": zod.enum(['organization', 'private']).default(createSpaceBodyVisibilityDefault).describe('`organization` ("Tout Atelier Nord", the default) or `private` ("Privé").'),
-  "language": zod.string().optional().describe('BCP 47 tag of the language of the name of the first list the space is created with:\n"Première liste" when the tag is `fr` or starts with `fr-`, "First list" otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nOptional: without it the first list is "First list", so a client that predates the\nfield, which sends none, now gets English. Status labels do not depend on it: the\nstatuses of the new space keep their default labels (`name: null`), which each client\nshows in its own language.\n')
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the name of the first list the space is created with:\n"Première liste" when the tag, compared without regard to case as BCP 47 requires, is\n`fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), "First list" otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nOptional: without it the first list is "First list", so a client that predates the\nfield, which sends none, now gets English. Status labels do not depend on it: the\nstatuses of the new space keep their default labels (`name: null`), which each client\nshows in its own language.\n')
 }).describe('A new space. The members with a default declare their values themselves, the values of\n`LookIcon`, `LookColor` and `Visibility`.\n')
 
 export const createSpaceResponseSpacePrefixRegExp = new RegExp('^[A-Z]{2,5}$');

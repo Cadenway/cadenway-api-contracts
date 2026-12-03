@@ -2341,7 +2341,8 @@ export interface SpaceCreation {
   visibility?: SpaceCreationVisibility;
   /**
      * BCP 47 tag of the language of the name of the first list the space is created with:
-     * "Première liste" when the tag is `fr` or starts with `fr-`, "First list" otherwise.
+     * "Première liste" when the tag, compared without regard to case as BCP 47 requires, is
+     * `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), "First list" otherwise.
      * The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
      * Optional: without it the first list is "First list", so a client that predates the
      * field, which sends none, now gets English. Status labels do not depend on it: the
@@ -3699,8 +3700,9 @@ export interface OnboardingFinish {
   /**
      * BCP 47 tag of the language of the content the preset creates: the names of its lists
      * and of its example tasks. The web application sends the locale of its build (`en`, or
-     * `fr` under `/fr/`). The content is in French when the tag is `fr` or starts with
-     * `fr-`, in English otherwise. Optional: without it the content is in English, so a
+     * `fr` under `/fr/`). The content is in French when the tag, compared without regard to
+     * case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), in
+     * English otherwise. Optional: without it the content is in English, so a
      * client that predates the field, which sends none, now gets English. Status labels do
      * not depend on it: the statuses of the new space keep their default labels
      * (`name: null`), which each client shows in its own language.

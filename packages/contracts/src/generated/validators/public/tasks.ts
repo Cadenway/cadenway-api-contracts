@@ -3834,7 +3834,8 @@ export const UpdateOnboardingChecklistResponse = zod.object({
  * provisioned space afterwards, through `POST /v1/imports` (`openapi/public/imports.yaml`).
  *
  * The list and example task names are in the optional `language` of the request: in French
- * when the tag is `fr` or starts with `fr-`, in English otherwise, and in English when the
+ * when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with
+ * `fr-` (`FR-ca` included), in English otherwise, and in English when the
  * request has no `language`. A client that predates the field, which sends none, now gets
  * English. The web application sends the locale of its build. Statuses are keys whose
  * default labels each client shows in its own language, so they do not depend on it.
@@ -3891,7 +3892,7 @@ export const FinishOnboardingBody = zod.strictObject({
   "prefix": zod.string().regex(finishOnboardingBodyPrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
   "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
   "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
-  "language": zod.string().optional().describe('BCP 47 tag of the language of the content the preset creates: the names of its lists\nand of its example tasks. The web application sends the locale of its build (`en`, or\n`fr` under `/fr/`). The content is in French when the tag is `fr` or starts with\n`fr-`, in English otherwise. Optional: without it the content is in English, so a\nclient that predates the field, which sends none, now gets English. Status labels do\nnot depend on it: the statuses of the new space keep their default labels\n(`name: null`), which each client shows in its own language.\n')
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the content the preset creates: the names of its lists\nand of its example tasks. The web application sends the locale of its build (`en`, or\n`fr` under `/fr/`). The content is in French when the tag, compared without regard to\ncase as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), in\nEnglish otherwise. Optional: without it the content is in English, so a\nclient that predates the field, which sends none, now gets English. Status labels do\nnot depend on it: the statuses of the new space keep their default labels\n(`name: null`), which each client shows in its own language.\n')
 }).describe('Provision the first space from the selected preset. The caller supplies the prefix\nrequired by regular space creation. The command uses violet when color is omitted and\nEnglish when language is omitted.\n')
 
 

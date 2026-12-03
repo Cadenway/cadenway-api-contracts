@@ -117,6 +117,10 @@ describe.each([
       };
       expect(finish.parse(english)).toEqual(english);
       expect(finish.parse({ ...english, language: 'fr' })).toEqual({ ...english, language: 'fr' });
+      expect(finish.parse({ ...english, language: 'FR-ca' })).toEqual({
+        ...english,
+        language: 'FR-ca',
+      });
       const withoutLanguage: OnboardingFinish = { name: 'Produit', prefix: 'CAD', preset: 'dev' };
       expect(finish.parse(withoutLanguage)).toEqual(withoutLanguage);
     });

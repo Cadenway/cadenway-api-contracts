@@ -387,7 +387,8 @@ export class MyTasksService {
  * provisioned space afterwards, through `POST /v1/imports` (`openapi/public/imports.yaml`).
  *
  * The list and example task names are in the optional `language` of the request: in French
- * when the tag is `fr` or starts with `fr-`, in English otherwise, and in English when the
+ * when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with
+ * `fr-` (`FR-ca` included), in English otherwise, and in English when the
  * request has no `language`. A client that predates the field, which sends none, now gets
  * English. The web application sends the locale of its build. Statuses are keys whose
  * default labels each client shows in its own language, so they do not depend on it.

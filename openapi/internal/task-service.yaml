@@ -538,8 +538,9 @@ paths:
       summary: Create a space
       description: |
         Creates a space owned by the actor and its first list, in one transaction, as
-        `POST /v1/spaces` says. The first list is "Première liste" when `language` is `fr` or
-        starts with `fr-`, "First list" otherwise or without `language`; the gateway forwards
+        `POST /v1/spaces` says. The first list is "Première liste" when `language`, compared
+        without regard to case, is `fr` or starts with `fr-` (`FR-ca` included), "First list"
+        otherwise or without `language`; the gateway forwards
         `language` unchanged and omits it when the public request had none. A guest gets
         `403 organization.role-forbidden`; a current or former prefix of another space,
         `409 space.prefix-taken`. Emits `space.created.v1` and `list.created.v1`. Internal token:

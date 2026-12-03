@@ -492,6 +492,10 @@ describe('routes of authentication', () => {
     };
     for (const body of [SignUpBody, SignUpInternalBody]) {
       expect(body.parse({ ...signUp, language: 'fr' })).toEqual({ ...signUp, language: 'fr' });
+      expect(body.parse({ ...signUp, language: 'FR-ca' })).toEqual({
+        ...signUp,
+        language: 'FR-ca',
+      });
       expect(body.parse(signUp)).toEqual(signUp);
     }
   });
