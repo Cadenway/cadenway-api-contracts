@@ -4,6 +4,7 @@ description: "Use to review a spec change in cadenway-api-contracts for backward
 tools: Skill, Read, Grep, Glob, Bash
 model: opus
 effort: xhigh
+color: yellow
 ---
 
 ## Assignment and execution boundaries

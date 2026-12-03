@@ -4,6 +4,7 @@ description: "Use to add or change an event in asyncapi of cadenway-api-contract
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: opus
 effort: high
+color: purple
 ---
 
 ## Assignment and execution boundaries
