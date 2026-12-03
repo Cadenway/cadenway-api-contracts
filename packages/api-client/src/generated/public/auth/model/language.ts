@@ -4,6 +4,9 @@
  */
 
 /**
- * BCP 47 language tag of the account, used for its emails. `fr` by default.
+ * BCP 47 language tag of the account, used for its emails. `en` by default: an account
+ * created without a language is in `en`. Its emails are in French when the tag, compared
+ * without regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,
+ * `FR-ca`), in English otherwise.
  */
 export type Language = string;

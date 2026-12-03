@@ -4,9 +4,12 @@
  */
 
 /**
- * `dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and
- * Campagnes. `agency` creates Projets clients and Demandes. Those presets include the
- * corresponding example tasks. `blank` creates only Première liste, with no example tasks.
+ * `dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns
+ * ("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests
+ * ("Projets clients", "Demandes"). Those presets include the corresponding example tasks.
+ * `blank` creates only First list ("Première liste"), with no example tasks. The names are
+ * in the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`
+ * lists them in English and in French.
  */
 export type OnboardingPreset = typeof OnboardingPreset[keyof typeof OnboardingPreset];
 

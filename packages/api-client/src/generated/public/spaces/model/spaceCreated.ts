@@ -7,6 +7,9 @@ import type { TaskList } from './taskList';
 
 export interface SpaceCreated {
   space: Space;
-  /** The list "Première liste" created with the space, which the web application opens. */
+  /**
+     * The first list created with the space ("First list", or "Première liste" in French),
+     * which the web application opens.
+     */
   firstList: TaskList;
 }

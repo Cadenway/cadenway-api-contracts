@@ -386,6 +386,22 @@ export class MyTasksService {
  * organization invitation route. An import of the wizard's `import` step targets the
  * provisioned space afterwards, through `POST /v1/imports` (`openapi/public/imports.yaml`).
  *
+ * The list and example task names are in the optional `language` of the request: in French
+ * when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with
+ * `fr-` (`FR-ca` included), in English otherwise, and in English when the
+ * request has no `language`. A client that predates the field, which sends none, now gets
+ * English. The web application sends the locale of its build. Statuses are keys whose
+ * default labels each client shows in its own language, so they do not depend on it.
+ *
+ * | Preset | Lists in creation order | Example task names |
+ * | --- | --- | --- |
+ * | `dev` | Backlog, Sprint 1, Bugs | Define the scope of the first sprint; Set up continuous integration; Fix the sign-in bug |
+ * | `mkt` | Editorial calendar, Campaigns | Plan the December articles; Prepare the back-to-school campaign; Update the pricing page |
+ * | `agency` | Client projects, Requests | Kick off the Studio Pixel project; Approve the Lumen quote; Send the meeting notes |
+ * | `blank` | First list | None |
+ *
+ * In French, the mockup's names, word for word:
+ *
  * | Preset | Lists in creation order | Example task names |
  * | --- | --- | --- |
  * | `dev` | Backlog, Sprint 1, Bugs | Définir le périmètre du premier sprint; Configurer l’intégration continue; Corriger le bug de connexion |
@@ -393,11 +409,12 @@ export class MyTasksService {
  * | `agency` | Projets clients, Demandes | Lancer le projet Studio Pixel; Valider le devis Lumen; Envoyer le compte rendu de réunion |
  * | `blank` | Première liste | None |
  *
- * The table gives the complete list set. For `blank`, reuse the ordinary first list
- * "Première liste". `Sprint 1` is a standard list name in the `dev` preset. The first two
- * examples go in the first list. The third goes in Bugs for `dev` and in the first list
- * for the other nonblank presets. The first example uses `progress` and the other examples
- * use `todo`. Example tasks leave the first real task marker unchanged.
+ * The tables give the complete list set. For `blank`, reuse the ordinary first list of
+ * `POST /v1/spaces` in the same language ("First list", "Première liste"). `Sprint 1` is a
+ * standard list name in the `dev` preset. The first two examples go in the first list. The
+ * third goes in Bugs for `dev` and in the first list for the other nonblank presets. The
+ * first example uses `progress` and the other examples use `todo`. Example tasks leave the
+ * first real task marker unchanged.
  *
  * A matching `Idempotency-Key` replay within 24 hours returns the original status, state
  * and space location. Provisioning is limited to one space per caller and organization.

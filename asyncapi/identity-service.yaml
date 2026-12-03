@@ -511,8 +511,8 @@ components:
       summary: An account was created, not verified yet.
       description: |
         Emitted when an address is signed up. An address whose account is not verified yet can be
-        signed up again: the account keeps its `userId`, takes the new name and password, and the
-        event is emitted again with the next `version`. The account can sign in only once
+        signed up again: the account keeps its `userId`, takes the new name, password and
+        language, and the event is emitted again with the next `version`. The account can sign in only once
         `user.email-verified.v1` follows.
 
         `actor` is the new user, `{ type: 'user', id: userId }`.
@@ -560,7 +560,9 @@ components:
             examples: [Camille Martin]
           language:
             type: string
-            description: BCP 47 language tag of the account.
+            description: |
+              BCP 47 language tag of the account: the `language` of the sign-up, `en` when it
+              carried none.
             examples: [fr]
     userEmailVerifiedV1:
       name: user.email-verified.v1

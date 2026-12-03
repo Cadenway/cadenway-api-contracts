@@ -3690,7 +3690,7 @@ export const GetOnboardingResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
   "name": zod.union([zod.string().min(1).max(getOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(getOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
@@ -3733,7 +3733,7 @@ export const updateOnboardingBodyPrefixOneRegExp = new RegExp('^[A-Z]{2,5}$');
 
 export const UpdateOnboardingBody = zod.strictObject({
   "step": zod.enum(['space', 'preset', 'team', 'import']).optional().describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).optional().describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).optional().describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingBodyNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).optional().describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingBodyPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).optional().describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
@@ -3751,7 +3751,7 @@ export const UpdateOnboardingResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
@@ -3806,7 +3806,7 @@ export const UpdateOnboardingChecklistResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
   "name": zod.union([zod.string().min(1).max(updateOnboardingChecklistResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(updateOnboardingChecklistResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
@@ -3833,6 +3833,22 @@ export const UpdateOnboardingChecklistResponse = zod.object({
  * organization invitation route. An import of the wizard's `import` step targets the
  * provisioned space afterwards, through `POST /v1/imports` (`openapi/public/imports.yaml`).
  *
+ * The list and example task names are in the optional `language` of the request: in French
+ * when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with
+ * `fr-` (`FR-ca` included), in English otherwise, and in English when the
+ * request has no `language`. A client that predates the field, which sends none, now gets
+ * English. The web application sends the locale of its build. Statuses are keys whose
+ * default labels each client shows in its own language, so they do not depend on it.
+ *
+ * | Preset | Lists in creation order | Example task names |
+ * | --- | --- | --- |
+ * | `dev` | Backlog, Sprint 1, Bugs | Define the scope of the first sprint; Set up continuous integration; Fix the sign-in bug |
+ * | `mkt` | Editorial calendar, Campaigns | Plan the December articles; Prepare the back-to-school campaign; Update the pricing page |
+ * | `agency` | Client projects, Requests | Kick off the Studio Pixel project; Approve the Lumen quote; Send the meeting notes |
+ * | `blank` | First list | None |
+ *
+ * In French, the mockup's names, word for word:
+ *
  * | Preset | Lists in creation order | Example task names |
  * | --- | --- | --- |
  * | `dev` | Backlog, Sprint 1, Bugs | Définir le périmètre du premier sprint; Configurer l’intégration continue; Corriger le bug de connexion |
@@ -3840,11 +3856,12 @@ export const UpdateOnboardingChecklistResponse = zod.object({
  * | `agency` | Projets clients, Demandes | Lancer le projet Studio Pixel; Valider le devis Lumen; Envoyer le compte rendu de réunion |
  * | `blank` | Première liste | None |
  *
- * The table gives the complete list set. For `blank`, reuse the ordinary first list
- * "Première liste". `Sprint 1` is a standard list name in the `dev` preset. The first two
- * examples go in the first list. The third goes in Bugs for `dev` and in the first list
- * for the other nonblank presets. The first example uses `progress` and the other examples
- * use `todo`. Example tasks leave the first real task marker unchanged.
+ * The tables give the complete list set. For `blank`, reuse the ordinary first list of
+ * `POST /v1/spaces` in the same language ("First list", "Première liste"). `Sprint 1` is a
+ * standard list name in the `dev` preset. The first two examples go in the first list. The
+ * third goes in Bugs for `dev` and in the first list for the other nonblank presets. The
+ * first example uses `progress` and the other examples use `todo`. Example tasks leave the
+ * first real task marker unchanged.
  *
  * A matching `Idempotency-Key` replay within 24 hours returns the original status, state
  * and space location. Provisioning is limited to one space per caller and organization.
@@ -3873,9 +3890,10 @@ export const finishOnboardingBodyPrefixRegExp = new RegExp('^[A-Z]{2,5}$');
 export const FinishOnboardingBody = zod.strictObject({
   "name": zod.string().min(1).max(finishOnboardingBodyNameMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
   "prefix": zod.string().regex(finishOnboardingBodyPrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
-  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n')
-}).describe('Provision the first space from the selected preset. The caller supplies the prefix\nrequired by regular space creation. The command uses violet when color is omitted.\n')
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
+  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the content the preset creates: the names of its lists\nand of its example tasks. The web application sends the locale of its build (`en`, or\n`fr` under `/fr/`). The content is in French when the tag, compared without regard to\ncase as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), in\nEnglish otherwise. Optional: without it the content is in English, so a\nclient that predates the field, which sends none, now gets English. Status labels do\nnot depend on it: the statuses of the new space keep their default labels\n(`name: null`), which each client shows in its own language.\n')
+}).describe('Provision the first space from the selected preset. The caller supplies the prefix\nrequired by regular space creation. The command uses violet when color is omitted and\nEnglish when language is omitted.\n')
 
 
 export const finishOnboardingResponseWizardNameOneMax = 80;
@@ -3888,7 +3906,7 @@ export const FinishOnboardingResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and\nCampagnes. `agency` creates Projets clients and Demandes. Those presets include the\ncorresponding example tasks. `blank` creates only Première liste, with no example tasks.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
   "name": zod.union([zod.string().min(1).max(finishOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
   "prefix": zod.union([zod.string().regex(finishOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')

@@ -1824,9 +1824,12 @@ export const OnboardingWizardStep = {
 } as const;
 
 /**
- * `dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Calendrier éditorial and
- * Campagnes. `agency` creates Projets clients and Demandes. Those presets include the
- * corresponding example tasks. `blank` creates only Première liste, with no example tasks.
+ * `dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns
+ * ("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests
+ * ("Projets clients", "Demandes"). Those presets include the corresponding example tasks.
+ * `blank` creates only First list ("Première liste"), with no example tasks. The names are
+ * in the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`
+ * lists them in English and in French.
  */
 export type OnboardingPreset = typeof OnboardingPreset[keyof typeof OnboardingPreset];
 
@@ -1971,13 +1974,25 @@ export interface OnboardingChecklistPatch {
 
 /**
  * Provision the first space from the selected preset. The caller supplies the prefix
- * required by regular space creation. The command uses violet when color is omitted.
+ * required by regular space creation. The command uses violet when color is omitted and
+ * English when language is omitted.
  */
 export interface OnboardingFinish {
   name: SpaceName;
   prefix: SpacePrefix;
   preset: OnboardingPreset;
   color?: LookColor;
+  /**
+     * BCP 47 tag of the language of the content the preset creates: the names of its lists
+     * and of its example tasks. The web application sends the locale of its build (`en`, or
+     * `fr` under `/fr/`). The content is in French when the tag, compared without regard to
+     * case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), in
+     * English otherwise. Optional: without it the content is in English, so a
+     * client that predates the field, which sends none, now gets English. Status labels do
+     * not depend on it: the statuses of the new space keep their default labels
+     * (`name: null`), which each client shows in its own language.
+     */
+  language?: string;
 }
 
 /**
@@ -2584,6 +2599,17 @@ export interface SpaceCreation {
   color?: SpaceCreationColor;
   /** `organization` ("Tout Atelier Nord", the default) or `private` ("Privé"). */
   visibility?: SpaceCreationVisibility;
+  /**
+     * BCP 47 tag of the language of the name of the first list the space is created with:
+     * "Première liste" when the tag, compared without regard to case as BCP 47 requires, is
+     * `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), "First list" otherwise.
+     * The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
+     * Optional: without it the first list is "First list", so a client that predates the
+     * field, which sends none, now gets English. Status labels do not depend on it: the
+     * statuses of the new space keep their default labels (`name: null`), which each client
+     * shows in its own language.
+     */
+  language?: string;
 }
 
 /**

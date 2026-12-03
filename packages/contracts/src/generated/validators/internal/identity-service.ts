@@ -270,7 +270,7 @@ export const FinishFederatedSignInInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(finishFederatedSignInInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -319,7 +319,13 @@ export const ListEnabledSignInProvidersInternalResponse = zod.object({
  * `password` that differs from it, and requires `password` once the address was signed up
  * more than once, so that a replacement never lets the code verify a password the owner of
  * the address did not choose. Every sign-up is a code request of the address and follows the
- * throttle of `CodeThrottled`. Internal token: actor `anonymous`, no organization.
+ * throttle of `CodeThrottled`.
+ *
+ * `language`, forwarded by the gateway from the public request, becomes the language of the
+ * account (`user.signed-up.v1`) and of the `email-verification` code
+ * (`one-time-code.issued.v1`). Without it the account is in `en`. A repeated sign-up also
+ * replaces the language, with `en` when it sends none. This is the only route that creates
+ * an account. Internal token: actor `anonymous`, no organization.
  * @summary Create an account
  */
 export const signUpInternalBodyNameMax = 120;
@@ -334,7 +340,8 @@ export const SignUpInternalBody = zod.object({
   "name": zod.string().min(1).max(signUpInternalBodyNameMax).describe('Full name, as typed; surrounding spaces are removed, and a name made only of spaces is\nrefused with `400 request.invalid`.\n'),
   "email": zod.email().max(signUpInternalBodyEmailMax).describe('Email address, compared without regard to case.'),
   "password": zod.string().max(signUpInternalBodyPasswordMax).describe('At least 12 characters, checked here (`auth.password-too-short`). Never logged.'),
-  "acceptTerms": zod.boolean()
+  "acceptTerms": zod.boolean(),
+  "language": zod.string().optional().describe('Locale of the web application build the person signs up from, as the public request\ncarried it; the gateway forwards it unchanged and omits it when the request had none.\nIt becomes the language of the account and of its emails. Optional: without it the\naccount is in `en`.\n')
 })
 
 export const signUpInternalResponseEmailMax = 254;
@@ -441,7 +448,7 @@ export const VerifySignUpInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(verifySignUpInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -525,7 +532,7 @@ export const SignInWithPasswordInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(signInWithPasswordInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -629,7 +636,7 @@ export const SignInWithCodeInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(signInWithCodeInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -754,7 +761,7 @@ export const AnswerSignInChallengeWithAuthenticatorAppInternalResponse = zod.obj
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(answerSignInChallengeWithAuthenticatorAppInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -826,7 +833,7 @@ export const AnswerSignInChallengeWithBackupCodeInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(answerSignInChallengeWithBackupCodeInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -962,7 +969,7 @@ export const AnswerSignInChallengeWithSecurityKeyInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(answerSignInChallengeWithSecurityKeyInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -1399,7 +1406,7 @@ export const GetUserResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(getUserResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -1465,7 +1472,7 @@ export const UpdateUserResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(updateUserResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -1754,7 +1761,7 @@ export const getNotificationRecipientInternalResponseTimeZoneMax = 64;
 
 export const GetNotificationRecipientInternalResponse = zod.object({
   "email": zod.email().max(getNotificationRecipientInternalResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "timeZone": zod.string().min(1).max(getNotificationRecipientInternalResponseTimeZoneMax).describe('The account\'s IANA time zone name.'),
   "version": zod.int().min(1).describe('Monotone account version as returned by the account route.')
 })
@@ -1895,7 +1902,7 @@ export const ChangePasswordInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(changePasswordInternalResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
@@ -1992,7 +1999,7 @@ export const ConfirmEmailChangeInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "email": zod.email().max(confirmEmailChangeInternalResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `fr` by default.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
   "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
   "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
