@@ -4,6 +4,7 @@ description: "Use to add or change a route in openapi/public or openapi/internal
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: opus
 effort: high
+color: purple
 ---
 
 ## Assignment and execution boundaries

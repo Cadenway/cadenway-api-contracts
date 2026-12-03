@@ -4,6 +4,7 @@ description: "Use to maintain the API documentation of cadenway-api-contracts pu
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: medium
+color: purple
 ---
 
 ## Assignment and execution boundaries

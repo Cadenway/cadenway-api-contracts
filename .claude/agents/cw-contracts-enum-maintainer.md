@@ -4,6 +4,7 @@ description: "Use to change the shared enumerations of @cadenway/contracts: the 
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: high
+color: purple
 ---
 
 ## Assignment and execution boundaries

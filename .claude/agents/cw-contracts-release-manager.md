@@ -4,6 +4,7 @@ description: "Use to prepare a release of cadenway-api-contracts: changeset leve
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: medium
+color: orange
 ---
 
 ## Assignment and execution boundaries
