@@ -510,10 +510,12 @@ components:
       title: User signed up
       summary: An account was created, not verified yet.
       description: |
-        Emitted when an address is signed up. An address whose account is not verified yet can be
-        signed up again: the account keeps its `userId`, takes the new name, password and
-        language, and the event is emitted again with the next `version`. The account can sign in only once
-        `user.email-verified.v1` follows.
+        Emitted when an address is signed up. In the password flow, an address whose account is
+        not verified yet can be signed up again: the account keeps its `userId`, takes the new
+        name, password and language, and the event is emitted again with the next `version`.
+        A GitHub sign-up only creates a new account. Its verified primary email lets Identity
+        append `user.email-verified.v1` in the same transaction, at the next account version.
+        The account can sign in once the address is verified.
 
         `actor` is the new user, `{ type: 'user', id: userId }`.
 
@@ -567,11 +569,11 @@ components:
     userEmailVerifiedV1:
       name: user.email-verified.v1
       title: User email verified
-      summary: The address of an account was proven with a code.
+      summary: The sign-up address of an account was verified.
       description: |
-        Emitted when a code proves the address: today, the verification that completes a sign-up.
-        A change of address has its own event, `user.email-changed.v1`, whose new address is
-        verified too. `actor` is the user.
+        Emitted when a sign-up address is verified using a Cadenway code or the authenticated
+        GitHub account's verified primary email. A change of address has its own event,
+        `user.email-changed.v1`, whose new address is verified too. `actor` is the user.
 
         Personal data: `email`, the address now verified, so that a consumer that keeps it knows it
         can be trusted.

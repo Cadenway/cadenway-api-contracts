@@ -43,6 +43,25 @@ components:
         rememberMe:
           type: boolean
           default: false
+    FederatedSignUpStart:
+      type: object
+      additionalProperties: false
+      required: [provider, acceptTerms]
+      properties:
+        provider:
+          type: string
+          const: github
+        acceptTerms:
+          type: boolean
+          const: true
+          description: The person accepts the terms of use and privacy policy before leaving Cadenway.
+        language:
+          type: string
+          description: BCP 47 language tag of the sign-up screen. The account defaults to `en` when omitted.
+          examples: [en, fr]
+        rememberMe:
+          type: boolean
+          default: false
     FederatedAuthorization:
       type: object
       additionalProperties: false

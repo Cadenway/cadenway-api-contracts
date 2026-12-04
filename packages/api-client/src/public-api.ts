@@ -317,6 +317,7 @@ export {
   type GetStatusMessageClientResult,
   type InspectPasswordResetLinkClientResult,
   type InspectSignInChallengeClientResult,
+  type ListEnabledSignUpProvidersClientResult,
   type ReauthenticateClientResult,
   type RequestPasswordResetClientResult,
   type RequestSignInCodeClientResult,
@@ -327,6 +328,7 @@ export {
   type SignOutClientResult,
   type SignUpClientResult,
   type StartFederatedSignInClientResult,
+  type StartFederatedSignUpClientResult,
   type UpdateCurrentUserClientResult,
   type VerifySignUpClientResult,
 } from './generated/public/auth/auth/auth.service';
@@ -405,6 +407,7 @@ export type { FederatedSignedInResponse } from './generated/public/auth/model/fe
 export type { FederatedSignInContinuationResponse } from './generated/public/auth/model/federatedSignInContinuationResponse';
 export type { FederatedSignInRefusedResponse } from './generated/public/auth/model/federatedSignInRefusedResponse';
 export type { FederatedSignInStart } from './generated/public/auth/model/federatedSignInStart';
+export type { FederatedSignUpStart } from './generated/public/auth/model/federatedSignUpStart';
 export type { FederatedState } from './generated/public/auth/model/federatedState';
 export type { FederatedUnavailableResponse } from './generated/public/auth/model/federatedUnavailableResponse';
 export type { Language } from './generated/public/auth/model/language';
