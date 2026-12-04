@@ -65,7 +65,7 @@ info:
       description: Single-use password reset links sent by email.
   x-consumers:
     - repository: cadenway-notification-service
-      uses: one-time-code.issued.v1, to send the verification, sign-in and change of address code emails; password-reset-link.issued.v1, user.password-changed.v1, user.email-changed.v1, session.opened-on-new-device.v1, user.deletion-scheduled.v1, user.deletion-cancelled.v1 and user.two-step-verification-changed.v1, to send the security emails. Planned, user.sign-in-provider-linked.v1 and user.sign-in-provider-unlinked.v1, to send the security emails of the links of sign-in providers. Planned, user.signed-up.v1, user.profile-updated.v1, user.email-changed.v1 and user.deleted.v1 for its projection of user profiles.
+      uses: one-time-code.issued.v1, to send the verification, sign-in and change of address code emails; reauthentication-code.issued.v1, to send the recent authentication code email; password-reset-link.issued.v1, user.password-changed.v1, user.email-changed.v1, session.opened-on-new-device.v1, user.deletion-scheduled.v1, user.deletion-cancelled.v1 and user.two-step-verification-changed.v1, to send the security emails. Planned, user.sign-in-provider-linked.v1 and user.sign-in-provider-unlinked.v1, to send the security emails of the links of sign-in providers. Planned, user.signed-up.v1, user.profile-updated.v1, user.email-changed.v1 and user.deleted.v1 for its projection of user profiles.
     - repository: cadenway-realtime-gateway
       uses: Planned, session.revoked.v1 and session.organization-changed.v1, to close revoked sockets and sockets bound to a previous organization context. Planned, user.status-message-changed.v1, relayed with the same version as the empty notice user.status-message-changed.v1 to the personal room of every ready connection of the account, so that the other tabs and devices of the person read the message again, and as member.status-message-changed.v1, naming only the local membership, to the room of each organization of the account, so that its colleagues read the member again.
     - repository: cadenway-organization-service
@@ -243,6 +243,15 @@ channels:
     messages:
       oneTimeCodeIssuedV1:
         $ref: '#/components/messages/oneTimeCodeIssuedV1'
+  reauthenticationCodeIssuedV1:
+    address: restricted.reauthentication-code.issued.v1
+    description: |
+      A single-use recent authentication code was issued. Restricted: stream
+      `EVENTS_RESTRICTED`. Emitted by identity-service. Consumer: cadenway-notification-service,
+      the only one allowed.
+    messages:
+      reauthenticationCodeIssuedV1:
+        $ref: '#/components/messages/reauthenticationCodeIssuedV1'
 operations:
   publishUserSignedUpV1:
     action: send
@@ -412,6 +421,14 @@ operations:
       $ref: '#/channels/oneTimeCodeIssuedV1'
     messages:
       - $ref: '#/channels/oneTimeCodeIssuedV1/messages/oneTimeCodeIssuedV1'
+  publishReauthenticationCodeIssuedV1:
+    action: send
+    summary: identity-service publishes a recent authentication code to email.
+    description: Sent from the restricted outbox of identity-service once the code is committed.
+    channel:
+      $ref: '#/channels/reauthenticationCodeIssuedV1'
+    messages:
+      - $ref: '#/channels/reauthenticationCodeIssuedV1/messages/reauthenticationCodeIssuedV1'
 components:
   schemas:
     EventHeaders:
@@ -1147,6 +1164,103 @@ components:
             type: string
             description: BCP 47 language tag of the email, the language of the account.
             examples: [fr]
+    reauthenticationCodeIssuedV1:
+      name: reauthentication-code.issued.v1
+      title: Reauthentication code issued
+      summary: A single-use recent authentication code was issued for a signed-in account.
+      x-cadenway-restricted: true
+      description: |
+        Published on `restricted.reauthentication-code.issued.v1`, readable only by
+        cadenway-notification-service. Each event requests one security email to the account's
+        current verified address. The actor is the user of the session that requested the code.
+        Identity binds the code to that session, where it works once for recent authentication
+        and expires after 10 minutes. A new code for recent authentication invalidates the
+        account's previous code for that purpose, even across sessions. The event carries no
+        session identifier and the code cannot be used for sign-in or another flow.
+        When the account uses two-step verification, Identity also requires its authenticator
+        code to confirm recent authentication.
+
+        The consumer uses the restricted stream's normal retention and deduplicates by event
+        `id`. It discards expired messages and never logs or persists the code in its send log.
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        type: object
+        additionalProperties: false
+        required:
+          [
+            id,
+            occurredAt,
+            organizationId,
+            actor,
+            version,
+            codeId,
+            userId,
+            code,
+            expiresAt,
+            recipient,
+            language,
+          ]
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id of the event, the deduplication key and the idempotency key of the email.
+          occurredAt:
+            type: string
+            format: date-time
+            description: When the code was issued.
+          organizationId:
+            type: 'null'
+            description: Always `null`, a code belongs to an account.
+          actor:
+            $ref: '../components/events.yaml#/components/schemas/Actor'
+          version:
+            type: integer
+            const: 1
+            description: Version of the code, always 1; each new code has a new `codeId`.
+          codeId:
+            type: string
+            format: uuid
+            description: Id of the code.
+          userId:
+            type: string
+            format: uuid
+            description: Account whose session requested the code.
+          code:
+            type: string
+            pattern: '^[0-9]{6}$'
+            description: The 6 digits shown in the email. A secret, never logged.
+            examples: ['482913']
+          expiresAt:
+            type: string
+            format: date-time
+            description: When the code stops working, 10 minutes after issue.
+          recipient:
+            $ref: '#/components/schemas/Recipient'
+          language:
+            type: string
+            description: BCP 47 language tag of the email, the language of the account.
+            examples: [fr]
+      examples:
+        - name: signedInAccount
+          summary: Camille Martin requests a code in the signed-in session.
+          payload:
+            id: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a65
+            occurredAt: '2026-11-08T13:07:00Z'
+            organizationId: null
+            actor:
+              type: user
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            version: 1
+            codeId: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a66
+            userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+            code: '482913'
+            expiresAt: '2026-11-08T13:17:00Z'
+            recipient:
+              email: camille.martin@ateliernord.fr
+              name: Camille Martin
+            language: fr
     userPasswordChangedV1:
       name: user.password-changed.v1
       title: User password changed

@@ -320,6 +320,7 @@ export {
   type ListEnabledSignUpProvidersClientResult,
   type ReauthenticateClientResult,
   type RequestPasswordResetClientResult,
+  type RequestReauthenticationEmailCodeClientResult,
   type RequestSignInCodeClientResult,
   type ResendSignUpCodeClientResult,
   type SetStatusMessageClientResult,
@@ -442,6 +443,7 @@ export { ProfilePatchDateFormat } from './generated/public/auth/model/profilePat
 export { ProfilePatchLanguage } from './generated/public/auth/model/profilePatchLanguage';
 export { ProfilePatchListDensity } from './generated/public/auth/model/profilePatchListDensity';
 export { ProfilePatchWeekStart } from './generated/public/auth/model/profilePatchWeekStart';
+export type { ReauthenticationEmailCodeSent } from './generated/public/auth/model/reauthenticationEmailCodeSent';
 export type { ReauthenticationRequest } from './generated/public/auth/model/reauthenticationRequest';
 export type { RecentAuthentication } from './generated/public/auth/model/recentAuthentication';
 export type { RecentAuthenticationForbiddenResponse } from './generated/public/auth/model/recentAuthenticationForbiddenResponse';

@@ -201,8 +201,8 @@ export class OwnershipTransferService {
  *    question of recent authentication. The gateway checks it from the role of the
  *    introspection, which identity-service confirms with organization-service on every
  *    request, and organization-service checks it again from its members.
- * 2. A recent authentication of this session (the sign-in, a password or a code of the app
- *    in the last 10 minutes, see "Recent authentication" in `openapi/public/auth.yaml`),
+ * 2. A recent authentication of this session (a proof accepted in the last 10 minutes,
+ *    see "Recent authentication" in `openapi/public/auth.yaml`),
  *    which the gateway asks identity-service for before it calls organization-service:
  *    `403 auth.reauthentication-required` with `details.methods` otherwise, as for the
  *    authentication policy, so that a stolen session cannot hand the organization over.

@@ -209,8 +209,8 @@ export class OrganizationDeletionService {
  * 1. The caller is the owner: `403 organization.role-forbidden` otherwise, before any
  *    question of recent authentication. The gateway checks it from the role of the
  *    introspection, and organization-service checks it again from its members.
- * 2. A recent authentication of this session (the sign-in, a password or a code of the app
- *    in the last 10 minutes, see "Recent authentication" in `openapi/public/auth.yaml`),
+ * 2. A recent authentication of this session (a proof accepted in the last 10 minutes,
+ *    see "Recent authentication" in `openapi/public/auth.yaml`),
  *    which the gateway asks identity-service for before it calls organization-service:
  *    `403 auth.reauthentication-required` with `details.methods` otherwise, so that a
  *    stolen session cannot delete the organization.

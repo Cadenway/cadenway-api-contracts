@@ -94,6 +94,7 @@ export * from './profilePatchLanguage';
 export * from './profilePatchListDensity';
 export * from './profilePatchWeekStart';
 export * from './rateLimitedResponse';
+export * from './reauthenticationEmailCodeSent';
 export * from './reauthenticationRequest';
 export * from './recentAuthentication';
 export * from './recentAuthenticationForbiddenResponse';

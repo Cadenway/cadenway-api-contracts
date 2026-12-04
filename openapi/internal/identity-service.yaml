@@ -53,6 +53,7 @@ info:
     | `POST /v1/auth/password-reset/inspection` | `POST /internal/v1/auth/password-reset/inspection` |
     | `POST /v1/auth/password-reset/confirmation` | `POST /internal/v1/auth/password-reset/confirmation` |
     | `POST /v1/auth/reauthentication` | `POST /internal/v1/sessions/{sessionId}/reauthentication` with the session the introspection returned |
+    | `POST /v1/auth/reauthentication/email-code` | `POST /internal/v1/sessions/{sessionId}/reauthentication/email-code` with the session the introspection returned |
     | `POST /v1/organization/ownership-transfer` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` with the session the introspection returned, before organization-service |
     | `POST /v1/organization/deletion` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` with the session the introspection returned, before organization-service |
     | `GET /v1/me` | `GET /internal/v1/users/{userId}` with the user the introspection returned |
@@ -226,13 +227,15 @@ info:
 
     **Recent authentication.** identity-service records, per session, when its person last proved
     who they are, and how. For an account without two-step verification: the sign-in that opened
-    the session, the password of `POST /internal/v1/sessions/{sessionId}/reauthentication`, or the
-    right current password of `PUT /internal/v1/users/{userId}/password`. For an account with
-    two-step verification, a two-step proof only: the answer of the challenge of the sign-in that
+    the session, the password or verified email code of
+    `POST /internal/v1/sessions/{sessionId}/reauthentication`, or the right current password of
+    `PUT /internal/v1/users/{userId}/password`. For an account with two-step verification, a
+    two-step proof is required: the answer of the challenge of the sign-in that
     opened the session (a sign-in on a trusted device, which skipped it, records nothing), the
-    `code` of the re-authentication, or the code that confirms the authenticator app; a password
-    never counts, and turning two-step verification on ends the windows other sessions opened
-    with a password. The request of a change of address, the scheduling of the deletion, the
+    authenticator app code of the re-authentication, or the code that confirms the authenticator
+    app. An eligible federated account without a password also needs the email code when confirming
+    through the re-authentication route. Turning two-step verification on ends the windows other
+    sessions opened with a primary proof. The request of a change of address, the scheduling of the deletion, the
     creation of a personal API token, the change of the authentication policy of an organization,
     the request of a transfer of ownership of an organization and the scheduling of the deletion of
     an organization (which the gateway checks with
@@ -243,10 +246,11 @@ info:
     a security key and its removal), the start of the link of a sign-in provider and its removal,
     and, for an account with two-step verification, the change of
     the password require it within the last 10 minutes, else they answer
-    `403 auth.reauthentication-required` with `details.methods`: `[password]` without two-step
-    verification, `[authenticator-app]` with it (a security key does not confirm in this
-    version). identity-service answers this code itself; the gateway forwards it with its French
-    title, unlike the refusals of the internal token.
+    `403 auth.reauthentication-required` with `details.methods`. For an account with a password,
+    the method is `password` without two-step verification or `authenticator-app` with it. For
+    an account with a linked federated provider, a verified address and no password, the method is
+    `email-code` without two-step verification or `email-code-and-authenticator-app` with it.
+    Identity answers this error itself and the gateway forwards it with its French title.
 
     **Lockout.** The failed passwords of the re-authentication and of the password change count
     with the failed sign-ins of the address of the account: 5 in a row lock its password sign-in
@@ -2071,19 +2075,23 @@ paths:
       operationId: reauthenticateInternal
       summary: Confirm who the person of a session is
       description: |
-        Checks the password of an actor without two-step verification, or the `code` of the
-        authenticator app of an actor with it, and records a recent authentication of the session,
-        which opens the 10-minute window of the guarded routes. Both or neither answer
-        `400 request.invalid`; a `password` for an account with two-step verification answers
-        `403 auth.reauthentication-required` with `details.methods: [authenticator-app]`, without
-        checking or counting the password; a `code` for an account without an authenticator app
-        answers `409 auth.two-step-not-enabled`. A wrong password answers
-        `422 auth.password-incorrect` and counts with the failed sign-ins of the address
-        (`429 auth.account-locked` once locked); a wrong or used code answers
-        `422 auth.two-step-code-invalid` and counts with the wrong answers of the two-step
-        challenges of the account (`429 auth.two-step-locked` once locked); the session stays open
-        either way. A session of another user, an unknown or an ended one, answers
-        `404 session.not-found`. Internal token: actor `user`, no organization.
+        Checks the proof required by the account and opens the 10-minute window of recent
+        authentication for this session. The proof is one of `password`, `code`, `emailCode` or
+        both codes together. An empty request or a password combined with either code answers
+        `400 request.invalid`. A proof that does not match the required method answers
+        `403 auth.reauthentication-required` with `details.methods` without counting an attempt,
+        except that a standalone `code` without an authenticator app answers
+        `409 auth.two-step-not-enabled`.
+
+        A wrong password answers `422 auth.password-incorrect` and counts with the failed
+        sign-ins of the address (`429 auth.account-locked` once locked). A wrong or used
+        authenticator code answers `422 auth.two-step-code-invalid` and counts with the two-step
+        challenge failures of the account (`429 auth.two-step-locked` once locked).
+        A wrong email code or the absence of a code for the session and current verified address
+        answers `422 auth.code-invalid`; an expired, used or exhausted email code answers
+        `422 auth.code-expired`. A successful confirmation consumes the email code once.
+        A session of another user, an unknown or an ended one, answers `404 session.not-found`.
+        Internal token: actor `user`, no organization.
       tags: [sessions]
       parameters:
         - $ref: '#/components/parameters/SessionId'
@@ -2102,9 +2110,18 @@ paths:
                 summary: With a code of the authenticator app
                 value:
                   code: '261845'
+              emailCode:
+                summary: With a code sent to the verified address
+                value:
+                  emailCode: '482913'
+              emailCodeAndAuthenticatorApp:
+                summary: With both codes when two-step verification is enabled on a passwordless account
+                value:
+                  emailCode: '482913'
+                  code: '261845'
       responses:
         '200':
-          description: The password or the code is right; the window of recent authentication.
+          description: The proof is accepted. Returns the window of recent authentication.
           content:
             application/json:
               schema:
@@ -2126,6 +2143,53 @@ paths:
           $ref: '#/components/responses/PasswordRefused'
         '429':
           $ref: '#/components/responses/AccountLocked'
+  /internal/v1/sessions/{sessionId}/reauthentication/email-code:
+    post:
+      operationId: requestReauthenticationEmailCodeInternal
+      summary: Issue an email code for recent authentication of a session
+      description: |
+        Issues a 6-digit, single-use code for 10 minutes and queues the restricted
+        `reauthentication-code.issued.v1` event. The session's account must have a linked
+        federated provider, a verified address and no password. A new accepted request replaces
+        the account's previous code for recent authentication, even if another session requested
+        it. The new code only verifies the requesting session and its current verified address.
+        It must be submitted with the authenticator app code when two-step verification is enabled.
+
+        Issuance does not open or extend the window of recent authentication. The verified
+        address shares the code requests limit of 30 seconds between accepted requests and at
+        most 5 per hour. A session of another user, an unknown or an ended one, answers
+        `404 session.not-found`. Internal token: actor `user`, no organization.
+      tags: [sessions]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '202':
+          description: The code was issued for delivery to the verified address.
+          headers:
+            Cache-Control:
+              required: true
+              description: Prevents caches from storing the verified address and request timing.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthenticationEmailCodeSent'
+              example:
+                email: camille.martin@ateliernord.fr
+                expiresAt: '2026-11-08T13:17:00Z'
+                resendAvailableAt: '2026-11-08T13:07:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '429':
+          $ref: '#/components/responses/CodeThrottled'
   /internal/v1/sessions/{sessionId}/recent-authentication:
     get:
       operationId: getRecentAuthenticationInternal
@@ -4654,7 +4718,8 @@ components:
       description: |
         `auth.code-throttled`, with `details.resendAvailableAt`: the code requests of the address
         are throttled whatever their purpose, account or not, so the sign-up, the sign-up code,
-        the sign-in code and the change of address, counted on the new address, count together. A
+        the sign-in code, the re-authentication email code and the change of address, counted on
+        the new address, count together. A
         request is refused less than 30 seconds after
         the last accepted one, and once 5 were accepted in the current hour, which starts with the
         first request accepted after the previous hour ended. `details.resendAvailableAt` is 30
@@ -4835,6 +4900,8 @@ components:
         before the lockout of the password sign-in of the address of the account. On the
         re-authentication with a `code`: `auth.two-step-code-invalid`, with
         `details.remainingAttempts` before the lockout of the two-step answers of the account.
+        A wrong email code or a missing code for the session and current verified address answers
+        `auth.code-invalid`. An expired, used or exhausted email code answers `auth.code-expired`.
       content:
         application/problem+json:
           schema:
@@ -4877,10 +4944,10 @@ components:
     RecentAuthenticationRequired:
       description: |
         - `auth.reauthentication-required`: the session has no authentication in the last 10
-          minutes that counts for its account, or the re-authentication sent a password for an
-          account with two-step verification. `details.methods` lists the ways its person can
-          confirm: `[password]` without two-step verification, `[authenticator-app]` with it; the
-          gateway forwards the code, its `details` and the French title of
+          minutes that counts for its account, the provided proof does not match the account, or
+          the account is ineligible for an email code. `details.methods` can contain `password`,
+          `authenticator-app`, `email-code` or `email-code-and-authenticator-app` as described in
+          "Recent authentication". The gateway forwards the code, details and French title of
           `openapi/public/auth.yaml`;
         - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, and `auth.organization-required` on
           a route that requires an organization: see the internal token.
@@ -4907,6 +4974,24 @@ components:
                 code: auth.reauthentication-required
                 details:
                   methods: [authenticator-app]
+            reauthenticationRequiredWithEmail:
+              summary: Eligible federated account without a password or two-step verification
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [email-code]
+            reauthenticationRequiredWithEmailAndApp:
+              summary: Eligible federated account without a password, with two-step verification
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [email-code-and-authenticator-app]
             actorNotAllowed:
               summary: Actor not accepted
               value:
@@ -5897,10 +5982,8 @@ components:
     ReauthenticationRequest:
       type: object
       description: |
-        `password` for an account without two-step verification, `code` for an account with it.
-        Both or neither answer `400 request.invalid`, `password` for an account with two-step
-        verification `403 auth.reauthentication-required`, and `code` without an authenticator
-        app `409 auth.two-step-not-enabled`, checked here.
+        The proof required by the account: `password`, `code`, `emailCode` or both codes together.
+        A password cannot be combined with either code.
       properties:
         password:
           type: string
@@ -5909,6 +5992,26 @@ components:
           description: Never logged.
         code:
           $ref: '#/components/schemas/TwoStepCode'
+        emailCode:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: The single-use verification code emailed for this session. Never logged.
+          examples: ['482913']
+    ReauthenticationEmailCodeSent:
+      type: object
+      required: [email, expiresAt, resendAvailableAt]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+          description: The current verified address of this session's account.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the code expires, 10 minutes after issuance.
+        resendAvailableAt:
+          type: string
+          format: date-time
+          description: When the address can receive another code under the shared sending limit.
     RecentAuthentication:
       type: object
       required: [authenticatedAt, expiresAt]

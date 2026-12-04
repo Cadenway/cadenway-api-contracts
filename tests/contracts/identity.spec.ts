@@ -4,10 +4,12 @@ import {
   EVENT_NAMES,
   ONE_TIME_CODE_ISSUED_V1,
   PASSWORD_RESET_LINK_ISSUED_V1,
+  REAUTHENTICATION_CODE_ISSUED_V1,
   RESTRICTED_EVENT_NAMES,
   eventSchemas,
   type OneTimeCodeIssuedV1,
   type PasswordResetLinkIssuedV1,
+  type ReauthenticationCodeIssuedV1,
   type UserAvatarChangedV1,
   type UserAvatarUploadAbandonedV1,
   type UserPasswordChangedV1,
@@ -28,6 +30,7 @@ import {
   IntrospectTokenResponse,
   ListUserSessionsInternalQueryParams,
   ReauthenticateInternalBody,
+  RequestReauthenticationEmailCodeInternalResponse,
   SignInWithCodeInternalBody,
   SignInWithPasswordInternalBody,
   SignUpInternalBody,
@@ -47,6 +50,7 @@ import {
   ListEnabledSignInProvidersResponse,
   ListLinkedSignInProvidersResponse,
   ReauthenticateBody,
+  RequestReauthenticationEmailCodeResponse,
   SignInWithCodeBody,
   SignInWithPasswordResponse,
   SignUpBody,
@@ -58,6 +62,8 @@ import {
   ProfilePatchDateFormat,
   ProfilePatchListDensity,
   ProfilePatchWeekStart,
+  type ReauthenticationEmailCodeSent,
+  type ReauthenticationRequest,
 } from '../../packages/contracts/src/generated/types/public/auth';
 import {
   ProfilePatchDateFormat as InternalProfilePatchDateFormat,
@@ -296,10 +302,12 @@ describe('events of identity-service', () => {
     expect(RESTRICTED_EVENT_NAMES).toEqual([
       ONE_TIME_CODE_ISSUED_V1,
       PASSWORD_RESET_LINK_ISSUED_V1,
+      REAUTHENTICATION_CODE_ISSUED_V1,
     ]);
     expect(EVENT_NAMES).toEqual([
       'one-time-code.issued.v1',
       'password-reset-link.issued.v1',
+      'reauthentication-code.issued.v1',
       'session.opened-on-new-device.v1',
       'session.organization-changed.v1',
       'session.revoked.v1',
@@ -458,6 +466,30 @@ describe('events of identity-service', () => {
     expect(schema.parse(codeIssued)).toEqual(codeIssued);
     expect(schema.safeParse({ ...codeIssued, code: '482 913' }).success).toBe(false);
     expect(schema.safeParse({ ...codeIssued, purpose: 'password-reset' }).success).toBe(false);
+    expect(schema.safeParse({ ...codeIssued, purpose: 'reauthentication' }).success).toBe(false);
+  });
+
+  it('validates a restricted reauthentication code without exposing its session', () => {
+    const schema: (typeof eventSchemas)[typeof REAUTHENTICATION_CODE_ISSUED_V1] =
+      eventSchemas[REAUTHENTICATION_CODE_ISSUED_V1];
+    const issued: ReauthenticationCodeIssuedV1 = {
+      id: '019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a65',
+      occurredAt: '2026-11-08T13:07:00Z',
+      organizationId: null,
+      actor: { type: 'user', id: USER_ID },
+      version: 1,
+      codeId: '019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a66',
+      userId: USER_ID,
+      code: '482913',
+      expiresAt: '2026-11-08T13:17:00Z',
+      recipient: { email: 'camille.martin@ateliernord.fr', name: 'Camille Martin' },
+      language: 'fr',
+    };
+
+    expect(schema.parse(issued)).toEqual(issued);
+    expect(schema.safeParse({ ...issued, code: '482 913' }).success).toBe(false);
+    expect(schema.safeParse({ ...issued, organizationId: USER_ID }).success).toBe(false);
+    expect(schema.safeParse({ ...issued, sessionId: USER_ID }).success).toBe(false);
   });
 
   it('accepts an account outside any organization', () => {
@@ -833,6 +865,31 @@ describe('routes of two-step verification', () => {
     expect(ReauthenticateInternalBody.parse({ password: 'atelier-nord-sprint-14' })).toEqual({
       password: 'atelier-nord-sprint-14',
     });
+  });
+
+  it('carries the email code on its own or together with the authenticator code', () => {
+    const emailProof: ReauthenticationRequest = { emailCode: '482913' };
+    const combinedProof: ReauthenticationRequest = { ...emailProof, code: '261845' };
+    for (const body of [ReauthenticateBody, ReauthenticateInternalBody]) {
+      expect(body.parse(emailProof)).toEqual(emailProof);
+      expect(body.parse(combinedProof)).toEqual(combinedProof);
+      expect(body.safeParse({ emailCode: '482 913' }).success).toBe(false);
+    }
+  });
+
+  it('returns the verified address and code timing across both HTTP boundaries', () => {
+    const issued: ReauthenticationEmailCodeSent = {
+      email: 'camille.martin@ateliernord.fr',
+      expiresAt: '2026-11-08T13:17:00Z',
+      resendAvailableAt: '2026-11-08T13:07:30Z',
+    };
+    for (const response of [
+      RequestReauthenticationEmailCodeResponse,
+      RequestReauthenticationEmailCodeInternalResponse,
+    ]) {
+      expect(response.parse(issued)).toEqual(issued);
+      expect(response.safeParse({ ...issued, resendAvailableAt: undefined }).success).toBe(false);
+    }
   });
 
   it('forwards the trusted device of the browser to both sign-ins', () => {

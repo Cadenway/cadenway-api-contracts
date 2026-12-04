@@ -422,11 +422,9 @@ export interface PasswordResetCompleted {
 export type TwoStepCode = string;
 
 /**
- * The method of `details.methods`: `password` for an account without two-step verification,
- * `code` (`authenticator-app`) for an account with it. Both or neither answer
- * `400 request.invalid`, `password` for an account with two-step verification
- * `403 auth.reauthentication-required`, and `code` for an account without an authenticator
- * app `409 auth.two-step-not-enabled`, all checked by identity-service.
+ * Submit the proof named by `details.methods`: `password`, `code`, `emailCode` or both
+ * codes together. A password cannot be combined with either code. Identity checks which
+ * proof is required for the account.
  */
 export interface ReauthenticationRequest {
   /**
@@ -440,6 +438,20 @@ export interface ReauthenticationRequest {
      * Works once. Never logged.
      */
   code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
+}
+
+export interface ReauthenticationEmailCodeSent {
+  /** The current verified address of this session's account. */
+  email: Email;
+  /** When the code expires, 10 minutes after issuance. */
+  expiresAt: string;
+  /** When the address can receive another code under the shared sending limit. */
+  resendAvailableAt: string;
 }
 
 export interface RecentAuthentication {
@@ -1474,8 +1486,9 @@ export type AccountLockedResponse = Problem;
 /**
  * - `auth.code-throttled`: the code requests of this address are throttled whatever their
  *   purpose, account or not: a sign-up, `POST /v1/auth/sign-up/code`,
- *   `POST /v1/auth/sign-in/code` and `POST /v1/me/email-change`, which sends its code to the
- *   new address, count together. A request is refused less than 30 seconds
+ *   `POST /v1/auth/sign-in/code`, `POST /v1/auth/reauthentication/email-code` and
+ *   `POST /v1/me/email-change`, which sends its code to the new address, count together.
+ *   A request is refused less than 30 seconds
  *   after the last accepted one, and once 5 were accepted in the current hour, which starts
  *   with the first request accepted after the previous hour ended.
  *   `details.resendAvailableAt` says when the next one can be: 30 seconds after the last
@@ -1564,6 +1577,10 @@ export type PasswordResetRefusedResponse = Problem;
  *   is not the current one of the authenticator app, or was used already.
  *   `details.remainingAttempts` is the number of wrong answers left before the lockout of
  *   the two-step answers of the account, at least 1.
+ * - `auth.code-invalid`: the email code is wrong, or the session has no code for the
+ *   current verified address.
+ * - `auth.code-expired`: the email code expired, was already used, or took too many wrong
+ *   attempts. Request a new code.
  */
 export type PasswordRefusedResponse = Problem;
 
@@ -1585,13 +1602,11 @@ export type SessionWriteForbiddenResponse = Problem;
 
 /**
  * - `auth.reauthentication-required`: the person of this session has not proved who they are
- *   in the last 10 minutes (see "Recent authentication"), or, on
- *   `POST /v1/auth/reauthentication`, sent a password for an account with two-step
- *   verification. `details.methods` lists the ways they can, for
- *   `POST /v1/auth/reauthentication`: `[password]` for an account without two-step
- *   verification, `[authenticator-app]` (its `code`) for an account with it, never the
- *   password then; later versions add methods, and a client ignores a method it does not
- *   know. The web application asks, confirms, then repeats the request;
+ *   in the last 10 minutes (see "Recent authentication"), submitted a proof that does not
+ *   match the required method, or requested an email code for an ineligible account.
+ *   `details.methods` can contain `password`, `authenticator-app`, `email-code` or
+ *   `email-code-and-authenticator-app`. The combined method requires both codes in one
+ *   request. Clients ignore method values they do not recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */

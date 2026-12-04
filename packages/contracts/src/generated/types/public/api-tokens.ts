@@ -153,10 +153,8 @@ export type TokenReadForbiddenResponse = Problem;
 
 /**
  * - `auth.reauthentication-required`: the person of this session has not proved who they are
- *   in the last 10 minutes. `details.methods` lists the ways they can
- *   (`POST /v1/auth/reauthentication`): `[password]` for an account without two-step
- *   verification, `[authenticator-app]` for an account with it; a client ignores a method it
- *   does not know;
+ *   in the last 10 minutes. `details.methods` lists the required proof for
+ *   `POST /v1/auth/reauthentication` as described in `openapi/public/auth.yaml`;
  * - `organization.not-selected`: the session has no current organization, or the caller
  *   stopped being a member of it, or its deletion was scheduled, after the session was
  *   checked for this request;

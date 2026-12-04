@@ -45,6 +45,7 @@ import type {
   PasswordResetToken,
   PasswordSignIn,
   ProfilePatch,
+  ReauthenticationEmailCodeSent,
   ReauthenticationRequest,
   RecentAuthentication,
   SamlSignInCallback,
@@ -1275,16 +1276,14 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
 /**
  * Opens the window of recent authentication of this session for 10 minutes (see "Recent
  * authentication" above). The web application calls it when a route answered
- * `403 auth.reauthentication-required`, then repeats that request. It sends the method of
- * `details.methods`: `password` for an account without two-step verification, `code`, the 6
- * digits of the authenticator app, for an account with it.
+ * `403 auth.reauthentication-required`, then repeats that request. It sends the proof
+ * corresponding to `details.methods`: `password`, `code` for `authenticator-app`,
+ * `emailCode` for `email-code`, or both codes for `email-code-and-authenticator-app`.
  *
- * - Both or neither answer `400 request.invalid`.
- * - `password` for an account with two-step verification answers
- *   `403 auth.reauthentication-required` with `details.methods: [authenticator-app]`: a
- *   password alone never confirms such an account. The password is not checked and no
- *   attempt is counted, so the route tells nothing about it.
- * - `code` for an account without an authenticator app answers
+ * - An empty request or a password combined with either code answers `400 request.invalid`.
+ * - A proof that does not match the account's required method answers
+ *   `403 auth.reauthentication-required` with the applicable `details.methods` before
+ *   counting any attempt, except that a standalone `code` without an authenticator app answers
  *   `409 auth.two-step-not-enabled`.
  *
  * - A wrong password answers `422 auth.password-incorrect` with
@@ -1292,10 +1291,13 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   account: the failure that uses the last attempt, and every attempt during the lockout,
  *   answer `429 auth.account-locked` (15 minutes). The lockout also refuses the password
  *   sign-in of the address, but leaves this session open.
- * - A wrong or already used code answers `422 auth.two-step-code-invalid` with
+ * - A wrong or already used authenticator app code answers `422 auth.two-step-code-invalid` with
  *   `details.remainingAttempts`. It counts with the wrong answers of the two-step challenges
  *   of the account: the fifth in a row, and every code during the lockout, answer
  *   `429 auth.two-step-locked` (15 minutes), which leaves this session open.
+ * - A wrong email code or the absence of a code issued for this session and its current
+ *   verified address answers `422 auth.code-invalid`. An expired, used or exhausted email
+ *   code answers `422 auth.code-expired`. A successful confirmation consumes it once.
  *
  * Session only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Confirm who the signed-in person is
@@ -1328,6 +1330,56 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     return this.http.post<TData>(
       `/v1/auth/reauthentication`,
       reauthenticationRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Issues a 6-digit, single-use code for recent authentication, valid for 10 minutes. The
+ * account must have a linked federated provider, a verified address and no password.
+ * Identity chooses the verified address from the session's account. A new accepted request
+ * replaces the account's previous code for recent authentication, even if another session
+ * requested it. The new code is valid only for the requesting session and the same verified
+ * address.
+ *
+ * The code request neither opens a new session nor renews recent authentication. If
+ * two-step verification is enabled, submit this code and the authenticator app code
+ * together to `POST /v1/auth/reauthentication`.
+ *
+ * Requests share the code limits for the address: 30 seconds between accepted requests
+ * and at most 5 per hour. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`.
+ * @summary Email a confirmation code to the signed-in person
+ */
+ requestReauthenticationEmailCode<TData = ReauthenticationEmailCodeSent>( options?: HttpClientBodyOptions): Observable<TData>;
+ requestReauthenticationEmailCode<TData = ReauthenticationEmailCodeSent>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ requestReauthenticationEmailCode<TData = ReauthenticationEmailCodeSent>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  requestReauthenticationEmailCode<TData = ReauthenticationEmailCodeSent>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/reauthentication/email-code`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/reauthentication/email-code`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/reauthentication/email-code`,
+      undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1626,6 +1678,7 @@ export type RequestPasswordResetClientResult = NonNullable<PasswordResetLinkSent
 export type InspectPasswordResetLinkClientResult = NonNullable<PasswordResetLink>
 export type ConfirmPasswordResetClientResult = NonNullable<PasswordResetCompleted>
 export type ReauthenticateClientResult = NonNullable<RecentAuthentication>
+export type RequestReauthenticationEmailCodeClientResult = NonNullable<ReauthenticationEmailCodeSent>
 export type GetCurrentUserClientResult = NonNullable<CurrentUser>
 export type UpdateCurrentUserClientResult = NonNullable<CurrentUser>
 export type GetStatusMessageClientResult = NonNullable<CurrentStatusMessage>
