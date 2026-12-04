@@ -1174,8 +1174,9 @@ components:
         cadenway-notification-service. Each event requests one security email to the account's
         current verified address. The actor is the user of the session that requested the code.
         Identity binds the code to that session, where it works once for recent authentication
-        and expires after 10 minutes. A replacement invalidates the previous code. The event
-        carries no session identifier and the code cannot be used for sign-in or another flow.
+        and expires after 10 minutes. A new code for recent authentication invalidates the
+        account's previous code for that purpose, even across sessions. The event carries no
+        session identifier and the code cannot be used for sign-in or another flow.
         When the account uses two-step verification, Identity also requires its authenticator
         code to confirm recent authentication.
 

@@ -1339,8 +1339,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * Issues a 6-digit, single-use code for recent authentication, valid for 10 minutes. The
  * account must have a linked federated provider, a verified address and no password.
  * Identity chooses the verified address from the session's account. A new accepted request
- * replaces any previous confirmation code for that session. The code is valid only for
- * that session and the same verified address.
+ * replaces the account's previous code for recent authentication, even if another session
+ * requested it. The new code is valid only for the requesting session and the same verified
+ * address.
  *
  * The code request neither opens a new session nor renews recent authentication. If
  * two-step verification is enabled, submit this code and the authenticator app code

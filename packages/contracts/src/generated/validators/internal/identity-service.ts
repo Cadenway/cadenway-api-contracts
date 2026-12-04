@@ -1753,9 +1753,9 @@ export const ReauthenticateInternalResponse = zod.object({
  * Issues a 6-digit, single-use code for 10 minutes and queues the restricted
  * `reauthentication-code.issued.v1` event. The session's account must have a linked
  * federated provider, a verified address and no password. A new accepted request replaces
- * the previous code of this session. The code only verifies this session and its current
- * verified address. It must be submitted with the authenticator app code when two-step
- * verification is enabled.
+ * the account's previous code for recent authentication, even if another session requested
+ * it. The new code only verifies the requesting session and its current verified address.
+ * It must be submitted with the authenticator app code when two-step verification is enabled.
  *
  * Issuance does not open or extend the window of recent authentication. The verified
  * address shares the code requests limit of 30 seconds between accepted requests and at
