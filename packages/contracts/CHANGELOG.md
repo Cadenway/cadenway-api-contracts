@@ -1,5 +1,11 @@
 # @cadenway/contracts
 
+## 0.64.0
+
+### Minor Changes
+
+- 1a93e48: Add a verified-email code request and confirmation for federated accounts without a password. Add the combined email and authenticator app method for these accounts when two-step verification is enabled, and a restricted event for email delivery.
+
 ## 0.63.0
 
 ### Minor Changes
