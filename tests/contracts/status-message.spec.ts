@@ -113,6 +113,18 @@ describe('status message routes', () => {
     }
   });
 
+  it('accepts new status icons when setting and reading a message', () => {
+    for (const icon of ['clock-countdown', 'flag']) {
+      for (const body of BODIES) {
+        expect(body.parse({ ...IN_A_MEETING_INPUT, icon })).toMatchObject({ icon });
+      }
+      for (const response of RESPONSES) {
+        const statusMessage: typeof IN_A_MEETING = { ...IN_A_MEETING, icon };
+        expect(response.parse({ statusMessage, version: 4 }).statusMessage).toEqual(statusMessage);
+      }
+    }
+  });
+
   it('refuses a blank or invisible text, a text over 80 UTF-16 code units and a text of several lines', () => {
     for (const body of BODIES) {
       for (const text of [

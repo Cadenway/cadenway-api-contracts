@@ -59,6 +59,10 @@ import {
   ExecuteBulkTaskActionInternalBody,
   DuplicateTaskInternalBody,
   DuplicateListInternalBody,
+  CreateListInternalBody,
+  CreateSpaceInternalBody,
+  UpdateListInternalBody,
+  UpdateSpaceInternalBody,
   ListSpaceMilestonesInternalResponse,
   CreateTaskTemplateInternalBody,
   CreateSavedViewInternalBody,
@@ -327,6 +331,24 @@ describe('creations', () => {
     }
     for (const prefix of ['R', 'ABCDEF', 'rh', 'RÉ', 'R1']) {
       expect(CreateSpaceBody.safeParse({ name: 'Produit', prefix }).success).toBe(false);
+    }
+  });
+
+  it('accepts the expanded icon catalog on space and list writes', () => {
+    for (const [schema, creation] of [
+      [CreateSpaceBody, { name: 'Ressources humaines', prefix: 'RH' }],
+      [CreateSpaceInternalBody, { name: 'Ressources humaines', prefix: 'RH' }],
+      [CreateListBody, { name: 'Backlog' }],
+      [CreateListInternalBody, { name: 'Backlog' }],
+      [UpdateSpaceBody, {}],
+      [UpdateSpaceInternalBody, {}],
+      [UpdateListBody, {}],
+      [UpdateListInternalBody, {}],
+    ] as const) {
+      for (const icon of ['rocket', 'buildings', 'user-circle', null]) {
+        expect(schema.parse({ ...creation, icon })).toMatchObject({ icon });
+      }
+      expect(schema.safeParse({ ...creation, icon: 'future-icon' }).success).toBe(false);
     }
   });
 
@@ -754,6 +776,9 @@ describe('templates, saved views and favorites', () => {
       expect(schema.safeParse({ name: 'Bugs critiques', icon: 'bug', configuration }).success).toBe(
         true,
       );
+      expect(schema.parse({ name: 'Roadmap', icon: 'calendar', configuration })).toMatchObject({
+        icon: 'calendar',
+      });
       expect(
         schema.safeParse({
           name: 'Bugs critiques',
@@ -774,6 +799,7 @@ describe('templates, saved views and favorites', () => {
         },
       };
       expect(schema.parse(patch)).toEqual(patch);
+      expect(schema.parse({ icon: 'bar-chart' })).toEqual({ icon: 'bar-chart' });
       expect(schema.safeParse({ icon: 'future-icon' }).success).toBe(false);
       expect(schema.parse({ configuration: { layout: 'board' }, unknown: true })).toEqual({
         configuration: { layout: 'board' },
