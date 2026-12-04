@@ -5,11 +5,9 @@
 import type { TwoStepCode } from './twoStepCode';
 
 /**
- * The method of `details.methods`: `password` for an account without two-step verification,
- * `code` (`authenticator-app`) for an account with it. Both or neither answer
- * `400 request.invalid`, `password` for an account with two-step verification
- * `403 auth.reauthentication-required`, and `code` for an account without an authenticator
- * app `409 auth.two-step-not-enabled`, all checked by identity-service.
+ * Submit the proof named by `details.methods`: `password`, `code`, `emailCode` or both
+ * codes together. A password cannot be combined with either code. Identity checks which
+ * proof is required for the account.
  */
 export interface ReauthenticationRequest {
   /**
@@ -23,4 +21,9 @@ export interface ReauthenticationRequest {
      * Works once. Never logged.
      */
   code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
 }

@@ -12,5 +12,9 @@ import type { Problem } from './problem';
  *   is not the current one of the authenticator app, or was used already.
  *   `details.remainingAttempts` is the number of wrong answers left before the lockout of
  *   the two-step answers of the account, at least 1.
+ * - `auth.code-invalid`: the email code is wrong, or the session has no code for the
+ *   current verified address.
+ * - `auth.code-expired`: the email code expired, was already used, or took too many wrong
+ *   attempts. Request a new code.
  */
 export type PasswordRefusedResponse = Problem;

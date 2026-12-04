@@ -1708,19 +1708,23 @@ export const ConfirmPasswordResetInternalResponse = zod.object({
 
 
 /**
- * Checks the password of an actor without two-step verification, or the `code` of the
- * authenticator app of an actor with it, and records a recent authentication of the session,
- * which opens the 10-minute window of the guarded routes. Both or neither answer
- * `400 request.invalid`; a `password` for an account with two-step verification answers
- * `403 auth.reauthentication-required` with `details.methods: [authenticator-app]`, without
- * checking or counting the password; a `code` for an account without an authenticator app
- * answers `409 auth.two-step-not-enabled`. A wrong password answers
- * `422 auth.password-incorrect` and counts with the failed sign-ins of the address
- * (`429 auth.account-locked` once locked); a wrong or used code answers
- * `422 auth.two-step-code-invalid` and counts with the wrong answers of the two-step
- * challenges of the account (`429 auth.two-step-locked` once locked); the session stays open
- * either way. A session of another user, an unknown or an ended one, answers
- * `404 session.not-found`. Internal token: actor `user`, no organization.
+ * Checks the proof required by the account and opens the 10-minute window of recent
+ * authentication for this session. The proof is one of `password`, `code`, `emailCode` or
+ * both codes together. An empty request or a password combined with either code answers
+ * `400 request.invalid`. A proof that does not match the required method answers
+ * `403 auth.reauthentication-required` with `details.methods` without counting an attempt,
+ * except that a standalone `code` without an authenticator app answers
+ * `409 auth.two-step-not-enabled`.
+ *
+ * A wrong password answers `422 auth.password-incorrect` and counts with the failed
+ * sign-ins of the address (`429 auth.account-locked` once locked). A wrong or used
+ * authenticator code answers `422 auth.two-step-code-invalid` and counts with the two-step
+ * challenge failures of the account (`429 auth.two-step-locked` once locked).
+ * A wrong email code or the absence of a code for the session and current verified address
+ * answers `422 auth.code-invalid`; an expired, used or exhausted email code answers
+ * `422 auth.code-expired`. A successful confirmation consumes the email code once.
+ * A session of another user, an unknown or an ended one, answers `404 session.not-found`.
+ * Internal token: actor `user`, no organization.
  * @summary Confirm who the person of a session is
  */
 export const ReauthenticateInternalParams = zod.object({
@@ -1730,16 +1734,47 @@ export const ReauthenticateInternalParams = zod.object({
 export const reauthenticateInternalBodyPasswordMax = 256;
 
 export const reauthenticateInternalBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+export const reauthenticateInternalBodyEmailCodeRegExp = new RegExp('^[0-9]{6}$');
 
 
 export const ReauthenticateInternalBody = zod.object({
   "password": zod.string().min(1).max(reauthenticateInternalBodyPasswordMax).optional().describe('Never logged.'),
-  "code": zod.string().regex(reauthenticateInternalBodyCodeRegExp).optional().describe('The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.')
-}).describe('`password` for an account without two-step verification, `code` for an account with it.\nBoth or neither answer `400 request.invalid`, `password` for an account with two-step\nverification `403 auth.reauthentication-required`, and `code` without an authenticator\napp `409 auth.two-step-not-enabled`, checked here.\n')
+  "code": zod.string().regex(reauthenticateInternalBodyCodeRegExp).optional().describe('The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.'),
+  "emailCode": zod.string().regex(reauthenticateInternalBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.')
+}).describe('The proof required by the account: `password`, `code`, `emailCode` or both codes together.\nA password cannot be combined with either code.\n')
 
 export const ReauthenticateInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+})
+
+
+/**
+ * Issues a 6-digit, single-use code for 10 minutes and queues the restricted
+ * `reauthentication-code.issued.v1` event. The session's account must have a linked
+ * federated provider, a verified address and no password. A new accepted request replaces
+ * the previous code of this session. The code only verifies this session and its current
+ * verified address. It must be submitted with the authenticator app code when two-step
+ * verification is enabled.
+ *
+ * Issuance does not open or extend the window of recent authentication. The verified
+ * address shares the code requests limit of 30 seconds between accepted requests and at
+ * most 5 per hour. A session of another user, an unknown or an ended one, answers
+ * `404 session.not-found`. Internal token: actor `user`, no organization.
+ * @summary Issue an email code for recent authentication of a session
+ */
+export const RequestReauthenticationEmailCodeInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const requestReauthenticationEmailCodeInternalResponseEmailMax = 254;
+
+
+
+export const RequestReauthenticationEmailCodeInternalResponse = zod.object({
+  "email": zod.email().max(requestReauthenticationEmailCodeInternalResponseEmailMax).describe('The current verified address of this session\'s account.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code expires, 10 minutes after issuance.'),
+  "resendAvailableAt": zod.iso.datetime({"offset":true}).describe('When the address can receive another code under the shared sending limit.')
 })
 
 

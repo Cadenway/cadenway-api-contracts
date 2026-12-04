@@ -952,10 +952,8 @@ export interface PasswordResetCompleted {
 export type TwoStepCode = string;
 
 /**
- * `password` for an account without two-step verification, `code` for an account with it.
- * Both or neither answer `400 request.invalid`, `password` for an account with two-step
- * verification `403 auth.reauthentication-required`, and `code` without an authenticator
- * app `409 auth.two-step-not-enabled`, checked here.
+ * The proof required by the account: `password`, `code`, `emailCode` or both codes together.
+ * A password cannot be combined with either code.
  */
 export interface ReauthenticationRequest {
   /**
@@ -965,6 +963,20 @@ export interface ReauthenticationRequest {
      */
   password?: string;
   code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
+}
+
+export interface ReauthenticationEmailCodeSent {
+  /** The current verified address of this session's account. */
+  email: Email;
+  /** When the code expires, 10 minutes after issuance. */
+  expiresAt: string;
+  /** When the address can receive another code under the shared sending limit. */
+  resendAvailableAt: string;
 }
 
 export interface RecentAuthentication {
@@ -2186,7 +2198,8 @@ export type AccountLockedResponse = Problem;
 /**
  * `auth.code-throttled`, with `details.resendAvailableAt`: the code requests of the address
  * are throttled whatever their purpose, account or not, so the sign-up, the sign-up code,
- * the sign-in code and the change of address, counted on the new address, count together. A
+ * the sign-in code, the re-authentication email code and the change of address, counted on
+ * the new address, count together. A
  * request is refused less than 30 seconds after
  * the last accepted one, and once 5 were accepted in the current hour, which starts with the
  * first request accepted after the previous hour ended. `details.resendAvailableAt` is 30
@@ -2258,6 +2271,8 @@ export type PasswordResetRefusedResponse = Problem;
  * before the lockout of the password sign-in of the address of the account. On the
  * re-authentication with a `code`: `auth.two-step-code-invalid`, with
  * `details.remainingAttempts` before the lockout of the two-step answers of the account.
+ * A wrong email code or a missing code for the session and current verified address answers
+ * `auth.code-invalid`. An expired, used or exhausted email code answers `auth.code-expired`.
  */
 export type PasswordRefusedResponse = Problem;
 
@@ -2270,10 +2285,10 @@ export type PasswordChangeRefusedResponse = Problem;
 
 /**
  * - `auth.reauthentication-required`: the session has no authentication in the last 10
- *   minutes that counts for its account, or the re-authentication sent a password for an
- *   account with two-step verification. `details.methods` lists the ways its person can
- *   confirm: `[password]` without two-step verification, `[authenticator-app]` with it; the
- *   gateway forwards the code, its `details` and the French title of
+ *   minutes that counts for its account, the provided proof does not match the account, or
+ *   the account is ineligible for an email code. `details.methods` can contain `password`,
+ *   `authenticator-app`, `email-code` or `email-code-and-authenticator-app` as described in
+ *   "Recent authentication". The gateway forwards the code, details and French title of
  *   `openapi/public/auth.yaml`;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, and `auth.organization-required` on
  *   a route that requires an organization: see the internal token.

@@ -183,6 +183,66 @@ export const passwordResetLinkIssuedV1Schema = zod.object({
   timeZone: zod.string().min(1).max(64),
 }) satisfies zod.ZodType<PasswordResetLinkIssuedV1>;
 
+/** Name of the event `reauthentication-code.issued.v1`. A single-use recent authentication code was issued for a signed-in account. Restricted: published on `restricted.reauthentication-code.issued.v1`. */
+export const REAUTHENTICATION_CODE_ISSUED_V1 = 'reauthentication-code.issued.v1';
+
+/** Payload of the event `reauthentication-code.issued.v1`. */
+export interface ReauthenticationCodeIssuedV1 {
+  /** Id of the event, the deduplication key and the idempotency key of the email. */
+  id: string;
+  /** When the code was issued. */
+  occurredAt: string;
+  /** Always `null`, a code belongs to an account. */
+  organizationId: null;
+  /** Who caused the event. */
+  actor: {
+    /** Kind of actor. */
+    type: 'user' | 'automation' | 'git' | 'system';
+    /** Id of the user, the automation rule, the Git integration or the service. */
+    id: string;
+  };
+  /** Version of the code, always 1; each new code has a new `codeId`. */
+  version: 1;
+  /** Id of the code. */
+  codeId: string;
+  /** Account whose session requested the code. */
+  userId: string;
+  /** The 6 digits shown in the email. A secret, never logged. */
+  code: string;
+  /** When the code stops working, 10 minutes after issue. */
+  expiresAt: string;
+  /** Who receives the email of the event. */
+  recipient: {
+    /** Address to send to. */
+    email: string;
+    /** Full name of the account, for the greeting. */
+    name: string;
+  };
+  /** BCP 47 language tag of the email, the language of the account. */
+  language: string;
+}
+
+/** Validator of the payload of the event `reauthentication-code.issued.v1`. */
+export const reauthenticationCodeIssuedV1Schema = zod.strictObject({
+  id: zod.uuid(),
+  occurredAt: zod.iso.datetime(),
+  organizationId: zod.null(),
+  actor: zod.object({
+    type: zod.enum(['user', 'automation', 'git', 'system']),
+    id: zod.string(),
+  }),
+  version: zod.literal(1),
+  codeId: zod.uuid(),
+  userId: zod.uuid(),
+  code: zod.string().regex(new RegExp('^[0-9]{6}$')),
+  expiresAt: zod.iso.datetime(),
+  recipient: zod.object({
+    email: zod.email().max(254),
+    name: zod.string().min(1).max(120),
+  }),
+  language: zod.string(),
+}) satisfies zod.ZodType<ReauthenticationCodeIssuedV1>;
+
 /** Name of the event `session.opened-on-new-device.v1`. A sign-in opened a session on a device the account had not used lately. */
 export const SESSION_OPENED_ON_NEW_DEVICE_V1 = 'session.opened-on-new-device.v1';
 
@@ -1458,7 +1518,7 @@ export const userTwoStepVerificationChangedV1Schema = zod.object({
 }) satisfies zod.ZodType<UserTwoStepVerificationChangedV1>;
 
 /** Names of the events of this document. */
-export const EVENT_NAMES = [ONE_TIME_CODE_ISSUED_V1, PASSWORD_RESET_LINK_ISSUED_V1, SESSION_OPENED_ON_NEW_DEVICE_V1, SESSION_ORGANIZATION_CHANGED_V1, SESSION_REVOKED_V1, USER_ACTIVITY_RECORDED_V1, USER_AVATAR_CHANGED_V1, USER_AVATAR_UPLOAD_ABANDONED_V1, USER_DELETED_V1, USER_DELETION_CANCELLED_V1, USER_DELETION_SCHEDULED_V1, USER_EMAIL_CHANGED_V1, USER_EMAIL_VERIFIED_V1, USER_PASSWORD_CHANGED_V1, USER_PROFILE_UPDATED_V1, USER_SIGN_IN_PROVIDER_LINKED_V1, USER_SIGN_IN_PROVIDER_UNLINKED_V1, USER_SIGNED_UP_V1, USER_STATUS_MESSAGE_CHANGED_V1, USER_TWO_STEP_VERIFICATION_CHANGED_V1] as const;
+export const EVENT_NAMES = [ONE_TIME_CODE_ISSUED_V1, PASSWORD_RESET_LINK_ISSUED_V1, REAUTHENTICATION_CODE_ISSUED_V1, SESSION_OPENED_ON_NEW_DEVICE_V1, SESSION_ORGANIZATION_CHANGED_V1, SESSION_REVOKED_V1, USER_ACTIVITY_RECORDED_V1, USER_AVATAR_CHANGED_V1, USER_AVATAR_UPLOAD_ABANDONED_V1, USER_DELETED_V1, USER_DELETION_CANCELLED_V1, USER_DELETION_SCHEDULED_V1, USER_EMAIL_CHANGED_V1, USER_EMAIL_VERIFIED_V1, USER_PASSWORD_CHANGED_V1, USER_PROFILE_UPDATED_V1, USER_SIGN_IN_PROVIDER_LINKED_V1, USER_SIGN_IN_PROVIDER_UNLINKED_V1, USER_SIGNED_UP_V1, USER_STATUS_MESSAGE_CHANGED_V1, USER_TWO_STEP_VERIFICATION_CHANGED_V1] as const;
 
 /** Name of an event of this document. */
 export type EventName = (typeof EVENT_NAMES)[number];
@@ -1468,7 +1528,7 @@ export type EventName = (typeof EVENT_NAMES)[number];
  * in `EVENTS_RESTRICTED`: the `restrictedEvents` of the `MessagingModule` of
  * `@cadenway/nest-messaging`.
  */
-export const RESTRICTED_EVENT_NAMES = [ONE_TIME_CODE_ISSUED_V1, PASSWORD_RESET_LINK_ISSUED_V1] as const;
+export const RESTRICTED_EVENT_NAMES = [ONE_TIME_CODE_ISSUED_V1, PASSWORD_RESET_LINK_ISSUED_V1, REAUTHENTICATION_CODE_ISSUED_V1] as const;
 
 /** Name of a restricted event of this document. */
 export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
@@ -1477,6 +1537,7 @@ export type RestrictedEventName = (typeof RESTRICTED_EVENT_NAMES)[number];
 export interface EventPayloads {
   'one-time-code.issued.v1': OneTimeCodeIssuedV1;
   'password-reset-link.issued.v1': PasswordResetLinkIssuedV1;
+  'reauthentication-code.issued.v1': ReauthenticationCodeIssuedV1;
   'session.opened-on-new-device.v1': SessionOpenedOnNewDeviceV1;
   'session.organization-changed.v1': SessionOrganizationChangedV1;
   'session.revoked.v1': SessionRevokedV1;
@@ -1501,6 +1562,7 @@ export interface EventPayloads {
 export const eventSchemas = {
   'one-time-code.issued.v1': oneTimeCodeIssuedV1Schema,
   'password-reset-link.issued.v1': passwordResetLinkIssuedV1Schema,
+  'reauthentication-code.issued.v1': reauthenticationCodeIssuedV1Schema,
   'session.opened-on-new-device.v1': sessionOpenedOnNewDeviceV1Schema,
   'session.organization-changed.v1': sessionOrganizationChangedV1Schema,
   'session.revoked.v1': sessionRevokedV1Schema,
