@@ -19,14 +19,14 @@ components:
     StatusMessageIcon:
       type: string
       description: |
-        Pictogram of a status message, in the order of the picker of the dialog ("Icône du
-        message"): `chat` ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
+        Pictogram of a status message ("Icône du message"). The mockup choices include `chat`
+        ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
         ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
         `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
         ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
-        ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") or `moon` ("Repos"), the
-        entries of `STATUS_ICONS` of the mockup. The web application sends `chat` when the person
-        picked none.
+        ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The
+        catalog also includes pictograms for the office, appointments, availability and
+        celebrations. The web application sends `chat` when the person picked none.
       enum:
         [
           chat,
@@ -47,6 +47,18 @@ components:
           thermometer,
           sun-horizon,
           moon,
+          buildings,
+          desktop,
+          calendar-check,
+          clock-countdown,
+          bell-slash,
+          leaf,
+          mountains,
+          trophy,
+          briefcase,
+          lightning,
+          shield-check,
+          flag,
         ]
     StatusMessageIconValue:
       type: string
@@ -73,6 +85,18 @@ components:
           thermometer,
           sun-horizon,
           moon,
+          buildings,
+          desktop,
+          calendar-check,
+          clock-countdown,
+          bell-slash,
+          leaf,
+          mountains,
+          trophy,
+          briefcase,
+          lightning,
+          shield-check,
+          flag,
         ]
     StatusMessageText:
       type: string
