@@ -30,9 +30,11 @@ import type {
   CurrentStatusMessage,
   CurrentUser,
   EmptyRequest,
+  EnabledSignInProviders,
   FederatedAuthorization,
   FederatedChallengeIssuedResponse,
   FederatedSignInStart,
+  FederatedSignUpStart,
   FederatedSignedInResponse,
   OAuthSignInProvider,
   PasswordResetCompleted,
@@ -219,6 +221,84 @@ export class AuthService {
     return this.http.post<TData>(
       `/v1/auth/sign-in-methods`,
       signInMethodsRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Returns GitHub when the deployment offers GitHub sign-up and an empty list otherwise.
+ * The sign-up screen reads this list before showing a provider button. No session needed.
+ * Scopes: none.
+ * @summary List the federated sign-up providers this deployment offers
+ */
+ listEnabledSignUpProviders<TData = EnabledSignInProviders>( options?: HttpClientBodyOptions): Observable<TData>;
+ listEnabledSignUpProviders<TData = EnabledSignInProviders>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ listEnabledSignUpProviders<TData = EnabledSignInProviders>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  listEnabledSignUpProviders<TData = EnabledSignInProviders>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/auth/sign-up/providers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/auth/sign-up/providers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/auth/sign-up/providers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Requires explicit acceptance of the terms and starts a browser-bound GitHub signup.
+ * Navigate to the returned HTTPS URL. The new flow replaces the previous browser
+ * binding and clears the previous continuation cookie. The callback verifies the GitHub
+ * subject and its primary verified email before an account can be created. Neither this
+ * start nor the provider callback opens a Cadenway session.
+ * Requires an allowed Origin and application/json. No session needed. Scopes: none.
+ * @summary Start a GitHub sign-up in this browser
+ */
+ startFederatedSignUp<TData = FederatedAuthorization>(federatedSignUpStart: FederatedSignUpStart, options?: HttpClientBodyOptions): Observable<TData>;
+ startFederatedSignUp<TData = FederatedAuthorization>(federatedSignUpStart: FederatedSignUpStart, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ startFederatedSignUp<TData = FederatedAuthorization>(federatedSignUpStart: FederatedSignUpStart, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  startFederatedSignUp<TData = FederatedAuthorization>(
+    federatedSignUpStart: FederatedSignUpStart, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/sign-up/federated/start`,
+      federatedSignUpStart,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/sign-up/federated/start`,
+      federatedSignUpStart,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/sign-up/federated/start`,
+      federatedSignUpStart,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -452,6 +532,12 @@ export class AuthService {
  * response that does not verify: `POST /v1/me/sign-in-providers/linking/finish` then gives
  * the outcome, so that the person lands back on their account in every case. A state that
  * does not match answers as for a sign-in. No session needed. Scopes: none.
+ *
+ * A flow started by `POST /v1/auth/sign-up/federated/start` also returns here. Once the
+ * state and binding match, a verified GitHub subject with a verified primary email may
+ * create a new account and its provider link. A collision, a missing verified primary
+ * email or a provider denial returns the same refused response. Success redirects to the
+ * ordinary sign-in continuation.
  * @summary Receive an OAuth provider's browser callback
  */
  completeOAuthSignIn<TData = unknown>(provider: OAuthSignInProvider,
@@ -544,7 +630,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * HttpOnly continuation cookie. A short-lived, single-use receipt authorizes only this
  * operation; the receipt of a link flow is refused here (`422 auth.federated-sign-in-refused`).
  * The gateway clears it, never copies it into JSON, and applies private,
- * no-store caching on all outcomes. Identity resolves the previously linked account
+ * no-store caching on all outcomes. A federated sign-up receipt uses this same finish.
+ * Identity resolves the linked account
  * from the verified external subject, applies current account and organization policies
  * and uses the ordinary sign-in session and two-step flow. A SAML session remains bound to
  * the membership of the organization that initiated the sign-in, including when the
@@ -1517,6 +1604,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
 };
 
 export type DiscoverSignInMethodsClientResult = NonNullable<SignInMethods>
+export type ListEnabledSignUpProvidersClientResult = NonNullable<EnabledSignInProviders>
+export type StartFederatedSignUpClientResult = NonNullable<FederatedAuthorization>
 export type SignUpClientResult = NonNullable<CodeSent>
 export type ResendSignUpCodeClientResult = NonNullable<CodeSent>
 export type VerifySignUpClientResult = NonNullable<SignedInResponse>

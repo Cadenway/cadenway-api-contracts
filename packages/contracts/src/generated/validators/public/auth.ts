@@ -62,12 +62,8 @@ export const DiscoverSignInMethodsResponse = zod.object({
  * Returns the social providers whose OAuth client identity-service has configured, in the
  * order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
  * a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
- * these only. The list is for those two screens. The sign-up screen shows no provider button:
- * a federated sign-in only reaches an account already linked to the provider account and
- * never creates one, so a provider cannot register anybody until a federated registration
- * flow exists. This deviates from the mockup, whose sign-up artboard
- * (`Inscription.dc.html`) shows the Google, GitHub, Microsoft and GitLab buttons above "ou
- * avec votre adresse e-mail". A provider left out is not configured: its button is hidden,
+ * these only. The sign-up screen reads `GET /v1/auth/sign-up/providers` separately. A
+ * provider left out is not configured: its button is hidden,
  * `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
  * sign in nor be created again (see `GET /v1/me/sign-in-providers`). The list may be empty.
  * The company SSO (SAML) is not a provider of this list: it is found from the work address.
@@ -85,6 +81,52 @@ export const ListEnabledSignInProvidersResponse = zod.object({
   "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab'])
 })).max(listEnabledSignInProvidersResponseProvidersMax).describe('In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no\nprovider is configured.\n')
 }).describe('The social providers whose OAuth client is configured in this deployment.')
+
+
+/**
+ * Returns GitHub when the deployment offers GitHub sign-up and an empty list otherwise.
+ * The sign-up screen reads this list before showing a provider button. No session needed.
+ * Scopes: none.
+ * @summary List the federated sign-up providers this deployment offers
+ */
+export const listEnabledSignUpProvidersResponseProvidersMax = 4;
+
+
+
+export const ListEnabledSignUpProvidersResponse = zod.object({
+  "providers": zod.array(zod.object({
+  "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab'])
+})).max(listEnabledSignUpProvidersResponseProvidersMax).describe('In the order the screens show them: Google, GitHub, Microsoft, GitLab. Empty when no\nprovider is configured.\n')
+}).describe('The social providers whose OAuth client is configured in this deployment.')
+
+
+/**
+ * Requires explicit acceptance of the terms and starts a browser-bound GitHub signup.
+ * Navigate to the returned HTTPS URL. The new flow replaces the previous browser
+ * binding and clears the previous continuation cookie. The callback verifies the GitHub
+ * subject and its primary verified email before an account can be created. Neither this
+ * start nor the provider callback opens a Cadenway session.
+ * Requires an allowed Origin and application/json. No session needed. Scopes: none.
+ * @summary Start a GitHub sign-up in this browser
+ */
+export const startFederatedSignUpBodyRememberMeDefault = false;
+
+export const StartFederatedSignUpBody = zod.strictObject({
+  "provider": zod.literal("github"),
+  "acceptTerms": zod.literal(true).describe('The person accepts the terms of use and privacy policy before leaving Cadenway.'),
+  "language": zod.string().optional().describe('BCP 47 language tag of the sign-up screen. The account defaults to `en` when omitted.'),
+  "rememberMe": zod.boolean().default(startFederatedSignUpBodyRememberMeDefault)
+})
+
+export const startFederatedSignUpResponseAuthorizationUrlMax = 8192;
+
+
+export const startFederatedSignUpResponseAuthorizationUrlRegExp = new RegExp('^https:[/][/]');
+
+
+export const StartFederatedSignUpResponse = zod.object({
+  "authorizationUrl": zod.url().max(startFederatedSignUpResponseAuthorizationUrlMax).regex(startFederatedSignUpResponseAuthorizationUrlRegExp)
+})
 
 
 /**
@@ -302,6 +344,12 @@ export const StartFederatedSignInResponse = zod.object({
  * response that does not verify: `POST /v1/me/sign-in-providers/linking/finish` then gives
  * the outcome, so that the person lands back on their account in every case. A state that
  * does not match answers as for a sign-in. No session needed. Scopes: none.
+ *
+ * A flow started by `POST /v1/auth/sign-up/federated/start` also returns here. Once the
+ * state and binding match, a verified GitHub subject with a verified primary email may
+ * create a new account and its provider link. A collision, a missing verified primary
+ * email or a provider denial returns the same refused response. Success redirects to the
+ * ordinary sign-in continuation.
  * @summary Receive an OAuth provider's browser callback
  */
 export const CompleteOAuthSignInParams = zod.object({
@@ -364,7 +412,8 @@ export const CompleteSamlSignInResponse = zod.void()
  * HttpOnly continuation cookie. A short-lived, single-use receipt authorizes only this
  * operation; the receipt of a link flow is refused here (`422 auth.federated-sign-in-refused`).
  * The gateway clears it, never copies it into JSON, and applies private,
- * no-store caching on all outcomes. Identity resolves the previously linked account
+ * no-store caching on all outcomes. A federated sign-up receipt uses this same finish.
+ * Identity resolves the linked account
  * from the verified external subject, applies current account and organization policies
  * and uses the ordinary sign-in session and two-step flow. A SAML session remains bound to
  * the membership of the organization that initiated the sign-in, including when the

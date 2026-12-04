@@ -780,7 +780,7 @@ export const userEmailChangedV1Schema = zod.object({
   timeZone: zod.string().min(1).max(64),
 }) satisfies zod.ZodType<UserEmailChangedV1>;
 
-/** Name of the event `user.email-verified.v1`. The address of an account was proven with a code. */
+/** Name of the event `user.email-verified.v1`. The sign-up address of an account was verified. */
 export const USER_EMAIL_VERIFIED_V1 = 'user.email-verified.v1';
 
 /** Payload of the event `user.email-verified.v1`. */

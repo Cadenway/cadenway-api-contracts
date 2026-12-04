@@ -85,18 +85,25 @@ info:
     code, state, browser binding or receipt is never logged or echoed in an error.
 
     **Sign-in providers.** `GET /v1/auth/sign-in-providers` lists the social providers this
-    deployment configures; the sign-in screen and the account offer only those, and the sign-up
-    screen offers none, since no federated flow creates an account yet. A provider signs in to
-    an account only through a link the person made from their account ("Fournisseurs de
-    connexion"): the start
+    deployment configures. The sign-in screen and the account offer only those. A federated
+    sign-in requires an existing link to the provider subject. A person can add a link from
+    their account ("Fournisseurs de connexion"): the start
     (`POST /v1/me/sign-in-providers/linking`) runs the same federated flow with a link intent,
     bound to the session; the callback redirects to the link continuation page; the finish
     (`POST /v1/me/sign-in-providers/linking/finish`) links the verified provider subject to the
-    account. Cadenway never links, creates or merges accounts by address, and one provider
+    account. Cadenway never links or merges existing accounts by address, and one provider
     account belongs to one Cadenway account at most. A link to a provider that is no longer
     configured stays listed but signs nobody in. Removing a link never leaves the account
     without a password, a configured provider or a company SSO whose organization membership is
     still active; when that membership cannot be verified, the removal is refused.
+
+    **Federated sign-up.** The sign-up screen uses `GET /v1/auth/sign-up/providers` to discover
+    support for this flow separately from sign-in. A flow started by
+    `POST /v1/auth/sign-up/federated/start` binds acceptance of the terms to the browser. At the
+    same OAuth callback, Identity uses GitHub's verified primary email to create a new account
+    and links its stable provider subject. An address or provider subject that already belongs
+    to an account refuses the sign-up without disclosing the collision. The callback then
+    continues through the ordinary federated session flow.
 
     **Rollout of the sign-in providers.** The gateway ships first: it serves the routes of the
     tag `sign-in-providers` and answers `503 upstream.unavailable` while identity-service does
@@ -202,7 +209,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). Planned, the routes of the tag sign-in-providers for the provider buttons of the sign-in screen (the sign-up screen shows none until a federated registration flow exists), the card "Fournisseurs de connexion" of Compte › Sécurité and its link continuation page.
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -276,12 +283,8 @@ paths:
         Returns the social providers whose OAuth client identity-service has configured, in the
         order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
         a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
-        these only. The list is for those two screens. The sign-up screen shows no provider button:
-        a federated sign-in only reaches an account already linked to the provider account and
-        never creates one, so a provider cannot register anybody until a federated registration
-        flow exists. This deviates from the mockup, whose sign-up artboard
-        (`Inscription.dc.html`) shows the Google, GitHub, Microsoft and GitLab buttons above "ou
-        avec votre adresse e-mail". A provider left out is not configured: its button is hidden,
+        these only. The sign-up screen reads `GET /v1/auth/sign-up/providers` separately. A
+        provider left out is not configured: its button is hidden,
         `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
         sign in nor be created again (see `GET /v1/me/sign-in-providers`). The list may be empty.
         The company SSO (SAML) is not a provider of this list: it is found from the work address.
@@ -304,6 +307,81 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/auth/sign-up/providers:
+    get:
+      operationId: listEnabledSignUpProviders
+      summary: List the federated sign-up providers this deployment offers
+      description: |
+        Returns GitHub when the deployment offers GitHub sign-up and an empty list otherwise.
+        The sign-up screen reads this list before showing a provider button. No session needed.
+        Scopes: none.
+      tags: [auth]
+      security: []
+      responses:
+        '200':
+          description: The available sign-up providers.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/EnabledSignInProviders'
+              example:
+                providers:
+                  - provider: github
+        '429':
+          $ref: '#/components/responses/FederatedRateLimited'
+        '503':
+          $ref: '#/components/responses/FederatedUnavailable'
+  /v1/auth/sign-up/federated/start:
+    post:
+      operationId: startFederatedSignUp
+      x-cadenway-strict-body: true
+      summary: Start a GitHub sign-up in this browser
+      description: |
+        Requires explicit acceptance of the terms and starts a browser-bound GitHub signup.
+        Navigate to the returned HTTPS URL. The new flow replaces the previous browser
+        binding and clears the previous continuation cookie. The callback verifies the GitHub
+        subject and its primary verified email before an account can be created. Neither this
+        start nor the provider callback opens a Cadenway session.
+        Requires an allowed Origin and application/json. No session needed. Scopes: none.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../../components/federated-sign-in.yaml#/components/schemas/FederatedSignUpStart'
+            example:
+              provider: github
+              acceptTerms: true
+              language: fr
+      responses:
+        '200':
+          description: Navigate to the authorization endpoint. All responses on this route are private and uncacheable.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/FederatedBindingCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/FederatedAuthorization'
+              example:
+                authorizationUrl: https://github.com/login/oauth/authorize
+        '400':
+          $ref: '#/components/responses/FederatedBadRequest'
+        '403':
+          $ref: '#/components/responses/FederatedCrossSiteRefused'
+        '422':
+          $ref: '#/components/responses/FederatedSignInRefused'
+        '429':
+          $ref: '#/components/responses/FederatedRateLimited'
+        '503':
+          $ref: '#/components/responses/FederatedUnavailable'
   /v1/auth/sign-up:
     post:
       operationId: signUp
@@ -547,6 +625,12 @@ paths:
         response that does not verify: `POST /v1/me/sign-in-providers/linking/finish` then gives
         the outcome, so that the person lands back on their account in every case. A state that
         does not match answers as for a sign-in. No session needed. Scopes: none.
+
+        A flow started by `POST /v1/auth/sign-up/federated/start` also returns here. Once the
+        state and binding match, a verified GitHub subject with a verified primary email may
+        create a new account and its provider link. A collision, a missing verified primary
+        email or a provider denial returns the same refused response. Success redirects to the
+        ordinary sign-in continuation.
       tags: [auth]
       security: []
       parameters:
@@ -627,7 +711,8 @@ paths:
         HttpOnly continuation cookie. A short-lived, single-use receipt authorizes only this
         operation; the receipt of a link flow is refused here (`422 auth.federated-sign-in-refused`).
         The gateway clears it, never copies it into JSON, and applies private,
-        no-store caching on all outcomes. Identity resolves the previously linked account
+        no-store caching on all outcomes. A federated sign-up receipt uses this same finish.
+        Identity resolves the linked account
         from the verified external subject, applies current account and organization policies
         and uses the ordinary sign-in session and two-step flow. A SAML session remains bound to
         the membership of the organization that initiated the sign-in, including when the

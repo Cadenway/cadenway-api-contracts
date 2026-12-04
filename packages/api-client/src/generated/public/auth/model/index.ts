@@ -55,6 +55,7 @@ export * from './federatedSignedInResponse';
 export * from './federatedSignInContinuationResponse';
 export * from './federatedSignInRefusedResponse';
 export * from './federatedSignInStart';
+export * from './federatedSignUpStart';
 export * from './federatedState';
 export * from './federatedUnavailableResponse';
 export * from './language';

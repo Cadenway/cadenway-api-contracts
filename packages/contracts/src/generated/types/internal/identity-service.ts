@@ -1529,6 +1529,15 @@ export interface SamlSignInStart {
 
 export type FederatedSignInStart = OAuthSignInStart | SamlSignInStart;
 
+export interface FederatedSignUpStart {
+  provider: 'github';
+  /** The person accepts the terms of use and privacy policy before leaving Cadenway. */
+  acceptTerms: true;
+  /** BCP 47 language tag of the sign-up screen. The account defaults to `en` when omitted. */
+  language?: string;
+  rememberMe?: boolean;
+}
+
 export interface FederatedAuthorization {
   authorizationUrl: FederatedAuthorizationUrl;
 }
