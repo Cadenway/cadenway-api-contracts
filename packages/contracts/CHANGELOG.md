@@ -1,5 +1,11 @@
 # @cadenway/contracts
 
+## 0.67.0
+
+### Minor Changes
+
+- bb02db3: Expose recorded subtask minutes alongside the direct totals in task time entry pages.
+
 ## 0.66.0
 
 ### Minor Changes
