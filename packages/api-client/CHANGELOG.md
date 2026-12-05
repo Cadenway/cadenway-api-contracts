@@ -1,5 +1,11 @@
 # @cadenway/api-client
 
+## 1.24.0
+
+### Minor Changes
+
+- 13fcd3b: Add a paginated list dependency read for Gantt charts. Each edge contains the keys of its blocker and blocked task when both live endpoints belong to the readable list.
+
 ## 1.23.0
 
 ### Minor Changes
