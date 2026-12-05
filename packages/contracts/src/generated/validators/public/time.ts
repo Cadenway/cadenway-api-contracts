@@ -116,7 +116,8 @@ export const GetListTimesheetResponse = zod.object({
 /**
  * Lists entries in descending `(createdAt,id)` order. The opaque cursor is bound to
  * the task and ordering. The total count and total minutes cover all entries on this
- * task, before pagination. Subtasks have their own entries and totals.
+ * task, before pagination. The separate `subtaskMinutes` field sums recorded time
+ * on its attached descendants before pagination.
  * @summary List task time entries
  */
 export const listTaskTimeEntriesPathTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
@@ -152,6 +153,8 @@ export const listTaskTimeEntriesResponseTotalMin = 0;
 
 export const listTaskTimeEntriesResponseTotalMinutesMin = 0;
 
+export const listTaskTimeEntriesResponseSubtaskMinutesMin = 0;
+
 
 
 export const ListTaskTimeEntriesResponse = zod.object({
@@ -166,7 +169,8 @@ export const ListTaskTimeEntriesResponse = zod.object({
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listTaskTimeEntriesResponseTotalMin).describe('Number of entries on the task before pagination.'),
-  "totalMinutes": zod.int().min(listTaskTimeEntriesResponseTotalMinutesMin).describe('Sum over all entries on the task before pagination. Subtasks are counted separately.')
+  "totalMinutes": zod.int().min(listTaskTimeEntriesResponseTotalMinutesMin).describe('Sum over all entries on the task before pagination. Subtasks are counted separately.'),
+  "subtaskMinutes": zod.int().min(listTaskTimeEntriesResponseSubtaskMinutesMin).optional().describe('Sum over time entries on currently attached descendants at every depth in the same list\nand organization. Archived and cancelled descendants still contribute. Descendants in\nthe trash and their branches are excluded. The task itself does not contribute to this\nfield. Older deployments may omit this field.\n')
 })
 
 

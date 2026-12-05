@@ -2308,9 +2308,10 @@ paths:
       operationId: listTaskTimeEntriesInternal
       summary: List task time entries
       description: |
-        Lists entries on the visible task in descending `(createdAt,id)` order, with totals
-        before pagination. The cursor is bound to the task and ordering. Internal token: issuer
-        api-gateway, actor user and organization required.
+        Lists entries on the visible task in descending `(createdAt,id)` order, with direct totals
+        before pagination and a separate recorded time total for attached descendants. The cursor
+        is bound to the task and ordering. Internal token: issuer api-gateway, actor user and
+        organization required.
       tags: [tasks]
       parameters:
         - $ref: '../../components/http.yaml#/components/parameters/Cursor'

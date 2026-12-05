@@ -206,7 +206,8 @@ export class TaskTimeService {
 /**
  * Lists entries in descending `(createdAt,id)` order. The opaque cursor is bound to
  * the task and ordering. The total count and total minutes cover all entries on this
- * task, before pagination. Subtasks have their own entries and totals.
+ * task, before pagination. The separate `subtaskMinutes` field sums recorded time
+ * on its attached descendants before pagination.
  * @summary List task time entries
  */
  listTaskTimeEntries<TData = TaskTimeEntryPage>(taskKey: string,

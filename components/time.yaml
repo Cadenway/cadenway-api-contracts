@@ -89,6 +89,14 @@ components:
           type: integer
           minimum: 0
           description: Sum over all entries on the task before pagination. Subtasks are counted separately.
+        subtaskMinutes:
+          type: integer
+          minimum: 0
+          description: |
+            Sum over time entries on currently attached descendants at every depth in the same list
+            and organization. Archived and cancelled descendants still contribute. Descendants in
+            the trash and their branches are excluded. The task itself does not contribute to this
+            field. Older deployments may omit this field.
     TaskTimeSummary:
       type: object
       required: [totalMinutes, estimateMinutes]

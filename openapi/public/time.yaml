@@ -114,7 +114,8 @@ paths:
       description: |
         Lists entries in descending `(createdAt,id)` order. The opaque cursor is bound to
         the task and ordering. The total count and total minutes cover all entries on this
-        task, before pagination. Subtasks have their own entries and totals.
+        task, before pagination. The separate `subtaskMinutes` field sums recorded time
+        on its attached descendants before pagination.
       tags: [task-time]
       security:
         - sessionCookie: []
@@ -158,6 +159,7 @@ paths:
                 nextCursor: null
                 total: 3
                 totalMinutes: 290
+                subtaskMinutes: 90
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
