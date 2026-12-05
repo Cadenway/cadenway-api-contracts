@@ -79,6 +79,8 @@ export const getListTimesheetResponseDaysMax = 7;
 export const getListTimesheetResponseTotalMinutesMin = 0;
 
 export const getListTimesheetResponseItemsItemTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const getListTimesheetResponseItemsItemEstimateMinutesMin = 0;
+
 export const getListTimesheetResponseItemsItemMinutesByDayItemMin = 0;
 
 export const getListTimesheetResponseItemsItemMinutesByDayMin = 7;
@@ -103,6 +105,7 @@ export const GetListTimesheetResponse = zod.object({
   "taskKey": zod.string().regex(getListTimesheetResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
   "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "estimateMinutes": zod.int().min(getListTimesheetResponseItemsItemEstimateMinutesMin).nullish().describe('Current estimate for the task, repeated on each author\'s row. Count it once per task\nwhen totaling estimates. Null means the task has no estimate. Older servers may omit it.\n'),
   "minutesByDay": zod.array(zod.int().min(getListTimesheetResponseItemsItemMinutesByDayItemMin)).min(getListTimesheetResponseItemsItemMinutesByDayMin).max(getListTimesheetResponseItemsItemMinutesByDayMax).describe('Whole minutes aligned with the seven dates of the timesheet.'),
   "totalMinutes": zod.int().min(getListTimesheetResponseItemsItemTotalMinutesMin).describe('Sum of the author\'s recorded minutes for this task in the week.')
 }).describe('One author\'s recorded minutes by work date for one currently visible live task.')).describe('Rows ordered by author account and task key, including across page boundaries.'),
