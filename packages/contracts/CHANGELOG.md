@@ -1,5 +1,11 @@
 # @cadenway/contracts
 
+## 0.66.0
+
+### Minor Changes
+
+- 13fcd3b: Add a paginated list dependency read for Gantt charts. Each edge contains the keys of its blocker and blocked task when both live endpoints belong to the readable list.
+
 ## 0.65.0
 
 ### Minor Changes
