@@ -262,6 +262,12 @@ components:
         taskKey: { $ref: './task.yaml#/components/schemas/TaskKey' }
         name: { type: string }
         status: { $ref: './task.yaml#/components/schemas/StatusKey' }
+        estimateMinutes:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            Current estimate for the task, repeated on each author's row. Count it once per task
+            when totaling estimates. Null means the task has no estimate. Older servers may omit it.
         minutesByDay:
           type: array
           minItems: 7
