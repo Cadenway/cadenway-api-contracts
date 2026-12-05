@@ -4251,6 +4251,23 @@ export const SheetExportDirection = {
 } as const;
 
 /**
+ * A directed dependency between two live tasks in the same list.
+ */
+export interface ListDependencyEdge {
+  id: string;
+  blockerKey: TaskKey;
+  blockedKey: TaskKey;
+}
+
+/**
+ * Edges in the readable list, ordered by creation time and ID.
+ */
+export interface ListDependencyPage {
+  items: ListDependencyEdge[];
+  nextCursor: NextCursor | null;
+}
+
+/**
  * UUID v7 of an import.
  */
 export type ImportId = string;
@@ -6821,6 +6838,17 @@ export type GetListCountsInternalParams = {
    * tasks, the tasks due that day and the current sprints are counted against it.
    */
   today: TodayParameter;
+};
+
+export type ListListDependenciesInternalParams = {
+  /** Opaque cursor taken from the `nextCursor` of the previous page. */
+  cursor?: string;
+  /**
+   * Page size.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
 };
 
 export type ListListActivityInternalParams = {

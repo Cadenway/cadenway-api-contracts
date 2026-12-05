@@ -27,10 +27,12 @@ import type {
   ListActivityQuery,
   ListActivitySuccessResponse,
   ListCreation,
+  ListDependencyPage,
   ListDuplicate,
   ListDuplication,
   ListListActivityParams,
   ListListCustomFieldsParams,
+  ListListDependenciesParams,
   ListListsParams,
   ListPatch,
   ListSavedViewsParams,
@@ -797,6 +799,54 @@ export class ListsService {
     );
   }
 /**
+ * Returns directed blocker-to-blocked links for the Gantt chart. Both tasks must currently
+ * belong to this list and be visible to the caller. Live subtasks are included. Edges with
+ * an archived or deleted endpoint are omitted.
+ *
+ * Edges are ordered by creation time and ID, ascending. The opaque cursor is bound to the
+ * caller, current organization and list. A malformed cursor or one from another collection
+ * answers `400 request.invalid` with an issue on `cursor` (`invalid_cursor`).
+ *
+ * Scope `tasks:read` for a personal API token.
+ * @summary List dependencies between tasks of a list
+ */
+ listListDependencies<TData = ListDependencyPage>(listId: string,
+    params?: ListListDependenciesParams, options?: HttpClientBodyOptions): Observable<TData>;
+ listListDependencies<TData = ListDependencyPage>(listId: string,
+    params?: ListListDependenciesParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ listListDependencies<TData = ListDependencyPage>(listId: string,
+    params?: ListListDependenciesParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  listListDependencies<TData = ListDependencyPage>(
+    listId: string,
+    params?: ListListDependenciesParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/lists/${listId}/dependencies`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/lists/${listId}/dependencies`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/lists/${listId}/dependencies`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+/**
  * Lists the entries of the activity log of the tasks of a list, recorded while they were in
  * it, the most recent first (view "Activité": "Aujourd’hui", "Hier", "Samedi 7 novembre").
  * `kind` keeps the given kinds (the chips "Statuts", "Assignations", "Créations",
@@ -1245,6 +1295,7 @@ export type QueryGetListWorkloadClientResult = NonNullable<ListWorkloadSuccessRe
 export type ExportListTasksClientResult = NonNullable<string>
 export type QueryExportListTasksClientResult = NonNullable<ListTaskExportSuccessResponse>
 export type GetListCountsClientResult = NonNullable<ListSummary>
+export type ListListDependenciesClientResult = NonNullable<ListDependencyPage>
 export type ListListActivityClientResult = NonNullable<ActivityPage>
 export type QueryListListActivityClientResult = NonNullable<ListActivitySuccessResponse>
 export type ListSavedViewsClientResult = NonNullable<SavedViewPage>

@@ -778,6 +778,53 @@ export const GetListCountsResponse = zod.object({
 
 
 /**
+ * Returns directed blocker-to-blocked links for the Gantt chart. Both tasks must currently
+ * belong to this list and be visible to the caller. Live subtasks are included. Edges with
+ * an archived or deleted endpoint are omitted.
+ *
+ * Edges are ordered by creation time and ID, ascending. The opaque cursor is bound to the
+ * caller, current organization and list. A malformed cursor or one from another collection
+ * answers `400 request.invalid` with an issue on `cursor` (`invalid_cursor`).
+ *
+ * Scope `tasks:read` for a personal API token.
+ * @summary List dependencies between tasks of a list
+ */
+export const ListListDependenciesParams = zod.object({
+  "listId": zod.uuid().describe('Id of the list or the sprint.')
+})
+
+export const listListDependenciesQueryLimitDefault = 50;
+export const listListDependenciesQueryLimitMax = 100;
+
+
+
+export const ListListDependenciesQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listListDependenciesQueryLimitMax).default(listListDependenciesQueryLimitDefault).describe('Page size.')
+})
+
+export const listListDependenciesHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
+
+
+export const ListListDependenciesHeader = caseInsensitiveHeaders(zod.object({
+  "If-Organization-Match": zod.uuid().regex(listListDependenciesHeaderIfOrganizationMatchRegExp).optional().describe('The UUIDv7 of the organization the caller expects, compared without regard to hex case.\nThe verified session or API token determines the organization for the request. The gateway\nuses this header only to check that organization before forwarding the request. A mismatch\nanswers `412 organization.context-changed`. Omit the header to use the verified context\nwithout an organization precondition. Send exactly one UUIDv7: repeated, comma-separated\nor malformed values answer `400 request.invalid` with an issue on this header.\n')
+}))
+
+export const listListDependenciesResponseItemsItemBlockerKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const listListDependenciesResponseItemsItemBlockedKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+
+
+export const ListListDependenciesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "blockerKey": zod.string().regex(listListDependenciesResponseItemsItemBlockerKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
+  "blockedKey": zod.string().regex(listListDependenciesResponseItemsItemBlockedKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n')
+}).describe('A directed dependency between two live tasks in the same list.')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+}).describe('Edges in the readable list, ordered by creation time and ID.')
+
+
+/**
  * Lists the entries of the activity log of the tasks of a list, recorded while they were in
  * it, the most recent first (view "Activité": "Aujourd’hui", "Hier", "Samedi 7 novembre").
  * `kind` keeps the given kinds (the chips "Statuts", "Assignations", "Créations",

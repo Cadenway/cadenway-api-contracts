@@ -1,0 +1,36 @@
+openapi: 3.1.0
+info:
+  title: Cadenway shared list dependency components
+  version: 1.0.0
+  description: Directed dependencies between live tasks in a readable list.
+  contact:
+    name: Cadenway
+    url: https://github.com/Cadenway/cadenway-api-contracts
+  license:
+    name: Proprietary
+    url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
+components:
+  schemas:
+    ListDependencyEdge:
+      type: object
+      required: [id, blockerKey, blockedKey]
+      description: A directed dependency between two live tasks in the same list.
+      properties:
+        id:
+          type: string
+          format: uuid
+        blockerKey:
+          $ref: './task.yaml#/components/schemas/TaskKey'
+        blockedKey:
+          $ref: './task.yaml#/components/schemas/TaskKey'
+    ListDependencyPage:
+      type: object
+      required: [items, nextCursor]
+      description: Edges in the readable list, ordered by creation time and ID.
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListDependencyEdge'
+        nextCursor:
+          $ref: './http.yaml#/components/schemas/NextCursor'

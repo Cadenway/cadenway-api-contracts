@@ -134,6 +134,11 @@ apis:
     rules:
       no-empty-servers: off
       no-unused-components: off
+  shared-list-dependencies:
+    root: components/list-dependencies.yaml
+    rules:
+      no-empty-servers: off
+      no-unused-components: off
   shared-time:
     root: components/time.yaml
     rules:
