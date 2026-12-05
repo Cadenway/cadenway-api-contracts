@@ -1321,6 +1321,42 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/ListNotFound'
+  /internal/v1/lists/{listId}/dependencies:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    get:
+      operationId: listListDependenciesInternal
+      summary: List dependencies between tasks of a list
+      description: |
+        Implements the visibility, ordering and pagination of
+        `GET /v1/lists/{listId}/dependencies`. Both live endpoints, including subtasks, must
+        currently belong to the requested list. Internal token from api-gateway with a user
+        actor and organization required.
+      tags: [lists]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of dependency edges.
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/list-dependencies.yaml#/components/schemas/ListDependencyPage'
+              example:
+                items:
+                  - id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
+                    blockerKey: CAD-482
+                    blockedKey: CAD-483
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/ListNotFound'
   /internal/v1/lists/{listId}/activity:
     parameters:
       - $ref: '#/components/parameters/ListId'

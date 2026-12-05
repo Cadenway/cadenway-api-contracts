@@ -1734,6 +1734,41 @@ export const GetListCountsInternalResponse = zod.object({
 
 
 /**
+ * Implements the visibility, ordering and pagination of
+ * `GET /v1/lists/{listId}/dependencies`. Both live endpoints, including subtasks, must
+ * currently belong to the requested list. Internal token from api-gateway with a user
+ * actor and organization required.
+ * @summary List dependencies between tasks of a list
+ */
+export const ListListDependenciesInternalParams = zod.object({
+  "listId": zod.uuid().describe('Id of the list.')
+})
+
+export const listListDependenciesInternalQueryLimitDefault = 50;
+export const listListDependenciesInternalQueryLimitMax = 100;
+
+
+
+export const ListListDependenciesInternalQueryParams = zod.object({
+  "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
+  "limit": zod.coerce.number().int().min(1).max(listListDependenciesInternalQueryLimitMax).default(listListDependenciesInternalQueryLimitDefault).describe('Page size.')
+})
+
+export const listListDependenciesInternalResponseItemsItemBlockerKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+export const listListDependenciesInternalResponseItemsItemBlockedKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
+
+
+export const ListListDependenciesInternalResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "blockerKey": zod.string().regex(listListDependenciesInternalResponseItemsItemBlockerKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
+  "blockedKey": zod.string().regex(listListDependenciesInternalResponseItemsItemBlockedKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n')
+}).describe('A directed dependency between two live tasks in the same list.')),
+  "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+}).describe('Edges in the readable list, ordered by creation time and ID.')
+
+
+/**
  * Lists the entries of the activity log recorded while their task was in a list the actor
  * sees, the most recent first, as `GET /v1/lists/{listId}/activity` says; the entries of a
  * task the actor no longer sees are left out of `items` and `total`. Internal token:

@@ -71,7 +71,7 @@ info:
         uses openapi/internal/organization-service.yaml to resolve names for CSV downloads.
         Exposes Content-Disposition for CSV downloads from another origin.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client for list and sprint dialogs, list headers, sharing, activity, sprint reports, workload and CSV export.
+      uses: Calls every route through @cadenway/api-client for list and sprint dialogs, list headers, sharing, activity, Gantt dependencies, sprint reports, workload and CSV export.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -889,6 +889,60 @@ paths:
                   done: 24
                   cancelled: 2
                   late: 3
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/TasksReadForbidden'
+        '404':
+          $ref: '#/components/responses/ListNotFound'
+        '412':
+          $ref: '../../components/http.yaml#/components/responses/OrganizationContextChanged'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/lists/{listId}/dependencies:
+    parameters:
+      - $ref: '../../components/http.yaml#/components/parameters/IfOrganizationMatch'
+      - $ref: '#/components/parameters/ListId'
+    get:
+      operationId: listListDependencies
+      summary: List dependencies between tasks of a list
+      description: |
+        Returns directed blocker-to-blocked links for the Gantt chart. Both tasks must currently
+        belong to this list and be visible to the caller. Live subtasks are included. Edges with
+        an archived or deleted endpoint are omitted.
+
+        Edges are ordered by creation time and ID, ascending. The opaque cursor is bound to the
+        caller, current organization and list. A malformed cursor or one from another collection
+        answers `400 request.invalid` with an issue on `cursor` (`invalid_cursor`).
+
+        Scope `tasks:read` for a personal API token.
+      tags: [lists]
+      security:
+        - sessionCookie: []
+        - apiToken: [tasks:read]
+      parameters:
+        - $ref: '../../components/http.yaml#/components/parameters/Cursor'
+        - $ref: '../../components/http.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of dependency edges.
+          headers:
+            Cache-Control:
+              $ref: '../../components/http.yaml#/components/headers/OrganizationScopedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/list-dependencies.yaml#/components/schemas/ListDependencyPage'
+              example:
+                items:
+                  - id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
+                    blockerKey: CAD-482
+                    blockedKey: CAD-483
+                nextCursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

@@ -921,6 +921,7 @@ export {
   type GetSprintReportClientResult,
   type ListListActivityClientResult,
   type ListListCustomFieldsClientResult,
+  type ListListDependenciesClientResult,
   type ListListsClientResult,
   type ListSavedViewsClientResult,
   type QueryExportListTasksClientResult,
@@ -945,10 +946,13 @@ export type { ListActivityQuery } from './generated/public/lists/model/listActiv
 export { ListActivityQueryKindItem } from './generated/public/lists/model/listActivityQueryKindItem';
 export type { ListActivitySuccessResponse } from './generated/public/lists/model/listActivitySuccessResponse';
 export type { ListCreationRefusedResponse } from './generated/public/lists/model/listCreationRefusedResponse';
+export type { ListDependencyEdge } from './generated/public/lists/model/listDependencyEdge';
+export type { ListDependencyPage } from './generated/public/lists/model/listDependencyPage';
 export type { ListDuplicateConflictResponse } from './generated/public/lists/model/listDuplicateConflictResponse';
 export type { ListDuplicateRefusedResponse } from './generated/public/lists/model/listDuplicateRefusedResponse';
 export type { ListListActivityParams } from './generated/public/lists/model/listListActivityParams';
 export type { ListListCustomFieldsParams } from './generated/public/lists/model/listListCustomFieldsParams';
+export type { ListListDependenciesParams } from './generated/public/lists/model/listListDependenciesParams';
 export type { ListListsParams } from './generated/public/lists/model/listListsParams';
 export type { ListSavedViewsParams } from './generated/public/lists/model/listSavedViewsParams';
 export type { ListTaskExportQuery } from './generated/public/lists/model/listTaskExportQuery';
