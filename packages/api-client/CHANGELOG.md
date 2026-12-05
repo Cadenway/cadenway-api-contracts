@@ -1,5 +1,11 @@
 # @cadenway/api-client
 
+## 1.23.0
+
+### Minor Changes
+
+- 3c39c98: Add the current task estimate to weekly timesheet rows. A null value means no estimate. The field is optional for compatibility with older servers.
+
 ## 1.22.0
 
 ### Minor Changes
