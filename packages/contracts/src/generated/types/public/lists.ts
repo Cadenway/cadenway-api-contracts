@@ -1116,6 +1116,14 @@ export interface TaskTimeEntryPage {
      * @minimum 0
      */
   totalMinutes: number;
+  /**
+     * Sum over time entries on currently attached descendants at every depth in the same list
+     * and organization. Archived and cancelled descendants still contribute. Descendants in
+     * the trash and their branches are excluded. The task itself does not contribute to this
+     * field. Older deployments may omit this field.
+     * @minimum 0
+     */
+  subtaskMinutes?: number;
 }
 
 /**

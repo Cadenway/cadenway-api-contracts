@@ -3447,9 +3447,10 @@ export const GetTaskDetailInternalResponse = zod.object({
 
 
 /**
- * Lists entries on the visible task in descending `(createdAt,id)` order, with totals
- * before pagination. The cursor is bound to the task and ordering. Internal token: issuer
- * api-gateway, actor user and organization required.
+ * Lists entries on the visible task in descending `(createdAt,id)` order, with direct totals
+ * before pagination and a separate recorded time total for attached descendants. The cursor
+ * is bound to the task and ordering. Internal token: issuer api-gateway, actor user and
+ * organization required.
  * @summary List task time entries
  */
 export const listTaskTimeEntriesInternalPathTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
@@ -3478,6 +3479,8 @@ export const listTaskTimeEntriesInternalResponseTotalMin = 0;
 
 export const listTaskTimeEntriesInternalResponseTotalMinutesMin = 0;
 
+export const listTaskTimeEntriesInternalResponseSubtaskMinutesMin = 0;
+
 
 
 export const ListTaskTimeEntriesInternalResponse = zod.object({
@@ -3492,7 +3495,8 @@ export const ListTaskTimeEntriesInternalResponse = zod.object({
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listTaskTimeEntriesInternalResponseTotalMin).describe('Number of entries on the task before pagination.'),
-  "totalMinutes": zod.int().min(listTaskTimeEntriesInternalResponseTotalMinutesMin).describe('Sum over all entries on the task before pagination. Subtasks are counted separately.')
+  "totalMinutes": zod.int().min(listTaskTimeEntriesInternalResponseTotalMinutesMin).describe('Sum over all entries on the task before pagination. Subtasks are counted separately.'),
+  "subtaskMinutes": zod.int().min(listTaskTimeEntriesInternalResponseSubtaskMinutesMin).optional().describe('Sum over time entries on currently attached descendants at every depth in the same list\nand organization. Archived and cancelled descendants still contribute. Descendants in\nthe trash and their branches are excluded. The task itself does not contribute to this\nfield. Older deployments may omit this field.\n')
 })
 
 
