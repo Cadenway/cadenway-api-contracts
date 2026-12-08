@@ -10,6 +10,9 @@ import type { Problem } from './problem';
  * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`. A request
  * carrying `Idempotency-Key` also answers `upstream.unavailable` while the serving
  * organization-service release cannot replay keyed creations (during a rollout or a
- * rollback); nothing was created, and the same key may be sent again after `Retry-After`.
+ * rollback), and when organization-service answers a keyed creation without
+ * `Idempotency-Key-Status` or does not answer it. A `503` never carries
+ * `Idempotency-Key-Status`: the outcome of a keyed creation stays unknown, and the same key
+ * may be sent again after `Retry-After`.
  */
 export type OrganizationCreationUnavailableResponse = Problem;

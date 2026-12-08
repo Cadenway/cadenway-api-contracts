@@ -13,7 +13,7 @@ info:
     | Public route | Internal call |
     | --- | --- |
     | `POST /v1/organizations` without `Idempotency-Key` | `POST /internal/v1/organizations` |
-    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on, and setting `refused` on any answer of the creation that lacks it, but never on the answers it gives before calling it (`400`, `401`, `403`, `429 rate-limit.exceeded`, `503` of identity-service): only an answer with the header resolves a pending creation of the client. The gateway rejects a key that is not a UUIDv7 with `400 request.invalid`, without the header, and passes `422 idempotency.key-reused`, `422 idempotency.key-expired` and `409 idempotency.request-in-progress` on with the header; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and `Idempotency-Key-Status: refused`. The gateway's CORS policy allows `Idempotency-Key` in the preflight and exposes `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to the allowed web origins. Deployment barrier: organization-service first, then every gateway instance, then a browser-level cross-origin check of the preflight and of the readable `Idempotency-Key-Status` and `Retry-After` headers, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`). Replay records live 24 hours from the commit of the creation, and organization-service runs a creation for a key without a record only within its retry window, the safety bound (`422 idempotency.key-expired` otherwise); the 1-hour client deadline is a courtesy. The gateway forwards a retry as received and adds no retry of its own |
+    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on as received. The gateway never adds the header: only organization-service sets it, on the answers it gives at or after the replay lookup, and only an answer with the header resolves a pending creation of the client. The answers the gateway gives before calling it (`400`, `401`, `403`, `429 rate-limit.exceeded`, `503` of identity-service) never carry it. An answer of the keyed route without the header (a `401` or `403` of the internal token guard, a `400` of its request validation, a `5xx`) or no answer at all leaves the outcome unknown: the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and without the header, and never surfaces an internal authentication failure as a public `401` or `403`. The gateway rejects a key that is not a UUIDv7 with `400 request.invalid`, without the header, and passes `422 idempotency.key-reused`, `422 idempotency.key-expired` and `409 idempotency.request-in-progress` on with the header; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and without the header. Every `503` the gateway returns for a keyed creation carries `Retry-After`. The gateway's CORS policy allows `Idempotency-Key` in the preflight and exposes `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to the allowed web origins. Deployment barrier: organization-service first, then every gateway instance, then a browser-level cross-origin check of the preflight and of the readable `Idempotency-Key-Status` and `Retry-After` headers, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`). Replay records live 24 hours from the commit of the creation, and organization-service runs a creation for a key without a record only within its retry window, the safety bound (`422 idempotency.key-expired` otherwise); the 1-hour client deadline is a courtesy. The gateway forwards a retry as received and adds no retry of its own |
     | `GET /v1/organizations` | `GET /internal/v1/organizations` |
     | `GET /v1/organization` | `GET /internal/v1/organization` |
     | `PATCH /v1/organization` | `PATCH /internal/v1/organization` |
@@ -553,11 +553,17 @@ paths:
         The check of the key and its reservation are one step, serialized per acting user and
         key, so two concurrent requests with the same key never both create.
 
-        Every answer of this route carries `Idempotency-Key-Status`: `recorded` on a `201` that
-        created the organization, `replayed` on a replayed `201`, and `refused` on every error of
-        the route itself (`400`, `404`, `409`, `422`, `429`); the refusals of the internal token
-        guard (`401`, `403`) may lack it. The gateway passes it on, so that the client can tell
-        that its key was honoured ("Retries" of `POST /v1/organizations`).
+        Only this service sets `Idempotency-Key-Status`, and only on the answers it gives at or
+        after the replay lookup: `recorded` on a `201` that created the organization, `replayed`
+        on a replayed `201`, and `refused` on `422 idempotency.key-reused`,
+        `422 idempotency.key-expired`, `409 idempotency.request-in-progress` and the refusals of
+        the creation itself (`404`, `409`, `422`, `429`). The answers given before the lookup
+        never carry it: the refusals of the internal token guard (`401`, `403`) and the `400` of
+        the request validation. The gateway passes the header on as received and never adds it,
+        so that the client can tell that its key was honoured ("Retries" of
+        `POST /v1/organizations`). It turns an answer without the header into
+        `503 upstream.unavailable` with `Retry-After`, without the header, since the outcome of
+        the creation is then unknown.
       tags: [organizations]
       parameters:
         - $ref: '#/components/parameters/OrganizationCreationIdempotencyKey'
@@ -3381,10 +3387,11 @@ components:
     KeyedCreationStatus:
       required: true
       description: |
-        `Idempotency-Key-Status` of `components/http.yaml`, always set by
-        `POST /internal/v1/organization-creations`: `recorded` on a `201` that created the
-        organization, `replayed` on a `201` replayed from the key, `refused` on an error. The
-        gateway passes it on to the public answer.
+        `Idempotency-Key-Status` of `components/http.yaml`, set by
+        `POST /internal/v1/organization-creations` on every answer it gives at or after the
+        replay lookup: `recorded` on a `201` that created the organization, `replayed` on a `201`
+        replayed from the key, `refused` on an error. The gateway passes it on to the public
+        answer and never adds it.
       schema:
         type: string
         x-extensible-enum: [recorded, replayed, refused]
@@ -4431,10 +4438,10 @@ components:
     OrganizationCreationBadRequest:
       description: |
         `request.invalid`: the keyed creation does not match the schema, its `Idempotency-Key`
-        included; one `details.issues` entry per issue. Nothing was created or stored.
-      headers:
-        Idempotency-Key-Status:
-          $ref: '#/components/headers/KeyedCreationStatus'
+        included; one `details.issues` entry per issue. This request created and stored
+        nothing. It is answered before the replay lookup and carries no
+        `Idempotency-Key-Status`: the gateway, which validated the same schema, answers it with
+        `503 upstream.unavailable` and `Retry-After`, without the header.
       content:
         application/problem+json:
           schema:
@@ -4520,8 +4527,9 @@ components:
           characters, with `details.slug`.
         - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
           schema of `openapi/public/organizations.yaml`, with `details.slug`.
-        - `idempotency.key-reused`: this key was already used with another body. Nothing was
-          created.
+        - `idempotency.key-reused`: this key was already used with another body. This request
+          created nothing, but the replay record proves that an earlier request with the key
+          created an organization, which this answer does not replay.
         - `idempotency.key-expired`: no replay record exists for this key, and the instant its
           UUIDv7 carries is outside the retry window (more than 1 hour before, or more than 5
           minutes after, the clock of organization-service). This request created nothing; an

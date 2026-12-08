@@ -131,11 +131,17 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * **Proof that the key was honoured.** Every answer of the creation itself to a request
  * with a key carries `Idempotency-Key-Status`: `recorded` on a `201` that created the
  * organization, `replayed` on a `201` replayed from the key, and `refused` on
- * `404 user.not-synchronized`, `409`, `422` (`idempotency.key-expired` included),
- * `429 invitation.daily-limit-reached` and `503 upstream.*` of organization-service. A
- * request without a key never gets it. Answers the gateway gives before the creation runs
- * (`400`, `401`, `403`, `429 rate-limit.exceeded`, `503` of identity-service) never carry
- * it, since they say nothing about the creation.
+ * `404 user.not-synchronized`, `409`, `422` (`idempotency.key-reused` and
+ * `idempotency.key-expired` included) and `429 invitation.daily-limit-reached`. A request
+ * without a key never gets it. Only organization-service sets it, on the answers it gives
+ * at or after the replay lookup; the gateway passes it on and never adds it. Answers the
+ * gateway gives before the creation runs (`400`, `401`, `403`, `429 rate-limit.exceeded`,
+ * `503` of identity-service) never carry it, since they say nothing about the creation.
+ * Nor does any `503`: when organization-service answers without the header (a refusal of
+ * its internal token guard, a `400` of its own validation, a `5xx`), does not answer, or
+ * cannot replay keyed creations, the outcome is unknown, and the gateway answers
+ * `503 upstream.unavailable` with `Retry-After` and without the header, never a `401` or a
+ * `403`.
  *
  * A `201` to a request with a key that lacks `Idempotency-Key-Status` comes from a gateway
  * that ignored the key, sent the creation to a route that stores no replay record, and
@@ -169,20 +175,22 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  *   is known; terminal.
  * - `refused` on `409 idempotency.request-in-progress`: the original request is still
  *   running. The outcome stays unknown; sending pauses and resumes later with the same key.
- * - `refused` on a `503`: organization-service did not answer, or cannot replay yet, and the
- *   creation may have committed. The outcome stays unknown; sending pauses until
- *   `Retry-After`.
  * - `refused` on `422 idempotency.key-expired`: the retry window of the key has closed. It
  *   is not a final answer of the creation. When an earlier sending of the key got no
  *   answer, its outcome stays unknown, since that sending may have created the
  *   organization. Terminal: automatic sending stops, as below. When it answers the first
  *   sending of the key, nothing was created: the clock of the device is wrong, and the
  *   person is told so before submitting again.
+ * - `refused` on `422 idempotency.key-reused`: a replay record exists for this key with
+ *   another body, so an organization was created by an earlier submission of the key, but
+ *   this answer cannot replay it. The outcome is known to be a creation; terminal. The web
+ *   application deletes the entry, never creates again by itself, tells the person that an
+ *   organization was already created by an earlier submission and shows their
+ *   organizations (`GET /v1/organizations`).
  * - `refused` on any other status (`404 user.not-synchronized`,
- *   `409 organization.slug-taken`, `422 idempotency.key-reused` and the other `422`,
- *   `429 invitation.daily-limit-reached`): a final answer of the creation, under which
- *   nothing was created with this key. The outcome is known; terminal, and the answer is
- *   handled as a first answer would be.
+ *   `409 organization.slug-taken`, the other `422`, `429 invitation.daily-limit-reached`):
+ *   a final answer of the creation, under which nothing was created with this key. The
+ *   outcome is known; terminal, and the answer is handled as a first answer would be.
  *
  * An answer without `Idempotency-Key-Status` was given before the replay lookup, by the
  * gateway or identity-service, or the request got no answer at all. It never resolves a
@@ -191,7 +199,10 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * - No answer (a timeout, a dropped connection, a reload before the answer): sending pauses
  *   for a short delay, then the same request is sent again.
  * - `401`: sending pauses until the person has signed in again as the same account.
- * - `429` or `503`: sending pauses until `Retry-After`.
+ * - `429` or `503`: sending pauses until `Retry-After`. Every `503` the gateway returns
+ *   for a keyed creation carries it. When it is absent anyway, sending pauses for 30
+ *   seconds, then doubles the pause on each such answer, up to 5 minutes, and never past
+ *   the automatic retry deadline.
  * - `400`, `403` or any other status: terminal, automatic sending stops.
  * - `201`: a gateway ignored the key. The organization of that answer exists, but the lost
  *   request may have created another one. Terminal, and the proof of replay protection is

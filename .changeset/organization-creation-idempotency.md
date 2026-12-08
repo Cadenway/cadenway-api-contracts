@@ -12,9 +12,12 @@ timestamp lies between 1 hour before and 5 minutes after its own clock, and answ
 `422 idempotency.key-expired` otherwise, so a retry never runs as a fresh creation after the record
 is purged, whatever the client clock does. organization-service gains the keyed route
 `POST /internal/v1/organization-creations`, which the gateway calls for keyed creations. Every
-answer of a keyed creation carries the new `Idempotency-Key-Status` header (`recorded`, `replayed`
-or `refused`), which proves the key was honoured; the gateway exposes it and `Retry-After` to the
-allowed web origins through CORS. Clients retry an unknown outcome automatically only with the same
+answer organization-service gives at or after the replay lookup carries the new
+`Idempotency-Key-Status` header (`recorded`, `replayed` or `refused`), which proves the key was
+honoured; the gateway passes it on, never adds it, turns an internal answer without it into
+`503 upstream.unavailable` with `Retry-After`, and exposes both headers to the allowed web origins
+through CORS. `422 idempotency.key-reused` tells the client that an earlier submission of the key
+created an organization. Clients retry an unknown outcome automatically only with the same
 key, once that proof was seen, as the account that submitted it, and stop after 1 hour as a
 courtesy. Temporary conditions (reauthentication, another account signed in, `Retry-After`) only
 pause sending; terminal ones (no proof, the deadline, `key-expired`, sign-out, a final answer) end

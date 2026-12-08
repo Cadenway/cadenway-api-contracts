@@ -83,23 +83,34 @@ through a newer gateway runs the write again. Such a rollback first stops the we
 from sending keys, or is treated as a breaking rollback.
 
 A keyed write stays pending until an answer that carries `Idempotency-Key-Status` resolves it.
-That header comes only from the write itself. An answer without it was given before the replay
-lookup, by the gateway or identity-service, or never arrived, so it never resolves the write and
-the outcome stays unknown:
+Only the producing service sets that header, on the answers it gives at or after the replay
+lookup; the gateway passes it on as received and never adds it. An answer without it was given
+before the replay lookup, by the gateway, identity-service or the internal token guard and
+request validation of the service, or never arrived, so it never resolves the write and the
+outcome stays unknown. The gateway turns an internal answer without the header (a `401` or `403`
+of the internal guard, a `400` of internal validation, a `5xx`, a timeout) into
+`503 upstream.unavailable` with `Retry-After` and without the header; an internal authentication
+failure is a fault of the platform and never reaches the client as a `401` or a `403`. Then:
 
 - after a `401`, sending pauses until the person signs in again as the same account;
-- after a `429` or a `503`, it pauses until `Retry-After`;
+- after a `429` or a `503`, it pauses until `Retry-After`, which every `503` to a keyed write
+  carries; when it is absent anyway, the pause is 30 seconds, doubling on each such answer up
+  to 5 minutes, and never past the client deadline;
 - after no answer at all, it pauses for a short delay;
 - after a `400`, a `403` or any other status, automatic sending stops.
 
 With the header:
 
 - `recorded` or `replayed` resolves the write;
-- `refused` on `409 idempotency.request-in-progress` or on a `503` pauses sending, and the
-  client sends again later;
+- `refused` on `409 idempotency.request-in-progress` pauses sending, and the client sends
+  again later;
 - `refused` on `422 idempotency.key-expired` is not a final answer of the write: the retry
   window of the key has closed, and when an earlier sending got no answer its outcome stays
   unknown. Automatic sending stops;
+- `refused` on `422 idempotency.key-reused` means a replay record of the key exists with
+  another body: an earlier submission did write, but this answer cannot replay it. The client
+  deletes the entry, never writes again by itself, and tells the person that the write already
+  happened;
 - `refused` on any other status is a final answer of the write.
 
 Automatic sending repeats the same key and body. Its conditions are of two kinds:

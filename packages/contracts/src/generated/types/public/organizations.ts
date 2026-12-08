@@ -925,7 +925,8 @@ export type OrganizationCreationConflictResponse = Problem;
  * - `organization.slug-reserved`: the address, given or derived, is one the web application
  *   keeps for its own pages (the list of `Slug`); `details.slug` is that address.
  * - `idempotency.key-reused`: this `Idempotency-Key` of `POST /v1/organizations` was
- *   already used with another body. Nothing was created.
+ *   already used with another body. This request created nothing, but an earlier
+ *   submission of the key created an organization, which this answer cannot replay.
  * - `idempotency.key-expired`: no replay record exists for this key, and the instant its
  *   UUIDv7 carries is outside the retry window of organization-service (more than 1 hour
  *   before, or more than 5 minutes after, its own clock). This request created nothing, but
@@ -939,7 +940,10 @@ export type SlugInvalidResponse = Problem;
  * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`. A request
  * carrying `Idempotency-Key` also answers `upstream.unavailable` while the serving
  * organization-service release cannot replay keyed creations (during a rollout or a
- * rollback); nothing was created, and the same key may be sent again after `Retry-After`.
+ * rollback), and when organization-service answers a keyed creation without
+ * `Idempotency-Key-Status` or does not answer it. A `503` never carries
+ * `Idempotency-Key-Status`: the outcome of a keyed creation stays unknown, and the same key
+ * may be sent again after `Retry-After`.
  */
 export type OrganizationCreationUnavailableResponse = Problem;
 

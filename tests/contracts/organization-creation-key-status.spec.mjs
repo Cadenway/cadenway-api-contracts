@@ -43,13 +43,14 @@ describe('proof that the key of an organization creation was honoured', () => {
   const keyed = internalSpec.paths['/internal/v1/organization-creations'].post;
 
   it('declares the status on every answer of the public creation, optional for unkeyed requests', () => {
-    for (const status of ['201', '404', '409', '422', '429', '503']) {
+    for (const status of ['201', '404', '409', '422', '429']) {
       const header = keyStatus(create, status);
 
       expect(header, status).toBeDefined();
       expect(header.required, status).toBe(false);
       expect(header.schema['x-extensible-enum'], status).toEqual(STATUSES);
     }
+    expect(keyStatus(create, '503')).toBeUndefined();
   });
 
   it('keeps the public key optional', () => {
@@ -59,14 +60,15 @@ describe('proof that the key of an organization creation was honoured', () => {
     expect(key.required).toBe(false);
   });
 
-  it('always sets the status on the keyed internal route', () => {
-    for (const status of ['201', '400', '404', '409', '422', '429']) {
+  it('sets the status on every keyed internal answer given at or after the replay lookup', () => {
+    for (const status of ['201', '404', '409', '422', '429']) {
       const header = keyStatus(keyed, status);
 
       expect(header, status).toBeDefined();
       expect(header.required, status).toBe(true);
       expect(header.schema['x-extensible-enum'], status).toEqual(STATUSES);
     }
+    expect(keyStatus(keyed, '400')).toBeUndefined();
   });
 
   it('never declares the key nor its status on the unkeyed internal route', () => {
@@ -206,6 +208,69 @@ describe('proof that the key of an organization creation was honoured', () => {
     );
     expect(prose(keyed.description)).toContain('only as the account that submitted it');
   });
+  it('lets only organization-service set the status, never the gateway', () => {
+    const mapping = prose(internalSpec.info.description);
+    const publicText = prose(create.description);
+
+    expect(mapping).toContain(
+      'The gateway never adds the header: only organization-service sets it, on the answers it gives at or after the replay lookup',
+    );
+    expect(prose(keyed.description)).toContain(
+      'The gateway passes the header on as received and never adds it',
+    );
+    expect(publicText).toContain(
+      'Only organization-service sets it, on the answers it gives at or after the replay lookup; the gateway passes it on and never adds it.',
+    );
+    expect(mapping).not.toContain('setting `refused`');
+  });
+
+  it('turns an internal answer without the status into a 503 without it', () => {
+    const mapping = prose(internalSpec.info.description);
+
+    expect(mapping).toContain(
+      'An answer of the keyed route without the header (a `401` or `403` of the internal token guard, a `400` of its request validation, a `5xx`) or no answer at all leaves the outcome unknown: the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and without the header, and never surfaces an internal authentication failure as a public `401` or `403`.',
+    );
+    expect(prose(keyed.description)).toContain(
+      'The answers given before the lookup never carry it: the refusals of the internal token guard (`401`, `403`) and the `400` of the request validation.',
+    );
+    expect(prose(create.description)).toContain(
+      'the gateway answers `503 upstream.unavailable` with `Retry-After` and without the header, never a `401` or a `403`.',
+    );
+  });
+
+  it('wakes a paused creation after a 503 even without Retry-After', () => {
+    const publicText = prose(create.description);
+    const retryAfter = create.responses['503'].headers['Retry-After'];
+
+    expect(publicText).toContain(
+      'Every `503` the gateway returns for a keyed creation carries it.',
+    );
+    expect(publicText).toContain(
+      'When it is absent anyway, sending pauses for 30 seconds, then doubles the pause on each such answer, up to 5 minutes, and never past the automatic retry deadline.',
+    );
+    expect(prose(retryAfter.description)).toContain(
+      'Always present on a `503` to a request carrying `Idempotency-Key`',
+    );
+    expect(prose(internalSpec.info.description)).toContain(
+      'Every `503` the gateway returns for a keyed creation carries `Retry-After`.',
+    );
+  });
+
+  it('treats key-reused as a known creation that cannot be replayed', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain(
+      '`refused` on `422 idempotency.key-reused`: a replay record exists for this key with another body, so an organization was created by an earlier submission of the key, but this answer cannot replay it. The outcome is known to be a creation; terminal.',
+    );
+    expect(publicText).toContain(
+      'tells the person that an organization was already created by an earlier submission and shows their organizations',
+    );
+    expect(publicText).not.toContain('`422 idempotency.key-reused` and the other `422`');
+    expect(prose(create.responses['422'].description)).not.toContain(
+      'already used with another body. Nothing was created.',
+    );
+  });
+
   it('keeps the status to the creation among the organization routes', () => {
     const update = publicSpec.paths['/v1/organization'].patch;
 

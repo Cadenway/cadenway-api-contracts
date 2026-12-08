@@ -2049,7 +2049,10 @@ export type SlugInvalidResponse = Problem;
 
 /**
  * `request.invalid`: the keyed creation does not match the schema, its `Idempotency-Key`
- * included; one `details.issues` entry per issue. Nothing was created or stored.
+ * included; one `details.issues` entry per issue. This request created and stored
+ * nothing. It is answered before the replay lookup and carries no
+ * `Idempotency-Key-Status`: the gateway, which validated the same schema, answers it with
+ * `503 upstream.unavailable` and `Retry-After`, without the header.
  */
 export type OrganizationCreationBadRequestResponse = Problem;
 
@@ -2080,8 +2083,9 @@ export type OrganizationCreationConflictResponse = Problem;
  *   characters, with `details.slug`.
  * - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
  *   schema of `openapi/public/organizations.yaml`, with `details.slug`.
- * - `idempotency.key-reused`: this key was already used with another body. Nothing was
- *   created.
+ * - `idempotency.key-reused`: this key was already used with another body. This request
+ *   created nothing, but the replay record proves that an earlier request with the key
+ *   created an organization, which this answer does not replay.
  * - `idempotency.key-expired`: no replay record exists for this key, and the instant its
  *   UUIDv7 carries is outside the retry window (more than 1 hour before, or more than 5
  *   minutes after, the clock of organization-service). This request created nothing; an

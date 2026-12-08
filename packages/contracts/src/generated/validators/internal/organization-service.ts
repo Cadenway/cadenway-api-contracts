@@ -200,11 +200,17 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * The check of the key and its reservation are one step, serialized per acting user and
  * key, so two concurrent requests with the same key never both create.
  *
- * Every answer of this route carries `Idempotency-Key-Status`: `recorded` on a `201` that
- * created the organization, `replayed` on a replayed `201`, and `refused` on every error of
- * the route itself (`400`, `404`, `409`, `422`, `429`); the refusals of the internal token
- * guard (`401`, `403`) may lack it. The gateway passes it on, so that the client can tell
- * that its key was honoured ("Retries" of `POST /v1/organizations`).
+ * Only this service sets `Idempotency-Key-Status`, and only on the answers it gives at or
+ * after the replay lookup: `recorded` on a `201` that created the organization, `replayed`
+ * on a replayed `201`, and `refused` on `422 idempotency.key-reused`,
+ * `422 idempotency.key-expired`, `409 idempotency.request-in-progress` and the refusals of
+ * the creation itself (`404`, `409`, `422`, `429`). The answers given before the lookup
+ * never carry it: the refusals of the internal token guard (`401`, `403`) and the `400` of
+ * the request validation. The gateway passes the header on as received and never adds it,
+ * so that the client can tell that its key was honoured ("Retries" of
+ * `POST /v1/organizations`). It turns an answer without the header into
+ * `503 upstream.unavailable` with `Retry-After`, without the header, since the outcome of
+ * the creation is then unknown.
  * @summary Create an organization with an idempotency key
  */
 export const createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
