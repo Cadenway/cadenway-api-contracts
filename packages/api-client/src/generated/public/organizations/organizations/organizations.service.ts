@@ -182,6 +182,44 @@ export class OrganizationsService {
  * Emits `organization.created.v1`, `member.joined.v1` for the owner and one
  * `invitation.issued.v1` per invited address. Session only: a personal API token cannot call
  * it.
+ *
+ * **Retries.** A creation whose answer was lost (a timeout, a dropped connection, a reload)
+ * has an unknown outcome. Sent again without a key, it answers `409 organization.slug-taken`
+ * when the first request took the address, and the web application cannot tell its own
+ * organization from another's; sent with another address, it creates a second one. The web
+ * application therefore sends `Idempotency-Key`: a new key for each creation the person
+ * submits, and the same key, with the same body, for every retry of it.
+ *
+ * The key is optional in this version, so that a client that does not send it keeps
+ * working as before. A later major version may require it, only through a separate breaking
+ * change announced by a deprecation first (versioning rules of `docs/integration.md`).
+ *
+ * The key is scoped to the account of the caller and this operation: the same key from
+ * another account never replays, and it needs no current organization. A replay happens
+ * only once the session and the cross-site check pass again; otherwise the request answers
+ * as a fresh one would. Then, within 24 hours of the original answer:
+ *
+ * - the same key with an equivalent body replays the original `201`, its `Location`, its
+ *   `ETag` and its body, the same `organization.id` included, and creates, invites, sends
+ *   and emits nothing, nor charges the invitation allowance again;
+ * - the same key with another body answers `422 idempotency.key-reused`;
+ * - while the original request is still running, `409 idempotency.request-in-progress`.
+ *
+ * The replayed body is the answer as it was created, not a new read: a later change of the
+ * organization (name, address, members, a transfer of ownership or a pending deletion) is
+ * not in it. The logo is never part of the creation: the web application uploads it
+ * afterwards through `/v1/organization/logo` (`openapi/public/profile-media.yaml`), so a
+ * replay returns the organization even if that upload never happened, and the web
+ * application finds out from the organization once it has chosen it.
+ *
+ * Only a `201` is stored; an error (`404 user.not-synchronized`,
+ * `409 organization.slug-taken`, `422`, `429 invitation.daily-limit-reached`) is not, and the
+ * same key may run again. The organization, its owner, the invitations, their events in the
+ * outbox and the replay record commit in one transaction: no part of the creation commits
+ * without its replay record. While the serving release of organization-service cannot
+ * replay keyed creations (during a rollout or a rollback), a request with a key answers
+ * `503 upstream.unavailable` and creates nothing; the same key may be sent again after
+ * `Retry-After`.
  * @summary Create an organization
  */
  createOrganization<TData = OrganizationCreated>(organizationCreation: OrganizationCreation, options?: HttpClientBodyOptions): Observable<TData>;

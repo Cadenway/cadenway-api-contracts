@@ -2048,6 +2048,23 @@ export type SlugTakenResponse = Problem;
 export type SlugInvalidResponse = Problem;
 
 /**
+ * - `organization.slug-taken`: another organization uses the address, with `details.slug`.
+ *   Nothing was created;
+ * - `idempotency.request-in-progress`: the original creation with this key is still running.
+ */
+export type OrganizationCreationConflictResponse = Problem;
+
+/**
+ * - `organization.slug-invalid`: the address derived from the name has fewer than 2
+ *   characters, with `details.slug`.
+ * - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
+ *   schema of `openapi/public/organizations.yaml`, with `details.slug`.
+ * - `idempotency.key-reused`: this key was already used with another body. Nothing was
+ *   created.
+ */
+export type OrganizationCreationUnprocessableResponse = Problem;
+
+/**
  * `organization.slug-reserved`: the new address is reserved by the `Slug` schema of
  * `openapi/public/organizations.yaml`, with `details.slug`.
  */
@@ -2144,6 +2161,13 @@ export type IdentityMembershipCursorParameter = string & string;
  * `"<version>"` the change was made from.
  */
 export type IfMatchParameter = string;
+
+/**
+ * Required key of one creation of an organization, as the client sent it to
+ * `POST /v1/organizations`: the same key with an equivalent body replays the original
+ * answer for 24 hours and never creates a second organization.
+ */
+export type OrganizationCreationIdempotencyKeyParameter = string;
 
 /**
  * Categories to keep, separated by commas; every category when absent.

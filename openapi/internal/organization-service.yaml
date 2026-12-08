@@ -12,7 +12,8 @@ info:
 
     | Public route | Internal call |
     | --- | --- |
-    | `POST /v1/organizations` | `POST /internal/v1/organizations` |
+    | `POST /v1/organizations` without `Idempotency-Key` | `POST /internal/v1/organizations` |
+    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` |
     | `GET /v1/organizations` | `GET /internal/v1/organizations` |
     | `GET /v1/organization` | `GET /internal/v1/organization` |
     | `PATCH /v1/organization` | `PATCH /internal/v1/organization` |
@@ -396,6 +397,11 @@ paths:
 
         An actor that is not in the user directory yet answers `404 user.not-synchronized` and
         creates nothing. Internal token: actor `user`, no organization.
+
+        **Idempotency.** This route stores no replay record and the gateway never sends
+        `Idempotency-Key` to it: keyed creations go to `POST /internal/v1/organization-creations`,
+        which only a release with replay support serves, so a rollback to an older release can
+        never run a keyed retry as a fresh creation.
       tags: [organizations]
       requestBody:
         required: true
@@ -489,6 +495,101 @@ paths:
           $ref: '#/components/responses/InternalTokenRefused'
         '403':
           $ref: '#/components/responses/InternalAccessRefused'
+  /internal/v1/organization-creations:
+    post:
+      operationId: createOrganizationKeyedInternal
+      summary: Create an organization with an idempotency key
+      description: |
+        Creates an organization exactly as `POST /internal/v1/organizations` does, with the same
+        body, checks, answers and events, and makes the creation safe to retry ("Retries" of
+        `POST /v1/organizations`). Internal token: actor `user`, no organization.
+
+        **Idempotency.** This route requires `Idempotency-Key`, which the gateway forwards as
+        received, and exists only in releases that store and replay keyed creations; an older
+        release answers `404` on it, never a fresh creation. The key is scoped to the acting
+        user and the creation of an organization; the same key from another user never replays.
+        organization-service keeps one replay record per acting user and key for 24 hours from
+        the original answer, holding the original `201`, its `Location` and `ETag` and its body.
+        The gateway has checked the session and the cross-site rules before the call.
+
+        - The same key with an equivalent body replays the stored answer as is, the same
+          `organization.id` included, and creates, invites, sends and emits nothing, nor charges
+          the invitation allowances again. The stored body is the answer as it was created: a
+          later change of the organization, or a logo uploaded or never uploaded since, is not
+          in it.
+        - The same key with another body answers `422 idempotency.key-reused`.
+        - While the original request is still running, `409 idempotency.request-in-progress`.
+
+        Only a `201` is stored. No error, including `404 user.not-synchronized`,
+        `409 organization.slug-taken`, a `422` of the address and
+        `429 invitation.daily-limit-reached`, is stored; the same key may run again. The
+        organization, its owner member, the invitations, their events in the transactional
+        outbox and the replay record commit in one transaction: no part of the creation commits
+        without its replay record, and a request that fails without committing is not stored.
+        The check of the key and its reservation are one step, serialized per acting user and
+        key, so two concurrent requests with the same key never both create.
+      tags: [organizations]
+      parameters:
+        - $ref: '#/components/parameters/OrganizationCreationIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationCreation'
+            example:
+              name: Atelier Nord
+              teamSize: 6-20
+              primaryUse: product-engineering
+              inviteEmails:
+                - ines.robert@ateliernord.fr
+      responses:
+        '201':
+          description: |
+            The organization exists and the actor is its owner, created by this request or by the
+            original request with the same key.
+          headers:
+            Location:
+              description: '`/internal/v1/organization`, where it reads with a token of this organization.'
+              schema:
+                type: string
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationCreated'
+              example:
+                organization:
+                  id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
+                  name: Atelier Nord
+                  slug: atelier-nord
+                  description: null
+                  website: null
+                  defaultLanguage: fr
+                  plan: free
+                  memberCount: 1
+                  role: owner
+                  createdAt: '2026-03-02T09:00:00Z'
+                  version: 1
+                invitations:
+                  - email: ines.robert@ateliernord.fr
+                    outcome: invited
+                    invitationId: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a73
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/UserNotSynchronized'
+        '409':
+          $ref: '#/components/responses/OrganizationCreationConflict'
+        '422':
+          $ref: '#/components/responses/OrganizationCreationUnprocessable'
+        '429':
+          $ref: '#/components/responses/InvitationBatchLimited'
   /internal/v1/organization:
     get:
       operationId: getOrganizationInternal
@@ -3109,6 +3210,20 @@ components:
       description: '`"<version>"` the change was made from.'
       schema:
         type: string
+    OrganizationCreationIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Required key of one creation of an organization, as the client sent it to
+        `POST /v1/organizations`: the same key with an equivalent body replays the original
+        answer for 24 hours and never creates a second organization.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[!-~]+$'
+        examples: [3b9d5f71-6a2c-4e8b-9d0f-2a4c6e8b0d13]
     TransferId:
       name: transferId
       in: path
@@ -4269,6 +4384,68 @@ components:
                 code: organization.slug-reserved
                 details:
                   slug: home
+    OrganizationCreationConflict:
+      description: |
+        - `organization.slug-taken`: another organization uses the address, with `details.slug`.
+          Nothing was created;
+        - `idempotency.request-in-progress`: the original creation with this key is still running.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            slugTaken:
+              summary: Another organization uses the address
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: organization.slug-taken
+                details:
+                  slug: atelier-nord
+            requestInProgress:
+              summary: The original creation is still running
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: idempotency.request-in-progress
+    OrganizationCreationUnprocessable:
+      description: |
+        - `organization.slug-invalid`: the address derived from the name has fewer than 2
+          characters, with `details.slug`.
+        - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
+          schema of `openapi/public/organizations.yaml`, with `details.slug`.
+        - `idempotency.key-reused`: this key was already used with another body. Nothing was
+          created.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            slugInvalid:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: organization.slug-invalid
+                details:
+                  slug: e
+            slugReserved:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: organization.slug-reserved
+                details:
+                  slug: home
+            keyReused:
+              summary: Same key, other body
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: idempotency.key-reused
     SlugReserved:
       description: |
         `organization.slug-reserved`: the new address is reserved by the `Slug` schema of

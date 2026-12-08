@@ -912,12 +912,32 @@ export type CreatorUnknownResponse = Problem;
 export type SlugTakenResponse = Problem;
 
 /**
+ * - `organization.slug-taken`: another organization already uses this address;
+ *   `details.slug` is that address. Nothing was created;
+ * - `idempotency.request-in-progress`: the original creation with this `Idempotency-Key` is
+ *   still running; the same key may be sent again in a moment.
+ */
+export type OrganizationCreationConflictResponse = Problem;
+
+/**
  * - `organization.slug-invalid`: the address derived from the name has fewer than 2
  *   characters; `details.slug` is what the derivation gave.
  * - `organization.slug-reserved`: the address, given or derived, is one the web application
  *   keeps for its own pages (the list of `Slug`); `details.slug` is that address.
+ * - `idempotency.key-reused`: this `Idempotency-Key` of `POST /v1/organizations` was
+ *   already used with another body. Nothing was created.
  */
 export type SlugInvalidResponse = Problem;
+
+/**
+ * organization-service or identity-service cannot answer: `upstream.unavailable`,
+ * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+ * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`. A request
+ * carrying `Idempotency-Key` also answers `upstream.unavailable` while the serving
+ * organization-service release cannot replay keyed creations (during a rollout or a
+ * rollback); nothing was created, and the same key may be sent again after `Retry-After`.
+ */
+export type OrganizationCreationUnavailableResponse = Problem;
 
 /**
  * `organization.slug-reserved`: the new address is one the web application keeps for its own
@@ -1041,6 +1061,15 @@ export type UnavailableResponse = Problem;
  * `"<version>"` the change was made from, as the `ETag` gave it.
  */
 export type IfMatchParameter = string;
+
+/**
+ * Key of one creation of an organization, chosen by the client (a UUID for example), new for
+ * each creation the person submits and sent again, unchanged, with the same body, when that
+ * creation is retried. Optional in this version; the web application always sends it. See
+ * "Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the
+ * original `201` for 24 hours and never creates a second organization.
+ */
+export type OrganizationCreationIdempotencyKeyParameter = string;
 
 /**
  * Categories to keep, separated by commas; every category when absent.

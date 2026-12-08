@@ -48,6 +48,11 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  *
  * An actor that is not in the user directory yet answers `404 user.not-synchronized` and
  * creates nothing. Internal token: actor `user`, no organization.
+ *
+ * **Idempotency.** This route stores no replay record and the gateway never sends
+ * `Idempotency-Key` to it: keyed creations go to `POST /internal/v1/organization-creations`,
+ * which only a release with replay support serves, so a rollback to an older release can
+ * never run a keyed retry as a fresh creation.
  * @summary Create an organization
  */
 export const createOrganizationInternalBodyNameMax = 120;
@@ -138,6 +143,100 @@ export const ListMyOrganizationsInternalResponse = zod.object({
 }).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
+})
+
+
+/**
+ * Creates an organization exactly as `POST /internal/v1/organizations` does, with the same
+ * body, checks, answers and events, and makes the creation safe to retry ("Retries" of
+ * `POST /v1/organizations`). Internal token: actor `user`, no organization.
+ *
+ * **Idempotency.** This route requires `Idempotency-Key`, which the gateway forwards as
+ * received, and exists only in releases that store and replay keyed creations; an older
+ * release answers `404` on it, never a fresh creation. The key is scoped to the acting
+ * user and the creation of an organization; the same key from another user never replays.
+ * organization-service keeps one replay record per acting user and key for 24 hours from
+ * the original answer, holding the original `201`, its `Location` and `ETag` and its body.
+ * The gateway has checked the session and the cross-site rules before the call.
+ *
+ * - The same key with an equivalent body replays the stored answer as is, the same
+ *   `organization.id` included, and creates, invites, sends and emits nothing, nor charges
+ *   the invitation allowances again. The stored body is the answer as it was created: a
+ *   later change of the organization, or a logo uploaded or never uploaded since, is not
+ *   in it.
+ * - The same key with another body answers `422 idempotency.key-reused`.
+ * - While the original request is still running, `409 idempotency.request-in-progress`.
+ *
+ * Only a `201` is stored. No error, including `404 user.not-synchronized`,
+ * `409 organization.slug-taken`, a `422` of the address and
+ * `429 invitation.daily-limit-reached`, is stored; the same key may run again. The
+ * organization, its owner member, the invitations, their events in the transactional
+ * outbox and the replay record commit in one transaction: no part of the creation commits
+ * without its replay record, and a request that fails without committing is not stored.
+ * The check of the key and its reservation are one step, serialized per acting user and
+ * key, so two concurrent requests with the same key never both create.
+ * @summary Create an organization with an idempotency key
+ */
+export const createOrganizationKeyedInternalHeaderIdempotencyKeyMax = 255;
+
+
+export const createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$');
+
+
+export const CreateOrganizationKeyedInternalHeader = caseInsensitiveHeaders(zod.object({
+  "Idempotency-Key": zod.string().min(1).max(createOrganizationKeyedInternalHeaderIdempotencyKeyMax).regex(createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation of an organization, as the client sent it to\n`POST /v1/organizations`: the same key with an equivalent body replays the original\nanswer for 24 hours and never creates a second organization.\n')
+}))
+
+export const createOrganizationKeyedInternalBodyNameMax = 120;
+
+export const createOrganizationKeyedInternalBodySlugMin = 2;
+export const createOrganizationKeyedInternalBodySlugMax = 63;
+
+
+export const createOrganizationKeyedInternalBodySlugRegExp = new RegExp('^[a-z0-9]+(-[a-z0-9]+)*$');
+export const createOrganizationKeyedInternalBodyTeamSizeDefault = `6-20`;
+export const createOrganizationKeyedInternalBodyPrimaryUseDefault = `product-engineering`;
+export const createOrganizationKeyedInternalBodyInviteEmailsItemMax = 254;
+
+export const createOrganizationKeyedInternalBodyInviteEmailsDefault = [];
+export const createOrganizationKeyedInternalBodyInviteEmailsMax = 50;
+
+
+
+export const CreateOrganizationKeyedInternalBody = zod.object({
+  "name": zod.string().min(1).max(createOrganizationKeyedInternalBodyNameMax).describe('Name as typed; trimmed here, a name made only of spaces answers `400 request.invalid`.'),
+  "slug": zod.string().min(createOrganizationKeyedInternalBodySlugMin).max(createOrganizationKeyedInternalBodySlugMax).regex(createOrganizationKeyedInternalBodySlugRegExp).optional().describe('Address to use; derived from `name` when absent.'),
+  "teamSize": zod.enum(['1-5', '6-20', '21-100', 'over-100']).default(createOrganizationKeyedInternalBodyTeamSizeDefault),
+  "primaryUse": zod.enum(['product-engineering', 'agency-client-projects', 'marketing-content', 'operations-support', 'other']).default(createOrganizationKeyedInternalBodyPrimaryUseDefault),
+  "inviteEmails": zod.array(zod.email().max(createOrganizationKeyedInternalBodyInviteEmailsItemMax).describe('Email address, compared without regard to case.')).max(createOrganizationKeyedInternalBodyInviteEmailsMax).default(createOrganizationKeyedInternalBodyInviteEmailsDefault)
+})
+
+
+
+export const createOrganizationKeyedInternalResponseInvitationsItemEmailMax = 254;
+
+
+
+export const CreateOrganizationKeyedInternalResponse = zod.object({
+  "organization": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "description": zod.string().nullable(),
+  "website": zod.string().nullable().describe('Absolute `https` or `http` URL, the only schemes accepted; `null` when there is none.'),
+  "logoId": zod.uuid().nullish().describe('Current opaque logo reference or null.'),
+  "defaultLanguage": zod.string(),
+  "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
+  "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the actor in this organization, from the members of this service.'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "version": zod.int().min(1)
+}),
+  "invitations": zod.array(zod.object({
+  "email": zod.email().max(createOrganizationKeyedInternalResponseInvitationsItemEmailMax).describe('Email address, compared without regard to case.'),
+  "outcome": zod.string(),
+  "invitationId": zod.uuid().nullable()
+}))
 })
 
 

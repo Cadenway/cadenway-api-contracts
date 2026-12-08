@@ -9,5 +9,7 @@ import type { Problem } from './problem';
  *   characters; `details.slug` is what the derivation gave.
  * - `organization.slug-reserved`: the address, given or derived, is one the web application
  *   keeps for its own pages (the list of `Slug`); `details.slug` is that address.
+ * - `idempotency.key-reused`: this `Idempotency-Key` of `POST /v1/organizations` was
+ *   already used with another body. Nothing was created.
  */
 export type SlugInvalidResponse = Problem;
