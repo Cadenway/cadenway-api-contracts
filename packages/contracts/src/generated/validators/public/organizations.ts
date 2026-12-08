@@ -102,6 +102,32 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * replay keyed creations (during a rollout or a rollback), a request with a key answers
  * `503 upstream.unavailable` and creates nothing; the same key may be sent again after
  * `Retry-After`.
+ *
+ * **Proof that the key was honoured.** Every answer of the creation itself to a request
+ * with a key carries `Idempotency-Key-Status`: `recorded` on a `201` that created the
+ * organization, `replayed` on a `201` replayed from the key, and `refused` on
+ * `404 user.not-synchronized`, `409`, `422`, `429 invitation.daily-limit-reached` and
+ * `503 upstream.*` of organization-service. A request without a key never gets it. Answers
+ * the gateway gives before the creation runs (`400`, `401`, `403`,
+ * `429 rate-limit.exceeded`, `503` of identity-service) may lack it.
+ *
+ * A `201` to a request with a key that lacks `Idempotency-Key-Status` comes from a gateway
+ * that ignored the key, sent the creation to a route that stores no replay record, and
+ * would not replay it. From that answer on, for the rest of its session, the web
+ * application no longer retries a creation whose answer was lost with the same key: it
+ * first reads `GET /v1/organizations` to find out whether the organization exists, and
+ * submits again only if it does not.
+ *
+ * **Deployment barrier.** The replay holds only when every gateway serving the request
+ * honours the key. The rollout order is: organization-service with
+ * `POST /internal/v1/organization-creations`, then every instance of the gateway that
+ * forwards keyed creations to it, then the web application sending keys. Rolling the
+ * gateway back below the release that honours the key while clients send keys reopens the
+ * duplicate window: an older gateway drops the key, so a retry through a newer one finds no
+ * replay record and creates a second organization and sends the invitations again. Such a
+ * rollback first stops the web application from sending keys, or is treated as a breaking
+ * rollback. Rolling organization-service back is safe: the gateway answers `503` for keyed
+ * creations instead.
  * @summary Create an organization
  */
 export const createOrganizationHeaderIdempotencyKeyMax = 255;
@@ -111,7 +137,7 @@ export const createOrganizationHeaderIdempotencyKeyRegExp = new RegExp('^[!-~]+$
 
 
 export const CreateOrganizationHeader = caseInsensitiveHeaders(zod.object({
-  "Idempotency-Key": zod.string().min(1).max(createOrganizationHeaderIdempotencyKeyMax).regex(createOrganizationHeaderIdempotencyKeyRegExp).optional().describe('Key of one creation of an organization, chosen by the client (a UUID for example), new for\neach creation the person submits and sent again, unchanged, with the same body, when that\ncreation is retried. Optional in this version; the web application always sends it. See\n"Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the\noriginal `201` for 24 hours and never creates a second organization.\n')
+  "Idempotency-Key": zod.string().min(1).max(createOrganizationHeaderIdempotencyKeyMax).regex(createOrganizationHeaderIdempotencyKeyRegExp).optional().describe('Key of one creation of an organization, chosen by the client (a UUID for example), new for\neach creation the person submits and sent again, unchanged, with the same body, when that\ncreation is retried. Optional in this version; the web application always sends it. See\n"Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the\noriginal `201` for 24 hours and never creates a second organization, and\n`Idempotency-Key-Status` on the answer proves that the gateway honoured the key.\n')
 }))
 
 export const createOrganizationBodyNameMax = 120;

@@ -175,6 +175,12 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * without its replay record, and a request that fails without committing is not stored.
  * The check of the key and its reservation are one step, serialized per acting user and
  * key, so two concurrent requests with the same key never both create.
+ *
+ * Every answer of this route carries `Idempotency-Key-Status`: `recorded` on a `201` that
+ * created the organization, `replayed` on a replayed `201`, and `refused` on every error of
+ * the route itself (`400`, `404`, `409`, `422`, `429`); the refusals of the internal token
+ * guard (`401`, `403`) may lack it. The gateway passes it on, so that the client can tell
+ * that its key was honoured ("Retries" of `POST /v1/organizations`).
  * @summary Create an organization with an idempotency key
  */
 export const createOrganizationKeyedInternalHeaderIdempotencyKeyMax = 255;

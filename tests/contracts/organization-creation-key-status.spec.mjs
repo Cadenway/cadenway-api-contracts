@@ -1,0 +1,77 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { dereference } from '../../scripts/lib/dereference.mjs';
+
+// Pins the proof that a gateway honoured the Idempotency-Key of an organization creation: every
+// answer of a keyed creation can carry Idempotency-Key-Status, the keyed internal route always
+// sets it, and neither the unkeyed internal route nor the other organization routes declare it, so
+// a 201 without it reveals a gateway that ignored the key.
+
+const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const publicSpec = dereference('openapi/public/organizations.yaml', repository);
+const internalSpec = dereference('openapi/internal/organization-service.yaml', repository);
+const STATUSES = ['recorded', 'replayed', 'refused'];
+
+/**
+ * Returns the `Idempotency-Key-Status` header an answer declares, if any.
+ *
+ * @param {Record<string, any>} operation - Dereferenced operation.
+ * @param {string} status - Response status.
+ * @returns {Record<string, any> | undefined} The header declaration.
+ */
+function keyStatus(operation, status) {
+  return operation.responses[status].headers?.['Idempotency-Key-Status'];
+}
+
+describe('proof that the key of an organization creation was honoured', () => {
+  const create = publicSpec.paths['/v1/organizations'].post;
+  const legacy = internalSpec.paths['/internal/v1/organizations'].post;
+  const keyed = internalSpec.paths['/internal/v1/organization-creations'].post;
+
+  it('declares the status on every answer of the public creation, optional for unkeyed requests', () => {
+    for (const status of ['201', '404', '409', '422', '429', '503']) {
+      const header = keyStatus(create, status);
+
+      expect(header, status).toBeDefined();
+      expect(header.required, status).toBe(false);
+      expect(header.schema['x-extensible-enum'], status).toEqual(STATUSES);
+    }
+  });
+
+  it('keeps the public key optional', () => {
+    const key = create.parameters.find((parameter) => parameter.name === 'Idempotency-Key');
+
+    expect(key.in).toBe('header');
+    expect(key.required).toBe(false);
+  });
+
+  it('always sets the status on the keyed internal route', () => {
+    for (const status of ['201', '409', '422']) {
+      const header = keyStatus(keyed, status);
+
+      expect(header, status).toBeDefined();
+      expect(header.required, status).toBe(true);
+      expect(header.schema['x-extensible-enum'], status).toEqual(STATUSES);
+    }
+  });
+
+  it('never declares the key nor its status on the unkeyed internal route', () => {
+    expect(
+      (legacy.parameters ?? []).some((parameter) => parameter.name === 'Idempotency-Key'),
+    ).toBe(false);
+    for (const status of Object.keys(legacy.responses)) {
+      expect(keyStatus(legacy, status), status).toBeUndefined();
+    }
+  });
+
+  it('keeps the status to the creation among the organization routes', () => {
+    const update = publicSpec.paths['/v1/organization'].patch;
+
+    for (const status of Object.keys(update.responses)) {
+      expect(keyStatus(update, status), status).toBeUndefined();
+    }
+  });
+});

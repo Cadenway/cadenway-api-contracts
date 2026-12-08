@@ -13,7 +13,7 @@ info:
     | Public route | Internal call |
     | --- | --- |
     | `POST /v1/organizations` without `Idempotency-Key` | `POST /internal/v1/organizations` |
-    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` |
+    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on, and setting `refused` on any answer of the creation that lacks it; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and `Idempotency-Key-Status: refused`. Deployment barrier: organization-service first, then every gateway instance, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`) |
     | `GET /v1/organizations` | `GET /internal/v1/organizations` |
     | `GET /v1/organization` | `GET /internal/v1/organization` |
     | `PATCH /v1/organization` | `PATCH /internal/v1/organization` |
@@ -528,6 +528,12 @@ paths:
         without its replay record, and a request that fails without committing is not stored.
         The check of the key and its reservation are one step, serialized per acting user and
         key, so two concurrent requests with the same key never both create.
+
+        Every answer of this route carries `Idempotency-Key-Status`: `recorded` on a `201` that
+        created the organization, `replayed` on a replayed `201`, and `refused` on every error of
+        the route itself (`400`, `404`, `409`, `422`, `429`); the refusals of the internal token
+        guard (`401`, `403`) may lack it. The gateway passes it on, so that the client can tell
+        that its key was honoured ("Retries" of `POST /v1/organizations`).
       tags: [organizations]
       parameters:
         - $ref: '#/components/parameters/OrganizationCreationIdempotencyKey'
@@ -555,6 +561,8 @@ paths:
                 type: string
             ETag:
               $ref: '#/components/headers/ETag'
+            Idempotency-Key-Status:
+              $ref: '#/components/headers/KeyedCreationStatus'
           content:
             application/json:
               schema:
@@ -3344,6 +3352,16 @@ components:
       schema:
         type: integer
         minimum: 1
+    KeyedCreationStatus:
+      required: true
+      description: |
+        `Idempotency-Key-Status` of `components/http.yaml`, always set by
+        `POST /internal/v1/organization-creations`: `recorded` on a `201` that created the
+        organization, `replayed` on a `201` replayed from the key, `refused` on an error. The
+        gateway passes it on to the public answer.
+      schema:
+        type: string
+        x-extensible-enum: [recorded, replayed, refused]
   examples:
     PendingOwnershipTransfer:
       summary: Camille Martin asks Inès Robert to become the owner of Atelier Nord
@@ -4389,6 +4407,9 @@ components:
         - `organization.slug-taken`: another organization uses the address, with `details.slug`.
           Nothing was created;
         - `idempotency.request-in-progress`: the original creation with this key is still running.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '#/components/headers/KeyedCreationStatus'
       content:
         application/problem+json:
           schema:
@@ -4418,6 +4439,9 @@ components:
           schema of `openapi/public/organizations.yaml`, with `details.slug`.
         - `idempotency.key-reused`: this key was already used with another body. Nothing was
           created.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '#/components/headers/KeyedCreationStatus'
       content:
         application/problem+json:
           schema:

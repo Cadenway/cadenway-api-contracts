@@ -58,6 +58,26 @@ Source: `cw-contract-style` ([Claude](../.claude/skills/cw-contract-style/SKILL.
 | Units                  | UTC instants with `Z`; whole minutes; cents with an ISO 4217 currency; bytes; BCP 47 language tags; IANA time zones                                                                                                                                                                |
 | Error reference        | `X-Request-Id` response header, shown by the web application                                                                                                                                                                                                                       |
 
+#### Adding `Idempotency-Key` to an existing route
+
+A key added to a route that already exists is optional, so that clients that do not send it keep
+working; requiring it later is a breaking change. The replay holds only if every hop honours the
+key, so the rollout follows a deployment barrier, as for `POST /v1/organizations`:
+
+1. The producing service serves a keyed internal route that requires the key (for example
+   `POST /internal/v1/organization-creations`). An older release answers `404` there, never a
+   fresh write, so rolling the service back is safe: the gateway answers `503` instead.
+2. Every gateway instance sends keyed requests to that route and puts `Idempotency-Key-Status`
+   (`components/http.yaml`) on the answers of the route, which proves the key was honoured.
+3. Only then does the web application send keys.
+
+Rolling the gateway back below step 2 while clients send keys reopens the duplicate window: an
+older gateway drops the key and calls the unkeyed route, which stores no replay record, so a retry
+through a newer gateway runs the write again. Such a rollback first stops the web application
+from sending keys, or is treated as a breaking rollback. A client that receives a success to a
+keyed request without `Idempotency-Key-Status` knows the barrier is broken. For the rest of its
+session, it stops retrying lost answers with the same key and reads the resource state first.
+
 ### Events
 
 | Concern       | Rule                                                                                                                                                                                                                                                                                                                                                                                                                               |

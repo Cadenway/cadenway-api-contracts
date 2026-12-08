@@ -51,6 +51,19 @@ components:
         pattern: '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$'
         examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f]
   headers:
+    IdempotencyKeyStatus:
+      description: |
+        What the server did with the `Idempotency-Key` of the request, on a route whose spec
+        declares this header: `recorded` (the answer is stored under the key and a retry with the
+        same key replays it), `replayed` (the answer is the stored one; nothing ran again) or
+        `refused` (this answer is not stored under the key: an error, a request with the key
+        still running, a key reused with another body, or a release that cannot replay). Its
+        presence proves that the key was honoured; a request without the key never gets it. Later
+        versions may add values (`x-extensible-enum`).
+      required: false
+      schema:
+        type: string
+        x-extensible-enum: [recorded, replayed, refused]
     OrganizationScopedNoStore:
       description: The response is private and cannot be stored.
       required: true

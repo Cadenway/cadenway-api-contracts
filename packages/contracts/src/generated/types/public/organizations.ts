@@ -1067,7 +1067,8 @@ export type IfMatchParameter = string;
  * each creation the person submits and sent again, unchanged, with the same body, when that
  * creation is retried. Optional in this version; the web application always sends it. See
  * "Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the
- * original `201` for 24 hours and never creates a second organization.
+ * original `201` for 24 hours and never creates a second organization, and
+ * `Idempotency-Key-Status` on the answer proves that the gateway honoured the key.
  */
 export type OrganizationCreationIdempotencyKeyParameter = string;
 

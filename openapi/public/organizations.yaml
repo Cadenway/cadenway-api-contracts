@@ -299,6 +299,32 @@ paths:
         replay keyed creations (during a rollout or a rollback), a request with a key answers
         `503 upstream.unavailable` and creates nothing; the same key may be sent again after
         `Retry-After`.
+
+        **Proof that the key was honoured.** Every answer of the creation itself to a request
+        with a key carries `Idempotency-Key-Status`: `recorded` on a `201` that created the
+        organization, `replayed` on a `201` replayed from the key, and `refused` on
+        `404 user.not-synchronized`, `409`, `422`, `429 invitation.daily-limit-reached` and
+        `503 upstream.*` of organization-service. A request without a key never gets it. Answers
+        the gateway gives before the creation runs (`400`, `401`, `403`,
+        `429 rate-limit.exceeded`, `503` of identity-service) may lack it.
+
+        A `201` to a request with a key that lacks `Idempotency-Key-Status` comes from a gateway
+        that ignored the key, sent the creation to a route that stores no replay record, and
+        would not replay it. From that answer on, for the rest of its session, the web
+        application no longer retries a creation whose answer was lost with the same key: it
+        first reads `GET /v1/organizations` to find out whether the organization exists, and
+        submits again only if it does not.
+
+        **Deployment barrier.** The replay holds only when every gateway serving the request
+        honours the key. The rollout order is: organization-service with
+        `POST /internal/v1/organization-creations`, then every instance of the gateway that
+        forwards keyed creations to it, then the web application sending keys. Rolling the
+        gateway back below the release that honours the key while clients send keys reopens the
+        duplicate window: an older gateway drops the key, so a retry through a newer one finds no
+        replay record and creates a second organization and sends the invitations again. Such a
+        rollback first stops the web application from sending keys, or is treated as a breaking
+        rollback. Rolling organization-service back is safe: the gateway answers `503` for keyed
+        creations instead.
       tags: [organizations]
       security:
         - sessionCookie: []
@@ -326,6 +352,8 @@ paths:
               $ref: '#/components/headers/OrganizationLocation'
             ETag:
               $ref: '#/components/headers/ETag'
+            Idempotency-Key-Status:
+              $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
           content:
             application/json:
               schema:
@@ -1462,7 +1490,8 @@ components:
         each creation the person submits and sent again, unchanged, with the same body, when that
         creation is retried. Optional in this version; the web application always sends it. See
         "Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the
-        original `201` for 24 hours and never creates a second organization.
+        original `201` for 24 hours and never creates a second organization, and
+        `Idempotency-Key-Status` on the answer proves that the gateway honoured the key.
       schema:
         type: string
         minLength: 1
@@ -1916,6 +1945,9 @@ components:
         `user.not-synchronized`: organization-service has not applied the sign-up of the caller
         yet. It does within seconds, before the account can even be verified in practice; the web
         application retries after a second. Nothing was created.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
       content:
         application/problem+json:
           schema:
@@ -1944,6 +1976,9 @@ components:
           `details.slug` is that address. Nothing was created;
         - `idempotency.request-in-progress`: the original creation with this `Idempotency-Key` is
           still running; the same key may be sent again in a moment.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
       content:
         application/problem+json:
           schema:
@@ -1973,6 +2008,9 @@ components:
           keeps for its own pages (the list of `Slug`); `details.slug` is that address.
         - `idempotency.key-reused`: this `Idempotency-Key` of `POST /v1/organizations` was
           already used with another body. Nothing was created.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
       content:
         application/problem+json:
           schema:
@@ -2009,6 +2047,8 @@ components:
           schema:
             type: integer
             minimum: 0
+        Idempotency-Key-Status:
+          $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
       content:
         application/problem+json:
           schema:
@@ -2288,6 +2328,8 @@ components:
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
+        Idempotency-Key-Status:
+          $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
       content:
         application/problem+json:
           schema:
