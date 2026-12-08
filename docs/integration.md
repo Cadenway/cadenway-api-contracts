@@ -89,6 +89,16 @@ since. Without that proof, a client never sends the write again by itself, since
 still be running: it keeps the outcome unknown, shows it to the person, and only an explicit new
 submission by the person creates again, with a new key.
 
+Automatic retries also have a deadline, well inside the retention of the replay record. The record
+lives 24 hours counted from the commit of the original write, never from an earlier instant. A
+client retries a key automatically for at most 1 hour after the first submission of that key, on
+its own clock. The margin of at least 23 hours covers the 10-second budget of the original
+request, the waits of `409` and `Retry-After`, reloads and clock drift, so a retry never outlives
+the record and never runs as a fresh write. Past the deadline, the outcome stays unknown, as
+without proof. To survive a reload, the client keeps the key, the body exactly as sent and the
+instant of the first submission in the session storage of the tab, and resumes from them, never
+from a rebuilt body.
+
 ### Events
 
 | Concern       | Rule                                                                                                                                                                                                                                                                                                                                                                                                                               |

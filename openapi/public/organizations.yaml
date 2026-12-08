@@ -276,7 +276,9 @@ paths:
         The key is scoped to the account of the caller and this operation: the same key from
         another account never replays, and it needs no current organization. A replay happens
         only once the session and the cross-site check pass again; otherwise the request answers
-        as a fresh one would. Then, within 24 hours of the original answer:
+        as a fresh one would. Then, for 24 hours counted from the commit of the original creation
+        (when organization-service records the organization and its replay record, just before
+        it answers), never from an earlier instant:
 
         - the same key with an equivalent body replays the original `201`, its `Location`, its
           `ETag` and its body, the same `organization.id` included, and creates, invites, sends
@@ -325,20 +327,39 @@ paths:
         session, an answer to a keyed creation that carries `Idempotency-Key-Status`, and has
         received since no `201` to a keyed creation without it.
 
-        - Proven: the only automatic recovery is to send the same request again, with the same
-          key and the same body, which ends in an outcome that is no longer unknown. A `201`
-          (`recorded` or `replayed`) gives the organization, created once. A
-          `409 idempotency.request-in-progress` means the original request is still running:
-          the same key is sent again later. A `503` is sent again with the same key after
-          `Retry-After`. Any other answer (`422 idempotency.key-reused` or another error) is
-          final and shown as is.
-        - Not proven (no answer with the header yet in this session, or a `201` without it since):
-          the web application never sends a creation again by itself. The original request may
-          still be running, and no list can say which organization a lost request created. It
-          keeps the outcome unknown, tells the person that the organization may or may not have
-          been created, and shows their organizations (`GET /v1/organizations`). Only a new,
-          explicit submission by the person, once they have seen that list, creates again, with
-          a new key.
+        - Proven, and before the automatic retry deadline: the only automatic recovery is to send
+          the same request again, with the same key and the same body, which ends in an outcome
+          that is no longer unknown. A `201` (`recorded` or `replayed`) gives the organization,
+          created once. A `409 idempotency.request-in-progress` means the original request is
+          still running: the same key is sent again later. A `503` is sent again with the same
+          key after `Retry-After`. Any other answer (`422 idempotency.key-reused` or another
+          error) is final and shown as is.
+        - Not proven (no answer with the header yet in this session, or a `201` without it
+          since), or past the automatic retry deadline: the web application never sends a
+          creation again by itself. The original request may still be running, and no list can
+          say which organization a lost request created. It keeps the outcome unknown, tells the
+          person that the organization may or may not have been created, and shows their
+          organizations (`GET /v1/organizations`). Only a new, explicit submission by the person,
+          once they have seen that list, creates again, with a new key.
+
+        **Automatic retry deadline.** The web application sends a key automatically for at most
+        1 hour after the first submission of that key, measured on its own clock from the moment
+        it first sent the request. The replay record lives 24 hours from the commit of the
+        original creation, which always comes after that first sending. The margin of at least
+        23 hours covers the 10-second budget of the original request, the waits of `409` and
+        `Retry-After`, a reload, and the drift of the client's clock. A retry inside the deadline
+        therefore always finds the replay record of a creation that committed. It never runs as
+        a fresh creation that would create a second organization or send the invitations again.
+        A late retry after the record expired could do that, which is why the deadline exists.
+        After the deadline, the outcome stays unknown as above.
+
+        The web application keeps, for each pending creation, in the session storage of the tab
+        so that a reload does not lose it: the key, the body exactly as sent, and the instant of
+        the first submission. It keeps the proof of replay protection there too. It deletes the
+        entry once the outcome is final or, past the deadline, once the person has been told that
+        the outcome is unknown. A creation that a reload
+        left without an answer resumes from that entry, with the same key and the same body, and
+        only under the rules above. It never rebuilds the body from the form.
 
         **Deployment barrier.** The replay holds only when every gateway serving the request
         honours the key. The rollout order is: organization-service with
@@ -1517,8 +1538,10 @@ components:
         each creation the person submits and sent again, unchanged, with the same body, when that
         creation is retried. Optional in this version; the web application always sends it. See
         "Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the
-        original `201` for 24 hours and never creates a second organization, and
-        `Idempotency-Key-Status` on the answer proves that the gateway honoured the key.
+        original `201` for 24 hours from the commit of the creation and never creates a second
+        organization; the client retries it automatically for at most 1 hour after its first
+        submission. `Idempotency-Key-Status` on the answer proves that the gateway honoured the
+        key.
       schema:
         type: string
         minLength: 1

@@ -26,6 +26,17 @@ function keyStatus(operation, status) {
   return operation.responses[status].headers?.['Idempotency-Key-Status'];
 }
 
+/**
+ * Collapses the line breaks and runs of spaces of a description, so that wording checks do not
+ * depend on how the block scalar wraps.
+ *
+ * @param {string} text - Description of a spec.
+ * @returns {string} The same prose on one line.
+ */
+function prose(text) {
+  return text.replace(/\s+/gu, ' ');
+}
+
 describe('proof that the key of an organization creation was honoured', () => {
   const create = publicSpec.paths['/v1/organizations'].post;
   const legacy = internalSpec.paths['/internal/v1/organizations'].post;
@@ -77,6 +88,18 @@ describe('proof that the key of an organization creation was honoured', () => {
     expect(gateway.uses).toContain(
       'Allows Idempotency-Key in the CORS preflight and exposes Idempotency-Key-Status',
     );
+  });
+
+  it('bounds automatic retries well inside the retention of the replay record', () => {
+    const publicText = prose(create.description);
+    const internalText = prose(keyed.description);
+
+    expect(publicText).toContain('**Automatic retry deadline.**');
+    expect(publicText).toContain('at most 1 hour after the first submission of that key');
+    expect(publicText).toContain('24 hours counted from the commit of the original creation');
+    expect(publicText).toContain('margin of at least 23 hours');
+    expect(internalText).toContain('24 hours counted from the commit of the original creation');
+    expect(internalText).toContain('at most 1 hour after its first submission');
   });
 
   it('keeps the status to the creation among the organization routes', () => {

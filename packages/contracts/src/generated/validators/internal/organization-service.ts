@@ -155,8 +155,12 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * received, and exists only in releases that store and replay keyed creations; an older
  * release answers `404` on it, never a fresh creation. The key is scoped to the acting
  * user and the creation of an organization; the same key from another user never replays.
- * organization-service keeps one replay record per acting user and key for 24 hours from
- * the original answer, holding the original `201`, its `Location` and `ETag` and its body.
+ * organization-service keeps one replay record per acting user and key for 24 hours counted
+ * from the commit of the original creation, never from an earlier instant, holding the
+ * original `201`, its `Location` and `ETag` and its body. Clients retry a key automatically
+ * for at most 1 hour after its first submission ("Automatic retry deadline" of
+ * `POST /v1/organizations`), so a retry never outlives the record and never runs as a fresh
+ * creation; the service must not purge a record before its 24 hours.
  * The gateway has checked the session and the cross-site rules before the call.
  *
  * - The same key with an equivalent body replays the stored answer as is, the same
@@ -190,7 +194,7 @@ export const createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp = new Reg
 
 
 export const CreateOrganizationKeyedInternalHeader = caseInsensitiveHeaders(zod.object({
-  "Idempotency-Key": zod.string().min(1).max(createOrganizationKeyedInternalHeaderIdempotencyKeyMax).regex(createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation of an organization, as the client sent it to\n`POST /v1/organizations`: the same key with an equivalent body replays the original\nanswer for 24 hours and never creates a second organization.\n')
+  "Idempotency-Key": zod.string().min(1).max(createOrganizationKeyedInternalHeaderIdempotencyKeyMax).regex(createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation of an organization, as the client sent it to\n`POST /v1/organizations`: the same key with an equivalent body replays the original\nanswer for 24 hours from the commit of the creation and never creates a second\norganization.\n')
 }))
 
 export const createOrganizationKeyedInternalBodyNameMax = 120;

@@ -2186,7 +2186,8 @@ export type IfMatchParameter = string;
 /**
  * Required key of one creation of an organization, as the client sent it to
  * `POST /v1/organizations`: the same key with an equivalent body replays the original
- * answer for 24 hours and never creates a second organization.
+ * answer for 24 hours from the commit of the creation and never creates a second
+ * organization.
  */
 export type OrganizationCreationIdempotencyKeyParameter = string;
 

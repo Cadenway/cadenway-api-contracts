@@ -10,6 +10,7 @@ running `409 idempotency.request-in-progress`. organization-service gains the ke
 `POST /internal/v1/organization-creations`, which the gateway calls for keyed creations. Every
 answer of a keyed creation carries the new `Idempotency-Key-Status` header (`recorded`, `replayed`
 or `refused`), which proves the key was honoured and which the gateway exposes to the allowed web
-origins through CORS. Clients retry an unknown outcome automatically only with the same key and
-once that proof was seen; the rollout follows a documented deployment barrier
+origins through CORS. Clients retry an unknown outcome automatically only with the same key, once
+that proof was seen, and for at most 1 hour after the first submission of the key, well inside the
+24 hours the replay record lives from the commit of the creation; the rollout follows a documented deployment barrier
 (organization-service, then the gateway, then clients sending keys).

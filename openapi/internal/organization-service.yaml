@@ -13,7 +13,7 @@ info:
     | Public route | Internal call |
     | --- | --- |
     | `POST /v1/organizations` without `Idempotency-Key` | `POST /internal/v1/organizations` |
-    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on, and setting `refused` on any answer of the creation that lacks it; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and `Idempotency-Key-Status: refused`. The gateway's CORS policy allows `Idempotency-Key` in the preflight and exposes `Idempotency-Key-Status` (`Access-Control-Expose-Headers`) to the allowed web origins. Deployment barrier: organization-service first, then every gateway instance, then a browser-level cross-origin check of the preflight and of the readable status header, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`) |
+    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on, and setting `refused` on any answer of the creation that lacks it; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and `Idempotency-Key-Status: refused`. The gateway's CORS policy allows `Idempotency-Key` in the preflight and exposes `Idempotency-Key-Status` (`Access-Control-Expose-Headers`) to the allowed web origins. Deployment barrier: organization-service first, then every gateway instance, then a browser-level cross-origin check of the preflight and of the readable status header, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`). Replay records live 24 hours from the commit of the creation and clients retry a key automatically for at most 1 hour after its first submission; the gateway forwards a retry as received and adds no retry of its own |
     | `GET /v1/organizations` | `GET /internal/v1/organizations` |
     | `GET /v1/organization` | `GET /internal/v1/organization` |
     | `PATCH /v1/organization` | `PATCH /internal/v1/organization` |
@@ -508,8 +508,12 @@ paths:
         received, and exists only in releases that store and replay keyed creations; an older
         release answers `404` on it, never a fresh creation. The key is scoped to the acting
         user and the creation of an organization; the same key from another user never replays.
-        organization-service keeps one replay record per acting user and key for 24 hours from
-        the original answer, holding the original `201`, its `Location` and `ETag` and its body.
+        organization-service keeps one replay record per acting user and key for 24 hours counted
+        from the commit of the original creation, never from an earlier instant, holding the
+        original `201`, its `Location` and `ETag` and its body. Clients retry a key automatically
+        for at most 1 hour after its first submission ("Automatic retry deadline" of
+        `POST /v1/organizations`), so a retry never outlives the record and never runs as a fresh
+        creation; the service must not purge a record before its 24 hours.
         The gateway has checked the session and the cross-site rules before the call.
 
         - The same key with an equivalent body replays the stored answer as is, the same
@@ -3225,7 +3229,8 @@ components:
       description: |
         Required key of one creation of an organization, as the client sent it to
         `POST /v1/organizations`: the same key with an equivalent body replays the original
-        answer for 24 hours and never creates a second organization.
+        answer for 24 hours from the commit of the creation and never creates a second
+        organization.
       schema:
         type: string
         minLength: 1
