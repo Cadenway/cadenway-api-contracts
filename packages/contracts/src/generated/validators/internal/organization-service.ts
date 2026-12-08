@@ -210,6 +210,12 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * arrival with the key never runs the creation: an original delivered after a refused retry
  * gets the recorded refusal, replayed. A `refused` final answer proves that nothing was
  * created with this key, now or later.
+ * A replayed refusal repeats its recorded body unchanged, `details.nextAvailableAt`
+ * included, since it is an absolute instant. Its `Retry-After` is not replayed but
+ * recomputed at the replay from the recorded `details.nextAvailableAt` against the clock of
+ * organization-service: the seconds remaining, rounded up, at least `1`, so `1` once that
+ * instant has passed. Among the recorded refusals, only `429 invitation.daily-limit-reached`
+ * carries `Retry-After`.
  * The check of the key and its reservation are one step, serialized per acting user and
  * key, so two concurrent requests with the same key never both create.
  *

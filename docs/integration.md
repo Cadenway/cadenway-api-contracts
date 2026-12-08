@@ -145,6 +145,12 @@ without the header. The record commits atomically with the write or the refusal 
 key has at most one final answer, and an original held on the way and delivered after a refused
 retry gets that refusal, replayed, and never runs the write.
 
+A replayed refusal repeats its recorded body unchanged, since an instant such as
+`details.nextAvailableAt` is absolute. A time-dependent header is not replayed: the service
+recomputes `Retry-After` at the replay from the recorded `details.nextAvailableAt` against its own
+clock, the seconds remaining, rounded up, at least `1`, so `1` once that instant has passed. The
+gateway passes that header on unchanged.
+
 Since refusals are recorded, fresh keys could leave records without writing anything. The service
 therefore bounds them per account, as keyed invitation batches are bounded per organization: at
 most a service-defined number of live records plus running requests. The budget is checked, and

@@ -2071,7 +2071,9 @@ export type OrganizationCreationCreatorUnknownResponse = Problem;
  *   when both will have grown if they are equal. Nothing was created, sent or emitted.
  *   This refusal is recorded as the final answer of the key and replayed, with
  *   `Idempotency-Key-Status: replayed`, to a later request with the same key and an
- *   equivalent body; a new attempt uses a new key.
+ *   equivalent body; a new attempt uses a new key. On a replay, the body is unchanged and
+ *   `Retry-After` is recomputed from `details.nextAvailableAt`: the seconds remaining at the
+ *   replay, rounded up, at least `1`, so `1` once that instant has passed.
  * - `organization.keyed-creation-limit-reached` when a fresh key, with neither a live
  *   replay record nor a reservation, finds the replay record budget of the user used up.
  *   `details.nextAvailableAt` reports when expiring records next free a place in the
