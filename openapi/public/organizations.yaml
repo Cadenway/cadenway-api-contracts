@@ -2593,7 +2593,7 @@ components:
               summary: Replay record budget of keyed creations used up
               value:
                 type: about:blank
-                title: 'Trop de créations en attente : réessayez plus tard.'
+                title: Too Many Requests
                 status: 429
                 code: organization.keyed-creation-limit-reached
                 details:
