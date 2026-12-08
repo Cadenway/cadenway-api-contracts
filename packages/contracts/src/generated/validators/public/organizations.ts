@@ -138,6 +138,13 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * `422 idempotency.key-reused`, `429 organization.keyed-creation-limit-reached`, a `5xx` or
  * a timeout, and any answer without `Idempotency-Key-Status`.
  *
+ * A replayed refusal repeats its recorded body unchanged, `details.nextAvailableAt`
+ * included, since it is an absolute instant. Its `Retry-After` is not replayed but
+ * recomputed at the replay from the recorded `details.nextAvailableAt` against the clock of
+ * organization-service: the seconds remaining, rounded up, at least `1`, so `1` once that
+ * instant has passed. Among the recorded refusals, only `429 invitation.daily-limit-reached`
+ * carries `Retry-After`.
+ *
  * The record commits atomically with what it records, in one transaction: the
  * organization, its owner, the invitations, their events in the outbox and the replay
  * record together, or the refusal and its record together. A key therefore has at most one

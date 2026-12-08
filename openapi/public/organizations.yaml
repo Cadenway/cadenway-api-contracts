@@ -335,6 +335,13 @@ paths:
         `422 idempotency.key-reused`, `429 organization.keyed-creation-limit-reached`, a `5xx` or
         a timeout, and any answer without `Idempotency-Key-Status`.
 
+        A replayed refusal repeats its recorded body unchanged, `details.nextAvailableAt`
+        included, since it is an absolute instant. Its `Retry-After` is not replayed but
+        recomputed at the replay from the recorded `details.nextAvailableAt` against the clock of
+        organization-service: the seconds remaining, rounded up, at least `1`, so `1` once that
+        instant has passed. Among the recorded refusals, only `429 invitation.daily-limit-reached`
+        carries `Retry-After`.
+
         The record commits atomically with what it records, in one transaction: the
         organization, its owner, the invitations, their events in the outbox and the replay
         record together, or the refusal and its record together. A key therefore has at most one
@@ -2551,7 +2558,10 @@ components:
           emails within their rolling allowance. `details.remaining` is the number of emails
           the caller can still send and `details.nextAvailableAt` is when the allowance next
           grows. With an `Idempotency-Key`, this refusal is recorded as the final answer of the
-          key and replayed to a later request with the same key and an equivalent body.
+          key and replayed to a later request with the same key and an equivalent body. On a
+          replay, the body is unchanged and `Retry-After` is recomputed from
+          `details.nextAvailableAt`: the seconds remaining at the replay, rounded up, at least
+          `1`, so `1` once that instant has passed.
         - `organization.keyed-creation-limit-reached` when a fresh `Idempotency-Key` finds the
           replay record budget of the account used up ("Replay record budget" of
           `POST /v1/organizations`). `details.nextAvailableAt` is when a place frees up. Nothing

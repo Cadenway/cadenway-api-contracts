@@ -9,7 +9,10 @@ import type { Problem } from './problem';
  *   emails within their rolling allowance. `details.remaining` is the number of emails
  *   the caller can still send and `details.nextAvailableAt` is when the allowance next
  *   grows. With an `Idempotency-Key`, this refusal is recorded as the final answer of the
- *   key and replayed to a later request with the same key and an equivalent body.
+ *   key and replayed to a later request with the same key and an equivalent body. On a
+ *   replay, the body is unchanged and `Retry-After` is recomputed from
+ *   `details.nextAvailableAt`: the seconds remaining at the replay, rounded up, at least
+ *   `1`, so `1` once that instant has passed.
  * - `organization.keyed-creation-limit-reached` when a fresh `Idempotency-Key` finds the
  *   replay record budget of the account used up ("Replay record budget" of
  *   `POST /v1/organizations`). `details.nextAvailableAt` is when a place frees up. Nothing

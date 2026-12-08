@@ -452,6 +452,27 @@ describe('proof that the key of an organization creation was honoured', () => {
     );
   });
 
+  it('gives the remaining delay when a recorded daily-limit refusal is replayed after time has elapsed', () => {
+    const rule =
+      'Its `Retry-After` is not replayed but recomputed at the replay from the recorded `details.nextAvailableAt` against the clock of organization-service: the seconds remaining, rounded up, at least `1`, so `1` once that instant has passed.';
+
+    for (const operation of [create, keyed]) {
+      const limited = operation.responses['429'];
+
+      expect(prose(operation.description)).toContain(rule);
+      expect(prose(operation.description)).toContain(
+        'A replayed refusal repeats its recorded body unchanged, `details.nextAvailableAt` included, since it is an absolute instant.',
+      );
+      expect(prose(limited.description)).toContain(
+        'On a replay, the body is unchanged and `Retry-After` is recomputed from `details.nextAvailableAt`: the seconds remaining at the replay, rounded up, at least `1`, so `1` once that instant has passed.',
+      );
+      expect(limited.headers['Retry-After'].schema.minimum).toBe(1);
+    }
+    expect(prose(internalSpec.info.description)).toContain(
+      'It passes on unchanged the `Retry-After` organization-service recomputes on a replayed `429 invitation.daily-limit-reached`.',
+    );
+  });
+
   it('keeps the status to the creation among the organization routes', () => {
     const update = publicSpec.paths['/v1/organization'].patch;
 
