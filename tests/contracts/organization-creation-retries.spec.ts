@@ -22,11 +22,29 @@ import {
  * Constant KEY
  *
  * @description
- * Idempotency key the web application chose for one submission of the creation form.
+ * Idempotency key the web application chose for one submission of the creation form: a UUIDv7
+ * whose timestamp is the instant it was generated.
  *
  * @type {string}
  */
-const KEY: string = '3b9d5f71-6a2c-4e8b-9d0f-2a4c6e8b0d13';
+const KEY: string = '019afb2c-4d1e-7a3b-8c5d-6e7f8a9b0c1d';
+
+/**
+ * Constant NOT_V7
+ *
+ * @description
+ * Keys the creation refuses because they are not UUIDv7: a UUIDv4, an empty value, free text,
+ * non-ASCII text and a long opaque string.
+ *
+ * @type {readonly string[]}
+ */
+const NOT_V7: readonly string[] = [
+  '3b9d5f71-6a2c-4e8b-9d0f-2a4c6e8b0d13',
+  '',
+  'a key',
+  'clé',
+  'k'.repeat(255),
+];
 
 /**
  * Constant CREATION
@@ -86,26 +104,27 @@ describe('retries of the creation of an organization', () => {
     expect(CreateOrganizationHeader.safeParse({ 'idempotency-key': KEY }).success).toBe(true);
   });
 
-  it('refuses a public key that is empty, too long or not visible ASCII', () => {
-    expect(CreateOrganizationHeader.safeParse({ 'Idempotency-Key': '' }).success).toBe(false);
-    expect(CreateOrganizationHeader.safeParse({ 'Idempotency-Key': 'k'.repeat(256) }).success).toBe(
-      false,
-    );
-    expect(CreateOrganizationHeader.safeParse({ 'Idempotency-Key': 'a key' }).success).toBe(false);
-    expect(CreateOrganizationHeader.safeParse({ 'Idempotency-Key': 'clé' }).success).toBe(false);
-    expect(CreateOrganizationHeader.safeParse({ 'Idempotency-Key': 'k'.repeat(255) }).success).toBe(
-      true,
-    );
+  it('accepts only a UUIDv7 as the public key, in either case', () => {
+    expect(
+      CreateOrganizationHeader.safeParse({ 'Idempotency-Key': KEY.toUpperCase() }).success,
+    ).toBe(true);
+    for (const key of NOT_V7) {
+      expect(CreateOrganizationHeader.safeParse({ 'Idempotency-Key': key }).success, key).toBe(
+        false,
+      );
+    }
   });
-
   it('requires the key on the keyed internal route only', () => {
     expect(
       CreateOrganizationKeyedInternalHeader.safeParse({ 'idempotency-key': KEY }).success,
     ).toBe(true);
     expect(CreateOrganizationKeyedInternalHeader.safeParse({}).success).toBe(false);
-    expect(CreateOrganizationKeyedInternalHeader.safeParse({ 'idempotency-key': '' }).success).toBe(
-      false,
-    );
+    for (const key of NOT_V7) {
+      expect(
+        CreateOrganizationKeyedInternalHeader.safeParse({ 'idempotency-key': key }).success,
+        key,
+      ).toBe(false);
+    }
     expect('CreateOrganizationInternalHeader' in internalValidators).toBe(false);
   });
 

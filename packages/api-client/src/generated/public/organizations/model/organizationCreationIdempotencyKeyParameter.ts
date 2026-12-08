@@ -4,13 +4,16 @@
  */
 
 /**
- * Key of one creation of an organization, chosen by the client (a UUID for example), new for
- * each creation the person submits and sent again, unchanged, with the same body, when that
- * creation is retried. Optional in this version; the web application always sends it. See
- * "Retries" of `POST /v1/organizations`: the same key with an equivalent body replays the
- * original `201` for 24 hours from the commit of the creation and never creates a second
- * organization; the client retries it automatically for at most 1 hour after its first
- * submission. `Idempotency-Key-Status` on the answer proves that the gateway honoured the
+ * Key of one creation of an organization: a UUIDv7 (RFC 9562) the client generates when the
+ * person submits the creation, so that its first 48 bits carry the Unix time of that
+ * submission in milliseconds. It is new for each creation the person submits and sent
+ * again, unchanged, with the same body, when that creation is retried. Any other value
+ * answers `400 request.invalid`. Optional in this version; the web application always
+ * sends it. See "Retries" of `POST /v1/organizations`: the same key with an equivalent body
+ * replays the original `201` for 24 hours from the commit of the creation and never
+ * creates a second organization, and without a replay record organization-service accepts
+ * the key as a new creation only within its retry window (`422 idempotency.key-expired`
+ * otherwise). `Idempotency-Key-Status` on the answer proves that the gateway honoured the
  * key.
  */
 export type OrganizationCreationIdempotencyKeyParameter = string;

@@ -78,28 +78,80 @@ describe('proof that the key of an organization creation was honoured', () => {
     }
   });
 
-  it('requires the gateway to let browsers send the key and read its status', () => {
+  it('requires the gateway to let browsers send the key and read its status and Retry-After', () => {
     const gateway = publicSpec.info['x-consumers'].find(
       (consumer) => consumer.repository === 'cadenway-api-gateway',
     );
+    const publicText = prose(create.description);
 
-    expect(create.description).toContain('`Access-Control-Allow-Headers`');
-    expect(create.description).toContain('`Access-Control-Expose-Headers`');
+    expect(publicText).toContain('`Access-Control-Allow-Headers`');
+    expect(publicText).toContain(
+      'exposes `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`)',
+    );
+    expect(publicText).toContain('reads `Idempotency-Key-Status` and `Retry-After` on the answers');
     expect(gateway.uses).toContain(
-      'Allows Idempotency-Key in the CORS preflight and exposes Idempotency-Key-Status',
+      'Allows Idempotency-Key in the CORS preflight and exposes Idempotency-Key-Status and Retry-After',
     );
   });
 
-  it('bounds automatic retries well inside the retention of the replay record', () => {
+  it('requires a UUIDv7 key on the public and the keyed internal routes', () => {
+    const publicKey = create.parameters.find((parameter) => parameter.name === 'Idempotency-Key');
+    const internalKey = keyed.parameters.find((parameter) => parameter.name === 'Idempotency-Key');
+
+    for (const key of [publicKey, internalKey]) {
+      expect(key.schema.format).toBe('uuid');
+      expect(new RegExp(key.schema.pattern, 'u').test('019afb2c-4d1e-7a3b-8c5d-6e7f8a9b0c1d')).toBe(
+        true,
+      );
+      expect(new RegExp(key.schema.pattern, 'u').test('3b9d5f71-6a2c-4e8b-9d0f-2a4c6e8b0d13')).toBe(
+        false,
+      );
+    }
+    expect(prose(create.description)).toContain(
+      '**Key format.** On this operation the key is a UUIDv7',
+    );
+    expect(prose(keyed.description)).toContain('The key is a UUIDv7');
+  });
+
+  it('bounds retries by a server window checked after the replay lookup', () => {
+    for (const text of [prose(create.description), prose(keyed.description)]) {
+      const replay = text.indexOf('1. A replay record of this');
+      const running = text.indexOf('2. A request with this');
+      const window = text.indexOf('3. Retry window');
+
+      expect(replay).toBeGreaterThan(-1);
+      expect(running).toBeGreaterThan(replay);
+      expect(window).toBeGreaterThan(running);
+      expect(text).toContain('Then, whatever `T` is:');
+      expect(text).toContain('`N - 1 hour <= T <= N + 5 minutes`');
+      expect(text).toContain('`422 idempotency.key-expired`');
+      expect(text).toContain('`N <= T + 1 hour <= C + 1 hour 5 minutes`');
+      expect(text).toContain('24 hours counted from the commit');
+    }
+  });
+
+  it('declares key-expired with key-reused on both creation routes', () => {
+    for (const operation of [create, keyed]) {
+      const examples = Object.values(
+        operation.responses['422'].content['application/problem+json'].examples,
+      );
+      const codes = examples.map((example) => example.value.code);
+
+      expect(codes).toContain('idempotency.key-reused');
+      expect(codes).toContain('idempotency.key-expired');
+    }
+  });
+
+  it('keeps the client deadline a courtesy, not the safety bound', () => {
     const publicText = prose(create.description);
-    const internalText = prose(keyed.description);
 
     expect(publicText).toContain('**Automatic retry deadline.**');
-    expect(publicText).toContain('at most 1 hour after the first submission of that key');
-    expect(publicText).toContain('24 hours counted from the commit of the original creation');
-    expect(publicText).toContain('margin of at least 23 hours');
-    expect(internalText).toContain('24 hours counted from the commit of the original creation');
-    expect(internalText).toContain('at most 1 hour after its first submission');
+    expect(publicText).toContain('1 hour after the first submission of that key');
+    expect(publicText).toContain(
+      'This deadline is a courtesy of the client and not the safety bound.',
+    );
+    expect(publicText).not.toContain('23 hours');
+    expect(prose(keyed.description)).toContain('is a courtesy, not this bound');
   });
 
   it('resolves a pending creation only by an answer that carries the status', () => {
@@ -109,25 +161,51 @@ describe('proof that the key of an organization creation was honoured', () => {
       'Only an answer that carries `Idempotency-Key-Status` comes from the creation itself and can resolve it',
     );
     expect(publicText).toContain(
-      'It never resolves a pending creation: the outcome stays unknown and the entry is kept.',
+      'It never resolves a pending creation, and the outcome stays unknown:',
     );
-    expect(publicText).toContain('once the person has signed in again as the same account');
-    expect(publicText).toContain('`400`, `403` or any other status: automatic sending stops');
+    expect(publicText).toContain(
+      '`401`: sending pauses until the person has signed in again as the same account.',
+    );
+    expect(publicText).toContain(
+      '`400`, `403` or any other status: terminal, automatic sending stops.',
+    );
     expect(publicText).toContain('never carry it, since they say nothing about the creation');
+  });
+
+  it('leaves the outcome unknown after key-expired', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain(
+      '`refused` on `422 idempotency.key-expired`: the retry window of the key has closed. It is not a final answer of the creation.',
+    );
+    expect(publicText).toContain(
+      'When an earlier sending of the key got no answer, its outcome stays unknown',
+    );
+  });
+
+  it('separates temporary conditions, which pause, from terminal ones, which end the entry', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain(
+      'Temporary conditions keep the entry and only pause sending, which resumes once they clear: a reauthentication pending after a `401`, another account signed in, a wait for `Retry-After`',
+    );
+    expect(publicText).toContain(
+      'Terminal conditions end the entry: replay protection not proven, the automatic retry deadline passed, `422 idempotency.key-expired`, an explicit sign-out of its account',
+    );
   });
 
   it('binds a pending creation to the account that submitted it', () => {
     const publicText = prose(create.description);
 
     expect(publicText).toContain('the `id` of the account that submitted it (`GET /v1/me`)');
-    expect(publicText).toContain('the signed-in account is the account of the entry');
     expect(publicText).toContain(
-      'An entry is never sent while another account is signed in, even within its deadline.',
+      'While another account is signed in, the entry is kept and never sent: a temporary condition.',
     );
-    expect(publicText).toContain('An explicit sign-out of its account clears it');
+    expect(publicText).toContain(
+      'An explicit sign-out of its account is terminal: it clears the entry',
+    );
     expect(prose(keyed.description)).toContain('only as the account that submitted it');
   });
-
   it('keeps the status to the creation among the organization routes', () => {
     const update = publicSpec.paths['/v1/organization'].patch;
 

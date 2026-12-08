@@ -187,25 +187,48 @@ export class OrganizationsService {
  * has an unknown outcome. Sent again without a key, it answers `409 organization.slug-taken`
  * when the first request took the address, and the web application cannot tell its own
  * organization from another's; sent with another address, it creates a second one. The web
- * application therefore sends `Idempotency-Key`: a new key for each creation the person
- * submits, and the same key, with the same body, for every retry of it.
+ * application therefore sends `Idempotency-Key`: a new UUIDv7 for each creation the person
+ * submits, generated at that submission, and the same key, with the same body, for every
+ * retry of it.
  *
  * The key is optional in this version, so that a client that does not send it keeps
  * working as before. A later major version may require it, only through a separate breaking
  * change announced by a deprecation first (versioning rules of `docs/integration.md`).
  *
- * The key is scoped to the account of the caller and this operation: the same key from
- * another account never replays, and it needs no current organization. A replay happens
- * only once the session and the cross-site check pass again; otherwise the request answers
- * as a fresh one would. Then, for 24 hours counted from the commit of the original creation
- * (when organization-service records the organization and its replay record, just before
- * it answers), never from an earlier instant:
+ * **Key format.** On this operation the key is a UUIDv7 (RFC 9562), whose first 48 bits are
+ * the Unix time in milliseconds at which the client generated it, `T`. Any other value
+ * answers `400 request.invalid` with an issue on the header, from the gateway, before the
+ * creation runs. It carries no `Idempotency-Key-Status`, and nothing was created.
  *
- * - the same key with an equivalent body replays the original `201`, its `Location`, its
- *   `ETag` and its body, the same `organization.id` included, and creates, invites, sends
- *   and emits nothing, nor charges the invitation allowance again;
- * - the same key with another body answers `422 idempotency.key-reused`;
- * - while the original request is still running, `409 idempotency.request-in-progress`.
+ * **Order of the checks.** The key is scoped to the account of the caller and this
+ * operation: the same key from another account never replays, and it needs no current
+ * organization. A replay happens only once the session and the cross-site check pass again;
+ * otherwise the request answers as a fresh one would. organization-service then checks, in
+ * this order, with its own clock `N`:
+ *
+ * 1. A replay record of this account and key exists, kept for 24 hours counted from the
+ *    commit `C` of the original creation (when organization-service records the
+ *    organization and its replay record, just before it answers). Then, whatever `T` is:
+ *    - the same key with an equivalent body replays the original `201`, its `Location`,
+ *      its `ETag` and its body, the same `organization.id` included, and creates, invites,
+ *      sends and emits nothing, nor charges the invitation allowance again;
+ *    - the same key with another body answers `422 idempotency.key-reused`.
+ * 2. A request with this account and key is still running:
+ *    `409 idempotency.request-in-progress`.
+ * 3. Retry window: without a replay record, the key is accepted as a new creation only when
+ *    `N - 1 hour <= T <= N + 5 minutes`. Otherwise the request answers
+ *    `422 idempotency.key-expired` and creates nothing.
+ * 4. The creation runs.
+ *
+ * **Invariant.** The server, not the client clock, bounds the retries. A request that runs
+ * a creation satisfies `T >= N - 1 hour`, so `N <= T + 1 hour`. The original creation was
+ * accepted at an instant at or after `T - 5 minutes` and committed at `C`, later still, so
+ * `T <= C + 5 minutes`. Any request with the key that runs a creation therefore does so at
+ * `N <= T + 1 hour <= C + 1 hour 5 minutes`, well inside the 24 hours the replay record
+ * lives from `C`. If the original creation committed, its record is still there and the
+ * request replays; it never runs as a fresh creation after the record is purged, whatever
+ * the client clock does. The margin also absorbs the drift between the clocks of
+ * organization-service instances.
  *
  * The replayed body is the answer as it was created, not a new read: a later change of the
  * organization (name, address, members, a transfer of ownership or a pending deletion) is
@@ -216,21 +239,21 @@ export class OrganizationsService {
  *
  * Only a `201` is stored; an error (`404 user.not-synchronized`,
  * `409 organization.slug-taken`, `422`, `429 invitation.daily-limit-reached`) is not, and the
- * same key may run again. The organization, its owner, the invitations, their events in the
- * outbox and the replay record commit in one transaction: no part of the creation commits
- * without its replay record. While the serving release of organization-service cannot
- * replay keyed creations (during a rollout or a rollback), a request with a key answers
- * `503 upstream.unavailable` and creates nothing; the same key may be sent again after
- * `Retry-After`.
+ * same key may run again within the retry window. The organization, its owner, the
+ * invitations, their events in the outbox and the replay record commit in one transaction:
+ * no part of the creation commits without its replay record. While the serving release of
+ * organization-service cannot replay keyed creations (during a rollout or a rollback), a
+ * request with a key answers `503 upstream.unavailable` and creates nothing; the same key
+ * may be sent again after `Retry-After`.
  *
  * **Proof that the key was honoured.** Every answer of the creation itself to a request
  * with a key carries `Idempotency-Key-Status`: `recorded` on a `201` that created the
  * organization, `replayed` on a `201` replayed from the key, and `refused` on
- * `404 user.not-synchronized`, `409`, `422`, `429 invitation.daily-limit-reached` and
- * `503 upstream.*` of organization-service. A request without a key never gets it. Answers
- * the gateway gives before the creation runs (`400`, `401`, `403`,
- * `429 rate-limit.exceeded`, `503` of identity-service) never carry it, since they say
- * nothing about the creation.
+ * `404 user.not-synchronized`, `409`, `422` (`idempotency.key-expired` included),
+ * `429 invitation.daily-limit-reached` and `503 upstream.*` of organization-service. A
+ * request without a key never gets it. Answers the gateway gives before the creation runs
+ * (`400`, `401`, `403`, `429 rate-limit.exceeded`, `503` of identity-service) never carry
+ * it, since they say nothing about the creation.
  *
  * A `201` to a request with a key that lacks `Idempotency-Key-Status` comes from a gateway
  * that ignored the key, sent the creation to a route that stores no replay record, and
@@ -239,9 +262,10 @@ export class OrganizationsService {
  * **Cross-origin calls.** The web application calls the gateway from another origin. For
  * this operation, the CORS policy of the gateway allows the request header
  * `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and exposes
- * `Idempotency-Key-Status` (`Access-Control-Expose-Headers`) to each allowed web origin,
- * on every answer that carries it. Otherwise the preflight fails, or the script cannot read
- * the header and wrongly concludes that the key was ignored.
+ * `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to each
+ * allowed web origin, on every answer that carries them. Otherwise the preflight fails, or
+ * the script cannot read the status and wrongly concludes that the key was ignored, or
+ * cannot read how long to wait after a `429` or a `503`.
  *
  * **Pending creation.** From its first sending until its outcome is known, a keyed
  * creation is pending. The web application keeps one entry per pending creation in the
@@ -260,61 +284,68 @@ export class OrganizationsService {
  * `Idempotency-Key-Status` comes from the creation itself and can resolve it:
  *
  * - `recorded` or `replayed` on a `201`: the organization exists, created once. The outcome
- *   is known and the entry is deleted.
+ *   is known; terminal.
  * - `refused` on `409 idempotency.request-in-progress`: the original request is still
- *   running. The outcome stays unknown, and the same request is sent again later.
+ *   running. The outcome stays unknown; sending pauses and resumes later with the same key.
  * - `refused` on a `503`: organization-service did not answer, or cannot replay yet, and the
- *   creation may have committed. The outcome stays unknown, and the same request is sent
- *   again after `Retry-After`.
+ *   creation may have committed. The outcome stays unknown; sending pauses until
+ *   `Retry-After`.
+ * - `refused` on `422 idempotency.key-expired`: the retry window of the key has closed. It
+ *   is not a final answer of the creation. When an earlier sending of the key got no
+ *   answer, its outcome stays unknown, since that sending may have created the
+ *   organization. Terminal: automatic sending stops, as below. When it answers the first
+ *   sending of the key, nothing was created: the clock of the device is wrong, and the
+ *   person is told so before submitting again.
  * - `refused` on any other status (`404 user.not-synchronized`,
- *   `409 organization.slug-taken`, `422`, `429 invitation.daily-limit-reached`): a final
- *   answer of the creation, under which nothing was created with this key. The outcome is
- *   known, the entry is deleted, and the answer is handled as a first answer would be.
+ *   `409 organization.slug-taken`, `422 idempotency.key-reused` and the other `422`,
+ *   `429 invitation.daily-limit-reached`): a final answer of the creation, under which
+ *   nothing was created with this key. The outcome is known; terminal, and the answer is
+ *   handled as a first answer would be.
  *
  * An answer without `Idempotency-Key-Status` was given before the replay lookup, by the
  * gateway or identity-service, or the request got no answer at all. It never resolves a
- * pending creation: the outcome stays unknown and the entry is kept.
+ * pending creation, and the outcome stays unknown:
  *
- * - No answer (a timeout, a dropped connection, a reload before the answer): the same
- *   request is sent again after a short delay.
- * - `401`: the same request is sent again once the person has signed in again as the same
- *   account.
- * - `429` or `503`: the same request is sent again after `Retry-After`.
- * - `400`, `403` or any other status: automatic sending stops, as past the deadline below.
- * - `201`: a gateway ignored the key. The organization of that answer exists and the entry
- *   is deleted, but the lost request may have created another one. The proof of replay
- *   protection is lost for the session.
+ * - No answer (a timeout, a dropped connection, a reload before the answer): sending pauses
+ *   for a short delay, then the same request is sent again.
+ * - `401`: sending pauses until the person has signed in again as the same account.
+ * - `429` or `503`: sending pauses until `Retry-After`.
+ * - `400`, `403` or any other status: terminal, automatic sending stops.
+ * - `201`: a gateway ignored the key. The organization of that answer exists, but the lost
+ *   request may have created another one. Terminal, and the proof of replay protection is
+ *   lost for the session.
  *
- * **Automatic sending.** A pending entry is sent again automatically only when all of these
- * hold:
- * - replay protection is proven;
- * - the automatic retry deadline below has not passed;
- * - the signed-in account is the account of the entry.
+ * **Automatic sending.** Each automatic send repeats the same key and the same body from
+ * the entry, never a body rebuilt from the form. Two kinds of conditions apply.
  *
- * Each automatic send repeats the same key and the same body from the entry, never a body
- * rebuilt from the form. Otherwise, or once automatic sending stops, the web application
- * never sends the creation again by itself. The original request may still be running, and
- * no list can say which organization a lost request created. It keeps the outcome unknown,
- * tells the person that the organization may or may not have been created, and shows their
- * organizations (`GET /v1/organizations`). It then deletes the entry. Only a new, explicit
- * submission by the person, once they have seen that list, creates again, with a new key.
+ * - Temporary conditions keep the entry and only pause sending, which resumes once they
+ *   clear: a reauthentication pending after a `401`, another account signed in, a wait for
+ *   `Retry-After` or after a `409 idempotency.request-in-progress`, a short delay after no
+ *   answer.
+ * - Terminal conditions end the entry: replay protection not proven, the automatic retry
+ *   deadline passed, `422 idempotency.key-expired`, an explicit sign-out of its account, an
+ *   answer above marked terminal.
  *
- * **Another account.** An entry is never sent while another account is signed in, even
- * within its deadline. It stays, unsent, for its own account until its deadline, then is
- * deleted. An explicit sign-out of its account clears it with the other account-bound
- * session data of the web application. The outcome then stays unknown, and the person
- * finds the organization, if it was created, in their list at their next sign-in.
+ * On a terminal condition whose outcome is known, the web application deletes the entry
+ * and shows the result. On a terminal condition whose outcome stays unknown, it never sends
+ * the creation again by itself: the original request may still be running, and no list can
+ * say which organization a lost request created. It tells the person that the organization
+ * may or may not have been created, shows their organizations (`GET /v1/organizations`),
+ * and deletes the entry. Only a new, explicit submission by the person, once they have seen
+ * that list, creates again, with a new key.
  *
- * **Automatic retry deadline.** The web application sends a key automatically for at most
- * 1 hour after the first submission of that key, measured on its own clock from the moment
- * it first sent the request. The replay record lives 24 hours from the commit of the
- * original creation, which always comes after that first sending. The margin of at least
- * 23 hours covers the 10-second budget of the original request, the waits of `409`, of
- * `Retry-After` and of signing in again, a reload, and the drift of the client's clock. A
- * retry inside the deadline therefore always finds the replay record of a creation that
- * committed. It never runs as a fresh creation that would create a second organization or
- * send the invitations again. A late retry after the record expired could do that, which
- * is why the deadline exists. Past the deadline, automatic sending stops as above.
+ * **Another account.** While another account is signed in, the entry is kept and never
+ * sent: a temporary condition. It resumes if its own account signs in again before the
+ * deadline, and ends at the deadline otherwise. An explicit sign-out of its account is
+ * terminal: it clears the entry with the other account-bound session data of the web
+ * application, the outcome stays unknown, and the person finds the organization, if it was
+ * created, in their list at their next sign-in.
+ *
+ * **Automatic retry deadline.** The web application stops sending a key automatically 1
+ * hour after the first submission of that key, on its own clock, so that it does not keep
+ * trying. This deadline is a courtesy of the client and not the safety bound. The retry
+ * window of organization-service ("Order of the checks", step 3) is the bound: it holds
+ * whatever the device clock does, including a clock moved backward across a reload.
  *
  * **Deployment barrier.** The replay holds only when every gateway serving the request
  * honours the key. The rollout order is: organization-service with
@@ -327,7 +358,8 @@ export class OrganizationsService {
  * rollback. Rolling organization-service back is safe: the gateway answers `503` for keyed
  * creations instead. Before the web application sends keys, the rollout checks from a
  * browser at an allowed web origin that a cross-origin keyed creation passes the
- * preflight and that its script reads `Idempotency-Key-Status` on the answer.
+ * preflight and that its script reads `Idempotency-Key-Status` and `Retry-After` on the
+ * answers.
  * @summary Create an organization
  */
  createOrganization<TData = OrganizationCreated>(organizationCreation: OrganizationCreation, options?: HttpClientBodyOptions): Observable<TData>;
