@@ -58,6 +58,145 @@ Source: `cw-contract-style` ([Claude](../.claude/skills/cw-contract-style/SKILL.
 | Units                  | UTC instants with `Z`; whole minutes; cents with an ISO 4217 currency; bytes; BCP 47 language tags; IANA time zones                                                                                                                                                                |
 | Error reference        | `X-Request-Id` response header, shown by the web application                                                                                                                                                                                                                       |
 
+#### Adding `Idempotency-Key` to an existing route
+
+A key added to a route that already exists is optional, so that clients that do not send it keep
+working; requiring it later is a breaking change. The replay holds only if every hop honours the
+key, so the rollout follows a deployment barrier, as for `POST /v1/organizations`:
+
+1. The producing service serves a keyed internal route that requires the key (for example
+   `POST /internal/v1/organization-creations`). An older release answers `404` there, never a
+   fresh write, so rolling the service back is safe: the gateway answers `503` instead.
+2. Every gateway instance sends keyed requests to that route and passes on the
+   `Idempotency-Key-Status` (`components/http.yaml`) the service sets on its answers, which proves
+   the key was honoured. Its internal client keeps that header and `Retry-After` on the problem
+   answers of the keyed route as on its success, even where it drops the headers of a problem on
+   other routes; a recorded refusal without the header would become a `503` and never resolve. Its
+   CORS policy allows `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and
+   exposes `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to the
+   allowed web origins; otherwise the preflight fails, or the script cannot read the headers and
+   concludes that the key was ignored or cannot tell when to send again. The same release adds
+   `Idempotency-Key-Support` (`components/http.yaml`), listing the operation (for example
+   `organization-creation`), to `GET /v1/me` answers and exposes it, so that a client can prove
+   replay protection before its first keyed write. Such a release never writes without replay
+   protection: the keyed route either writes once and replays, or answers `404`, which becomes a
+   `503` with nothing written.
+3. An integration check sends a keyed write that is refused and recorded (for example
+   `409 organization.slug-taken`), then the same request again, and verifies that both answers
+   go through the gateway with `Idempotency-Key-Status` intact, `refused` then `replayed`.
+   Then a browser at an allowed web origin checks that a cross-origin keyed request passes the
+   preflight, that its script reads `Idempotency-Key-Status` and `Retry-After` on the answers,
+   and that it reads `Idempotency-Key-Support` on `GET /v1/me`.
+4. Only then does the web application send keys.
+
+Rolling the gateway back below step 2 while clients send keys reopens the duplicate window: an
+older gateway drops the key and calls the unkeyed route, which stores no replay record, so a retry
+through a newer gateway runs the write again. Such a rollback first stops the web application
+from sending keys, or is treated as a breaking rollback. A `GET /v1/me` answer without the
+operation in `Idempotency-Key-Support` withdraws the proof of replay protection for later writes;
+an entry already pending keeps following its own rules.
+
+A keyed write stays pending until an answer that carries `Idempotency-Key-Status` resolves it.
+Only the producing service sets that header, on the answers it gives at or after the replay
+lookup; the gateway passes it on as received and never adds it. An answer without it was given
+before the replay lookup, by the gateway, identity-service or the internal token guard and
+request validation of the service, or never arrived, so it never resolves the write and the
+outcome stays unknown. The gateway turns an internal answer without the header (a `401` or `403`
+of the internal guard, a `400` of internal validation, a `5xx`, a timeout) into
+`503 upstream.unavailable` with `Retry-After` and without the header; an internal authentication
+failure is a fault of the platform and never reaches the client as a `401` or a `403`. Then:
+
+- after a `401`, sending pauses until the person signs in again as the same account;
+- after a `429` or a `503`, it pauses until `Retry-After`, which every `503` to a keyed write
+  carries; when it is absent anyway, the pause is 30 seconds, doubling on each such answer up
+  to 5 minutes, and never past the client deadline;
+- after no answer at all, it pauses for a short delay;
+- after a `400`, a `403` or any other status, automatic sending stops.
+
+With the header:
+
+- `recorded` or `replayed` resolves the write; `replayed` may carry a recorded final refusal,
+  handled as `refused` on the same status;
+- `refused` on `409 idempotency.request-in-progress` pauses sending, and the client sends
+  again later;
+- `refused` on `422 idempotency.key-expired` is not a final answer of the write: the retry
+  window of the key has closed, and when an earlier sending got no answer its outcome stays
+  unknown. Automatic sending stops;
+- `refused` on `429 organization.keyed-creation-limit-reached`, the budget of live records of
+  the account, created and recorded nothing for that request. On the first sending of a key, with
+  no earlier sending, it is final for the person: nothing was created, and a later attempt is a
+  new submission with a new key. On a resend of a pending entry, it is temporary: an earlier
+  sending may still arrive and write, so the outcome stays unknown, the entry is kept and the
+  same key is sent again after `Retry-After`, within the deadline;
+- `refused` on `422 idempotency.key-reused` means a final answer of the key is recorded with
+  another body, a write or a refusal, which this answer cannot replay. The client deletes the
+  entry, never writes again by itself, and tells the person that an earlier submission may
+  already have written;
+- `refused` on any other status is a final answer of the write, recorded under the key, so
+  nothing was written with this key, now or later.
+
+A final answer is durable under the key. The service records every final answer of a keyed
+write, not only a success: its final refusals too, with their status, body and the fingerprint
+of the request body, kept as long as a success and replayed with `replayed` to any later request
+with the same key and an equivalent body, a delayed original included. Not recorded, since none
+is a final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
+`422 idempotency.key-reused`, the budget refusal below, a `5xx` or a timeout, and any answer
+without the header. The record commits atomically with the write or the refusal it records, so a
+key has at most one final answer, and an original held on the way and delivered after a refused
+retry gets that refusal, replayed, and never runs the write.
+
+Since refusals are recorded, fresh keys could leave records without writing anything. The service
+therefore bounds them per account, as keyed invitation batches are bounded per organization: at
+most a service-defined number of live records plus running requests. The budget is checked, and
+the key reserved, in one step, only for a fresh key, one with neither a live record nor a
+reservation; a key that has one is always served, by a replay, `422 idempotency.key-reused` or
+`409 idempotency.request-in-progress`. When the budget is used up, a fresh key answers
+`429 organization.keyed-creation-limit-reached` with `details.nextAvailableAt`, `Retry-After`
+and `refused`, writes nothing, records nothing and reserves nothing.
+
+Automatic sending repeats the same key and body. Its conditions are of two kinds:
+
+- temporary conditions keep the entry and only pause sending until they clear: a
+  reauthentication pending after a `401`, another account signed in, a wait for `Retry-After` or
+  after a `409`, a short delay after no answer, a wait for `Retry-After` after the budget
+  refusal on a resend;
+- terminal conditions end the entry: replay protection not proven (in this session, either the latest
+  `GET /v1/me` answer listed the operation in `Idempotency-Key-Support`, or an answer to a keyed
+  request carried `Idempotency-Key-Status`, and no success without it came since; the first way
+  lets the first write of a session whose answer is lost be sent again automatically), the
+  client deadline passed, `422 idempotency.key-expired`, an explicit sign-out of its account, a
+  final answer.
+
+After a terminal condition whose outcome stays unknown, the client never sends the write again
+by itself, since the original may still be running. It shows the unknown outcome to the person
+and deletes the entry. Only an explicit new submission by the person creates again, with a new
+key.
+
+The server bounds the retries, not the client clock. The key is a UUIDv7 whose timestamp `T` is
+the instant the client generated it; the route refuses any other value with a `400`. With its
+own clock `N`, the service first looks for a replay record and replays it whatever `T` is, then
+checks that no request with the key is running, and only then applies the retry window: without
+a record, the key runs the write only when `N - 1 hour <= T <= N + 5 minutes`, and answers
+`422 idempotency.key-expired`, creating nothing, otherwise. The record lives 24 hours counted
+from the commit `C` of the first final answer of the key, never from an earlier instant. Since
+that answer was given to a request accepted no earlier than `T - 5 minutes`, a request that runs the write does so at
+`N <= T + 1 hour <= C + 1 hour 5 minutes`, well inside that retention, so a retry never runs as a
+fresh write after the record is purged, whatever the device clock does.
+
+The client also stops sending a key automatically 1 hour after its first submission, on its own
+clock. That deadline is a courtesy, not the safety bound. To survive a reload, the client keeps
+the following in the session storage of the tab, and resumes from them, never from a rebuilt
+body:
+
+- the key;
+- the body exactly as sent;
+- the instant of the first submission;
+- the id of the account that submitted the write.
+
+While another account is signed in, the entry is kept and never sent. An explicit sign-out of
+that account clears the entry with the account's other session data, and the outcome stays
+unknown.
+
 ### Events
 
 | Concern       | Rule                                                                                                                                                                                                                                                                                                                                                                                                                               |

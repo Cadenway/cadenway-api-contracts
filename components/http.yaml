@@ -51,6 +51,35 @@ components:
         pattern: '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$'
         examples: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f]
   headers:
+    IdempotencyKeyStatus:
+      description: |
+        What the server did with the `Idempotency-Key` of the request, on a route whose spec
+        declares this header: `recorded` (the answer is stored under the key and a retry with the
+        same key replays it), `replayed` (the answer is the stored one, a success or, on a route
+        whose spec records final refusals, such as `POST /v1/organizations`, a recorded refusal
+        with its own status; nothing ran again) or `refused` (an error: a request with the key
+        still running, a key reused with another body, a key whose retry window has closed, or a
+        refusal of the operation, which a route whose spec says so records as the final answer
+        of the key and replays later with `replayed`). Its
+        presence proves that the key was honoured; a request without the key never gets it. Later
+        versions may add values (`x-extensible-enum`).
+      required: false
+      schema:
+        type: string
+        x-extensible-enum: [recorded, replayed, refused]
+    IdempotencyKeySupport:
+      description: |
+        The operations for which the gateway that answered honours `Idempotency-Key` end to end,
+        as a comma-separated list of names: `organization-creation` is `POST /v1/organizations`.
+        The gateway sets it on `GET /v1/me`, and lists an operation only in a release that sends
+        every keyed request of that operation to a route of the producing service that stores
+        and replays it. It is absent when no operation qualifies. A client compares names
+        exactly, after trimming spaces, and ignores names it does not know; later versions may
+        add operations.
+      required: false
+      schema:
+        type: string
+        examples: [organization-creation]
     OrganizationScopedNoStore:
       description: The response is private and cannot be stored.
       required: true

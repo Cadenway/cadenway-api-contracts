@@ -1154,9 +1154,12 @@ export type { OrganizationChoice } from './generated/public/organizations/model/
 export type { OrganizationChoiceForbiddenResponse } from './generated/public/organizations/model/organizationChoiceForbiddenResponse';
 export type { OrganizationCreated } from './generated/public/organizations/model/organizationCreated';
 export type { OrganizationCreation } from './generated/public/organizations/model/organizationCreation';
+export type { OrganizationCreationConflictResponse } from './generated/public/organizations/model/organizationCreationConflictResponse';
+export type { OrganizationCreationIdempotencyKeyParameter } from './generated/public/organizations/model/organizationCreationIdempotencyKeyParameter';
 export type { OrganizationCreationLimitedResponse } from './generated/public/organizations/model/organizationCreationLimitedResponse';
 export { OrganizationCreationPrimaryUse } from './generated/public/organizations/model/organizationCreationPrimaryUse';
 export { OrganizationCreationTeamSize } from './generated/public/organizations/model/organizationCreationTeamSize';
+export type { OrganizationCreationUnavailableResponse } from './generated/public/organizations/model/organizationCreationUnavailableResponse';
 export type { OrganizationDeletionConflictResponse } from './generated/public/organizations/model/organizationDeletionConflictResponse';
 export type { OrganizationDeletionImpact } from './generated/public/organizations/model/organizationDeletionImpact';
 export type { OrganizationDeletionNotFoundResponse } from './generated/public/organizations/model/organizationDeletionNotFoundResponse';

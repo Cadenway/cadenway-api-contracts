@@ -5,10 +5,18 @@
 import type { Problem } from './problem';
 
 /**
- * `invitation.daily-limit-reached` when the caller cannot send all requested invitation
- * emails within their rolling allowance. `details.remaining` is the number of emails
- * the caller can still send and `details.nextAvailableAt` is when the allowance next grows.
- * `rate-limit.exceeded` when the gateway limits the request. `Retry-After` gives the delay
- * in seconds for either refusal.
+ * - `invitation.daily-limit-reached` when the caller cannot send all requested invitation
+ *   emails within their rolling allowance. `details.remaining` is the number of emails
+ *   the caller can still send and `details.nextAvailableAt` is when the allowance next
+ *   grows. With an `Idempotency-Key`, this refusal is recorded as the final answer of the
+ *   key and replayed to a later request with the same key and an equivalent body.
+ * - `organization.keyed-creation-limit-reached` when a fresh `Idempotency-Key` finds the
+ *   replay record budget of the account used up ("Replay record budget" of
+ *   `POST /v1/organizations`). `details.nextAvailableAt` is when a place frees up. Nothing
+ *   was created or recorded, and the key is not reserved.
+ * - `rate-limit.exceeded` when the gateway limits the request, without
+ *   `Idempotency-Key-Status`.
+ *
+ * `Retry-After` gives the delay in seconds for each refusal.
  */
 export type OrganizationCreationLimitedResponse = Problem;

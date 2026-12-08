@@ -2048,6 +2048,70 @@ export type SlugTakenResponse = Problem;
 export type SlugInvalidResponse = Problem;
 
 /**
+ * `request.invalid`: the keyed creation does not match the schema, its `Idempotency-Key`
+ * included; one `details.issues` entry per issue. This request created and stored
+ * nothing. It is answered before the replay lookup and carries no
+ * `Idempotency-Key-Status`: the gateway, which validated the same schema, answers it with
+ * `503 upstream.unavailable` and `Retry-After`, without the header.
+ */
+export type OrganizationCreationBadRequestResponse = Problem;
+
+/**
+ * `user.not-synchronized`: the actor is not in the user directory yet; it is within seconds of
+ * the sign-up. Nothing was created. This refusal is recorded as the final answer of the key
+ * and replayed, with `Idempotency-Key-Status: replayed`, to a later request with the same
+ * key and an equivalent body; a new attempt uses a new key.
+ */
+export type OrganizationCreationCreatorUnknownResponse = Problem;
+
+/**
+ * - `invitation.daily-limit-reached` when the requested emails exceed the sender's or
+ *   organization's rolling allowance. `details.remaining` is the smaller allowance
+ *   remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
+ *   when both will have grown if they are equal. Nothing was created, sent or emitted.
+ *   This refusal is recorded as the final answer of the key and replayed, with
+ *   `Idempotency-Key-Status: replayed`, to a later request with the same key and an
+ *   equivalent body; a new attempt uses a new key.
+ * - `organization.keyed-creation-limit-reached` when a fresh key, with neither a live
+ *   replay record nor a reservation, finds the replay record budget of the user used up.
+ *   `details.nextAvailableAt` reports when expiring records next free a place in the
+ *   budget, or a short delay away when running requests alone fill it; there is no
+ *   `details.remaining`. Nothing was created, sent, emitted or recorded, the key is not
+ *   reserved, and the same key may be sent again after `Retry-After`.
+ *
+ * `Retry-After` is the delay in seconds.
+ */
+export type OrganizationCreationLimitedResponse = Problem;
+
+/**
+ * - `organization.slug-taken`: another organization uses the address, with `details.slug`.
+ *   Nothing was created. This refusal is recorded as the final answer of the key and
+ *   replayed to a later request with the same key and an equivalent body;
+ * - `idempotency.request-in-progress`: the original creation with this key is still running.
+ *   Not recorded.
+ */
+export type OrganizationCreationConflictResponse = Problem;
+
+/**
+ * - `organization.slug-invalid`: the address derived from the name has fewer than 2
+ *   characters, with `details.slug`.
+ * - `organization.slug-reserved`: the address, given or derived, is reserved by the `Slug`
+ *   schema of `openapi/public/organizations.yaml`, with `details.slug`.
+ * - `idempotency.key-reused`: this key was already used with another body. This request
+ *   created nothing, but the replay record proves that an earlier request with the key
+ *   received a final answer, a creation or a refusal, which this answer does not replay.
+ * - `idempotency.key-expired`: no replay record exists for this key, and the instant its
+ *   UUIDv7 carries is outside the retry window (more than 1 hour before, or more than 5
+ *   minutes after, the clock of organization-service). This request created nothing; an
+ *   earlier sending of the key keeps an unknown outcome for the client.
+ *
+ * `organization.slug-invalid` and `organization.slug-reserved` are recorded as the final
+ * answer of the key and replayed to a later request with the same key and an equivalent
+ * body; `idempotency.key-reused` and `idempotency.key-expired` are not recorded.
+ */
+export type OrganizationCreationUnprocessableResponse = Problem;
+
+/**
  * `organization.slug-reserved`: the new address is reserved by the `Slug` schema of
  * `openapi/public/organizations.yaml`, with `details.slug`.
  */
@@ -2144,6 +2208,16 @@ export type IdentityMembershipCursorParameter = string & string;
  * `"<version>"` the change was made from.
  */
 export type IfMatchParameter = string;
+
+/**
+ * Required key of one creation of an organization, as the client sent it to
+ * `POST /v1/organizations`: a UUIDv7 (RFC 9562) whose first 48 bits carry the Unix time in
+ * milliseconds at which the client generated it. Any other value answers
+ * `400 request.invalid`. The same key with an equivalent body replays the recorded final
+ * answer, a `201` or a final refusal, for 24 hours from its commit and never creates a second organization;
+ * without a replay record, the key runs a creation only within the retry window.
+ */
+export type OrganizationCreationIdempotencyKeyParameter = string;
 
 /**
  * Categories to keep, separated by commas; every category when absent.

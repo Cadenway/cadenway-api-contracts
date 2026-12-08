@@ -1141,6 +1141,14 @@ export const RequestReauthenticationEmailCodeResponse = zod.object({
  * stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
  * `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
  * token gets `403 auth.api-token-not-accepted`.
+ *
+ * The answer may carry `Idempotency-Key-Support`, set by the gateway: it lists
+ * `organization-creation` only in a release that sends every keyed
+ * `POST /v1/organizations` to `POST /internal/v1/organization-creations`. The web
+ * application reads it as the proof of replay protection before the first creation of a
+ * session, and a later answer without it withdraws that proof ("Retries" of
+ * `POST /v1/organizations`). The gateway's CORS policy exposes it
+ * (`Access-Control-Expose-Headers`) to the allowed web origins.
  * @summary Read the current user
  */
 export const getCurrentUserResponseEmailMax = 254;
