@@ -57,8 +57,7 @@ components:
         declares this header: `recorded` (the answer is stored under the key and a retry with the
         same key replays it), `replayed` (the answer is the stored one; nothing ran again) or
         `refused` (this answer is not stored under the key: an error, a request with the key
-        still running, a key reused with another body, a key whose retry window has closed, or a
-        release that cannot replay). Its
+        still running, a key reused with another body, or a key whose retry window has closed). Its
         presence proves that the key was honoured; a request without the key never gets it. Later
         versions may add values (`x-extensible-enum`).
       required: false
