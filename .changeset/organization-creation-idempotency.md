@@ -19,7 +19,7 @@ is purged, whatever the client clock does. organization-service gains the keyed 
 `POST /internal/v1/organization-creations`, which the gateway calls for keyed creations. Every
 answer organization-service gives at or after the replay lookup carries the new
 `Idempotency-Key-Status` header (`recorded`, `replayed` or `refused`), which proves the key was
-honoured; the gateway passes it on, never adds it, turns an internal answer without it into
+honoured; the gateway passes it on, problem answers included, never adds it, turns an internal answer without it into
 `503 upstream.unavailable` with `Retry-After`, and exposes both headers to the allowed web origins
 through CORS. `GET /v1/me` gains the optional `Idempotency-Key-Support` header, which that gateway
 release sets to `organization-creation` and exposes, so that replay protection is proven before the

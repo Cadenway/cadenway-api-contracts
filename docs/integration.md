@@ -67,8 +67,11 @@ key, so the rollout follows a deployment barrier, as for `POST /v1/organizations
 1. The producing service serves a keyed internal route that requires the key (for example
    `POST /internal/v1/organization-creations`). An older release answers `404` there, never a
    fresh write, so rolling the service back is safe: the gateway answers `503` instead.
-2. Every gateway instance sends keyed requests to that route and puts `Idempotency-Key-Status`
-   (`components/http.yaml`) on the answers of the route, which proves the key was honoured. Its
+2. Every gateway instance sends keyed requests to that route and passes on the
+   `Idempotency-Key-Status` (`components/http.yaml`) the service sets on its answers, which proves
+   the key was honoured. Its internal client keeps that header and `Retry-After` on the problem
+   answers of the keyed route as on its success, even where it drops the headers of a problem on
+   other routes; a recorded refusal without the header would become a `503` and never resolve. Its
    CORS policy allows `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and
    exposes `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to the
    allowed web origins; otherwise the preflight fails, or the script cannot read the headers and
@@ -78,7 +81,10 @@ key, so the rollout follows a deployment barrier, as for `POST /v1/organizations
    replay protection before its first keyed write. Such a release never writes without replay
    protection: the keyed route either writes once and replays, or answers `404`, which becomes a
    `503` with nothing written.
-3. A browser at an allowed web origin checks that a cross-origin keyed request passes the
+3. An integration check sends a keyed write that is refused and recorded (for example
+   `409 organization.slug-taken`), then the same request again, and verifies that both answers
+   go through the gateway with `Idempotency-Key-Status` intact, `refused` then `replayed`.
+   Then a browser at an allowed web origin checks that a cross-origin keyed request passes the
    preflight, that its script reads `Idempotency-Key-Status` and `Retry-After` on the answers,
    and that it reads `Idempotency-Key-Support` on `GET /v1/me`.
 4. Only then does the web application send keys.

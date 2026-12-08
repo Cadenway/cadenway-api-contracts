@@ -425,6 +425,33 @@ describe('proof that the key of an organization creation was honoured', () => {
     );
   });
 
+  it('carves the keyed creation route out of the rule that drops headers of a problem', () => {
+    const mapping = prose(internalSpec.info.description);
+    const gateway = publicSpec.info['x-consumers'].find(
+      (consumer) => consumer.repository === 'cadenway-api-gateway',
+    );
+
+    expect(mapping).toContain('The internal client does not carry the headers of a problem');
+    expect(mapping).toContain(
+      "One route is the exception: on `POST /internal/v1/organization-creations`, the gateway's internal client must preserve `Idempotency-Key-Status` and `Retry-After` on problem answers as on the `201`, and pass them on unchanged.",
+    );
+    expect(mapping).toContain(
+      'on this route its internal client keeps `Idempotency-Key-Status` and `Retry-After` of a problem, the exception to "Errors" above.',
+    );
+    expect(gateway.uses).toContain(
+      'keeping both headers of the problem answers of POST /internal/v1/organization-creations as of its 201',
+    );
+  });
+
+  it('checks before rollout that a recorded refusal and its replay keep the status through the gateway', () => {
+    expect(prose(internalSpec.info.description)).toContain(
+      'then an integration check that a recorded refusal (for example `409 organization.slug-taken`) and its replay go through the gateway with `Idempotency-Key-Status` intact (`refused`, then `replayed`)',
+    );
+    expect(prose(create.description)).toContain(
+      'verifies that both answers go through the gateway with `Idempotency-Key-Status` intact, `refused` then `replayed`',
+    );
+  });
+
   it('keeps the status to the creation among the organization routes', () => {
     const update = publicSpec.paths['/v1/organization'].patch;
 

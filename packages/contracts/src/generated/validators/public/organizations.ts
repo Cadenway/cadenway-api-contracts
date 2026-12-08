@@ -315,7 +315,12 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * replay record and creates a second organization and sends the invitations again. Such a
  * rollback first stops the web application from sending keys, or is treated as a breaking
  * rollback. Rolling organization-service back is safe: the gateway answers `503` for keyed
- * creations instead. Before the web application sends keys, the rollout checks from a
+ * creations instead. Before the web application sends keys, an integration check sends a
+ * keyed creation that is refused and recorded (for example with a taken address), then the
+ * same request again, and verifies that both answers go through the gateway with
+ * `Idempotency-Key-Status` intact, `refused` then `replayed`; the gateway's internal
+ * client keeps that header and `Retry-After` on the problem answers of this route. The
+ * rollout also checks from a
  * browser at an allowed web origin that a cross-origin keyed creation passes the
  * preflight, that its script reads `Idempotency-Key-Status` and `Retry-After` on the
  * answers, and that it reads `Idempotency-Key-Support` on `GET /v1/me`.
