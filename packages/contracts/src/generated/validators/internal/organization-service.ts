@@ -159,8 +159,10 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * from the commit of the original creation, never from an earlier instant, holding the
  * original `201`, its `Location` and `ETag` and its body. Clients retry a key automatically
  * for at most 1 hour after its first submission ("Automatic retry deadline" of
- * `POST /v1/organizations`), so a retry never outlives the record and never runs as a fresh
- * creation; the service must not purge a record before its 24 hours.
+ * `POST /v1/organizations`), only as the account that submitted it, and treat a pending
+ * creation as resolved only by an answer that carries `Idempotency-Key-Status`. A retry
+ * therefore never outlives the record and never runs as a fresh creation. The service
+ * must not purge a record before its 24 hours.
  * The gateway has checked the session and the cross-site rules before the call.
  *
  * - The same key with an equivalent body replays the stored answer as is, the same

@@ -82,12 +82,34 @@ older gateway drops the key and calls the unkeyed route, which stores no replay 
 through a newer gateway runs the write again. Such a rollback first stops the web application
 from sending keys, or is treated as a breaking rollback.
 
-Clients recover from an unknown outcome (no answer, or a `503`) by sending the same request
-again with the same key and body, and only once replay protection is proven: in this session,
-an answer to a keyed request carried `Idempotency-Key-Status`, and no success without it came
-since. Without that proof, a client never sends the write again by itself, since the original may
-still be running: it keeps the outcome unknown, shows it to the person, and only an explicit new
-submission by the person creates again, with a new key.
+A keyed write stays pending until an answer that carries `Idempotency-Key-Status` resolves it.
+That header comes only from the write itself. An answer without it was given before the replay
+lookup, by the gateway or identity-service, or never arrived, so it never resolves the write. In
+that case:
+
+- after a `401`, the client retries once the person signs in again as the same account;
+- after a `429` or a `503`, it retries after `Retry-After`;
+- after no answer at all, it retries after a short delay;
+- after a `400`, a `403` or any other status, it stops retrying by itself.
+
+With the header:
+
+- `recorded` or `replayed` resolves the write;
+- `refused` on `409 idempotency.request-in-progress` or on a `503` means the client retries
+  later;
+- `refused` on any other status is a final answer of the write.
+
+A client sends a pending write again by itself only with the same key and body, and only when
+three conditions hold:
+
+- replay protection is proven: in this session, an answer to a keyed request carried
+  `Idempotency-Key-Status`, and no success without it came since;
+- the deadline below has not passed;
+- the signed-in account is the one that submitted the write.
+
+Otherwise it never sends the write again by itself, since the original may still be running. It
+keeps the outcome unknown and shows it to the person. Only an explicit new submission by the
+person creates again, with a new key.
 
 Automatic retries also have a deadline, well inside the retention of the replay record. The record
 lives 24 hours counted from the commit of the original write, never from an earlier instant. A
@@ -95,9 +117,16 @@ client retries a key automatically for at most 1 hour after the first submission
 its own clock. The margin of at least 23 hours covers the 10-second budget of the original
 request, the waits of `409` and `Retry-After`, reloads and clock drift, so a retry never outlives
 the record and never runs as a fresh write. Past the deadline, the outcome stays unknown, as
-without proof. To survive a reload, the client keeps the key, the body exactly as sent and the
-instant of the first submission in the session storage of the tab, and resumes from them, never
-from a rebuilt body.
+without proof. To survive a reload, the client keeps the following in the session storage of the
+tab, and resumes from them, never from a rebuilt body:
+
+- the key;
+- the body exactly as sent;
+- the instant of the first submission;
+- the id of the account that submitted the write.
+
+It never sends the entry while another account is signed in. An explicit sign-out of that account
+clears the entry with the account's other session data, and the outcome stays unknown.
 
 ### Events
 

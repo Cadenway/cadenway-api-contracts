@@ -111,7 +111,8 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * `404 user.not-synchronized`, `409`, `422`, `429 invitation.daily-limit-reached` and
  * `503 upstream.*` of organization-service. A request without a key never gets it. Answers
  * the gateway gives before the creation runs (`400`, `401`, `403`,
- * `429 rate-limit.exceeded`, `503` of identity-service) may lack it.
+ * `429 rate-limit.exceeded`, `503` of identity-service) never carry it, since they say
+ * nothing about the creation.
  *
  * A `201` to a request with a key that lacks `Idempotency-Key-Status` comes from a gateway
  * that ignored the key, sent the creation to a route that stores no replay record, and
@@ -124,45 +125,78 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * on every answer that carries it. Otherwise the preflight fails, or the script cannot read
  * the header and wrongly concludes that the key was ignored.
  *
- * **Recovery after an unknown outcome.** An outcome is unknown when the request got no
- * answer (a timeout, a dropped connection, a reload before the answer) or a `503`. Replay
- * protection is proven for a session once the web application has received, in this
- * session, an answer to a keyed creation that carries `Idempotency-Key-Status`, and has
- * received since no `201` to a keyed creation without it.
+ * **Pending creation.** From its first sending until its outcome is known, a keyed
+ * creation is pending. The web application keeps one entry per pending creation in the
+ * session storage of the tab, so that a reload does not lose it. The entry holds:
+ * - the key;
+ * - the body exactly as sent;
+ * - the instant of the first submission;
+ * - the `id` of the account that submitted it (`GET /v1/me`), the account the key is
+ *   scoped to.
  *
- * - Proven, and before the automatic retry deadline: the only automatic recovery is to send
- *   the same request again, with the same key and the same body, which ends in an outcome
- *   that is no longer unknown. A `201` (`recorded` or `replayed`) gives the organization,
- *   created once. A `409 idempotency.request-in-progress` means the original request is
- *   still running: the same key is sent again later. A `503` is sent again with the same
- *   key after `Retry-After`. Any other answer (`422 idempotency.key-reused` or another
- *   error) is final and shown as is.
- * - Not proven (no answer with the header yet in this session, or a `201` without it
- *   since), or past the automatic retry deadline: the web application never sends a
- *   creation again by itself. The original request may still be running, and no list can
- *   say which organization a lost request created. It keeps the outcome unknown, tells the
- *   person that the organization may or may not have been created, and shows their
- *   organizations (`GET /v1/organizations`). Only a new, explicit submission by the person,
- *   once they have seen that list, creates again, with a new key.
+ * The proof of replay protection is kept there too. It is proven for a session once the web
+ * application has received, in this session, an answer to a keyed creation that carries
+ * `Idempotency-Key-Status`, and has received since no `201` to a keyed creation without it.
+ *
+ * **What resolves a pending creation.** Only an answer that carries
+ * `Idempotency-Key-Status` comes from the creation itself and can resolve it:
+ *
+ * - `recorded` or `replayed` on a `201`: the organization exists, created once. The outcome
+ *   is known and the entry is deleted.
+ * - `refused` on `409 idempotency.request-in-progress`: the original request is still
+ *   running. The outcome stays unknown, and the same request is sent again later.
+ * - `refused` on a `503`: organization-service did not answer, or cannot replay yet, and the
+ *   creation may have committed. The outcome stays unknown, and the same request is sent
+ *   again after `Retry-After`.
+ * - `refused` on any other status (`404 user.not-synchronized`,
+ *   `409 organization.slug-taken`, `422`, `429 invitation.daily-limit-reached`): a final
+ *   answer of the creation, under which nothing was created with this key. The outcome is
+ *   known, the entry is deleted, and the answer is handled as a first answer would be.
+ *
+ * An answer without `Idempotency-Key-Status` was given before the replay lookup, by the
+ * gateway or identity-service, or the request got no answer at all. It never resolves a
+ * pending creation: the outcome stays unknown and the entry is kept.
+ *
+ * - No answer (a timeout, a dropped connection, a reload before the answer): the same
+ *   request is sent again after a short delay.
+ * - `401`: the same request is sent again once the person has signed in again as the same
+ *   account.
+ * - `429` or `503`: the same request is sent again after `Retry-After`.
+ * - `400`, `403` or any other status: automatic sending stops, as past the deadline below.
+ * - `201`: a gateway ignored the key. The organization of that answer exists and the entry
+ *   is deleted, but the lost request may have created another one. The proof of replay
+ *   protection is lost for the session.
+ *
+ * **Automatic sending.** A pending entry is sent again automatically only when all of these
+ * hold:
+ * - replay protection is proven;
+ * - the automatic retry deadline below has not passed;
+ * - the signed-in account is the account of the entry.
+ *
+ * Each automatic send repeats the same key and the same body from the entry, never a body
+ * rebuilt from the form. Otherwise, or once automatic sending stops, the web application
+ * never sends the creation again by itself. The original request may still be running, and
+ * no list can say which organization a lost request created. It keeps the outcome unknown,
+ * tells the person that the organization may or may not have been created, and shows their
+ * organizations (`GET /v1/organizations`). It then deletes the entry. Only a new, explicit
+ * submission by the person, once they have seen that list, creates again, with a new key.
+ *
+ * **Another account.** An entry is never sent while another account is signed in, even
+ * within its deadline. It stays, unsent, for its own account until its deadline, then is
+ * deleted. An explicit sign-out of its account clears it with the other account-bound
+ * session data of the web application. The outcome then stays unknown, and the person
+ * finds the organization, if it was created, in their list at their next sign-in.
  *
  * **Automatic retry deadline.** The web application sends a key automatically for at most
  * 1 hour after the first submission of that key, measured on its own clock from the moment
  * it first sent the request. The replay record lives 24 hours from the commit of the
  * original creation, which always comes after that first sending. The margin of at least
- * 23 hours covers the 10-second budget of the original request, the waits of `409` and
- * `Retry-After`, a reload, and the drift of the client's clock. A retry inside the deadline
- * therefore always finds the replay record of a creation that committed. It never runs as
- * a fresh creation that would create a second organization or send the invitations again.
- * A late retry after the record expired could do that, which is why the deadline exists.
- * After the deadline, the outcome stays unknown as above.
- *
- * The web application keeps, for each pending creation, in the session storage of the tab
- * so that a reload does not lose it: the key, the body exactly as sent, and the instant of
- * the first submission. It keeps the proof of replay protection there too. It deletes the
- * entry once the outcome is final or, past the deadline, once the person has been told that
- * the outcome is unknown. A creation that a reload
- * left without an answer resumes from that entry, with the same key and the same body, and
- * only under the rules above. It never rebuilds the body from the form.
+ * 23 hours covers the 10-second budget of the original request, the waits of `409`, of
+ * `Retry-After` and of signing in again, a reload, and the drift of the client's clock. A
+ * retry inside the deadline therefore always finds the replay record of a creation that
+ * committed. It never runs as a fresh creation that would create a second organization or
+ * send the invitations again. A late retry after the record expired could do that, which
+ * is why the deadline exists. Past the deadline, automatic sending stops as above.
  *
  * **Deployment barrier.** The replay holds only when every gateway serving the request
  * honours the key. The rollout order is: organization-service with

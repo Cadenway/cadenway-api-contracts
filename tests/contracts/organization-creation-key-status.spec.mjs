@@ -102,6 +102,32 @@ describe('proof that the key of an organization creation was honoured', () => {
     expect(internalText).toContain('at most 1 hour after its first submission');
   });
 
+  it('resolves a pending creation only by an answer that carries the status', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain(
+      'Only an answer that carries `Idempotency-Key-Status` comes from the creation itself and can resolve it',
+    );
+    expect(publicText).toContain(
+      'It never resolves a pending creation: the outcome stays unknown and the entry is kept.',
+    );
+    expect(publicText).toContain('once the person has signed in again as the same account');
+    expect(publicText).toContain('`400`, `403` or any other status: automatic sending stops');
+    expect(publicText).toContain('never carry it, since they say nothing about the creation');
+  });
+
+  it('binds a pending creation to the account that submitted it', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain('the `id` of the account that submitted it (`GET /v1/me`)');
+    expect(publicText).toContain('the signed-in account is the account of the entry');
+    expect(publicText).toContain(
+      'An entry is never sent while another account is signed in, even within its deadline.',
+    );
+    expect(publicText).toContain('An explicit sign-out of its account clears it');
+    expect(prose(keyed.description)).toContain('only as the account that submitted it');
+  });
+
   it('keeps the status to the creation among the organization routes', () => {
     const update = publicSpec.paths['/v1/organization'].patch;
 
