@@ -2048,6 +2048,27 @@ export type SlugTakenResponse = Problem;
 export type SlugInvalidResponse = Problem;
 
 /**
+ * `request.invalid`: the keyed creation does not match the schema, its `Idempotency-Key`
+ * included; one `details.issues` entry per issue. Nothing was created or stored.
+ */
+export type OrganizationCreationBadRequestResponse = Problem;
+
+/**
+ * `user.not-synchronized`: the actor is not in the user directory yet; it is within seconds of
+ * the sign-up. Nothing was created or stored; the same key may run again.
+ */
+export type OrganizationCreationCreatorUnknownResponse = Problem;
+
+/**
+ * `invitation.daily-limit-reached` when the requested emails exceed the sender's or
+ * organization's rolling allowance. `details.remaining` is the smaller allowance
+ * remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
+ * when both will have grown if they are equal. `Retry-After` is the delay in seconds.
+ * Nothing was created, sent, emitted or stored; the same key may run again.
+ */
+export type OrganizationCreationLimitedResponse = Problem;
+
+/**
  * - `organization.slug-taken`: another organization uses the address, with `details.slug`.
  *   Nothing was created;
  * - `idempotency.request-in-progress`: the original creation with this key is still running.

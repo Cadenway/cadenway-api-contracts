@@ -49,7 +49,7 @@ describe('proof that the key of an organization creation was honoured', () => {
   });
 
   it('always sets the status on the keyed internal route', () => {
-    for (const status of ['201', '409', '422']) {
+    for (const status of ['201', '400', '404', '409', '422', '429']) {
       const header = keyStatus(keyed, status);
 
       expect(header, status).toBeDefined();
@@ -65,6 +65,18 @@ describe('proof that the key of an organization creation was honoured', () => {
     for (const status of Object.keys(legacy.responses)) {
       expect(keyStatus(legacy, status), status).toBeUndefined();
     }
+  });
+
+  it('requires the gateway to let browsers send the key and read its status', () => {
+    const gateway = publicSpec.info['x-consumers'].find(
+      (consumer) => consumer.repository === 'cadenway-api-gateway',
+    );
+
+    expect(create.description).toContain('`Access-Control-Allow-Headers`');
+    expect(create.description).toContain('`Access-Control-Expose-Headers`');
+    expect(gateway.uses).toContain(
+      'Allows Idempotency-Key in the CORS preflight and exposes Idempotency-Key-Status',
+    );
   });
 
   it('keeps the status to the creation among the organization routes', () => {

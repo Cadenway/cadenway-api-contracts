@@ -13,7 +13,7 @@ info:
     | Public route | Internal call |
     | --- | --- |
     | `POST /v1/organizations` without `Idempotency-Key` | `POST /internal/v1/organizations` |
-    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on, and setting `refused` on any answer of the creation that lacks it; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and `Idempotency-Key-Status: refused`. Deployment barrier: organization-service first, then every gateway instance, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`) |
+    | `POST /v1/organizations` with `Idempotency-Key` | `POST /internal/v1/organization-creations`, passing its `Idempotency-Key-Status` on, and setting `refused` on any answer of the creation that lacks it; a `404` that is not `user.not-synchronized` means the serving release has no replay support, and the gateway answers `503 upstream.unavailable` (`details.service`: `organization-service`) with `Retry-After` and `Idempotency-Key-Status: refused`. The gateway's CORS policy allows `Idempotency-Key` in the preflight and exposes `Idempotency-Key-Status` (`Access-Control-Expose-Headers`) to the allowed web origins. Deployment barrier: organization-service first, then every gateway instance, then a browser-level cross-origin check of the preflight and of the readable status header, then the web application sending keys; a gateway rollback below this mapping first stops the web application from sending keys (see "Retries" of `POST /v1/organizations`) |
     | `GET /v1/organizations` | `GET /internal/v1/organizations` |
     | `GET /v1/organization` | `GET /internal/v1/organization` |
     | `PATCH /v1/organization` | `PATCH /internal/v1/organization` |
@@ -585,19 +585,19 @@ paths:
                     outcome: invited
                     invitationId: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a73
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/OrganizationCreationBadRequest'
         '401':
           $ref: '#/components/responses/InternalTokenRefused'
         '403':
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
-          $ref: '#/components/responses/UserNotSynchronized'
+          $ref: '#/components/responses/OrganizationCreationCreatorUnknown'
         '409':
           $ref: '#/components/responses/OrganizationCreationConflict'
         '422':
           $ref: '#/components/responses/OrganizationCreationUnprocessable'
         '429':
-          $ref: '#/components/responses/InvitationBatchLimited'
+          $ref: '#/components/responses/OrganizationCreationLimited'
   /internal/v1/organization:
     get:
       operationId: getOrganizationInternal
@@ -4402,6 +4402,63 @@ components:
                 code: organization.slug-reserved
                 details:
                   slug: home
+    OrganizationCreationBadRequest:
+      description: |
+        `request.invalid`: the keyed creation does not match the schema, its `Idempotency-Key`
+        included; one `details.issues` entry per issue. Nothing was created or stored.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '#/components/headers/KeyedCreationStatus'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: request.invalid
+            details:
+              issues:
+                - in: body
+                  path: name
+                  code: too_small
+                  message: Too small
+    OrganizationCreationCreatorUnknown:
+      description: |
+        `user.not-synchronized`: the actor is not in the user directory yet; it is within seconds of
+        the sign-up. Nothing was created or stored; the same key may run again.
+      headers:
+        Idempotency-Key-Status:
+          $ref: '#/components/headers/KeyedCreationStatus'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: user.not-synchronized
+    OrganizationCreationLimited:
+      description: |
+        `invitation.daily-limit-reached` when the requested emails exceed the sender's or
+        organization's rolling allowance. `details.remaining` is the smaller allowance
+        remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
+        when both will have grown if they are equal. `Retry-After` is the delay in seconds.
+        Nothing was created, sent, emitted or stored; the same key may run again.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        Idempotency-Key-Status:
+          $ref: '#/components/headers/KeyedCreationStatus'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            dailyLimitReached:
+              $ref: '#/components/examples/InvitationDailyLimitReached'
     OrganizationCreationConflict:
       description: |
         - `organization.slug-taken`: another organization uses the address, with `details.slug`.

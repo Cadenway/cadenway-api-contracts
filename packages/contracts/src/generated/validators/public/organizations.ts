@@ -113,10 +113,35 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  *
  * A `201` to a request with a key that lacks `Idempotency-Key-Status` comes from a gateway
  * that ignored the key, sent the creation to a route that stores no replay record, and
- * would not replay it. From that answer on, for the rest of its session, the web
- * application no longer retries a creation whose answer was lost with the same key: it
- * first reads `GET /v1/organizations` to find out whether the organization exists, and
- * submits again only if it does not.
+ * would not replay it.
+ *
+ * **Cross-origin calls.** The web application calls the gateway from another origin. For
+ * this operation, the CORS policy of the gateway allows the request header
+ * `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and exposes
+ * `Idempotency-Key-Status` (`Access-Control-Expose-Headers`) to each allowed web origin,
+ * on every answer that carries it. Otherwise the preflight fails, or the script cannot read
+ * the header and wrongly concludes that the key was ignored.
+ *
+ * **Recovery after an unknown outcome.** An outcome is unknown when the request got no
+ * answer (a timeout, a dropped connection, a reload before the answer) or a `503`. Replay
+ * protection is proven for a session once the web application has received, in this
+ * session, an answer to a keyed creation that carries `Idempotency-Key-Status`, and has
+ * received since no `201` to a keyed creation without it.
+ *
+ * - Proven: the only automatic recovery is to send the same request again, with the same
+ *   key and the same body, which ends in an outcome that is no longer unknown. A `201`
+ *   (`recorded` or `replayed`) gives the organization, created once. A
+ *   `409 idempotency.request-in-progress` means the original request is still running:
+ *   the same key is sent again later. A `503` is sent again with the same key after
+ *   `Retry-After`. Any other answer (`422 idempotency.key-reused` or another error) is
+ *   final and shown as is.
+ * - Not proven (no answer with the header yet in this session, or a `201` without it since):
+ *   the web application never sends a creation again by itself. The original request may
+ *   still be running, and no list can say which organization a lost request created. It
+ *   keeps the outcome unknown, tells the person that the organization may or may not have
+ *   been created, and shows their organizations (`GET /v1/organizations`). Only a new,
+ *   explicit submission by the person, once they have seen that list, creates again, with
+ *   a new key.
  *
  * **Deployment barrier.** The replay holds only when every gateway serving the request
  * honours the key. The rollout order is: organization-service with
@@ -127,7 +152,9 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * replay record and creates a second organization and sends the invitations again. Such a
  * rollback first stops the web application from sending keys, or is treated as a breaking
  * rollback. Rolling organization-service back is safe: the gateway answers `503` for keyed
- * creations instead.
+ * creations instead. Before the web application sends keys, the rollout checks from a
+ * browser at an allowed web origin that a cross-origin keyed creation passes the
+ * preflight and that its script reads `Idempotency-Key-Status` on the answer.
  * @summary Create an organization
  */
 export const createOrganizationHeaderIdempotencyKeyMax = 255;

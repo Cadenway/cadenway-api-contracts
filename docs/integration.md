@@ -68,15 +68,26 @@ key, so the rollout follows a deployment barrier, as for `POST /v1/organizations
    `POST /internal/v1/organization-creations`). An older release answers `404` there, never a
    fresh write, so rolling the service back is safe: the gateway answers `503` instead.
 2. Every gateway instance sends keyed requests to that route and puts `Idempotency-Key-Status`
-   (`components/http.yaml`) on the answers of the route, which proves the key was honoured.
-3. Only then does the web application send keys.
+   (`components/http.yaml`) on the answers of the route, which proves the key was honoured. Its
+   CORS policy allows `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and
+   exposes `Idempotency-Key-Status` (`Access-Control-Expose-Headers`) to the allowed web origins;
+   otherwise the preflight fails, or the script cannot read the header and concludes that the key
+   was ignored.
+3. A browser at an allowed web origin checks that a cross-origin keyed request passes the
+   preflight and that its script reads `Idempotency-Key-Status` on the answer.
+4. Only then does the web application send keys.
 
 Rolling the gateway back below step 2 while clients send keys reopens the duplicate window: an
 older gateway drops the key and calls the unkeyed route, which stores no replay record, so a retry
 through a newer gateway runs the write again. Such a rollback first stops the web application
-from sending keys, or is treated as a breaking rollback. A client that receives a success to a
-keyed request without `Idempotency-Key-Status` knows the barrier is broken. For the rest of its
-session, it stops retrying lost answers with the same key and reads the resource state first.
+from sending keys, or is treated as a breaking rollback.
+
+Clients recover from an unknown outcome (no answer, or a `503`) by sending the same request
+again with the same key and body, and only once replay protection is proven: in this session,
+an answer to a keyed request carried `Idempotency-Key-Status`, and no success without it came
+since. Without that proof, a client never sends the write again by itself, since the original may
+still be running: it keeps the outcome unknown, shows it to the person, and only an explicit new
+submission by the person creates again, with a new key.
 
 ### Events
 
