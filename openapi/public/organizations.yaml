@@ -256,7 +256,8 @@ paths:
         - organization-service knows the caller from the events of their sign-up, which precede
           their first session. In the rare case it has not applied them yet, the creation answers
           `404 user.not-synchronized` and nothing is created: the web application retries after a
-          second.
+          second, with a new `Idempotency-Key` when it sent one, since that refusal is the final
+          answer of its key.
 
         Emits `organization.created.v1`, `member.joined.v1` for the owner and one
         `invitation.issued.v1` per invited address. Session only: a personal API token cannot call
@@ -286,11 +287,14 @@ paths:
         this order, with its own clock `N`:
 
         1. A replay record of this account and key exists, kept for 24 hours counted from the
-           commit `C` of the original creation (when organization-service records the
-           organization and its replay record, just before it answers). Then, whatever `T` is:
-           - the same key with an equivalent body replays the original `201`, its `Location`,
-             its `ETag` and its body, the same `organization.id` included, and creates, invites,
-             sends and emits nothing, nor charges the invitation allowance again;
+           commit `C` of the first final answer of the key (when organization-service records
+           the organization, or the refusal, and its replay record, just before it answers).
+           Then, whatever `T` is:
+           - the same key with an equivalent body replays the recorded final answer with
+             `Idempotency-Key-Status: replayed`: a recorded `201` with its `Location`, its
+             `ETag` and its body, the same `organization.id` included, or a recorded refusal
+             with its status and body. A replay creates, invites, sends and emits nothing, nor
+             charges the invitation allowance again;
            - the same key with another body answers `422 idempotency.key-reused`.
         2. A request with this account and key is still running:
            `409 idempotency.request-in-progress`.
@@ -300,13 +304,14 @@ paths:
         4. The creation runs.
 
         **Invariant.** The server, not the client clock, bounds the retries. A request that runs
-        a creation satisfies `T >= N - 1 hour`, so `N <= T + 1 hour`. The original creation was
-        accepted at an instant at or after `T - 5 minutes` and committed at `C`, later still, so
-        `T <= C + 5 minutes`. Any request with the key that runs a creation therefore does so at
-        `N <= T + 1 hour <= C + 1 hour 5 minutes`, well inside the 24 hours the replay record
-        lives from `C`. If the original creation committed, its record is still there and the
-        request replays; it never runs as a fresh creation after the record is purged, whatever
-        the client clock does. The margin also absorbs the drift between the clocks of
+        a creation satisfies `T >= N - 1 hour`, so `N <= T + 1 hour`. The first final answer of
+        the key was given to a request accepted at an instant at or after `T - 5 minutes` and
+        committed at `C`, later still, so `T <= C + 5 minutes`. Any request with the key that
+        runs a creation therefore does so at `N <= T + 1 hour <= C + 1 hour 5 minutes`, well
+        inside the 24 hours the replay record lives from `C`. If a final answer of the key
+        committed, a creation or a refusal, its record is still there and the request replays
+        it; it never runs as a fresh creation after the record is purged, whatever the client
+        clock does. The margin also absorbs the drift between the clocks of
         organization-service instances.
 
         The replayed body is the answer as it was created, not a new read: a later change of the
@@ -316,18 +321,33 @@ paths:
         replay returns the organization even if that upload never happened, and the web
         application finds out from the organization once it has chosen it.
 
-        Only a `201` is stored; an error (`404 user.not-synchronized`,
-        `409 organization.slug-taken`, `422`, `429 invitation.daily-limit-reached`) is not, and the
-        same key may run again within the retry window. The organization, its owner, the
-        invitations, their events in the outbox and the replay record commit in one transaction:
-        no part of the creation commits without its replay record. While the serving release of
+        **Final answers are recorded.** organization-service records every final answer of a
+        keyed creation under the account and the key, not only a `201`. The final refusals of the
+        creation (`404 user.not-synchronized`, `409 organization.slug-taken`, a `422` of the
+        name, the address or the invitations, `429 invitation.daily-limit-reached`) are recorded
+        with their status, their body and the fingerprint of the request body, kept 24 hours
+        from their commit like a success, and replayed to any later request with the same key
+        and an equivalent body, a delayed original included. A different body answers
+        `422 idempotency.key-reused`. Not recorded, since none is a final answer:
+        `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
+        `422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without
+        `Idempotency-Key-Status`.
+
+        The record commits atomically with what it records, in one transaction: the
+        organization, its owner, the invitations, their events in the outbox and the replay
+        record together, or the refusal and its record together. A key therefore has at most one
+        final answer, and once it has one, a later arrival with the key can never run the
+        creation: an original held on the way and delivered after a refused retry gets the
+        recorded refusal, replayed. A `refused` final answer proves that nothing was created
+        with this key, now or later. While the serving release of
         organization-service cannot replay keyed creations (during a rollout or a rollback), a
         request with a key answers `503 upstream.unavailable` and creates nothing; the same key
         may be sent again after `Retry-After`.
 
         **Proof that the key was honoured.** Every answer of the creation itself to a request
         with a key carries `Idempotency-Key-Status`: `recorded` on a `201` that created the
-        organization, `replayed` on a `201` replayed from the key, and `refused` on
+        organization, `replayed` on an answer replayed from the record of the key (a `201`, or a
+        recorded refusal with its own status), and `refused` on
         `404 user.not-synchronized`, `409`, `422` (`idempotency.key-reused` and
         `idempotency.key-expired` included) and `429 invitation.daily-limit-reached`. A request
         without a key never gets it. Only organization-service sets it, on the answers it gives
@@ -393,16 +413,21 @@ paths:
           organization. Terminal: automatic sending stops, as below. When it answers the first
           sending of the key, nothing was created: the clock of the device is wrong, and the
           person is told so before submitting again.
-        - `refused` on `422 idempotency.key-reused`: a replay record exists for this key with
-          another body, so an organization was created by an earlier submission of the key, but
-          this answer cannot replay it. The outcome is known to be a creation; terminal. The web
-          application deletes the entry, never creates again by itself, tells the person that an
-          organization was already created by an earlier submission and shows their
+        - `replayed` on a refusal (`404`, `409 organization.slug-taken`, a `422` other than
+          those of the key, `429`): the recorded final refusal of the key, given to an earlier
+          sending. Nothing was created with this key, now or later. The outcome is known;
+          terminal, handled as `refused` on the same status.
+        - `refused` on `422 idempotency.key-reused`: a final answer is recorded for this key
+          with another body, a creation or a refusal, and this answer cannot replay it, so an
+          earlier submission of the key may have created an organization. Terminal. The web
+          application deletes the entry, never creates again by itself, tells the person that
+          an earlier submission may already have created the organization and shows their
           organizations (`GET /v1/organizations`).
         - `refused` on any other status (`404 user.not-synchronized`,
           `409 organization.slug-taken`, the other `422`, `429 invitation.daily-limit-reached`):
-          a final answer of the creation, under which nothing was created with this key. The
-          outcome is known; terminal, and the answer is handled as a first answer would be.
+          the final answer of the creation, recorded under the key, so nothing was created with
+          this key, now or later: a delayed sending of the key gets the same refusal, replayed.
+          The outcome is known; terminal, and the answer is handled as a first answer would be.
 
         An answer without `Idempotency-Key-Status` was given before the replay lookup, by the
         gateway or identity-service, or the request got no answer at all. It never resolves a
@@ -1632,8 +1657,8 @@ components:
         again, unchanged, with the same body, when that creation is retried. Any other value
         answers `400 request.invalid`. Optional in this version; the web application always
         sends it. See "Retries" of `POST /v1/organizations`: the same key with an equivalent body
-        replays the original `201` for 24 hours from the commit of the creation and never
-        creates a second organization, and without a replay record organization-service accepts
+        replays the recorded final answer of the key, the original `201` or a final refusal, for
+        24 hours from its commit and never creates a second organization, and without a replay record organization-service accepts
         the key as a new creation only within its retry window (`422 idempotency.key-expired`
         otherwise). `Idempotency-Key-Status` on the answer proves that the gateway honoured the
         key.
@@ -2088,7 +2113,8 @@ components:
       description: |
         `user.not-synchronized`: organization-service has not applied the sign-up of the caller
         yet. It does within seconds, before the account can even be verified in practice; the web
-        application retries after a second. Nothing was created.
+        application retries after a second, with a new `Idempotency-Key` when it sent one: this
+        refusal is recorded as the final answer of its key. Nothing was created.
       headers:
         Idempotency-Key-Status:
           $ref: '../../components/http.yaml#/components/headers/IdempotencyKeyStatus'
@@ -2152,7 +2178,8 @@ components:
           keeps for its own pages (the list of `Slug`); `details.slug` is that address.
         - `idempotency.key-reused`: this `Idempotency-Key` of `POST /v1/organizations` was
           already used with another body. This request created nothing, but an earlier
-          submission of the key created an organization, which this answer cannot replay.
+          submission of the key received a final answer, a creation or a refusal, which this
+          answer cannot replay.
         - `idempotency.key-expired`: no replay record exists for this key, and the instant its
           UUIDv7 carries is outside the retry window of organization-service (more than 1 hour
           before, or more than 5 minutes after, its own clock). This request created nothing, but

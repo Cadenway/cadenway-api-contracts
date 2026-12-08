@@ -7,6 +7,7 @@ import type { Problem } from './problem';
 /**
  * `user.not-synchronized`: organization-service has not applied the sign-up of the caller
  * yet. It does within seconds, before the account can even be verified in practice; the web
- * application retries after a second. Nothing was created.
+ * application retries after a second, with a new `Idempotency-Key` when it sent one: this
+ * refusal is recorded as the final answer of its key. Nothing was created.
  */
 export type CreatorUnknownResponse = Problem;

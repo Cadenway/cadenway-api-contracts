@@ -902,7 +902,8 @@ export type OrganizationNotFoundResponse = Problem;
 /**
  * `user.not-synchronized`: organization-service has not applied the sign-up of the caller
  * yet. It does within seconds, before the account can even be verified in practice; the web
- * application retries after a second. Nothing was created.
+ * application retries after a second, with a new `Idempotency-Key` when it sent one: this
+ * refusal is recorded as the final answer of its key. Nothing was created.
  */
 export type CreatorUnknownResponse = Problem;
 
@@ -926,7 +927,8 @@ export type OrganizationCreationConflictResponse = Problem;
  *   keeps for its own pages (the list of `Slug`); `details.slug` is that address.
  * - `idempotency.key-reused`: this `Idempotency-Key` of `POST /v1/organizations` was
  *   already used with another body. This request created nothing, but an earlier
- *   submission of the key created an organization, which this answer cannot replay.
+ *   submission of the key received a final answer, a creation or a refusal, which this
+ *   answer cannot replay.
  * - `idempotency.key-expired`: no replay record exists for this key, and the instant its
  *   UUIDv7 carries is outside the retry window of organization-service (more than 1 hour
  *   before, or more than 5 minutes after, its own clock). This request created nothing, but
@@ -1077,8 +1079,8 @@ export type IfMatchParameter = string;
  * again, unchanged, with the same body, when that creation is retried. Any other value
  * answers `400 request.invalid`. Optional in this version; the web application always
  * sends it. See "Retries" of `POST /v1/organizations`: the same key with an equivalent body
- * replays the original `201` for 24 hours from the commit of the creation and never
- * creates a second organization, and without a replay record organization-service accepts
+ * replays the recorded final answer of the key, the original `201` or a final refusal, for
+ * 24 hours from its commit and never creates a second organization, and without a replay record organization-service accepts
  * the key as a new creation only within its retry window (`422 idempotency.key-expired`
  * otherwise). `Idempotency-Key-Status` on the answer proves that the gateway honoured the
  * key.

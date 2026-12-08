@@ -14,6 +14,7 @@ const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const publicSpec = dereference('openapi/public/organizations.yaml', repository);
 const internalSpec = dereference('openapi/internal/organization-service.yaml', repository);
 const authSpec = dereference('openapi/public/auth.yaml', repository);
+const components = dereference('components/http.yaml', repository).components;
 const STATUSES = ['recorded', 'replayed', 'refused'];
 
 /**
@@ -257,19 +258,58 @@ describe('proof that the key of an organization creation was honoured', () => {
     );
   });
 
-  it('treats key-reused as a known creation that cannot be replayed', () => {
+  it('treats key-reused as an earlier final answer that cannot be replayed', () => {
     const publicText = prose(create.description);
 
     expect(publicText).toContain(
-      '`refused` on `422 idempotency.key-reused`: a replay record exists for this key with another body, so an organization was created by an earlier submission of the key, but this answer cannot replay it. The outcome is known to be a creation; terminal.',
+      '`refused` on `422 idempotency.key-reused`: a final answer is recorded for this key with another body, a creation or a refusal, and this answer cannot replay it, so an earlier submission of the key may have created an organization. Terminal.',
     );
     expect(publicText).toContain(
-      'tells the person that an organization was already created by an earlier submission and shows their organizations',
+      'never creates again by itself, tells the person that an earlier submission may already have created the organization and shows their organizations',
     );
     expect(publicText).not.toContain('`422 idempotency.key-reused` and the other `422`');
     expect(prose(create.responses['422'].description)).not.toContain(
       'already used with another body. Nothing was created.',
     );
+  });
+
+  it('records the final refusals of a keyed creation and replays them', () => {
+    for (const text of [prose(create.description), prose(keyed.description)]) {
+      expect(text).toContain(
+        'final refusals of the creation (`404 user.not-synchronized`, `409 organization.slug-taken`, a `422` of the name, the address or the invitations, `429 invitation.daily-limit-reached`)',
+      );
+      expect(text).toContain(
+        'kept 24 hours from their commit like a success, and replayed to any later request with the same key and an equivalent body, a delayed original included.',
+      );
+      expect(text).toContain(
+        'A `refused` final answer proves that nothing was created with this key, now or later.',
+      );
+      expect(text).toContain('A key therefore has at most one final answer');
+      expect(text).not.toContain('Only a `201` is stored');
+    }
+    expect(prose(create.description)).toContain(
+      '`replayed` on a refusal (`404`, `409 organization.slug-taken`, a `422` other than those of the key, `429`): the recorded final refusal of the key',
+    );
+    expect(prose(components.headers.IdempotencyKeyStatus.description)).toContain(
+      'a recorded refusal with its own status; nothing ran again',
+    );
+  });
+
+  it('replays the recorded refusal to an original delivered after a refused retry', () => {
+    expect(prose(create.description)).toContain(
+      'an original held on the way and delivered after a refused retry gets the recorded refusal, replayed.',
+    );
+    expect(prose(keyed.description)).toContain(
+      'an original delivered after a refused retry gets the recorded refusal, replayed.',
+    );
+  });
+
+  it('records no answer that is not final', () => {
+    for (const text of [prose(create.description), prose(keyed.description)]) {
+      expect(text).toContain(
+        'Not recorded, since none is a final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`, `422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without `Idempotency-Key-Status`.',
+      );
+    }
   });
 
   it('declares the support signal on GET /v1/me and exposes it to browsers', () => {

@@ -156,9 +156,10 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * release answers `404` on it, never a fresh creation. The key is scoped to the acting
  * user and the creation of an organization; the same key from another user never replays.
  * organization-service keeps one replay record per acting user and key for 24 hours counted
- * from the commit of the original creation, never from an earlier instant, holding the
- * original `201`, its `Location` and `ETag` and its body. The service must not purge a
- * record before its 24 hours. Clients send a key again only as the account that submitted
+ * from the commit of the first final answer of the key, never from an earlier instant,
+ * holding that answer: the original `201`, its `Location` and `ETag` and its body, or a
+ * final refusal with its status and body, and the fingerprint of the request body. The
+ * service must not purge a record before its 24 hours. Clients send a key again only as the account that submitted
  * it, and treat a pending creation as resolved only by an answer that carries
  * `Idempotency-Key-Status`. The gateway has checked the session and the cross-site rules
  * before the call.
@@ -167,10 +168,11 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * client generated it, `T`. With its own clock `N`, the service checks in this order:
  *
  * 1. A replay record of this user and key exists. Then, whatever `T` is:
- *    - the same key with an equivalent body replays the stored answer as is, the same
- *      `organization.id` included, and creates, invites, sends and emits nothing, nor
- *      charges the invitation allowances again. The stored body is the answer as it was
- *      created: a later change of the organization, or a logo uploaded or never uploaded
+ *    - the same key with an equivalent body replays the stored answer as is, with
+ *      `Idempotency-Key-Status: replayed`: a `201` with the same `organization.id`, or a
+ *      final refusal with its status and body. A replay creates, invites, sends and emits
+ *      nothing, nor charges the invitation allowances again. The stored body is the answer
+ *      as it was given: a later change of the organization, or a logo uploaded or never uploaded
  *      since, is not in it;
  *    - the same key with another body answers `422 idempotency.key-reused`.
  * 2. A request with this user and key is still running:
@@ -180,29 +182,37 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  *    nothing is created.
  * 4. The creation runs.
  *
- * **Invariant.** A request that runs a creation satisfies `N <= T + 1 hour`. The original
- * creation of the key was accepted at or after `T - 5 minutes` and committed at `C`, later
- * still, so `T <= C + 5 minutes`. Any request with the key that runs a creation therefore
+ * **Invariant.** A request that runs a creation satisfies `N <= T + 1 hour`. The first
+ * final answer of the key was given to a request accepted at or after `T - 5 minutes` and
+ * committed at `C`, later still, so `T <= C + 5 minutes`. Any request with the key that runs a creation therefore
  * does so at `N <= T + 1 hour <= C + 1 hour 5 minutes`, well inside the 24 hours the record
- * lives from `C`. If the original committed, the record is still there and the request
- * replays; it never runs as a fresh creation after the record is purged, whatever the
+ * lives from `C`. If a final answer of the key committed, a creation or a refusal, the
+ * record is still there and the request replays it; it never runs as a fresh creation after the record is purged, whatever the
  * client clock does. The client's own 1-hour deadline ("Automatic retry deadline" of
  * `POST /v1/organizations`) is a courtesy, not this bound. The margin also absorbs the
  * drift between the clocks of organization-service instances.
  *
- * Only a `201` is stored. No error, including `404 user.not-synchronized`,
- * `409 organization.slug-taken`, a `422` of the address and
- * `429 invitation.daily-limit-reached`, is stored; the same key may run again within the
- * retry window. The
- * organization, its owner member, the invitations, their events in the transactional
- * outbox and the replay record commit in one transaction: no part of the creation commits
- * without its replay record, and a request that fails without committing is not stored.
+ * Every final answer is recorded under the acting user and the key, not only a `201`: the
+ * final refusals of the creation (`404 user.not-synchronized`, `409 organization.slug-taken`,
+ * a `422` of the name, the address or the invitations, `429 invitation.daily-limit-reached`)
+ * are recorded with their status, body and the fingerprint of the request body, kept 24
+ * hours from their commit like a success, and replayed to any later request with the same
+ * key and an equivalent body, a delayed original included. Not recorded, since none is a
+ * final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
+ * `422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without
+ * `Idempotency-Key-Status`. The record commits atomically with what it records, in one
+ * transaction: the organization, its owner member, the invitations, their events in the
+ * transactional outbox and the replay record together, or the refusal and its record
+ * together. A key therefore has at most one final answer, and once it has one, a later
+ * arrival with the key never runs the creation: an original delivered after a refused retry
+ * gets the recorded refusal, replayed. A `refused` final answer proves that nothing was
+ * created with this key, now or later.
  * The check of the key and its reservation are one step, serialized per acting user and
  * key, so two concurrent requests with the same key never both create.
  *
  * Only this service sets `Idempotency-Key-Status`, and only on the answers it gives at or
  * after the replay lookup: `recorded` on a `201` that created the organization, `replayed`
- * on a replayed `201`, and `refused` on `422 idempotency.key-reused`,
+ * on an answer replayed from the record (a `201` or a final refusal), and `refused` on `422 idempotency.key-reused`,
  * `422 idempotency.key-expired`, `409 idempotency.request-in-progress` and the refusals of
  * the creation itself (`404`, `409`, `422`, `429`). The answers given before the lookup
  * never carry it: the refusals of the internal token guard (`401`, `403`) and the `400` of
@@ -217,7 +227,7 @@ export const createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp = new Reg
 
 
 export const CreateOrganizationKeyedInternalHeader = caseInsensitiveHeaders(zod.object({
-  "Idempotency-Key": zod.uuid().regex(createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation of an organization, as the client sent it to\n`POST /v1/organizations`: a UUIDv7 (RFC 9562) whose first 48 bits carry the Unix time in\nmilliseconds at which the client generated it. Any other value answers\n`400 request.invalid`. The same key with an equivalent body replays the original answer\nfor 24 hours from the commit of the creation and never creates a second organization;\nwithout a replay record, the key runs a creation only within the retry window.\n')
+  "Idempotency-Key": zod.uuid().regex(createOrganizationKeyedInternalHeaderIdempotencyKeyRegExp).describe('Required key of one creation of an organization, as the client sent it to\n`POST /v1/organizations`: a UUIDv7 (RFC 9562) whose first 48 bits carry the Unix time in\nmilliseconds at which the client generated it. Any other value answers\n`400 request.invalid`. The same key with an equivalent body replays the recorded final\nanswer, a `201` or a final refusal, for 24 hours from its commit and never creates a second organization;\nwithout a replay record, the key runs a creation only within the retry window.\n')
 }))
 
 export const createOrganizationKeyedInternalBodyNameMax = 120;

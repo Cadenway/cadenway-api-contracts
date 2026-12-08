@@ -10,8 +10,8 @@
  * again, unchanged, with the same body, when that creation is retried. Any other value
  * answers `400 request.invalid`. Optional in this version; the web application always
  * sends it. See "Retries" of `POST /v1/organizations`: the same key with an equivalent body
- * replays the original `201` for 24 hours from the commit of the creation and never
- * creates a second organization, and without a replay record organization-service accepts
+ * replays the recorded final answer of the key, the original `201` or a final refusal, for
+ * 24 hours from its commit and never creates a second organization, and without a replay record organization-service accepts
  * the key as a new creation only within its retry window (`422 idempotency.key-expired`
  * otherwise). `Idempotency-Key-Status` on the answer proves that the gateway honoured the
  * key.

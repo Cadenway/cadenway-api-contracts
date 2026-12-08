@@ -4,8 +4,10 @@
 ---
 
 Make the creation of an organization safe to retry: `POST /v1/organizations` accepts an optional
-`Idempotency-Key`, a UUIDv7 scoped to the caller's account, whose replay returns the original `201`
-with the same organization for 24 hours from the commit; another body answers
+`Idempotency-Key`, a UUIDv7 scoped to the caller's account. organization-service records the first
+final answer of the key, the original `201` with the same organization or a final refusal, atomically
+with it, and replays it for 24 hours from the commit, so a delayed original never creates after a
+refused retry; another body answers
 `422 idempotency.key-reused` and a request still running `409 idempotency.request-in-progress`.
 Without a replay record, organization-service accepts a key as a new creation only when its UUIDv7
 timestamp lies between 1 hour before and 5 minutes after its own clock, and answers

@@ -55,9 +55,12 @@ components:
       description: |
         What the server did with the `Idempotency-Key` of the request, on a route whose spec
         declares this header: `recorded` (the answer is stored under the key and a retry with the
-        same key replays it), `replayed` (the answer is the stored one; nothing ran again) or
-        `refused` (this answer is not stored under the key: an error, a request with the key
-        still running, a key reused with another body, or a key whose retry window has closed). Its
+        same key replays it), `replayed` (the answer is the stored one, a success or, on a route
+        whose spec records final refusals, such as `POST /v1/organizations`, a recorded refusal
+        with its own status; nothing ran again) or `refused` (an error: a request with the key
+        still running, a key reused with another body, a key whose retry window has closed, or a
+        refusal of the operation, which a route whose spec says so records as the final answer
+        of the key and replays later with `replayed`). Its
         presence proves that the key was honoured; a request without the key never gets it. Later
         versions may add values (`x-extensible-enum`).
       required: false

@@ -2085,7 +2085,7 @@ export type OrganizationCreationConflictResponse = Problem;
  *   schema of `openapi/public/organizations.yaml`, with `details.slug`.
  * - `idempotency.key-reused`: this key was already used with another body. This request
  *   created nothing, but the replay record proves that an earlier request with the key
- *   created an organization, which this answer does not replay.
+ *   received a final answer, a creation or a refusal, which this answer does not replay.
  * - `idempotency.key-expired`: no replay record exists for this key, and the instant its
  *   UUIDv7 carries is outside the retry window (more than 1 hour before, or more than 5
  *   minutes after, the clock of organization-service). This request created nothing; an
@@ -2195,8 +2195,8 @@ export type IfMatchParameter = string;
  * Required key of one creation of an organization, as the client sent it to
  * `POST /v1/organizations`: a UUIDv7 (RFC 9562) whose first 48 bits carry the Unix time in
  * milliseconds at which the client generated it. Any other value answers
- * `400 request.invalid`. The same key with an equivalent body replays the original answer
- * for 24 hours from the commit of the creation and never creates a second organization;
+ * `400 request.invalid`. The same key with an equivalent body replays the recorded final
+ * answer, a `201` or a final refusal, for 24 hours from its commit and never creates a second organization;
  * without a replay record, the key runs a creation only within the retry window.
  */
 export type OrganizationCreationIdempotencyKeyParameter = string;

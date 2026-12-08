@@ -109,17 +109,29 @@ failure is a fault of the platform and never reaches the client as a `401` or a 
 
 With the header:
 
-- `recorded` or `replayed` resolves the write;
+- `recorded` or `replayed` resolves the write; `replayed` may carry a recorded final refusal,
+  handled as `refused` on the same status;
 - `refused` on `409 idempotency.request-in-progress` pauses sending, and the client sends
   again later;
 - `refused` on `422 idempotency.key-expired` is not a final answer of the write: the retry
   window of the key has closed, and when an earlier sending got no answer its outcome stays
   unknown. Automatic sending stops;
-- `refused` on `422 idempotency.key-reused` means a replay record of the key exists with
-  another body: an earlier submission did write, but this answer cannot replay it. The client
-  deletes the entry, never writes again by itself, and tells the person that the write already
-  happened;
-- `refused` on any other status is a final answer of the write.
+- `refused` on `422 idempotency.key-reused` means a final answer of the key is recorded with
+  another body, a write or a refusal, which this answer cannot replay. The client deletes the
+  entry, never writes again by itself, and tells the person that an earlier submission may
+  already have written;
+- `refused` on any other status is a final answer of the write, recorded under the key, so
+  nothing was written with this key, now or later.
+
+A final answer is durable under the key. The service records every final answer of a keyed
+write, not only a success: its final refusals too, with their status, body and the fingerprint
+of the request body, kept as long as a success and replayed with `replayed` to any later request
+with the same key and an equivalent body, a delayed original included. Not recorded, since none
+is a final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
+`422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without the header. The
+record commits atomically with the write or the refusal it records, so a key has at most one
+final answer, and an original held on the way and delivered after a refused retry gets that
+refusal, replayed, and never runs the write.
 
 Automatic sending repeats the same key and body. Its conditions are of two kinds:
 
@@ -144,8 +156,8 @@ own clock `N`, the service first looks for a replay record and replays it whatev
 checks that no request with the key is running, and only then applies the retry window: without
 a record, the key runs the write only when `N - 1 hour <= T <= N + 5 minutes`, and answers
 `422 idempotency.key-expired`, creating nothing, otherwise. The record lives 24 hours counted
-from the commit `C` of the original write, never from an earlier instant. Since the original
-write was accepted no earlier than `T - 5 minutes`, a request that runs the write does so at
+from the commit `C` of the first final answer of the key, never from an earlier instant. Since
+that answer was given to a request accepted no earlier than `T - 5 minutes`, a request that runs the write does so at
 `N <= T + 1 hour <= C + 1 hour 5 minutes`, well inside that retention, so a retry never runs as a
 fresh write after the record is purged, whatever the device clock does.
 
