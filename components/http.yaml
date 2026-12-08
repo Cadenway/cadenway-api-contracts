@@ -65,6 +65,19 @@ components:
       schema:
         type: string
         x-extensible-enum: [recorded, replayed, refused]
+    IdempotencyKeySupport:
+      description: |
+        The operations for which the gateway that answered honours `Idempotency-Key` end to end,
+        as a comma-separated list of names: `organization-creation` is `POST /v1/organizations`.
+        The gateway sets it on `GET /v1/me`, and lists an operation only in a release that sends
+        every keyed request of that operation to a route of the producing service that stores
+        and replays it. It is absent when no operation qualifies. A client compares names
+        exactly, after trimming spaces, and ignores names it does not know; later versions may
+        add operations.
+      required: false
+      schema:
+        type: string
+        examples: [organization-creation]
     OrganizationScopedNoStore:
       description: The response is private and cannot be stored.
       required: true

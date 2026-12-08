@@ -72,15 +72,23 @@ key, so the rollout follows a deployment barrier, as for `POST /v1/organizations
    CORS policy allows `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and
    exposes `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to the
    allowed web origins; otherwise the preflight fails, or the script cannot read the headers and
-   concludes that the key was ignored or cannot tell when to send again.
+   concludes that the key was ignored or cannot tell when to send again. The same release adds
+   `Idempotency-Key-Support` (`components/http.yaml`), listing the operation (for example
+   `organization-creation`), to `GET /v1/me` answers and exposes it, so that a client can prove
+   replay protection before its first keyed write. Such a release never writes without replay
+   protection: the keyed route either writes once and replays, or answers `404`, which becomes a
+   `503` with nothing written.
 3. A browser at an allowed web origin checks that a cross-origin keyed request passes the
-   preflight and that its script reads `Idempotency-Key-Status` and `Retry-After` on the answers.
+   preflight, that its script reads `Idempotency-Key-Status` and `Retry-After` on the answers,
+   and that it reads `Idempotency-Key-Support` on `GET /v1/me`.
 4. Only then does the web application send keys.
 
 Rolling the gateway back below step 2 while clients send keys reopens the duplicate window: an
 older gateway drops the key and calls the unkeyed route, which stores no replay record, so a retry
 through a newer gateway runs the write again. Such a rollback first stops the web application
-from sending keys, or is treated as a breaking rollback.
+from sending keys, or is treated as a breaking rollback. A `GET /v1/me` answer without the
+operation in `Idempotency-Key-Support` withdraws the proof of replay protection for later writes;
+an entry already pending keeps following its own rules.
 
 A keyed write stays pending until an answer that carries `Idempotency-Key-Status` resolves it.
 Only the producing service sets that header, on the answers it gives at or after the replay
@@ -118,8 +126,10 @@ Automatic sending repeats the same key and body. Its conditions are of two kinds
 - temporary conditions keep the entry and only pause sending until they clear: a
   reauthentication pending after a `401`, another account signed in, a wait for `Retry-After` or
   after a `409`, a short delay after no answer;
-- terminal conditions end the entry: replay protection not proven (in this session, an answer to
-  a keyed request carried `Idempotency-Key-Status`, and no success without it came since), the
+- terminal conditions end the entry: replay protection not proven (in this session, either the latest
+  `GET /v1/me` answer listed the operation in `Idempotency-Key-Support`, or an answer to a keyed
+  request carried `Idempotency-Key-Status`, and no success without it came since; the first way
+  lets the first write of a session whose answer is lost be sent again automatically), the
   client deadline passed, `422 idempotency.key-expired`, an explicit sign-out of its account, a
   final answer.
 

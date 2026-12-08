@@ -213,7 +213,7 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-api-gateway
-      uses: Serves every route, through openapi/internal/identity-service.yaml.
+      uses: Serves every route, through openapi/internal/identity-service.yaml. Adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers, only in a release that sends keyed organization creations to POST /internal/v1/organization-creations, and exposes it to the allowed web origins.
     - repository: cadenway-webapp
       uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page.
 servers:
@@ -1475,6 +1475,14 @@ paths:
         stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
         `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
         token gets `403 auth.api-token-not-accepted`.
+
+        The answer may carry `Idempotency-Key-Support`, set by the gateway: it lists
+        `organization-creation` only in a release that sends every keyed
+        `POST /v1/organizations` to `POST /internal/v1/organization-creations`. The web
+        application reads it as the proof of replay protection before the first creation of a
+        session, and a later answer without it withdraws that proof ("Retries" of
+        `POST /v1/organizations`). The gateway's CORS policy exposes it
+        (`Access-Control-Expose-Headers`) to the allowed web origins.
       tags: [auth]
       security:
         - sessionCookie: []
@@ -1484,6 +1492,8 @@ paths:
           headers:
             ETag:
               $ref: '#/components/headers/ETag'
+            Idempotency-Key-Support:
+              $ref: '../../components/http.yaml#/components/headers/IdempotencyKeySupport'
           content:
             application/json:
               schema:

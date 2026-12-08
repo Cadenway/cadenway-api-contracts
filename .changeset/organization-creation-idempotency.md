@@ -16,7 +16,9 @@ answer organization-service gives at or after the replay lookup carries the new
 `Idempotency-Key-Status` header (`recorded`, `replayed` or `refused`), which proves the key was
 honoured; the gateway passes it on, never adds it, turns an internal answer without it into
 `503 upstream.unavailable` with `Retry-After`, and exposes both headers to the allowed web origins
-through CORS. `422 idempotency.key-reused` tells the client that an earlier submission of the key
+through CORS. `GET /v1/me` gains the optional `Idempotency-Key-Support` header, which that gateway
+release sets to `organization-creation` and exposes, so that replay protection is proven before the
+first creation of a session. `422 idempotency.key-reused` tells the client that an earlier submission of the key
 created an organization. Clients retry an unknown outcome automatically only with the same
 key, once that proof was seen, as the account that submitted it, and stop after 1 hour as a
 courtesy. Temporary conditions (reauthentication, another account signed in, `Retry-After`) only

@@ -269,9 +269,10 @@ export class OrganizationsService {
  * this operation, the CORS policy of the gateway allows the request header
  * `Idempotency-Key` in the preflight (`Access-Control-Allow-Headers`) and exposes
  * `Idempotency-Key-Status` and `Retry-After` (`Access-Control-Expose-Headers`) to each
- * allowed web origin, on every answer that carries them. Otherwise the preflight fails, or
- * the script cannot read the status and wrongly concludes that the key was ignored, or
- * cannot read how long to wait after a `429` or a `503`.
+ * allowed web origin, on every answer that carries them, and exposes
+ * `Idempotency-Key-Support` on `GET /v1/me`. Otherwise the preflight fails, or the script
+ * cannot read the status and wrongly concludes that the key was ignored, cannot read how
+ * long to wait after a `429` or a `503`, or cannot see the support signal.
  *
  * **Pending creation.** From its first sending until its outcome is known, a keyed
  * creation is pending. The web application keeps one entry per pending creation in the
@@ -282,9 +283,23 @@ export class OrganizationsService {
  * - the `id` of the account that submitted it (`GET /v1/me`), the account the key is
  *   scoped to.
  *
- * The proof of replay protection is kept there too. It is proven for a session once the web
- * application has received, in this session, an answer to a keyed creation that carries
- * `Idempotency-Key-Status`, and has received since no `201` to a keyed creation without it.
+ * The proof of replay protection is kept there too. It is proven for a session in either of
+ * two ways, as long as the web application has received since no `201` to a keyed creation
+ * without `Idempotency-Key-Status`:
+ * - the latest `GET /v1/me` answer of the session carries `organization-creation` in
+ *   `Idempotency-Key-Support` (`openapi/public/auth.yaml`);
+ * - an answer to a keyed creation of the session carried `Idempotency-Key-Status`.
+ *
+ * The first way exists for the first creation of a session. The web application reads
+ * `GET /v1/me` before any submission, since the entry stores the account `id`, so the first
+ * creation of a session whose answer is lost is resent automatically, with the same key and
+ * body, when that answer carried the signal. The gateway sets the signal only in a release
+ * that sends every keyed creation to `POST /internal/v1/organization-creations`; such a
+ * release never creates without replay protection, because that route either creates once
+ * and replays afterwards, or, in a release of organization-service without it, answers
+ * `404`, which the gateway turns into a `503` with nothing created; the deployment barrier below keeps older gateways out of the path while keys are sent. A later `GET /v1/me`
+ * answer without the signal withdraws the proof for later submissions, unless a keyed
+ * creation answer gave it; an entry already pending keeps following its own rules.
  *
  * **What resolves a pending creation.** Only an answer that carries
  * `Idempotency-Key-Status` comes from the creation itself and can resolve it:
@@ -369,8 +384,8 @@ export class OrganizationsService {
  * rollback. Rolling organization-service back is safe: the gateway answers `503` for keyed
  * creations instead. Before the web application sends keys, the rollout checks from a
  * browser at an allowed web origin that a cross-origin keyed creation passes the
- * preflight and that its script reads `Idempotency-Key-Status` and `Retry-After` on the
- * answers.
+ * preflight, that its script reads `Idempotency-Key-Status` and `Retry-After` on the
+ * answers, and that it reads `Idempotency-Key-Support` on `GET /v1/me`.
  * @summary Create an organization
  */
  createOrganization<TData = OrganizationCreated>(organizationCreation: OrganizationCreation, options?: HttpClientBodyOptions): Observable<TData>;

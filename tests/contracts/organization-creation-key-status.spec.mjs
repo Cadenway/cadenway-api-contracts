@@ -13,6 +13,7 @@ import { dereference } from '../../scripts/lib/dereference.mjs';
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const publicSpec = dereference('openapi/public/organizations.yaml', repository);
 const internalSpec = dereference('openapi/internal/organization-service.yaml', repository);
+const authSpec = dereference('openapi/public/auth.yaml', repository);
 const STATUSES = ['recorded', 'replayed', 'refused'];
 
 /**
@@ -268,6 +269,56 @@ describe('proof that the key of an organization creation was honoured', () => {
     expect(publicText).not.toContain('`422 idempotency.key-reused` and the other `422`');
     expect(prose(create.responses['422'].description)).not.toContain(
       'already used with another body. Nothing was created.',
+    );
+  });
+
+  it('declares the support signal on GET /v1/me and exposes it to browsers', () => {
+    const me = authSpec.paths['/v1/me'].get;
+    const header = me.responses['200'].headers['Idempotency-Key-Support'];
+    const authGateway = authSpec.info['x-consumers'].find(
+      (consumer) => consumer.repository === 'cadenway-api-gateway',
+    );
+    const organizationsGateway = publicSpec.info['x-consumers'].find(
+      (consumer) => consumer.repository === 'cadenway-api-gateway',
+    );
+
+    expect(header.required).toBe(false);
+    expect(header.schema.type).toBe('string');
+    expect(header.schema.examples).toEqual(['organization-creation']);
+    expect(prose(me.description)).toContain(
+      "The gateway's CORS policy exposes it (`Access-Control-Expose-Headers`) to the allowed web origins.",
+    );
+    expect(authGateway.uses).toContain(
+      'Adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers',
+    );
+    expect(organizationsGateway.uses).toContain(
+      'adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers and exposes it',
+    );
+    expect(prose(create.description)).toContain(
+      'exposes `Idempotency-Key-Support` on `GET /v1/me`',
+    );
+    expect(prose(internalSpec.info.description)).toContain(
+      'Only a release with this mapping adds `Idempotency-Key-Support: organization-creation` to `GET /v1/me` answers, and exposes it',
+    );
+  });
+
+  it('proves replay protection by the support signal or by a keyed answer', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain(
+      'It is proven for a session in either of two ways, as long as the web application has received since no `201` to a keyed creation without `Idempotency-Key-Status`: - the latest `GET /v1/me` answer of the session carries `organization-creation` in `Idempotency-Key-Support` (`openapi/public/auth.yaml`); - an answer to a keyed creation of the session carried `Idempotency-Key-Status`.',
+    );
+    expect(publicText).toContain(
+      'such a release never creates without replay protection, because that route either creates once and replays afterwards',
+    );
+    expect(publicText).toContain(
+      'A later `GET /v1/me` answer without the signal withdraws the proof for later submissions, unless a keyed creation answer gave it; an entry already pending keeps following its own rules.',
+    );
+  });
+
+  it('resends the lost first creation of a session when GET /v1/me carried the signal', () => {
+    expect(prose(create.description)).toContain(
+      'so the first creation of a session whose answer is lost is resent automatically, with the same key and body, when that answer carried the signal.',
     );
   });
 
