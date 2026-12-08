@@ -903,7 +903,9 @@ export type OrganizationNotFoundResponse = Problem;
  * `user.not-synchronized`: organization-service has not applied the sign-up of the caller
  * yet. It does within seconds, before the account can even be verified in practice; the web
  * application retries after a second, with a new `Idempotency-Key` when it sent one: this
- * refusal is recorded as the final answer of its key. Nothing was created.
+ * refusal is recorded as the final answer of the key and replayed, with
+ * `Idempotency-Key-Status: replayed`, to a later request with the same key and an
+ * equivalent body. Nothing was created.
  */
 export type CreatorUnknownResponse = Problem;
 
@@ -914,9 +916,11 @@ export type SlugTakenResponse = Problem;
 
 /**
  * - `organization.slug-taken`: another organization already uses this address;
- *   `details.slug` is that address. Nothing was created;
+ *   `details.slug` is that address. Nothing was created. With an `Idempotency-Key`, this
+ *   refusal is recorded as the final answer of the key and replayed to a later request with
+ *   the same key and an equivalent body;
  * - `idempotency.request-in-progress`: the original creation with this `Idempotency-Key` is
- *   still running; the same key may be sent again in a moment.
+ *   still running; the same key may be sent again in a moment. Not recorded.
  */
 export type OrganizationCreationConflictResponse = Problem;
 
@@ -933,6 +937,11 @@ export type OrganizationCreationConflictResponse = Problem;
  *   UUIDv7 carries is outside the retry window of organization-service (more than 1 hour
  *   before, or more than 5 minutes after, its own clock). This request created nothing, but
  *   it says nothing about an earlier sending of the same key, whose outcome stays unknown.
+ *
+ * With an `Idempotency-Key`, `organization.slug-invalid` and `organization.slug-reserved`
+ * are recorded as the final answer of the key and replayed to a later request with the same
+ * key and an equivalent body; `idempotency.key-reused` and `idempotency.key-expired` are not
+ * recorded.
  */
 export type SlugInvalidResponse = Problem;
 
@@ -1032,11 +1041,19 @@ export type OrganizationDeletionNotFoundResponse = Problem;
 export type AuditExportRowLimitReachedResponse = Problem;
 
 /**
- * `invitation.daily-limit-reached` when the caller cannot send all requested invitation
- * emails within their rolling allowance. `details.remaining` is the number of emails
- * the caller can still send and `details.nextAvailableAt` is when the allowance next grows.
- * `rate-limit.exceeded` when the gateway limits the request. `Retry-After` gives the delay
- * in seconds for either refusal.
+ * - `invitation.daily-limit-reached` when the caller cannot send all requested invitation
+ *   emails within their rolling allowance. `details.remaining` is the number of emails
+ *   the caller can still send and `details.nextAvailableAt` is when the allowance next
+ *   grows. With an `Idempotency-Key`, this refusal is recorded as the final answer of the
+ *   key and replayed to a later request with the same key and an equivalent body.
+ * - `organization.keyed-creation-limit-reached` when a fresh `Idempotency-Key` finds the
+ *   replay record budget of the account used up ("Replay record budget" of
+ *   `POST /v1/organizations`). `details.nextAvailableAt` is when a place frees up. Nothing
+ *   was created or recorded, and the key is not reserved.
+ * - `rate-limit.exceeded` when the gateway limits the request, without
+ *   `Idempotency-Key-Status`.
+ *
+ * `Retry-After` gives the delay in seconds for each refusal.
  */
 export type OrganizationCreationLimitedResponse = Problem;
 

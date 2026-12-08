@@ -2058,23 +2058,37 @@ export type OrganizationCreationBadRequestResponse = Problem;
 
 /**
  * `user.not-synchronized`: the actor is not in the user directory yet; it is within seconds of
- * the sign-up. Nothing was created or stored; the same key may run again.
+ * the sign-up. Nothing was created. This refusal is recorded as the final answer of the key
+ * and replayed, with `Idempotency-Key-Status: replayed`, to a later request with the same
+ * key and an equivalent body; a new attempt uses a new key.
  */
 export type OrganizationCreationCreatorUnknownResponse = Problem;
 
 /**
- * `invitation.daily-limit-reached` when the requested emails exceed the sender's or
- * organization's rolling allowance. `details.remaining` is the smaller allowance
- * remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
- * when both will have grown if they are equal. `Retry-After` is the delay in seconds.
- * Nothing was created, sent, emitted or stored; the same key may run again.
+ * - `invitation.daily-limit-reached` when the requested emails exceed the sender's or
+ *   organization's rolling allowance. `details.remaining` is the smaller allowance
+ *   remaining. `details.nextAvailableAt` reports when the limiting allowance next grows or
+ *   when both will have grown if they are equal. Nothing was created, sent or emitted.
+ *   This refusal is recorded as the final answer of the key and replayed, with
+ *   `Idempotency-Key-Status: replayed`, to a later request with the same key and an
+ *   equivalent body; a new attempt uses a new key.
+ * - `organization.keyed-creation-limit-reached` when a fresh key, with neither a live
+ *   replay record nor a reservation, finds the replay record budget of the user used up.
+ *   `details.nextAvailableAt` reports when expiring records next free a place in the
+ *   budget, or a short delay away when running requests alone fill it; there is no
+ *   `details.remaining`. Nothing was created, sent, emitted or recorded, the key is not
+ *   reserved, and the same key may be sent again after `Retry-After`.
+ *
+ * `Retry-After` is the delay in seconds.
  */
 export type OrganizationCreationLimitedResponse = Problem;
 
 /**
  * - `organization.slug-taken`: another organization uses the address, with `details.slug`.
- *   Nothing was created;
+ *   Nothing was created. This refusal is recorded as the final answer of the key and
+ *   replayed to a later request with the same key and an equivalent body;
  * - `idempotency.request-in-progress`: the original creation with this key is still running.
+ *   Not recorded.
  */
 export type OrganizationCreationConflictResponse = Problem;
 
@@ -2090,6 +2104,10 @@ export type OrganizationCreationConflictResponse = Problem;
  *   UUIDv7 carries is outside the retry window (more than 1 hour before, or more than 5
  *   minutes after, the clock of organization-service). This request created nothing; an
  *   earlier sending of the key keeps an unknown outcome for the client.
+ *
+ * `organization.slug-invalid` and `organization.slug-reserved` are recorded as the final
+ * answer of the key and replayed to a later request with the same key and an equivalent
+ * body; `idempotency.key-reused` and `idempotency.key-expired` are not recorded.
  */
 export type OrganizationCreationUnprocessableResponse = Problem;
 

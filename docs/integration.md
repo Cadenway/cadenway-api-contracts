@@ -116,6 +116,12 @@ With the header:
 - `refused` on `422 idempotency.key-expired` is not a final answer of the write: the retry
   window of the key has closed, and when an earlier sending got no answer its outcome stays
   unknown. Automatic sending stops;
+- `refused` on `429 organization.keyed-creation-limit-reached`, the budget of live records of
+  the account, created and recorded nothing for that request. On the first sending of a key, with
+  no earlier sending, it is final for the person: nothing was created, and a later attempt is a
+  new submission with a new key. On a resend of a pending entry, it is temporary: an earlier
+  sending may still arrive and write, so the outcome stays unknown, the entry is kept and the
+  same key is sent again after `Retry-After`, within the deadline;
 - `refused` on `422 idempotency.key-reused` means a final answer of the key is recorded with
   another body, a write or a refusal, which this answer cannot replay. The client deletes the
   entry, never writes again by itself, and tells the person that an earlier submission may
@@ -128,16 +134,26 @@ write, not only a success: its final refusals too, with their status, body and t
 of the request body, kept as long as a success and replayed with `replayed` to any later request
 with the same key and an equivalent body, a delayed original included. Not recorded, since none
 is a final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
-`422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without the header. The
-record commits atomically with the write or the refusal it records, so a key has at most one
-final answer, and an original held on the way and delivered after a refused retry gets that
-refusal, replayed, and never runs the write.
+`422 idempotency.key-reused`, the budget refusal below, a `5xx` or a timeout, and any answer
+without the header. The record commits atomically with the write or the refusal it records, so a
+key has at most one final answer, and an original held on the way and delivered after a refused
+retry gets that refusal, replayed, and never runs the write.
+
+Since refusals are recorded, fresh keys could leave records without writing anything. The service
+therefore bounds them per account, as keyed invitation batches are bounded per organization: at
+most a service-defined number of live records plus running requests. The budget is checked, and
+the key reserved, in one step, only for a fresh key, one with neither a live record nor a
+reservation; a key that has one is always served, by a replay, `422 idempotency.key-reused` or
+`409 idempotency.request-in-progress`. When the budget is used up, a fresh key answers
+`429 organization.keyed-creation-limit-reached` with `details.nextAvailableAt`, `Retry-After`
+and `refused`, writes nothing, records nothing and reserves nothing.
 
 Automatic sending repeats the same key and body. Its conditions are of two kinds:
 
 - temporary conditions keep the entry and only pause sending until they clear: a
   reauthentication pending after a `401`, another account signed in, a wait for `Retry-After` or
-  after a `409`, a short delay after no answer;
+  after a `409`, a short delay after no answer, a wait for `Retry-After` after the budget
+  refusal on a resend;
 - terminal conditions end the entry: replay protection not proven (in this session, either the latest
   `GET /v1/me` answer listed the operation in `Idempotency-Key-Support`, or an answer to a keyed
   request carried `Idempotency-Key-Status`, and no success without it came since; the first way

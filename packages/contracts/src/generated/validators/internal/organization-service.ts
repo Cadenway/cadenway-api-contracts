@@ -180,7 +180,9 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * 3. Retry window: without a replay record, the key runs a creation only when
  *    `N - 1 hour <= T <= N + 5 minutes`; otherwise `422 idempotency.key-expired`, and
  *    nothing is created.
- * 4. The creation runs.
+ * 4. Replay record budget, for a fresh key only (see below): when the budget of the user is
+ *    used up, `429 organization.keyed-creation-limit-reached`, and nothing is created.
+ * 5. The creation runs.
  *
  * **Invariant.** A request that runs a creation satisfies `N <= T + 1 hour`. The first
  * final answer of the key was given to a request accepted at or after `T - 5 minutes` and
@@ -199,8 +201,9 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * hours from their commit like a success, and replayed to any later request with the same
  * key and an equivalent body, a delayed original included. Not recorded, since none is a
  * final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
- * `422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without
- * `Idempotency-Key-Status`. The record commits atomically with what it records, in one
+ * `422 idempotency.key-reused`, `429 organization.keyed-creation-limit-reached`, a `5xx` or
+ * a timeout, and any answer without `Idempotency-Key-Status`. The record commits
+ * atomically with what it records, in one
  * transaction: the organization, its owner member, the invitations, their events in the
  * transactional outbox and the replay record together, or the refusal and its record
  * together. A key therefore has at most one final answer, and once it has one, a later
@@ -210,10 +213,42 @@ export const ListMyOrganizationsInternalResponse = zod.object({
  * The check of the key and its reservation are one step, serialized per acting user and
  * key, so two concurrent requests with the same key never both create.
  *
+ * **Replay record budget.** Each user holds at most a service-defined number of keyed
+ * creations at once: live replay records (still inside their 24 hours), recorded refusals
+ * included, plus running requests. A running request counts once from the moment its key is
+ * reserved until it records its final answer, from then on as that record, or until it ends
+ * without recording one, when it stops counting. The budget bounds fresh keys that record a
+ * refusal and create nothing, such as new keys sent again and again with a taken address.
+ *
+ * It is checked only for a fresh key, one with neither a live record nor a reservation,
+ * after the replay lookup, the check of a running request and the retry window, and before
+ * the creation; a key that has a record or a reservation is always served, by a replay,
+ * `422 idempotency.key-reused` or `409 idempotency.request-in-progress`, even when the
+ * budget is used up. The check and the reservation of the key are one step, serialized per
+ * user, so concurrent requests with fresh keys never take the user past the budget. When
+ * the budget is used up, the request answers `429 organization.keyed-creation-limit-reached`
+ * with `Retry-After` and `Idempotency-Key-Status: refused`: nothing is created, sent,
+ * emitted or recorded, and the key is not reserved. Since that answer is not recorded, a
+ * sending of the same key still on its way may later create.
+ *
+ * The guarantee holds once every serving release enforces the budget. During a rollout or a
+ * rollback, a release that predates it admits fresh keys without counting them; their
+ * records count toward the budget from then on, and the user may hold more than the budget
+ * until they expire.
+ *
+ * `details.nextAvailableAt` is the earliest instant at which the expiry of records alone
+ * brings the count, records plus running requests, below the budget: the expiry, 24 hours
+ * after its commit, of the (count - budget + 1)-th oldest record of the user. When running
+ * requests alone fill the budget, so that no expiry can free a place, it is a short
+ * service-defined delay away, within the lifetime of a running request. `Retry-After` is
+ * the seconds until `details.nextAvailableAt`, rounded up, at least `1`. A retry may
+ * succeed sooner when a running request ends without recording an answer.
+ *
  * Only this service sets `Idempotency-Key-Status`, and only on the answers it gives at or
  * after the replay lookup: `recorded` on a `201` that created the organization, `replayed`
  * on an answer replayed from the record (a `201` or a final refusal), and `refused` on `422 idempotency.key-reused`,
- * `422 idempotency.key-expired`, `409 idempotency.request-in-progress` and the refusals of
+ * `422 idempotency.key-expired`, `409 idempotency.request-in-progress`,
+ * `429 organization.keyed-creation-limit-reached` and the refusals of
  * the creation itself (`404`, `409`, `422`, `429`). The answers given before the lookup
  * never carry it: the refusals of the internal token guard (`401`, `403`) and the `400` of
  * the request validation. The gateway passes the header on as received and never adds it,

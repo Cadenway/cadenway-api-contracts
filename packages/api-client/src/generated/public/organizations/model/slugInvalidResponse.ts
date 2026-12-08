@@ -17,5 +17,10 @@ import type { Problem } from './problem';
  *   UUIDv7 carries is outside the retry window of organization-service (more than 1 hour
  *   before, or more than 5 minutes after, its own clock). This request created nothing, but
  *   it says nothing about an earlier sending of the same key, whose outcome stays unknown.
+ *
+ * With an `Idempotency-Key`, `organization.slug-invalid` and `organization.slug-reserved`
+ * are recorded as the final answer of the key and replayed to a later request with the same
+ * key and an equivalent body; `idempotency.key-reused` and `idempotency.key-expired` are not
+ * recorded.
  */
 export type SlugInvalidResponse = Problem;

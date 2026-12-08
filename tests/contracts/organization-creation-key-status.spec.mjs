@@ -307,7 +307,7 @@ describe('proof that the key of an organization creation was honoured', () => {
   it('records no answer that is not final', () => {
     for (const text of [prose(create.description), prose(keyed.description)]) {
       expect(text).toContain(
-        'Not recorded, since none is a final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`, `422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without `Idempotency-Key-Status`.',
+        'Not recorded, since none is a final answer: `409 idempotency.request-in-progress`, `422 idempotency.key-expired`, `422 idempotency.key-reused`, `429 organization.keyed-creation-limit-reached`, a `5xx` or a timeout, and any answer without `Idempotency-Key-Status`.',
       );
     }
   });
@@ -359,6 +359,69 @@ describe('proof that the key of an organization creation was honoured', () => {
   it('resends the lost first creation of a session when GET /v1/me carried the signal', () => {
     expect(prose(create.description)).toContain(
       'so the first creation of a session whose answer is lost is resent automatically, with the same key and body, when that answer carried the signal.',
+    );
+  });
+
+  it('leaves no response of the keyed creation saying that a refusal is not stored', () => {
+    const stale = /may run again|nothing is stored|or stored\b|Only a `201` is stored/iu;
+
+    for (const operation of [create, keyed]) {
+      expect(prose(operation.description)).not.toMatch(stale);
+      for (const [status, response] of Object.entries(operation.responses)) {
+        expect(prose(response.description), status).not.toMatch(stale);
+      }
+    }
+  });
+
+  it('says on each refusal response that the refusal is recorded and replayed', () => {
+    const recorded = 'recorded as the final answer of the key and replayed';
+
+    for (const operation of [create, keyed]) {
+      for (const status of ['404', '409', '422', '429']) {
+        expect(prose(operation.responses[status].description), status).toContain(recorded);
+      }
+    }
+  });
+
+  it('bounds fresh keys by a per-account replay record budget', () => {
+    for (const [operation, owner] of [
+      [create, 'account'],
+      [keyed, 'user'],
+    ]) {
+      const text = prose(operation.description);
+      const examples = Object.values(
+        operation.responses['429'].content['application/problem+json'].examples,
+      );
+
+      expect(text).toContain('4. Replay record budget, for a fresh key only');
+      expect(text).toContain(`the budget of the ${owner} is used up`);
+      expect(text).toContain('5. The creation runs.');
+      expect(text).toContain(
+        'is always served, by a replay, `422 idempotency.key-reused` or `409 idempotency.request-in-progress`',
+      );
+      expect(text).toContain('a sending of the same key still on its way may later create.');
+      expect(examples.map((example) => example.value.code)).toContain(
+        'organization.keyed-creation-limit-reached',
+      );
+    }
+    expect(prose(keyed.description)).toContain(
+      'The check and the reservation of the key are one step, serialized per user, so concurrent requests with fresh keys never take the user past the budget.',
+    );
+    expect(prose(internalSpec.info.description)).toContain(
+      '`429 organization.keyed-creation-limit-reached` (the per-user replay record budget, with `Retry-After`) on with the header',
+    );
+  });
+  it('treats the budget refusal as final only for the first sending of a key', () => {
+    const publicText = prose(create.description);
+
+    expect(publicText).toContain(
+      'On the first sending of a key, with no earlier sending, it is final for the person: nothing was created.',
+    );
+    expect(publicText).toContain(
+      'On a resend of a pending entry, it is temporary: an earlier sending may still be on its way and create, so the outcome stays unknown, the entry is kept, and the same key is sent again after `Retry-After`, within the deadline. It never proves that nothing was created.',
+    );
+    expect(publicText).toContain(
+      'a wait for `Retry-After` after `429 organization.keyed-creation-limit-reached` on a resend.',
     );
   });
 

@@ -6,8 +6,10 @@ import type { Problem } from './problem';
 
 /**
  * - `organization.slug-taken`: another organization already uses this address;
- *   `details.slug` is that address. Nothing was created;
+ *   `details.slug` is that address. Nothing was created. With an `Idempotency-Key`, this
+ *   refusal is recorded as the final answer of the key and replayed to a later request with
+ *   the same key and an equivalent body;
  * - `idempotency.request-in-progress`: the original creation with this `Idempotency-Key` is
- *   still running; the same key may be sent again in a moment.
+ *   still running; the same key may be sent again in a moment. Not recorded.
  */
 export type OrganizationCreationConflictResponse = Problem;

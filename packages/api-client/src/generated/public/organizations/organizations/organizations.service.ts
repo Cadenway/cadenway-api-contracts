@@ -222,7 +222,9 @@ export class OrganizationsService {
  * 3. Retry window: without a replay record, the key is accepted as a new creation only when
  *    `N - 1 hour <= T <= N + 5 minutes`. Otherwise the request answers
  *    `422 idempotency.key-expired` and creates nothing.
- * 4. The creation runs.
+ * 4. Replay record budget, for a fresh key only: when the budget of the account is used up,
+ *    the request answers `429 organization.keyed-creation-limit-reached` and creates nothing.
+ * 5. The creation runs.
  *
  * **Invariant.** The server, not the client clock, bounds the retries. A request that runs
  * a creation satisfies `T >= N - 1 hour`, so `N <= T + 1 hour`. The first final answer of
@@ -251,8 +253,8 @@ export class OrganizationsService {
  * and an equivalent body, a delayed original included. A different body answers
  * `422 idempotency.key-reused`. Not recorded, since none is a final answer:
  * `409 idempotency.request-in-progress`, `422 idempotency.key-expired`,
- * `422 idempotency.key-reused`, a `5xx` or a timeout, and any answer without
- * `Idempotency-Key-Status`.
+ * `422 idempotency.key-reused`, `429 organization.keyed-creation-limit-reached`, a `5xx` or
+ * a timeout, and any answer without `Idempotency-Key-Status`.
  *
  * The record commits atomically with what it records, in one transaction: the
  * organization, its owner, the invitations, their events in the outbox and the replay
@@ -260,7 +262,21 @@ export class OrganizationsService {
  * final answer, and once it has one, a later arrival with the key can never run the
  * creation: an original held on the way and delivered after a refused retry gets the
  * recorded refusal, replayed. A `refused` final answer proves that nothing was created
- * with this key, now or later. While the serving release of
+ * with this key, now or later.
+ *
+ * **Replay record budget.** Each account holds at most a service-defined number of keyed
+ * creations at once: live replay records, recorded refusals included, plus running
+ * requests, as for keyed invitation batches (`openapi/public/members.yaml`). It bounds the
+ * records that fresh keys leave without creating anything. It is checked, and the key
+ * reserved, in one step, only for a fresh key, one with neither a live record nor a
+ * reservation; a key that has one is always served, by a replay, `422 idempotency.key-reused`
+ * or `409 idempotency.request-in-progress`, even when the budget is used up. When it is used
+ * up, a fresh key answers `429 organization.keyed-creation-limit-reached` with
+ * `details.nextAvailableAt`, `Retry-After` and `Idempotency-Key-Status: refused`: that request
+ * creates, sends, emits and records nothing, and does not reserve the key. Since the answer
+ * is not recorded, a sending of the same key still on its way may later create.
+ *
+ * While the serving release of
  * organization-service cannot replay keyed creations (during a rollout or a rollback), a
  * request with a key answers `503 upstream.unavailable` and creates nothing; the same key
  * may be sent again after `Retry-After`.
@@ -270,7 +286,8 @@ export class OrganizationsService {
  * organization, `replayed` on an answer replayed from the record of the key (a `201`, or a
  * recorded refusal with its own status), and `refused` on
  * `404 user.not-synchronized`, `409`, `422` (`idempotency.key-reused` and
- * `idempotency.key-expired` included) and `429 invitation.daily-limit-reached`. A request
+ * `idempotency.key-expired` included), `429 invitation.daily-limit-reached` and
+ * `429 organization.keyed-creation-limit-reached`. A request
  * without a key never gets it. Only organization-service sets it, on the answers it gives
  * at or after the replay lookup; the gateway passes it on and never adds it. Answers the
  * gateway gives before the creation runs (`400`, `401`, `403`, `429 rate-limit.exceeded`,
@@ -338,6 +355,14 @@ export class OrganizationsService {
  *   those of the key, `429`): the recorded final refusal of the key, given to an earlier
  *   sending. Nothing was created with this key, now or later. The outcome is known;
  *   terminal, handled as `refused` on the same status.
+ * - `refused` on `429 organization.keyed-creation-limit-reached`: the replay record budget
+ *   of the account is used up. That request created nothing and its answer is not
+ *   recorded. On the first sending of a key, with no earlier sending, it is final for the
+ *   person: nothing was created. The web application deletes the entry, tells the person
+ *   and lets them try again later; a new submission uses a new key. On a resend of a
+ *   pending entry, it is temporary: an earlier sending may still be on its way and create,
+ *   so the outcome stays unknown, the entry is kept, and the same key is sent again after
+ *   `Retry-After`, within the deadline. It never proves that nothing was created.
  * - `refused` on `422 idempotency.key-reused`: a final answer is recorded for this key
  *   with another body, a creation or a refusal, and this answer cannot replay it, so an
  *   earlier submission of the key may have created an organization. Terminal. The web
@@ -372,7 +397,8 @@ export class OrganizationsService {
  * - Temporary conditions keep the entry and only pause sending, which resumes once they
  *   clear: a reauthentication pending after a `401`, another account signed in, a wait for
  *   `Retry-After` or after a `409 idempotency.request-in-progress`, a short delay after no
- *   answer.
+ *   answer, a wait for `Retry-After` after `429 organization.keyed-creation-limit-reached`
+ *   on a resend.
  * - Terminal conditions end the entry: replay protection not proven, the automatic retry
  *   deadline passed, `422 idempotency.key-expired`, an explicit sign-out of its account, an
  *   answer above marked terminal.
