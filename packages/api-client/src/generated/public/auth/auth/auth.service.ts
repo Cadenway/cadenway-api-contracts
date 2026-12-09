@@ -1470,10 +1470,14 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *    `422 auth.sso-reauthentication-failed`, whether the identity provider reported a
  *    failure, the assertion did not verify, its authentication was not newer than the
  *    request, or it named another account. The reason is not disclosed.
- * 3. The account still confirms through `sso` or `sso-and-authenticator-app`: otherwise
- *    `403 auth.reauthentication-required` with its current `details.methods`. When the
- *    originating organization membership cannot be verified, `503 upstream.unavailable`.
- * 4. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`
+ * 3. The SAML link and connection the assertion came from are still in force: the link
+ *    active, its connection configured and enabled, and its originating organization
+ *    membership active. Otherwise `422 auth.sso-reauthentication-failed`, even when
+ *    another SAML link of the account would qualify. When the membership cannot be
+ *    verified, `503 upstream.unavailable`.
+ * 4. The account still confirms through `sso` or `sso-and-authenticator-app`: otherwise
+ *    `403 auth.reauthentication-required` with its current `details.methods`.
+ * 5. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`
  *    without it) and must be the current code of the authenticator app: a wrong or used
  *    code answers `422 auth.two-step-code-invalid` and counts with the wrong answers of the
  *    two-step challenges of the account (`429 auth.two-step-locked`). A `code` from an

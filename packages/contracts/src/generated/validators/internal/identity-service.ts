@@ -179,9 +179,11 @@ export const CompleteOAuthSignInInternalResponse = zod.object({
  * Organization. No assertion attribute links accounts by email. Success returns only a
  * receipt; no Cadenway session is created.
  *
- * For a re-authentication flow, the same checks apply, plus an `AuthnInstant`
- * no earlier than the issue of its `AuthnRequest` and a subject that resolves to the active
- * SAML link of the account bound to the flow. Once the RelayState and browser binding
+ * For a re-authentication flow, the same checks apply against the connection bound to the
+ * flow, plus an `AuthnInstant` no earlier than the issue of its `AuthnRequest` and an issuer
+ * and subject that resolve to the very SAML link bound to the flow, still active, of the
+ * account bound to the flow. The receipt keeps the ids of that link and its connection for
+ * the finish. Once the RelayState and browser binding
  * match, it always answers `200` with a receipt of `purpose: reauthentication`: an identity
  * provider failure, an assertion that does not verify, a stale authentication or another
  * account is recorded as the outcome of the receipt, without a reason, and the finish
@@ -1794,7 +1796,8 @@ export const RequestReauthenticationEmailCodeInternalResponse = zod.object({
  * "Re-authentication through the company SSO"): an `AuthnRequest` with `ForceAuthn="true"`,
  * never passive, to the connection of the SAML link that opened the session when it still
  * qualifies, otherwise of the qualifying link used most recently. The flow is bound to the
- * account, `sessionId` and a new browser binding, has a single-use RelayState, expires
+ * account, `sessionId`, the id of the selected link, the id of its connection and a new
+ * browser binding, has a single-use RelayState, expires
  * within 10 minutes and replaces the previous re-authentication flow of the session. Only
  * digests of the RelayState and browser binding are kept, with the `AuthnRequest` ID and
  * issue instant the callback checks.
@@ -1839,11 +1842,15 @@ export const StartSsoReauthenticationInternalResponse = zod.object({
  * 2. The outcome recorded at the callback is a verified assertion of the same account, with
  *    an authentication no earlier than the request: otherwise
  *    `422 auth.sso-reauthentication-failed`, without a reason.
- * 3. The account's method is still `sso` or `sso-and-authenticator-app`, and the
- *    originating membership of the link is active, verified with organization-service:
- *    otherwise `403 auth.reauthentication-required` with the current `details.methods`, or
- *    `503 organization.unavailable` when it cannot be verified.
- * 4. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`)
+ * 3. The SAML link and the connection the receipt is bound to, those of the assertion, are
+ *    still in force: the link is active, its connection is configured and enabled, and its
+ *    originating organization membership is active, verified with organization-service.
+ *    Otherwise `422 auth.sso-reauthentication-failed`, even when another qualifying SAML
+ *    link of the account remains, or `503 organization.unavailable` when the membership
+ *    cannot be verified.
+ * 4. The account's method is still `sso` or `sso-and-authenticator-app`: otherwise
+ *    `403 auth.reauthentication-required` with the current `details.methods`.
+ * 5. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`)
  *    and is checked as the authenticator app code of
  *    `POST /internal/v1/sessions/{sessionId}/reauthentication`:
  *    `422 auth.two-step-code-invalid`, counted with the two-step challenge failures of the

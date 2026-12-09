@@ -1635,7 +1635,8 @@ export type RecentAuthenticationForbiddenResponse = Problem;
  *   person starts again from "Continue with SSO";
  * - `auth.sso-reauthentication-failed`: the identity provider reported a failure, or the
  *   assertion did not verify, reported an authentication older than the request, or named
- *   another account. The reason is not disclosed;
+ *   another account, or the SAML link or connection it came from is no longer in force.
+ *   The reason is not disclosed;
  * - `auth.two-step-code-invalid`: for `sso-and-authenticator-app`, the code is not the
  *   current one of the authenticator app, or was used already. `details.remainingAttempts`
  *   is the number of wrong answers left before the lockout of the two-step answers of the
