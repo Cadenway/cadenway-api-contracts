@@ -74,6 +74,7 @@ export * from './commentCreation';
 export * from './commentPage';
 export * from './commentPatch';
 export * from './commentVersionMismatchResponse';
+export * from './copySuffixLanguage';
 export * from './countTaskGroupsParams';
 export * from './countTaskGroupsSuccessResponse';
 export * from './customFieldDefinition';

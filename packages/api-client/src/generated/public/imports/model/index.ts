@@ -50,6 +50,7 @@ export * from './comment';
 export * from './commentCreation';
 export * from './commentPage';
 export * from './commentPatch';
+export * from './copySuffixLanguage';
 export * from './creationConflictResponse';
 export * from './creationTargetNotFoundResponse';
 export * from './customFieldDefinition';

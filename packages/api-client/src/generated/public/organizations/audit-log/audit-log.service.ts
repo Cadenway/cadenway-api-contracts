@@ -220,9 +220,9 @@ export class AuditLogService {
  * "—" when none was recorded. Formula-like text (a name, an address, a label starting with
  * `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
  *
- * The headers and the action and target labels are in the language of the account of the
- * person who exports: English by default, French when its tag, compared without regard to
- * case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
+ * The headers and the action and target labels are in the optional `language` of the
+ * request: English by default and without it, French when the tag, compared without regard
+ * to case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
  * recorded. This contract gives the English strings; the French ones live in
  * organization-service's own catalog.
  *

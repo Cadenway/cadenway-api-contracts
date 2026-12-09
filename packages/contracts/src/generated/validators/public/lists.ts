@@ -332,9 +332,9 @@ export const DeleteListResponse = zod.void()
 
 /**
  * Creates an ordinary live list in the same space, with ` (copy)` appended to the name
- * after truncating the source portion to fit the name limit. The suffix is in the language of
- * the account of the person who duplicates, as for the list CSV export: ` (copy)` by default,
- * its French translation from task-service's own catalog in French. Requires edit on both the source
+ * after truncating the source portion to fit the name limit. The suffix is in the optional
+ * `language` of the request (`ListDuplicate`): ` (copy)` by default and without it, its
+ * French translation from task-service's own catalog for a `fr` tag. Requires edit on both the source
  * list and destination space; an archived source list is allowed. It copies the complete live
  * task forest, regardless of filters, remapping parents and allocating fresh keys using the
  * current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -363,7 +363,9 @@ export const DuplicateListHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
 }))
 
-export const DuplicateListBody = zod.strictObject({}).describe('Empty object for duplicating a list.')
+export const DuplicateListBody = zod.strictObject({
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
+}).describe('Options of the copy of a list; an empty object keeps every default.')
 
 
 
@@ -656,8 +658,8 @@ export const GetListWorkloadResponse = zod.object({
  * and "Labels", followed by active custom field names in definition order.
  * The "Assignees" cell lists known directory names in assignment order, separated by a comma
  * and a space. Status and priority use their default labels. The headers and those labels are
- * in the language of the account of the person who exports: English by default, French when
- * its tag, compared without regard to case as BCP 47 requires, is `fr` or starts with `fr-`;
+ * in the optional `language` of the request: English by default and without it, French when
+ * the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with `fr-`;
  * user-defined names (custom fields, a renamed status) stay as written. This contract gives the
  * English strings; the French ones live in task-service's own catalog. Formula-like untrusted text, including
  * custom header names, is rendered literally when opened in a spreadsheet. The producer
@@ -700,7 +702,8 @@ export const ExportListTasksQueryParams = zod.object({
   "milestone": zod.preprocess((value) => value === 'true' ? true : value === 'false' ? false : value, zod.boolean()).optional().describe('Keep only milestones when true, or only ordinary tasks when false; absent leaves both.'),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).default(exportListTasksQuerySortDefault).describe('Order of the tasks; a leading `-` reverses it.'),
   "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),zod.uuid().regex(exportListTasksQuerySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Sheet column key or an active custom field ID for this list\'s space.'),
-  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Sheet export sort direction, ascending when omitted. Requires sheetSortColumn.')
+  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Sheet export sort direction, ascending when omitted. Requires sheetSortColumn.'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the CSV headers and of the status and priority labels:\nFrench when the tag, compared without regard to case as BCP 47 requires, is `fr` or\nstarts with `fr-` (`fr`, `fr-FR`, `FR-ca`), English otherwise. The web application sends\nthe locale of its build (`en`, or `fr` under `/fr/`). Optional: without it the file is in\nEnglish, so a client that predates the parameter, which sends none, gets English.\n')
 })
 
 export const exportListTasksHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
@@ -1369,7 +1372,7 @@ export const DeleteSavedViewResponse = zod.void()
  * belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
  * Creates a new view with a fresh ID and version immediately after the source, appending
  * ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
- * suffix follows the language of the account, as for duplicating a list.
+ * suffix follows the optional `language` of the request, as for duplicating a list.
  * If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
  * is full. The duplicate emits the same creation fact as an ordinary new view.
  * An optional Idempotency-Key replays the original response and Location for 24 hours;
@@ -1395,7 +1398,9 @@ export const DuplicateSavedViewHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from, as the `ETag` gave it.')
 }))
 
-export const DuplicateSavedViewBody = zod.strictObject({}).describe('Empty object for duplicating a saved view.')
+export const DuplicateSavedViewBody = zod.strictObject({
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
+}).describe('Options of the copy of a saved view; an empty object keeps every default.')
 
 export const duplicateSavedViewResponseConfigurationFiltersStatusMax = 10;
 
@@ -1635,7 +1640,8 @@ export const QueryExportListTasksBody = zod.strictObject({
   "milestone": zod.boolean().optional(),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).default(queryExportListTasksBodySortDefault),
   "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),zod.uuid().regex(queryExportListTasksBodySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Existing sheet column or stable ID of a custom field.'),
-  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Order of the selected sheet column in the CSV export.')
+  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Order of the selected sheet column in the CSV export.'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the strings the producer writes itself in a CSV export.\nFrench for `fr` or a tag starting with `fr-`, compared without regard to case; English\notherwise.\n')
 })
 
 export const QueryExportListTasksResponse = zod.string()

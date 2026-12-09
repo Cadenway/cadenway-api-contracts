@@ -1415,9 +1415,10 @@ paths:
       description: |
         Streams, as `GET /v1/organization/audit-log/export` describes, every entry
         `GET /internal/v1/audit-log` would list with the same filters, in the same order, with the
-        headers and labels in the language of the account of the actor: English by default, French
-        from organization-service's own catalog when that language is `fr` or starts with `fr-`. Checks the
-        10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
+        headers and labels in the optional `language` query parameter: English by default and
+        without it, French from organization-service's own catalog when the tag, compared without
+        regard to case, is `fr` or starts with `fr-`. The gateway forwards `language` unchanged
+        and omits it when the public request had none. Checks the 10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
         `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
         `Content-Disposition`, which the gateway forwards. Owner and admins only
         (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
@@ -1427,6 +1428,7 @@ paths:
         - $ref: '#/components/parameters/AuditActorFilter'
         - $ref: '#/components/parameters/AuditOccurredFrom'
         - $ref: '#/components/parameters/AuditOccurredTo'
+        - $ref: '#/components/parameters/AuditExportLanguage'
       responses:
         '200':
           description: The complete CSV file, with the header row even when no entry matches.
@@ -3369,6 +3371,17 @@ components:
       schema:
         type: string
         format: date-time
+    AuditExportLanguage:
+      name: language
+      in: query
+      required: false
+      description: |
+        BCP 47 tag of the language of the CSV headers and of the action and target labels, as the
+        public request carried it: French when the tag, compared without regard to case, is `fr`
+        or starts with `fr-`, English otherwise and without it.
+      schema:
+        type: string
+        examples: [en, fr]
   headers:
     InvitationLinkPrivateNoStore:
       required: true

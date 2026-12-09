@@ -73,6 +73,7 @@ export type { Comment } from './generated/public/access/model/comment';
 export type { CommentCreation } from './generated/public/access/model/commentCreation';
 export type { CommentPage } from './generated/public/access/model/commentPage';
 export type { CommentPatch } from './generated/public/access/model/commentPatch';
+export type { CopySuffixLanguage } from './generated/public/access/model/copySuffixLanguage';
 export type { CustomFieldDefinition } from './generated/public/access/model/customFieldDefinition';
 export type { CustomFieldDefinitionCreation } from './generated/public/access/model/customFieldDefinitionCreation';
 export { CustomFieldDefinitionCreationType } from './generated/public/access/model/customFieldDefinitionCreationType';
@@ -938,6 +939,8 @@ export type { ActivityKindParameter } from './generated/public/lists/model/activ
 export { ActivityKindParameterItem } from './generated/public/lists/model/activityKindParameterItem';
 export type { ActivityPage } from './generated/public/lists/model/activityPage';
 export type { ActorIdParameter } from './generated/public/lists/model/actorIdParameter';
+export type { ExportLanguage } from './generated/public/lists/model/exportLanguage';
+export type { ExportLanguageParameter } from './generated/public/lists/model/exportLanguageParameter';
 export { ExportListTasksLevel } from './generated/public/lists/model/exportListTasksLevel';
 export type { ExportListTasksParams } from './generated/public/lists/model/exportListTasksParams';
 export { ExportListTasksSort } from './generated/public/lists/model/exportListTasksSort';
@@ -1133,6 +1136,7 @@ export { AuditCategoryRequest } from './generated/public/organizations/model/aud
 export type { AuditDetails } from './generated/public/organizations/model/auditDetails';
 export type { AuditEntry } from './generated/public/organizations/model/auditEntry';
 export type { AuditEntryPage } from './generated/public/organizations/model/auditEntryPage';
+export type { AuditExportLanguageParameter } from './generated/public/organizations/model/auditExportLanguageParameter';
 export type { AuditExportRowLimitReachedResponse } from './generated/public/organizations/model/auditExportRowLimitReachedResponse';
 export type { AuditOccurredFromParameter } from './generated/public/organizations/model/auditOccurredFromParameter';
 export type { AuditOccurredToParameter } from './generated/public/organizations/model/auditOccurredToParameter';

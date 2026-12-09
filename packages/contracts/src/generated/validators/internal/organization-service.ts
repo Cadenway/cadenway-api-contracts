@@ -924,9 +924,10 @@ export const ListAuditLogInternalResponse = zod.object({
 /**
  * Streams, as `GET /v1/organization/audit-log/export` describes, every entry
  * `GET /internal/v1/audit-log` would list with the same filters, in the same order, with the
- * headers and labels in the language of the account of the actor: English by default, French
- * from organization-service's own catalog when that language is `fr` or starts with `fr-`. Checks the
- * 10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
+ * headers and labels in the optional `language` query parameter: English by default and
+ * without it, French from organization-service's own catalog when the tag, compared without
+ * regard to case, is `fr` or starts with `fr-`. The gateway forwards `language` unchanged
+ * and omits it when the public request had none. Checks the 10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
  * `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
  * `Content-Disposition`, which the gateway forwards. Owner and admins only
  * (`403 organization.role-forbidden`). Internal token: actor `user`, organization required.
@@ -942,7 +943,8 @@ export const ExportAuditLogInternalQueryParams = zod.object({
   "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(exportAuditLogInternalQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
   "actorId": zod.string().min(1).max(exportAuditLogInternalQueryActorIdMax).optional().describe('Keep the entries whose `actor.id` is this one.'),
   "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
-  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the CSV headers and of the action and target labels, as the\npublic request carried it: French when the tag, compared without regard to case, is `fr`\nor starts with `fr-`, English otherwise and without it.\n')
 })
 
 export const ExportAuditLogInternalResponse = zod.string()

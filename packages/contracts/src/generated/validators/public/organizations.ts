@@ -1250,9 +1250,9 @@ export const ListAuditLogResponse = zod.object({
  * "—" when none was recorded. Formula-like text (a name, an address, a label starting with
  * `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
  *
- * The headers and the action and target labels are in the language of the account of the
- * person who exports: English by default, French when its tag, compared without regard to
- * case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
+ * The headers and the action and target labels are in the optional `language` of the
+ * request: English by default and without it, French when the tag, compared without regard
+ * to case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
  * recorded. This contract gives the English strings; the French ones live in
  * organization-service's own catalog.
  *
@@ -1274,7 +1274,8 @@ export const ExportAuditLogQueryParams = zod.object({
   "category": zod.array(zod.enum(['organization', 'members', 'invitations', 'billing']).describe('A category to keep, one of the values of `AuditCategory`.')).min(1).max(exportAuditLogQueryCategoryMax).optional().describe('Categories to keep, separated by commas; every category when absent.'),
   "actorId": zod.string().min(1).max(exportAuditLogQueryActorIdMax).optional().describe('Keep the entries of this actor: the `actor.id` of an entry, the account id of a person or\n`organization-service` and `billing-service` for the system.\n'),
   "occurredFrom": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred at or after this UTC instant.'),
-  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.')
+  "occurredTo": zod.iso.datetime({"offset":true}).optional().describe('Keep the entries that occurred strictly before this UTC instant.'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the CSV headers and of the action and target labels: French\nwhen the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with\n`fr-` (`fr`, `fr-FR`, `FR-ca`), English otherwise. The web application sends the locale of\nits build (`en`, or `fr` under `/fr/`). Optional: without it the file is in English, so a\nclient that predates the parameter, which sends none, gets English.\n')
 })
 
 export const exportAuditLogHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');

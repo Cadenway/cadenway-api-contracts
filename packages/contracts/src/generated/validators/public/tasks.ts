@@ -437,7 +437,8 @@ export const CountTaskGroupsResponse = zod.object({
  * Status, priority and explicit assign or unassign affect selected tasks, even selected
  * descendants. Move and trash collapse selections already covered by selected ancestors;
  * move carries the live subtree with immutable keys, detaching a moved subtask from its old
- * parent and retaining statuses. Duplicate applies the single-task copy rule per selection.
+ * parent and retaining statuses. Duplicate applies the single-task copy rule per selection,
+ * with the suffix in the optional `language` of the duplicate action.
  * Existing task status, cancellation, milestone, recurrence, archive, tree and role rules
  * apply. A destination that is invisible answers `404 list.not-found`, a visible but
  * uneditable destination `403 access.role-insufficient`. The optional Idempotency-Key replays
@@ -490,7 +491,8 @@ export const ExecuteBulkTaskActionBody = zod.strictObject({
 }),zod.strictObject({
   "type": zod.enum(['trash'])
 }),zod.strictObject({
-  "type": zod.enum(['duplicate'])
+  "type": zod.enum(['duplicate']),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
 })]).describe('The requested action; its `type` selects the permitted members.')
 }).refine((value) => new Set(value.selection.map((entry) => entry.taskKey)).size === value.selection.length, { path: ['selection'], message: 'Task keys must be distinct' }).describe('One atomic action over 1 to 50 distinct task keys. Duplicate keys are invalid even if\ntheir versions differ. The client sends its visible-row selection explicitly. The action\nand each selection entry must contain only the declared members for their kind.\n')
 
@@ -820,8 +822,8 @@ export const UpdateTaskResponse = zod.object({
 
 /**
  * Duplicates one live task in its own list with ` (copy)` appended, truncating the source
- * portion to fit the existing name limit; the suffix follows the language of the account, as
- * for duplicating a list. It allocates a fresh task key and timestamps and
+ * portion to fit the existing name limit; the suffix follows the optional `language` of the
+ * request (`TaskDuplicate`), as for duplicating a list. It allocates a fresh task key and timestamps and
  * fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
  * cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
  * a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable
@@ -853,7 +855,9 @@ export const DuplicateTaskHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` of the task the change was made from, as the `ETag` gave it.')
 }))
 
-export const DuplicateTaskBody = zod.strictObject({}).describe('Empty object for duplicating a task.')
+export const DuplicateTaskBody = zod.strictObject({
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
+}).describe('Options of the copy of a task; an empty object keeps every default.')
 
 export const duplicateTaskResponseDescriptionMentionsItemStartMin = 0;
 

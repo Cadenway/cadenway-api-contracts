@@ -46,4 +46,5 @@ export interface ListTaskExportQuery {
   sort?: ListTaskExportQuerySort;
   sheetSortColumn?: SavedViewSheetColumn | CustomFieldId;
   sheetSortDirection?: ListTaskExportQuerySheetSortDirection;
+  language?: string;
 }

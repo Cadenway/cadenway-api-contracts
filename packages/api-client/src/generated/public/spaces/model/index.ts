@@ -48,6 +48,7 @@ export * from './comment';
 export * from './commentCreation';
 export * from './commentPage';
 export * from './commentPatch';
+export * from './copySuffixLanguage';
 export * from './customFieldChangeRefusedResponse';
 export * from './customFieldCreationConflictResponse';
 export * from './customFieldCreationRefusedResponse';

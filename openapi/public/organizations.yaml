@@ -1615,9 +1615,9 @@ paths:
         "—" when none was recorded. Formula-like text (a name, an address, a label starting with
         `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
 
-        The headers and the action and target labels are in the language of the account of the
-        person who exports: English by default, French when its tag, compared without regard to
-        case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
+        The headers and the action and target labels are in the optional `language` of the
+        request: English by default and without it, French when the tag, compared without regard
+        to case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
         recorded. This contract gives the English strings; the French ones live in
         organization-service's own catalog.
 
@@ -1635,6 +1635,7 @@ paths:
         - $ref: '#/components/parameters/AuditActorFilter'
         - $ref: '#/components/parameters/AuditOccurredFrom'
         - $ref: '#/components/parameters/AuditOccurredTo'
+        - $ref: '#/components/parameters/AuditExportLanguage'
       responses:
         '200':
           description: The complete CSV file, with the header row even when no entry matches.
@@ -1765,6 +1766,19 @@ components:
         type: string
         format: date-time
         examples: ['2026-11-09T00:00:00Z']
+    AuditExportLanguage:
+      name: language
+      in: query
+      required: false
+      description: |
+        BCP 47 tag of the language of the CSV headers and of the action and target labels: French
+        when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with
+        `fr-` (`fr`, `fr-FR`, `FR-ca`), English otherwise. The web application sends the locale of
+        its build (`en`, or `fr` under `/fr/`). Optional: without it the file is in English, so a
+        client that predates the parameter, which sends none, gets English.
+      schema:
+        type: string
+        examples: [en, fr]
   headers:
     ETag:
       description: Version of the organization, `"<version>"`.

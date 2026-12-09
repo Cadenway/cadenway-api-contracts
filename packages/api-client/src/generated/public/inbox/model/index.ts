@@ -49,6 +49,7 @@ export * from './comment';
 export * from './commentCreation';
 export * from './commentPage';
 export * from './commentPatch';
+export * from './copySuffixLanguage';
 export * from './cursorParameter';
 export * from './customFieldDefinition';
 export * from './customFieldDefinitionCreation';
