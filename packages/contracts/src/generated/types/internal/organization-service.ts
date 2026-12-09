@@ -2241,6 +2241,13 @@ export type AuditOccurredFromParameter = string;
  */
 export type AuditOccurredToParameter = string;
 
+/**
+ * BCP 47 tag of the language of the CSV headers and of the action and target labels, as the
+ * public request carried it: French when the tag, compared without regard to case, is `fr`
+ * or starts with `fr-`, English otherwise and without it.
+ */
+export type AuditExportLanguageParameter = string;
+
 export type ListMyOrganizationsInternalParams = {
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;
@@ -2318,6 +2325,12 @@ export type ExportAuditLogInternalParams = {
   occurredFrom?: AuditOccurredFromParameter;
   /** Keep the entries that occurred strictly before this UTC instant. */
   occurredTo?: AuditOccurredToParameter;
+  /**
+   * BCP 47 tag of the language of the CSV headers and of the action and target labels, as the
+   * public request carried it: French when the tag, compared without regard to case, is `fr`
+   * or starts with `fr-`, English otherwise and without it.
+   */
+  language?: AuditExportLanguageParameter;
 };
 
 export type ListMembersInternalParams = {

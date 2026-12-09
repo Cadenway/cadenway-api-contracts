@@ -4,6 +4,7 @@
  */
 import type { AuditActorFilterParameter } from './auditActorFilterParameter';
 import type { AuditCategoryFilterParameter } from './auditCategoryFilterParameter';
+import type { AuditExportLanguageParameter } from './auditExportLanguageParameter';
 import type { AuditOccurredFromParameter } from './auditOccurredFromParameter';
 import type { AuditOccurredToParameter } from './auditOccurredToParameter';
 
@@ -25,4 +26,12 @@ export type ExportAuditLogParams = {
   occurredFrom?: AuditOccurredFromParameter;
   /** Keep the entries that occurred strictly before this UTC instant. */
   occurredTo?: AuditOccurredToParameter;
+  /**
+   * BCP 47 tag of the language of the CSV headers and of the action and target labels: French
+   * when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts with
+   * `fr-` (`fr`, `fr-FR`, `FR-ca`), English otherwise. The web application sends the locale of
+   * its build (`en`, or `fr` under `/fr/`). Optional: without it the file is in English, so a
+   * client that predates the parameter, which sends none, gets English.
+   */
+  language?: AuditExportLanguageParameter;
 };

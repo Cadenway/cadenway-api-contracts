@@ -315,3 +315,10 @@ components:
       type: string
       enum: [asc, desc]
       description: Order of the selected sheet column in the CSV export.
+    ExportLanguage:
+      type: string
+      description: |
+        BCP 47 tag of the language of the strings the producer writes itself in a CSV export.
+        French for `fr` or a tag starting with `fr-`, compared without regard to case; English
+        otherwise.
+      examples: [en, fr]

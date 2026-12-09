@@ -166,9 +166,22 @@ export interface TaskGroupsQuery {
 }
 
 /**
- * Empty object for duplicating a task.
+ * BCP 47 tag of the language of the suffix appended to the name of the copy: its French
+ * translation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,
+ * is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.
+ * The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
+ * The French suffix lives in task-service's own catalog.
+ * Optional: without it the suffix is ` (copy)`, so a client that predates the field, which
+ * sends none, gets English.
  */
-export interface TaskDuplicate { [key: string]: never }
+export type CopySuffixLanguage = string;
+
+/**
+ * Options of the copy of a task; an empty object keeps every default.
+ */
+export interface TaskDuplicate {
+  language?: CopySuffixLanguage;
+}
 
 /**
  * Key of a task, the only way a task is named outside task-service: the prefix of the space
@@ -297,6 +310,7 @@ export const BulkTaskDuplicateActionType = {
 
 export interface BulkTaskDuplicateAction {
   type: BulkTaskDuplicateActionType;
+  language?: CopySuffixLanguage;
 }
 
 /**
@@ -2399,9 +2413,11 @@ export interface SavedViewPatch {
 }
 
 /**
- * Empty object for duplicating a saved view.
+ * Options of the copy of a saved view; an empty object keeps every default.
  */
-export interface SavedViewDuplicate { [key: string]: never }
+export interface SavedViewDuplicate {
+  language?: CopySuffixLanguage;
+}
 
 /**
  * A view shared with readers of a list.
@@ -2477,9 +2493,11 @@ export interface FavoritePage {
 }
 
 /**
- * Empty object for duplicating a list.
+ * Options of the copy of a list; an empty object keeps every default.
  */
-export interface ListDuplicate { [key: string]: never }
+export interface ListDuplicate {
+  language?: CopySuffixLanguage;
+}
 
 /**
  * The newly created list and number of copied tasks.

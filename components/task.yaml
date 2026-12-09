@@ -520,7 +520,9 @@ components:
     SavedViewDuplicate:
       type: object
       additionalProperties: false
-      description: Empty object for duplicating a saved view.
+      description: Options of the copy of a saved view; an empty object keeps every default.
+      properties:
+        language: { $ref: '#/components/schemas/CopySuffixLanguage' }
     SavedView:
       type: object
       required: [id, listId, name, icon, configuration, createdAt, updatedAt, version]
@@ -583,14 +585,29 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Favorite' }
         nextCursor: { $ref: './http.yaml#/components/schemas/NextCursor' }
+    CopySuffixLanguage:
+      type: string
+      description: |
+        BCP 47 tag of the language of the suffix appended to the name of the copy: its French
+        translation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,
+        is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.
+        The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
+        The French suffix lives in task-service's own catalog.
+        Optional: without it the suffix is ` (copy)`, so a client that predates the field, which
+        sends none, gets English.
+      examples: [en, fr]
     TaskDuplicate:
       type: object
       additionalProperties: false
-      description: Empty object for duplicating a task.
+      description: Options of the copy of a task; an empty object keeps every default.
+      properties:
+        language: { $ref: '#/components/schemas/CopySuffixLanguage' }
     ListDuplicate:
       type: object
       additionalProperties: false
-      description: Empty object for duplicating a list.
+      description: Options of the copy of a list; an empty object keeps every default.
+      properties:
+        language: { $ref: '#/components/schemas/CopySuffixLanguage' }
     ListDuplication:
       type: object
       required: [list, taskCount]
@@ -706,6 +723,7 @@ components:
       required: [type]
       properties:
         type: { type: string, const: duplicate }
+        language: { $ref: '#/components/schemas/CopySuffixLanguage' }
     BulkTaskResult:
       type: object
       required: [results, affectedCount]

@@ -253,7 +253,8 @@ export class TasksService {
  * Status, priority and explicit assign or unassign affect selected tasks, even selected
  * descendants. Move and trash collapse selections already covered by selected ancestors;
  * move carries the live subtree with immutable keys, detaching a moved subtask from its old
- * parent and retaining statuses. Duplicate applies the single-task copy rule per selection.
+ * parent and retaining statuses. Duplicate applies the single-task copy rule per selection,
+ * with the suffix in the optional `language` of the duplicate action.
  * Existing task status, cancellation, milestone, recurrence, archive, tree and role rules
  * apply. A destination that is invisible answers `404 list.not-found`, a visible but
  * uneditable destination `403 access.role-insufficient`. The optional Idempotency-Key replays
@@ -440,8 +441,8 @@ export class TasksService {
   }
 /**
  * Duplicates one live task in its own list with ` (copy)` appended, truncating the source
- * portion to fit the existing name limit; the suffix follows the language of the account, as
- * for duplicating a list. It allocates a fresh task key and timestamps and
+ * portion to fit the existing name limit; the suffix follows the optional `language` of the
+ * request (`TaskDuplicate`), as for duplicating a list. It allocates a fresh task key and timestamps and
  * fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
  * cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
  * a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable

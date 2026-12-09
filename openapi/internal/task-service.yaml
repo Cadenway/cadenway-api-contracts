@@ -958,13 +958,15 @@ paths:
       - $ref: '#/components/parameters/ListId'
     post:
       operationId: duplicateListInternal
-      x-cadenway-strict-empty: true
+      x-cadenway-strict-body: true
       summary: Duplicate a list
       description: |
         Creates an ordinary live list in the same space, with ` (copy)` appended to the name
-        after truncating the source portion to fit the name limit. The suffix is in the language of
-        the account of the actor, as `POST /v1/lists/{listId}/duplicate` says: ` (copy)` by default,
-        its French translation from task-service's own catalog in French. Requires edit on both the source
+        after truncating the source portion to fit the name limit. The suffix is in the optional
+        `language` of the request, as `POST /v1/lists/{listId}/duplicate` says: ` (copy)` by default
+        and without it, its French translation from task-service's own catalog for a `fr` tag. The
+        gateway forwards `language` unchanged and omits it when the public request had none.
+        Requires edit on both the source
         list and destination space; an archived source list is allowed. It copies the complete live
         task forest, regardless of filters, remapping parents and allocating fresh keys using the
         current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -1158,8 +1160,10 @@ paths:
       description: |
         Implements the visibility, filters, row limit, sorting and literal spreadsheet encoding of
         `GET /v1/lists/{listId}/tasks/export`, including the language of the header and of the
-        status and priority cells: English by default, French from task-service's own catalog when
-        the account language of the actor is `fr` or starts with `fr-`. Select the rows and columns in a consistent tenant
+        status and priority cells: English by default and without `language`, French from
+        task-service's own catalog when the `language` query parameter is `fr` or starts with
+        `fr-`, compared without regard to case. The gateway forwards `language` unchanged and
+        omits it when the public request had none. Select the rows and columns in a consistent tenant
         snapshot. Reject more than 10,000 rows before returning any export data. Resolve `client`
         against the first active text definition named Client, case-insensitively. For `people`,
         return the rows in ordinary task order so that the gateway can use that order to break
@@ -1201,6 +1205,7 @@ paths:
         - $ref: '../../components/task.yaml#/components/parameters/TaskSort'
         - $ref: '#/components/parameters/SheetExportColumn'
         - $ref: '#/components/parameters/SheetExportDirection'
+        - $ref: '#/components/parameters/ExportLanguage'
       responses:
         '200':
           description: The encoded header and visible task rows, with IDs for the assignee cells.
@@ -1632,7 +1637,8 @@ paths:
         Status, priority and explicit assign or unassign affect selected tasks, even selected
         descendants. Move and trash collapse selections already covered by selected ancestors;
         move carries the live subtree with immutable keys, detaching a moved subtask from its old
-        parent and retaining statuses. Duplicate applies the single-task copy rule per selection.
+        parent and retaining statuses. Duplicate applies the single-task copy rule per selection,
+        with the suffix in the optional `language` of the duplicate action.
         Existing task status, cancellation, milestone, recurrence, archive, tree and role rules
         apply. A destination that is invisible answers `404 list.not-found`, a visible but
         uneditable destination `403 access.role-insufficient`. The optional Idempotency-Key replays
@@ -2216,12 +2222,12 @@ paths:
       - $ref: '#/components/parameters/TaskKey'
     post:
       operationId: duplicateTaskInternal
-      x-cadenway-strict-empty: true
+      x-cadenway-strict-body: true
       summary: Duplicate a task
       description: |
         Duplicates one live task in its own list with ` (copy)` appended, truncating the source
-        portion to fit the existing name limit; the suffix follows the language of the account, as
-        for duplicating a list. It allocates a fresh task key and timestamps and
+        portion to fit the existing name limit; the suffix follows the optional `language` of the
+        request, forwarded unchanged by the gateway, as for duplicating a list. It allocates a fresh task key and timestamps and
         fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
         cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
         a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable
@@ -5713,7 +5719,7 @@ paths:
       - $ref: '#/components/parameters/SavedViewId'
     post:
       operationId: duplicateSavedViewInternal
-      x-cadenway-strict-empty: true
+      x-cadenway-strict-body: true
       summary: Duplicate a saved view
       description: |
         Views are shared within a list: every effective list role may read; edit is required for
@@ -5723,7 +5729,8 @@ paths:
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Creates a new view with a fresh ID and version immediately after the source, appending
         ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
-        suffix follows the language of the account, as for duplicating a list.
+        suffix follows the optional `language` of the request, forwarded unchanged by the gateway,
+        as for duplicating a list.
         If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
         is full. The duplicate emits the same creation fact as an ordinary new view.
         An optional Idempotency-Key replays the original response and Location for 24 hours;
@@ -7005,6 +7012,16 @@ components:
       description: Sheet export sort direction, ascending when omitted. Requires sheetSortColumn.
       schema:
         $ref: '../../components/reporting.yaml#/components/schemas/SheetExportDirection'
+    ExportLanguage:
+      name: language
+      in: query
+      required: false
+      description: |
+        BCP 47 tag of the language of the CSV headers and of the status and priority labels, as
+        the public request carried it: French when the tag, compared without regard to case, is
+        `fr` or starts with `fr-`, English otherwise and without it.
+      schema:
+        $ref: '../../components/reporting.yaml#/components/schemas/ExportLanguage'
     CustomFieldId:
       name: fieldId
       in: path
@@ -10075,6 +10092,8 @@ components:
           $ref: '#/components/parameters/SheetExportColumn/schema'
         sheetSortDirection:
           $ref: '#/components/parameters/SheetExportDirection/schema'
+        language:
+          $ref: '#/components/parameters/ExportLanguage/schema'
     ListActivityQuery:
       type: object
       additionalProperties: false

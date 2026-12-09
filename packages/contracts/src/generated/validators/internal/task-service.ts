@@ -1263,9 +1263,11 @@ export const DeleteListInternalResponse = zod.void()
 
 /**
  * Creates an ordinary live list in the same space, with ` (copy)` appended to the name
- * after truncating the source portion to fit the name limit. The suffix is in the language of
- * the account of the actor, as `POST /v1/lists/{listId}/duplicate` says: ` (copy)` by default,
- * its French translation from task-service's own catalog in French. Requires edit on both the source
+ * after truncating the source portion to fit the name limit. The suffix is in the optional
+ * `language` of the request, as `POST /v1/lists/{listId}/duplicate` says: ` (copy)` by default
+ * and without it, its French translation from task-service's own catalog for a `fr` tag. The
+ * gateway forwards `language` unchanged and omits it when the public request had none.
+ * Requires edit on both the source
  * list and destination space; an archived source list is allowed. It copies the complete live
  * task forest, regardless of filters, remapping parents and allocating fresh keys using the
  * current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -1292,7 +1294,9 @@ export const DuplicateListInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
 }))
 
-export const DuplicateListInternalBody = zod.strictObject({}).describe('Empty object for duplicating a list.')
+export const DuplicateListInternalBody = zod.strictObject({
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
+}).describe('Options of the copy of a list; an empty object keeps every default.')
 
 
 
@@ -1586,8 +1590,10 @@ export const GetListTimesheetInternalResponse = zod.object({
 /**
  * Implements the visibility, filters, row limit, sorting and literal spreadsheet encoding of
  * `GET /v1/lists/{listId}/tasks/export`, including the language of the header and of the
- * status and priority cells: English by default, French from task-service's own catalog when
- * the account language of the actor is `fr` or starts with `fr-`. Select the rows and columns in a consistent tenant
+ * status and priority cells: English by default and without `language`, French from
+ * task-service's own catalog when the `language` query parameter is `fr` or starts with
+ * `fr-`, compared without regard to case. The gateway forwards `language` unchanged and
+ * omits it when the public request had none. Select the rows and columns in a consistent tenant
  * snapshot. Reject more than 10,000 rows before returning any export data. Resolve `client`
  * against the first active text definition named Client, case-insensitively. For `people`,
  * return the rows in ordinary task order so that the gateway can use that order to break
@@ -1651,7 +1657,8 @@ export const ExportListTasksInternalQueryParams = zod.object({
   "milestone": zod.preprocess((value) => value === 'true' ? true : value === 'false' ? false : value, zod.boolean()).optional().describe('Keep only milestones when true, or only ordinary tasks when false; absent leaves both.'),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).default(exportListTasksInternalQuerySortDefault).describe('Order of the tasks; a leading `-` reverses it.'),
   "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),zod.uuid().regex(exportListTasksInternalQuerySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Sheet column key or an active custom field ID for this list\'s space.'),
-  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Sheet export sort direction, ascending when omitted. Requires sheetSortColumn.')
+  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Sheet export sort direction, ascending when omitted. Requires sheetSortColumn.'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the CSV headers and of the status and priority labels, as\nthe public request carried it: French when the tag, compared without regard to case, is\n`fr` or starts with `fr-`, English otherwise and without it.\n')
 })
 
 export const exportListTasksInternalResponseFilenameRegExp = new RegExp('^[A-Za-z0-9_-]{1,124}[.]csv$');
@@ -2189,7 +2196,8 @@ export const CountTaskGroupsInternalResponse = zod.object({
  * Status, priority and explicit assign or unassign affect selected tasks, even selected
  * descendants. Move and trash collapse selections already covered by selected ancestors;
  * move carries the live subtree with immutable keys, detaching a moved subtask from its old
- * parent and retaining statuses. Duplicate applies the single-task copy rule per selection.
+ * parent and retaining statuses. Duplicate applies the single-task copy rule per selection,
+ * with the suffix in the optional `language` of the duplicate action.
  * Existing task status, cancellation, milestone, recurrence, archive, tree and role rules
  * apply. A destination that is invisible answers `404 list.not-found`, a visible but
  * uneditable destination `403 access.role-insufficient`. The optional Idempotency-Key replays
@@ -2240,7 +2248,8 @@ export const ExecuteBulkTaskActionInternalBody = zod.strictObject({
 }),zod.strictObject({
   "type": zod.enum(['trash'])
 }),zod.strictObject({
-  "type": zod.enum(['duplicate'])
+  "type": zod.enum(['duplicate']),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
 })]).describe('The requested action; its `type` selects the permitted members.')
 }).refine((value) => new Set(value.selection.map((entry) => entry.taskKey)).size === value.selection.length, { path: ['selection'], message: 'Task keys must be distinct' }).describe('One atomic action over 1 to 50 distinct task keys. Duplicate keys are invalid even if\ntheir versions differ. The client sends its visible-row selection explicitly. The action\nand each selection entry must contain only the declared members for their kind.\n')
 
@@ -3100,8 +3109,8 @@ export const RemoveTaskLabelInternalResponse = zod.object({
 
 /**
  * Duplicates one live task in its own list with ` (copy)` appended, truncating the source
- * portion to fit the existing name limit; the suffix follows the language of the account, as
- * for duplicating a list. It allocates a fresh task key and timestamps and
+ * portion to fit the existing name limit; the suffix follows the optional `language` of the
+ * request, forwarded unchanged by the gateway, as for duplicating a list. It allocates a fresh task key and timestamps and
  * fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
  * cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
  * a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable
@@ -3131,7 +3140,9 @@ export const DuplicateTaskInternalHeader = caseInsensitiveHeaders(zod.object({
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
 }))
 
-export const DuplicateTaskInternalBody = zod.strictObject({}).describe('Empty object for duplicating a task.')
+export const DuplicateTaskInternalBody = zod.strictObject({
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
+}).describe('Options of the copy of a task; an empty object keeps every default.')
 
 export const duplicateTaskInternalResponseDescriptionMentionsItemStartMin = 0;
 
@@ -8901,7 +8912,8 @@ export const DeleteSavedViewInternalResponse = zod.void()
  * belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
  * Creates a new view with a fresh ID and version immediately after the source, appending
  * ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
- * suffix follows the language of the account, as for duplicating a list.
+ * suffix follows the optional `language` of the request, forwarded unchanged by the gateway,
+ * as for duplicating a list.
  * If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
  * is full. The duplicate emits the same creation fact as an ordinary new view.
  * An optional Idempotency-Key replays the original response and Location for 24 hours;
@@ -8925,7 +8937,9 @@ export const DuplicateSavedViewInternalHeader = caseInsensitiveHeaders(zod.objec
   "If-Match": zod.string().optional().describe('`"<version>"` the change was made from.')
 }))
 
-export const DuplicateSavedViewInternalBody = zod.strictObject({}).describe('Empty object for duplicating a saved view.')
+export const DuplicateSavedViewInternalBody = zod.strictObject({
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the suffix appended to the name of the copy: its French\ntranslation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,\nis `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French suffix lives in task-service\'s own catalog.\nOptional: without it the suffix is ` (copy)`, so a client that predates the field, which\nsends none, gets English.\n')
+}).describe('Options of the copy of a saved view; an empty object keeps every default.')
 
 export const duplicateSavedViewInternalResponseConfigurationFiltersStatusMax = 10;
 
@@ -10859,7 +10873,8 @@ export const QueryExportListTasksInternalBody = zod.strictObject({
   "milestone": zod.boolean().optional(),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).default(queryExportListTasksInternalBodySortDefault),
   "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),zod.uuid().regex(queryExportListTasksInternalBodySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Existing sheet column or stable ID of a custom field.'),
-  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Order of the selected sheet column in the CSV export.')
+  "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Order of the selected sheet column in the CSV export.'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the strings the producer writes itself in a CSV export.\nFrench for `fr` or a tag starting with `fr-`, compared without regard to case; English\notherwise.\n')
 })
 
 export const queryExportListTasksInternalResponseFilenameRegExp = new RegExp('^[A-Za-z0-9_-]{1,124}[.]csv$');

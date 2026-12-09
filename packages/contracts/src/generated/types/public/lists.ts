@@ -193,6 +193,7 @@ export interface ListTaskExportQuery {
   sort?: ListTaskExportQuerySort;
   sheetSortColumn?: SavedViewSheetColumn | CustomFieldId;
   sheetSortDirection?: ListTaskExportQuerySheetSortDirection;
+  language?: string;
 }
 
 export type ListActivityQueryKindItem = typeof ListActivityQueryKindItem[keyof typeof ListActivityQueryKindItem];
@@ -544,9 +545,22 @@ export interface SavedViewCreation {
 }
 
 /**
- * Empty object for duplicating a saved view.
+ * BCP 47 tag of the language of the suffix appended to the name of the copy: its French
+ * translation of ` (copy)` when the tag, compared without regard to case as BCP 47 requires,
+ * is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), ` (copy)` otherwise.
+ * The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
+ * The French suffix lives in task-service's own catalog.
+ * Optional: without it the suffix is ` (copy)`, so a client that predates the field, which
+ * sends none, gets English.
  */
-export interface SavedViewDuplicate { [key: string]: never }
+export type CopySuffixLanguage = string;
+
+/**
+ * Options of the copy of a saved view; an empty object keeps every default.
+ */
+export interface SavedViewDuplicate {
+  language?: CopySuffixLanguage;
+}
 
 /**
  * Views in creation order, with a duplicate inserted after its source.
@@ -635,9 +649,11 @@ export interface SavedViewPatch {
 }
 
 /**
- * Empty object for duplicating a list.
+ * Options of the copy of a list; an empty object keeps every default.
  */
-export interface ListDuplicate { [key: string]: never }
+export interface ListDuplicate {
+  language?: CopySuffixLanguage;
+}
 
 /**
  * A color of `LookColor`, as a resource carries it. Later versions add colors
@@ -1265,9 +1281,11 @@ export interface FavoritePage {
 }
 
 /**
- * Empty object for duplicating a task.
+ * Options of the copy of a task; an empty object keeps every default.
  */
-export interface TaskDuplicate { [key: string]: never }
+export interface TaskDuplicate {
+  language?: CopySuffixLanguage;
+}
 
 /**
  * One explicitly selected task and its optional expected version.
@@ -1388,6 +1406,7 @@ export const BulkTaskDuplicateActionType = {
 
 export interface BulkTaskDuplicateAction {
   type: BulkTaskDuplicateActionType;
+  language?: CopySuffixLanguage;
 }
 
 /**
@@ -2916,6 +2935,13 @@ export const SheetExportDirection = {
 } as const;
 
 /**
+ * BCP 47 tag of the language of the strings the producer writes itself in a CSV export.
+ * French for `fr` or a tag starting with `fr-`, compared without regard to case; English
+ * otherwise.
+ */
+export type ExportLanguage = string;
+
+/**
  * A directed dependency between two live tasks in the same list.
  */
 export interface ListDependencyEdge {
@@ -3082,6 +3108,8 @@ export type UnavailableResponse = Problem;
 export type SheetExportColumnParameter = SheetExportColumn;
 
 export type SheetExportDirectionParameter = SheetExportDirection;
+
+export type ExportLanguageParameter = ExportLanguage;
 
 /**
  * `"<version>"` the change was made from, as the `ETag` gave it.
@@ -3264,6 +3292,12 @@ export type ExportListTasksParams = {
   sheetSortColumn?: SheetExportColumnParameter;
   /** Order of the selected sheet column in the CSV export. */
   sheetSortDirection?: SheetExportDirectionParameter;
+  /**
+   * BCP 47 tag of the language of the strings the producer writes itself in a CSV export.
+   * French for `fr` or a tag starting with `fr-`, compared without regard to case; English
+   * otherwise.
+   */
+  language?: ExportLanguageParameter;
 };
 
 export type ExportListTasksLevel = typeof ExportListTasksLevel[keyof typeof ExportListTasksLevel];

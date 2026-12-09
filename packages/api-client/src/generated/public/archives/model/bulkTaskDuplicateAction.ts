@@ -3,7 +3,9 @@
  * Do not edit: change the spec and run `pnpm generate`.
  */
 import type { BulkTaskDuplicateActionType } from './bulkTaskDuplicateActionType';
+import type { CopySuffixLanguage } from './copySuffixLanguage';
 
 export interface BulkTaskDuplicateAction {
   type: BulkTaskDuplicateActionType;
+  language?: CopySuffixLanguage;
 }

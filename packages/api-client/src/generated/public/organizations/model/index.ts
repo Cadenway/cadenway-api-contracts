@@ -12,6 +12,7 @@ export * from './auditCategoryRequest';
 export * from './auditDetails';
 export * from './auditEntry';
 export * from './auditEntryPage';
+export * from './auditExportLanguageParameter';
 export * from './auditExportRowLimitReachedResponse';
 export * from './auditOccurredFromParameter';
 export * from './auditOccurredToParameter';
