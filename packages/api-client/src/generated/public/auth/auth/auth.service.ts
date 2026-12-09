@@ -1408,7 +1408,13 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * identity-service uses the SAML link that opened this session when it still qualifies,
  * otherwise the qualifying link used most recently, and verifies its originating
  * organization membership with organization-service: when it cannot, the start fails closed
- * with `503 upstream.unavailable`. The `AuthnRequest` carries `ForceAuthn="true"` and is
+ * with `503 upstream.unavailable`. When organization-service confirms that the person is no
+ * longer the member a link was opened through, the next qualifying link is tried; when no
+ * SAML link of the account passes that check while the account still confirms at its
+ * company SSO, the start answers `422 auth.sso-reauthentication-failed` without starting a
+ * flow or touching the federated cookies. The web application then tells the person that
+ * the confirmation with their SSO failed and offers to try again later, rather than
+ * navigating to the identity provider. The `AuthnRequest` carries `ForceAuthn="true"` and is
  * never passive. The flow lasts at most 10 minutes, belongs to this session and this
  * browser, and replaces the previous re-authentication flow of the session. As the federated
  * sign-in does, a new flow replaces the previous browser binding and clears any previous

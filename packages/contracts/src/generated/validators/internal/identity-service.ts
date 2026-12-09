@@ -1806,8 +1806,17 @@ export const RequestReauthenticationEmailCodeInternalResponse = zod.object({
  * deployment setting keeps these methods off, answers `403 auth.reauthentication-required`
  * with its `details.methods`. The originating organization membership of the selected link
  * is verified with organization-service; when it cannot be, the start fails closed with
- * `503 organization.unavailable`. Starting neither opens nor extends the window. A session
- * of another user, an unknown or an ended one, answers `404 session.not-found`.
+ * `503 organization.unavailable`. When organization-service confirms that the selected link
+ * no longer has its originating member (none, or another member), the next qualifying link
+ * is tried. When every locally eligible SAML link of the account fails that authoritative
+ * membership check, or no longer holds when it is checked again, while the account still
+ * confirms with `sso` or `sso-and-authenticator-app`, the start answers
+ * `422 auth.sso-reauthentication-failed` and creates no flow: the local copy of the
+ * memberships has not caught up yet, and the client offers to try again later instead of
+ * starting the SSO again at once. When the methods of the account changed meanwhile, the
+ * start answers `403 auth.reauthentication-required` with the current `details.methods`.
+ * Starting neither opens nor extends the window. A session of another user, an unknown or an
+ * ended one, answers `404 session.not-found`.
  * Internal token: actor `user`, no organization.
  * @summary Start the re-authentication of a session at the company SSO
  */

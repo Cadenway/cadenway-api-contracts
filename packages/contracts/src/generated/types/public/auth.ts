@@ -1645,6 +1645,13 @@ export type RecentAuthenticationForbiddenResponse = Problem;
 export type SsoReauthenticationRefusedResponse = Problem;
 
 /**
+ * `auth.sso-reauthentication-failed`: the account still confirms at its company SSO, but
+ * none of its SAML links passed the membership check of organization-service, so no flow was
+ * started and no cookie was set or cleared. The reason is not disclosed.
+ */
+export type SsoReauthenticationStartRefusedResponse = Problem;
+
+/**
  * `auth.email-unchanged`: the new address is the current address of the account.
  */
 export type EmailUnchangedResponse = Problem;
