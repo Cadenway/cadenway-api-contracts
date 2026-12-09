@@ -538,7 +538,8 @@ paths:
       summary: Create a space
       description: |
         Creates a space owned by the actor and its first list, in one transaction, as
-        `POST /v1/spaces` says. The first list is the French translation of "First list" when `language`, compared
+        `POST /v1/spaces` says. The first list is the French translation of "First list", from
+        task-service's own catalog, when `language`, compared
         without regard to case, is `fr` or starts with `fr-` (`FR-ca` included), "First list"
         otherwise or without `language`; the gateway forwards
         `language` unchanged and omits it when the public request had none. A guest gets
@@ -961,7 +962,9 @@ paths:
       summary: Duplicate a list
       description: |
         Creates an ordinary live list in the same space, with ` (copy)` appended to the name
-        after truncating the source portion to fit the name limit. Requires edit on both the source
+        after truncating the source portion to fit the name limit. The suffix is in the language of
+        the account of the actor, as `POST /v1/lists/{listId}/duplicate` says: ` (copy)` by default,
+        its French translation from task-service's own catalog in French. Requires edit on both the source
         list and destination space; an archived source list is allowed. It copies the complete live
         task forest, regardless of filters, remapping parents and allocating fresh keys using the
         current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -1154,7 +1157,9 @@ paths:
       summary: Read the visible list task rows for CSV export
       description: |
         Implements the visibility, filters, row limit, sorting and literal spreadsheet encoding of
-        `GET /v1/lists/{listId}/tasks/export`. Select the rows and columns in a consistent tenant
+        `GET /v1/lists/{listId}/tasks/export`, including the language of the header and of the
+        status and priority cells: English by default, French from task-service's own catalog when
+        the account language of the actor is `fr` or starts with `fr-`. Select the rows and columns in a consistent tenant
         snapshot. Reject more than 10,000 rows before returning any export data. Resolve `client`
         against the first active text definition named Client, case-insensitively. For `people`,
         return the rows in ordinary task order so that the gateway can use that order to break
@@ -2215,7 +2220,8 @@ paths:
       summary: Duplicate a task
       description: |
         Duplicates one live task in its own list with ` (copy)` appended, truncating the source
-        portion to fit the existing name limit. It allocates a fresh task key and timestamps and
+        portion to fit the existing name limit; the suffix follows the language of the account, as
+        for duplicating a list. It allocates a fresh task key and timestamps and
         fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
         cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
         a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable
@@ -5716,7 +5722,8 @@ paths:
         permanently removes its views; restoring a list does not recreate them. Up to 50 views
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Creates a new view with a fresh ID and version immediately after the source, appending
-        ` (copy)` to its name after truncating the source portion to the 80-character ceiling.
+        ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
+        suffix follows the language of the account, as for duplicating a list.
         If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
         is full. The duplicate emits the same creation fact as an ordinary new view.
         An optional Idempotency-Key replays the original response and Location for 24 hours;

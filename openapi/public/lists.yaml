@@ -417,7 +417,9 @@ paths:
       summary: Duplicate a list
       description: |
         Creates an ordinary live list in the same space, with ` (copy)` appended to the name
-        after truncating the source portion to fit the name limit. Requires edit on both the source
+        after truncating the source portion to fit the name limit. The suffix is in the language of
+        the account of the person who duplicates, as for the list CSV export: ` (copy)` by default,
+        its French translation from task-service's own catalog in French. Requires edit on both the source
         list and destination space; an archived source list is allowed. It copies the complete live
         task forest, regardless of filters, remapping parents and allocating fresh keys using the
         current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -741,7 +743,11 @@ paths:
         The headers are "ID", "Name", "Status", "Priority", "Assignees", "Due date"
         and "Labels", followed by active custom field names in definition order.
         The "Assignees" cell lists known directory names in assignment order, separated by a comma
-        and a space. Status and priority use their English labels. Formula-like untrusted text, including
+        and a space. Status and priority use their default labels. The headers and those labels are
+        in the language of the account of the person who exports: English by default, French when
+        its tag, compared without regard to case as BCP 47 requires, is `fr` or starts with `fr-`;
+        user-defined names (custom fields, a renamed status) stay as written. This contract gives the
+        English strings; the French ones live in task-service's own catalog. Formula-like untrusted text, including
         custom header names, is rendered literally when opened in a spreadsheet. The producer
         checks the 10,000-row limit before sending any export data. The gateway serves the file
         with the producer's safe filename. An unavailable assignee directory yields `503`
@@ -1394,7 +1400,8 @@ paths:
         permanently removes its views; restoring a list does not recreate them. Up to 50 views
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Creates a new view with a fresh ID and version immediately after the source, appending
-        ` (copy)` to its name after truncating the source portion to the 80-character ceiling.
+        ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
+        suffix follows the language of the account, as for duplicating a list.
         If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
         is full. The duplicate emits the same creation fact as an ordinary new view.
         An optional Idempotency-Key replays the original response and Location for 24 hours;

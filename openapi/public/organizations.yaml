@@ -1610,10 +1610,16 @@ paths:
         The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled, and the
         headers of the mockup: "Date", "Author", "Action", "Target" and "IP address". "Date" is the
         UTC instant in ISO 8601 with `Z`; "Author" the recorded name of the actor, "Cadenway" for
-        `system`; "Action" the English label of the action ("changed the role of Inès Robert");
+        `system`; "Action" the label of the action ("changed the role of Inès Robert");
         "Target" the label of the target ("Member → Administrator"); "IP address" the address or
         "—" when none was recorded. Formula-like text (a name, an address, a label starting with
         `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
+
+        The headers and the action and target labels are in the language of the account of the
+        person who exports: English by default, French when its tag, compared without regard to
+        case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
+        recorded. This contract gives the English strings; the French ones live in
+        organization-service's own catalog.
 
         organization-service checks the 10,000-row limit before sending any byte:
         `422 audit-log.export-row-limit-reached` with `details.maxRows`; a narrower period or

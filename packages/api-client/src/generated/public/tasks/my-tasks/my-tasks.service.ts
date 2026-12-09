@@ -400,7 +400,9 @@ export class MyTasksService {
  * | `agency` | Client projects, Requests | Kick off the Studio Pixel project; Approve the Lumen quote; Send the meeting notes |
  * | `blank` | First list | None |
  *
- * In French, the lists and example tasks take the French translation of these names.
+ * The table gives the English names, the default. In French, the lists and example tasks take
+ * the French translation of these names, which lives in task-service's own catalog; this
+ * contract carries no French text.
  *
  *
  * The table gives the complete list set. For `blank`, reuse the ordinary first list of

@@ -153,7 +153,8 @@ paths:
           when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts
           with `fr-` (`FR-ca` included), "First list" otherwise, and "First list"
           when the request has no `language`. A client that predates the field, which sends
-          none, now gets English. The web application sends the locale of its build.
+          none, now gets English. The web application sends the locale of its build. The French
+          name lives in task-service's own catalog; this contract carries no French text.
 
         - `prefix` is required: the form derives one from the name (its first three letters
           without accents, completed with `X`), the API does not. A prefix another space of the

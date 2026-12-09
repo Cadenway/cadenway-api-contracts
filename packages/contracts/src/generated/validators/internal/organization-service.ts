@@ -923,7 +923,9 @@ export const ListAuditLogInternalResponse = zod.object({
 
 /**
  * Streams, as `GET /v1/organization/audit-log/export` describes, every entry
- * `GET /internal/v1/audit-log` would list with the same filters, in the same order. Checks the
+ * `GET /internal/v1/audit-log` would list with the same filters, in the same order, with the
+ * headers and labels in the language of the account of the actor: English by default, French
+ * from organization-service's own catalog when that language is `fr` or starts with `fr-`. Checks the
  * 10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
  * `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
  * `Content-Disposition`, which the gateway forwards. Owner and admins only

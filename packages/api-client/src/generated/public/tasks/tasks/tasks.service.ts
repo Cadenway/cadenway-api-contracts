@@ -440,7 +440,8 @@ export class TasksService {
   }
 /**
  * Duplicates one live task in its own list with ` (copy)` appended, truncating the source
- * portion to fit the existing name limit. It allocates a fresh task key and timestamps and
+ * portion to fit the existing name limit; the suffix follows the language of the account, as
+ * for duplicating a list. It allocates a fresh task key and timestamps and
  * fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
  * cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
  * a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable

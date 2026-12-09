@@ -2382,6 +2382,7 @@ export interface SpaceCreation {
      * the French translation of "First list" when the tag, compared without regard to case as BCP 47 requires, is
      * `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), "First list" otherwise.
      * The web application sends the locale of its build (`en`, or `fr` under `/fr/`).
+     * The French name lives in task-service's own catalog.
      * Optional: without it the first list is "First list", so a client that predates the
      * field, which sends none, now gets English. Status labels do not depend on it: the
      * statuses of the new space keep their default labels (`name: null`), which each client
@@ -3632,8 +3633,9 @@ export const OnboardingWizardStep = {
  * `agency` creates Client projects and Requests. Those presets include the corresponding
  * example tasks.
  * `blank` creates only First list, with no example tasks. The names are
- * in the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`
- * describes them in English and in French.
+ * in the `language` of `OnboardingFinish`, English by default and French for `fr`;
+ * `POST /v1/me/onboarding/finish` gives the English names, and the French ones live in
+ * task-service's own catalog.
  */
 export type OnboardingPreset = typeof OnboardingPreset[keyof typeof OnboardingPreset];
 

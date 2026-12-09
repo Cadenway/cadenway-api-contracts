@@ -750,7 +750,8 @@ paths:
       summary: Duplicate a task
       description: |
         Duplicates one live task in its own list with ` (copy)` appended, truncating the source
-        portion to fit the existing name limit. It allocates a fresh task key and timestamps and
+        portion to fit the existing name limit; the suffix follows the language of the account, as
+        for duplicating a list. It allocates a fresh task key and timestamps and
         fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
         cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
         a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable
@@ -3198,7 +3199,9 @@ paths:
         | `agency` | Client projects, Requests | Kick off the Studio Pixel project; Approve the Lumen quote; Send the meeting notes |
         | `blank` | First list | None |
 
-        In French, the lists and example tasks take the French translation of these names.
+        The table gives the English names, the default. In French, the lists and example tasks take
+        the French translation of these names, which lives in task-service's own catalog; this
+        contract carries no French text.
 
 
         The table gives the complete list set. For `blank`, reuse the ordinary first list of

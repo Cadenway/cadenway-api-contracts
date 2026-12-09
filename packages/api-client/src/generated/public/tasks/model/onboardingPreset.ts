@@ -8,8 +8,9 @@
  * `agency` creates Client projects and Requests. Those presets include the corresponding
  * example tasks.
  * `blank` creates only First list, with no example tasks. The names are
- * in the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`
- * describes them in English and in French.
+ * in the `language` of `OnboardingFinish`, English by default and French for `fr`;
+ * `POST /v1/me/onboarding/finish` gives the English names, and the French ones live in
+ * task-service's own catalog.
  */
 export type OnboardingPreset = typeof OnboardingPreset[keyof typeof OnboardingPreset];
 
