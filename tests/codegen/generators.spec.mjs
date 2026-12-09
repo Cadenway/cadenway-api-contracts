@@ -210,7 +210,9 @@ describe('schema conversion of the event generator', () => {
 
   it('quotes a string as a TypeScript literal', () => {
     expect(quote('task.updated.v1')).toBe("'task.updated.v1'");
-    expect(quote('l’écran "SSO" d\'accueil\\')).toBe("'l’écran \"SSO\" d\\'accueil\\\\'");
+    expect(quote('the team’s "SSO" user\'s screen\\')).toBe(
+      "'the team’s \"SSO\" user\\'s screen\\\\'",
+    );
   });
 });
 

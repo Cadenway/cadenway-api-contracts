@@ -5,7 +5,7 @@
 
 /**
  * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
- * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
  * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
  */
 export type StatusMessageClearAfterValue = string;

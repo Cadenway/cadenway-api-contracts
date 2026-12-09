@@ -64,14 +64,14 @@ export const ListAutomationRulesInternalResponse = zod.strictObject({
   "type": zod.enum(['created'])
 }),zod.strictObject({
   "type": zod.enum(['status']),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })]).describe('Task fact that makes the rule eligible to run.'),
   "action": zod.union([zod.strictObject({
   "type": zod.enum(['assign']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to add to the assignees.')
 }),zod.strictObject({
   "type": zod.enum(['priority']),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }),zod.strictObject({
   "type": zod.enum(['notify']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to notify about the task.')
@@ -126,14 +126,14 @@ export const CreateAutomationRuleInternalBody = zod.strictObject({
   "type": zod.enum(['created'])
 }),zod.strictObject({
   "type": zod.enum(['status']),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })]).describe('Task fact that makes the rule eligible to run.'),
   "action": zod.union([zod.strictObject({
   "type": zod.enum(['assign']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to add to the assignees.')
 }),zod.strictObject({
   "type": zod.enum(['priority']),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }),zod.strictObject({
   "type": zod.enum(['notify']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to notify about the task.')
@@ -156,14 +156,14 @@ export const CreateAutomationRuleInternalResponse = zod.strictObject({
   "type": zod.enum(['created'])
 }),zod.strictObject({
   "type": zod.enum(['status']),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })]).describe('Task fact that makes the rule eligible to run.'),
   "action": zod.union([zod.strictObject({
   "type": zod.enum(['assign']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to add to the assignees.')
 }),zod.strictObject({
   "type": zod.enum(['priority']),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }),zod.strictObject({
   "type": zod.enum(['notify']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to notify about the task.')
@@ -211,14 +211,14 @@ export const UpdateAutomationRuleInternalResponse = zod.strictObject({
   "type": zod.enum(['created'])
 }),zod.strictObject({
   "type": zod.enum(['status']),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })]).describe('Task fact that makes the rule eligible to run.'),
   "action": zod.union([zod.strictObject({
   "type": zod.enum(['assign']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to add to the assignees.')
 }),zod.strictObject({
   "type": zod.enum(['priority']),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }),zod.strictObject({
   "type": zod.enum(['notify']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to notify about the task.')
@@ -290,7 +290,7 @@ export const ListAutomationRunCandidatesInternalResponse = zod.strictObject({
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to add to the assignees.')
 }),zod.strictObject({
   "type": zod.enum(['priority']),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }),zod.strictObject({
   "type": zod.enum(['notify']),
   "userId": zod.uuid().describe('UUIDv7 of the active organization member to notify about the task.')

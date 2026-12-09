@@ -76,12 +76,12 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class AuthenticationPolicyService {
   private readonly http = inject(HttpClient);
 /**
- * Returns the "Politique d'authentification" of the current organization: who must have
- * two-step verification ("Exiger la vérification en deux étapes des administrateurs",
- * "L’exiger pour tous les membres") and the inactivity after which its sessions close
- * ("Expiration des sessions inactives"), with the count of its members without two-step
- * verification ("7 personnes ne l’ont pas configurée : elles devront le faire à leur
- * prochaine connexion."). Answered by identity-service from its policies and its copy of the
+ * Returns the "Authentication policy" of the current organization: who must have
+ * two-step verification ("Require two-step verification for administrators",
+ * "Require it for all members") and the inactivity after which its sessions close
+ * ("Idle session timeout"), with the count of its members without two-step
+ * verification ("7 people have not set it up: they will have to at their
+ * next sign-in."). Answered by identity-service from its policies and its copy of the
  * memberships. Owner and admins only (`403 organization.role-forbidden`). Session only: a
  * personal API token cannot call it.
  * @summary Read the authentication policy of the current organization
@@ -121,18 +121,18 @@ export class AuthenticationPolicyService {
  * organization: a member left out is unchanged. Identity checks the caller's current role
  * with Organization. Owner and admins only (`403 organization.role-forbidden`). The change
  * applies from the next request of every session and personal token acting on the organization
- * (toast "Politique de session mise à jour", "Les sessions inactives expirent désormais après
- * 12 heures.").
+ * (toast "Session policy updated", "Idle sessions now expire after
+ * 12 hours.").
  *
- * - `twoStepVerificationRequiredFor`: `admins` ("Propriétaire et administrateurs ne peuvent
- *   plus se connecter sans elle.") or `everyone` withholds the organization from the people
+ * - `twoStepVerificationRequiredFor`: `admins` ("The owner and administrators can
+ *   no longer sign in without it.") or `everyone` withholds the organization from the people
  *   concerned without two-step verification, until they set it up
  *   (`403 organization.mfa-required`), and forbids them to turn it off
  *   (`409 auth.mfa-required-by-organization`). There is no grace period. Requiring it for a
  *   role the caller has, while the caller has no two-step verification, answers
  *   `409 auth.two-step-not-enabled`: nobody locks themselves out of their own organization.
- * - `sessionInactivityTimeoutMinutes`: `60` ("1 heure"), `720` ("12 heures"), `10080` ("7
- *   jours") or `43200` ("30 jours"). A session idle for longer than the new value closes at
+ * - `sessionInactivityTimeoutMinutes`: `60` ("1 hour"), `720` ("12 hours"), `10080` ("7
+ *   days") or `43200` ("30 days"). A session idle for longer than the new value closes at
  *   its next request.
  * - `If-Match` is optional; a version that is no longer the current one answers
  *   `412 request.version-mismatch`. A patch that changes nothing answers `200` with the same

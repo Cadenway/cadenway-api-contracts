@@ -7,7 +7,7 @@ import type { StatusMessageIcon } from './statusMessageIcon';
 import type { StatusMessageText } from './statusMessageText';
 
 /**
- * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
+ * The whole status message, as the dialog saves it ("Save"). Every member is
  * required: a save replaces the current message.
  */
 export interface StatusMessageInput {

@@ -161,7 +161,7 @@ export class WebhooksService {
  * `204` without storing a new alias or admitting more work. Reuse of a registered delivery
  * ID with different authenticated bytes is rejected, including previously stored aliases.
  * A pull request opened in `atelier-nord/cadenway-web` from
- * `cad-482-ecran-connexion-sso` is an example of a delivery that can initiate Task work.
+ * `cad-482-sso-sign-in-screen` is an example of a delivery that can initiate Task work.
  * @summary Receive a signed GitHub webhook delivery
  */
  receiveGitHubWebhook<TData = AcceptedResponse>(rawDeliveryBody: RawDeliveryBody,

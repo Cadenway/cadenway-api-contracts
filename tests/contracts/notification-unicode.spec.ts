@@ -125,7 +125,7 @@ const cases: readonly ReminderValidators[] = [
     create: SetTaskReminderBody,
     update: UpdateReminderNoteBody,
     page: ListRemindersResponse,
-    task: { taskKey: 'CAD-482', taskName: 'Refonte du compte' },
+    task: { taskKey: 'CAD-482', taskName: 'Account redesign' },
     pageMetadata: { nextCursor: null, pendingCount: 1 },
     responses: [
       GetTaskReminderResponse,

@@ -6,7 +6,7 @@ import type { Password } from './password';
 
 export interface PasswordChange {
   /**
-     * "Mot de passe actuel". Never logged.
+     * "Current password". Never logged.
      * @minLength 1
      * @maxLength 256
      */

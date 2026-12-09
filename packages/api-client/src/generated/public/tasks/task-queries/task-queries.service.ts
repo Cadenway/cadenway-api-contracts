@@ -167,26 +167,26 @@ function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: read
 export class TaskQueriesService {
   private readonly http = inject(HttpClient);
 /**
- * Lists the tasks of a list the caller sees, filtered and sorted (views "Liste", "Tableau",
+ * Lists the tasks of a list the caller sees, filtered and sorted (views "List", "Board",
  * "Gantt"); an archived list lists its tasks too. Values of one filter add up, filters narrow
- * each other ("Statut est l’un de …"). `total` counts the tasks that match the filters, on
- * every page ("12 sur 98 tâches"). Archived tasks and the tasks in the trash are left out.
+ * each other ("Status is one of …"). `total` counts the tasks that match the filters, on
+ * every page ("12 of 98 tasks"). Archived tasks and the tasks in the trash are left out.
  *
  * - `level`: `roots` (the default) keeps the top-level tasks, whose subtasks the web
  *   application reads under each of them with `GET /v1/tasks/{taskKey}/subtasks`
- *   ("Repliées sous leur parent", "Dépliées sous leur parent"); `all` keeps the subtasks too,
- *   as tasks ("À part, comme des tâches").
+ *   ("Folded under their parent", "Unfolded under their parent"); `all` keeps the subtasks too,
+ *   as tasks ("Apart, as tasks").
  * - `assignee`: account ids, `me` for the caller and `none` for the tasks nobody is assigned
- *   ("Non assigné").
- * - `search` ("Rechercher") finds the text in the name, the key and the labels, without regard
+ *   ("Unassigned").
+ * - `search` ("Search") finds the text in the name, the key and the labels, without regard
  *   to case or accents.
  * - `dueFrom` and `dueTo` keep the tasks due on or after, on or before these dates; a task
  *   without a due date is then left out.
- * - `sort`: `manual` ("Ordre manuel", the order of the list, which is the order of creation
- *   in this version), `dueDate` ("Échéance", the tasks without a due date always last),
- *   `priority` ("Priorité", from `urgente` to `basse`), `name` ("Nom", without regard to case
- *   or accents) or `createdAt` ("Date de création"); a leading `-` reverses the order
- *   ("Décroissant"). Ties follow the order of the list.
+ * - `sort`: `manual` ("Manual order", the order of the list, which is the order of creation
+ *   in this version), `dueDate` ("Due date", the tasks without a due date always last),
+ *   `priority` ("Priority", from `urgente` to `basse`), `name` ("Name", without regard to case
+ *   or accents) or `createdAt` ("Creation date"); a leading `-` reverses the order
+ *   ("Descending"). Ties follow the order of the list.
  *
  * Grouping is a filter: the web application reads the counts of the groups with
  * `GET /v1/lists/{listId}/task-groups`, then the tasks of each group it shows with the value of
@@ -278,7 +278,7 @@ export class TaskQueriesService {
   }
 /**
  * Counts the tasks of a list that match the filters of `GET /v1/lists/{listId}/tasks`, by
- * status, by priority or by assignee ("Grouper : statut"); `total` counts each task once.
+ * status, by priority or by assignee ("Group: status"); `total` counts each task once.
  *
  * - `status`: one group per key, in the order of the workflow, those without a task
  *   included; the web application hides the statuses the space no longer uses and the empty
@@ -286,7 +286,7 @@ export class TaskQueriesService {
  * - `priority`: one group per priority, from `urgente` to `basse`, those without a task
  *   included.
  * - `assignee`: one group per account assigned to at least one task, the most tasks first,
- *   then `none` for the tasks nobody is assigned ("Non assignées"), always last. A task with
+ *   then `none` for the tasks nobody is assigned ("Unassigned"), always last. A task with
  *   two assignees counts in both groups.
  *
  * `If-Organization-Match` optionally pins the counts to the caller's expected organization.

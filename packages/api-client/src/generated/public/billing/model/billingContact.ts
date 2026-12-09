@@ -15,12 +15,12 @@ export interface BillingContact {
      */
   name: string | null;
   /**
-     * Address invoices are sent to ("Envoi des factures").
+     * Address invoices are sent to ("Invoice delivery").
      * @maxLength 512
      * @nullable
      */
   email: string | null;
-  /** Billing address ("Adresse de facturation"). */
+  /** Billing address ("Billing address"). */
   address: BillingAddress | null;
   /** @maxItems 10 */
   taxIds: BillingTaxId[];

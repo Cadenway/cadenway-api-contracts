@@ -7,7 +7,7 @@ import type { SignInChallengeSecurityKeysItem } from './signInChallengeSecurityK
 import type { TwoStepMethod } from './twoStepMethod';
 
 /**
- * A two-step challenge, the second step of a sign-in ("Vérification en deux étapes"). It
+ * A two-step challenge, the second step of a sign-in ("Two-step verification"). It
  * holds what the screen shows: the account above it, the tabs of `methods` in their order,
  * the one that opens first, the names of the keys and the backup codes left.
  */
@@ -36,13 +36,13 @@ export interface SignInChallenge {
      */
   methods: TwoStepMethod[];
   /**
-     * The keys of the account, by name ("2 clés enregistrées : YubiKey 5C NFC, Touch ID
+     * The keys of the account, by name ("2 registered keys: YubiKey 5C NFC, Touch ID
      * (MacBook Air).").
      * @maxItems 10
      */
   securityKeys: SignInChallengeSecurityKeysItem[];
   /**
-     * Backup codes not used yet ("Il vous reste 7 codes inutilisés.").
+     * Backup codes not used yet ("You have 7 unused codes left.").
      * @minimum 0
      * @maximum 10
      */

@@ -8,10 +8,10 @@ import type { TaskSummary } from './taskSummary';
 
 export interface Home {
   stats: HomeStats;
-  /** "Mes priorités", 7 tasks at most; empty for "Rien ne vous est assigné." */
+  /** "My priorities", 7 tasks at most; empty for "Nothing is assigned to you." */
   priorities: TaskSummary[];
   /** The sprints current on `today`, 10 at most, with the counts of their tasks. */
   sprints: ListSummary[];
-  /** "Listes", the first 6 lists of the sidebar, with the counts of their tasks. */
+  /** "Lists", the first 6 lists of the sidebar, with the counts of their tasks. */
   lists: ListSummary[];
 }

@@ -4,7 +4,7 @@
  */
 
 /**
- * Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.
+ * Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.
  */
 export interface SubtaskCounts {
   /** @minimum 0 */

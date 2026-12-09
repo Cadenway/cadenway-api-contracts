@@ -36,7 +36,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Relays the routes to openapi/internal/task-service.yaml through its generated client.
     - repository: cadenway-webapp
-      uses: Calls the routes through @cadenway/api-client for Objectifs.
+      uses: Calls the routes through @cadenway/api-client for Goals.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -112,25 +112,25 @@ paths:
             schema:
               $ref: '#/components/schemas/GoalCreation'
             example:
-              name: Lancer le SSO pour les entreprises
+              name: Launch SSO for companies
               ownerUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
               dueDate: '2026-12-31'
               quarter: 2026-Q4
               spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
               results:
                 - kind: list-progress
-                  label: Tâches du Sprint 14 terminées
+                  label: Sprint 14 tasks done
                   listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                 - kind: number
-                  label: Organisations clientes connectées en SSO
+                  label: Client organizations signed in with SSO
                   startValue: 0
                   currentValue: 4
                   targetValue: 10
                 - kind: checkbox
-                  label: Documentation SSO publiée
+                  label: SSO documentation published
                   checked: false
                 - kind: milestone
-                  label: Démo SSO aux clients
+                  label: SSO demo for clients
                   taskKey: CAD-580
       responses:
         '201':
@@ -315,7 +315,7 @@ paths:
               $ref: '#/components/schemas/GoalResultCreation'
             example:
               kind: list-progress
-              label: Tâches du Sprint 14 terminées
+              label: Sprint 14 tasks done
               listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
       responses:
         '201':
@@ -417,7 +417,7 @@ paths:
             schema:
               $ref: '#/components/schemas/GoalResultPatch'
             example:
-              label: Tâches SSO terminées
+              label: SSO tasks done
       responses:
         '200':
           description: The updated result.
@@ -590,7 +590,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Connectez-vous pour continuer.'
+            title: 'Sign in to continue.'
             status: 401
             code: auth.session-required
     TasksReadForbidden:
@@ -604,7 +604,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Ce jeton n’a pas la portée nécessaire pour cette requête.'
+            title: 'This token does not have the scope this request needs.'
             status: 403
             code: auth.scope-missing
             details:
@@ -618,7 +618,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Organisation introuvable.'
+            title: 'Organization not found.'
             status: 404
             code: organization.not-found
     SpaceNotFound:
@@ -631,7 +631,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Espace introuvable.'
+            title: 'Space not found.'
             status: 404
             code: space.not-found
     RequestInProgress:
@@ -670,7 +670,7 @@ components:
               summary: Gateway limit reached
               value:
                 type: about:blank
-                title: 'Trop de requêtes : réessayez dans un instant.'
+                title: 'Too many requests: try again in a moment.'
                 status: 429
                 code: rate-limit.exceeded
             apiCallsExceeded:
@@ -705,7 +705,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -728,13 +728,13 @@ components:
             organizationRoleForbidden:
               value:
                 type: about:blank
-                title: 'Votre rôle ne permet pas cette action.'
+                title: 'Your role does not allow this action.'
                 status: 403
                 code: organization.role-forbidden
             roleInsufficient:
               value:
                 type: about:blank
-                title: 'Il faut le droit « Peut modifier » pour cette action.'
+                title: 'This action requires the “Can edit” right.'
                 status: 403
                 code: access.role-insufficient
                 details:
@@ -752,7 +752,7 @@ components:
             goalNotFound:
               value:
                 type: about:blank
-                title: 'Objectif introuvable.'
+                title: 'Goal not found.'
                 status: 404
                 code: goal.not-found
     GoalResultNotFound:
@@ -768,7 +768,7 @@ components:
             resultNotFound:
               value:
                 type: about:blank
-                title: 'Résultat clé introuvable.'
+                title: 'Key result not found.'
                 status: 404
                 code: goal.result-not-found
     GoalCreationRefused:
@@ -785,13 +785,13 @@ components:
             ownerIneligible:
               value:
                 type: about:blank
-                title: 'Le responsable choisi ne peut pas lire cet objectif.'
+                title: 'The chosen owner cannot read this goal.'
                 status: 422
                 code: goal.owner-ineligible
             dueDate:
               value:
                 type: about:blank
-                title: 'L’échéance doit appartenir au trimestre.'
+                title: 'The due date must fall within the quarter.'
                 status: 422
                 code: goal.due-date-outside-quarter
     GoalChangeRefused:
@@ -806,7 +806,7 @@ components:
             dueDate:
               value:
                 type: about:blank
-                title: 'L’échéance doit appartenir au trimestre.'
+                title: 'The due date must fall within the quarter.'
                 status: 422
                 code: goal.due-date-outside-quarter
     GoalResultCreationRefused:
@@ -822,13 +822,13 @@ components:
             targetInvalid:
               value:
                 type: about:blank
-                title: 'La cible de ce résultat est indisponible.'
+                title: 'The target of this result is unavailable.'
                 status: 422
                 code: goal.result-target-invalid
             resultLimit:
               value:
                 type: about:blank
-                title: 'Cet objectif a atteint sa limite de résultats clés.'
+                title: 'This goal has reached its key result limit.'
                 status: 422
                 code: goal.result-limit-reached
     GoalResultChangeRefused:
@@ -842,7 +842,7 @@ components:
             patchInvalid:
               value:
                 type: about:blank
-                title: 'Cette modification ne convient pas au type de résultat.'
+                title: 'This change does not suit the result type.'
                 status: 422
                 code: goal.result-patch-invalid
   schemas:
@@ -862,10 +862,10 @@ components:
       $ref: '../../components/goals.yaml#/components/schemas/GoalResultPatch'
   examples:
     GoalWithResults:
-      summary: Lancer le SSO pour les entreprises
+      summary: Launch SSO for companies
       value:
         id: 019a7008-8b9c-7d0e-8f1a-2b3c4d5e6f01
-        name: Lancer le SSO pour les entreprises
+        name: Launch SSO for companies
         ownerUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
         dueDate: '2026-12-31'
         quarter: 2026-Q4
@@ -875,26 +875,26 @@ components:
         health: at-risk
         results:
           - kind: list-progress
-            label: Tâches du Sprint 14 terminées
+            label: Sprint 14 tasks done
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             id: 019a7008-8b9c-7d0e-8f1a-2b3c4d5e6f02
             eligibleTaskCount: 10
             doneTaskCount: 6
             progressPercent: 60
           - kind: number
-            label: Organisations clientes connectées en SSO
+            label: Client organizations signed in with SSO
             id: 019a7008-8b9c-7d0e-8f1a-2b3c4d5e6f03
             startValue: 0
             currentValue: 4
             targetValue: 10
             progressPercent: 40
           - kind: checkbox
-            label: Documentation SSO publiée
+            label: SSO documentation published
             id: 019a7008-8b9c-7d0e-8f1a-2b3c4d5e6f04
             checked: false
             progressPercent: 0
           - kind: milestone
-            label: Démo SSO aux clients
+            label: SSO demo for clients
             id: 019a7008-8b9c-7d0e-8f1a-2b3c4d5e6f05
             taskKey: CAD-580
             reached: false
@@ -915,7 +915,7 @@ components:
       summary: List progress for Sprint 14
       value:
         kind: list-progress
-        label: Tâches du Sprint 14 terminées
+        label: Sprint 14 tasks done
         id: 019a7008-8b9c-7d0e-8f1a-2b3c4d5e6f02
         listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
         eligibleTaskCount: 10

@@ -76,11 +76,11 @@ describe.each([
   }) => {
     it('accepts the public submission fields', () => {
       const request: IntakeSubmission = {
-        title: 'Refondre l’écran de connexion',
-        description: 'Clarifier les étapes de connexion.',
+        title: 'Redesign the sign-in screen',
+        description: 'Clarify the sign-in steps.',
         priority: 'haute',
         dueDate: '2026-11-20',
-        contactEmail: 'demandeur@example.test',
+        contactEmail: 'requester@example.test',
       };
 
       expect(submission.parse(request)).toEqual(request);
@@ -92,7 +92,7 @@ describe.each([
         { length: 5 },
         (_, index) => `${ATTACHMENT_ID.slice(0, -1)}${String(index)}`,
       ).reverse();
-      const request: IntakeSubmission = { title: 'Refondre l’écran de connexion', attachmentIds };
+      const request: IntakeSubmission = { title: 'Redesign the sign-in screen', attachmentIds };
 
       expect(submission.parse(request)).toEqual(request);
       expect(submission.safeParse({ ...request, attachmentIds: [] }).success).toBe(false);
@@ -123,8 +123,7 @@ describe.each([
       'rejects extra submission field %s',
       (field) => {
         expect(
-          submission.safeParse({ title: 'Refondre l’écran de connexion', [field]: 'extra' })
-            .success,
+          submission.safeParse({ title: 'Redesign the sign-in screen', [field]: 'extra' }).success,
         ).toBe(false);
       },
     );
@@ -148,7 +147,7 @@ describe.each([
     );
 
     it('rejects extra settings at both levels of the editor patch', () => {
-      expect(patch.safeParse({ title: 'Déposer une demande', publicKey: 'extra' }).success).toBe(
+      expect(patch.safeParse({ title: 'Submit a request', publicKey: 'extra' }).success).toBe(
         false,
       );
       expect(patch.safeParse({ version: 1 }).success).toBe(false);
@@ -162,7 +161,7 @@ describe.each([
 describe('intake attachment wire contracts', () => {
   it('accepts legacy form projections and preserves a configured attachment mode', () => {
     const legacy: z.input<typeof GetPublicIntakeFormResponse> = {
-      title: 'Déposer une demande',
+      title: 'Submit a request',
       description: null,
       fields: {
         description: 'optional',

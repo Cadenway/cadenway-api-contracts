@@ -4,6 +4,6 @@
  */
 
 /**
- * Feuille column key; clients may ignore unknown future columns.
+ * Sheet column key; clients may ignore unknown future columns.
  */
 export type SavedViewSheetColumnValue = string;

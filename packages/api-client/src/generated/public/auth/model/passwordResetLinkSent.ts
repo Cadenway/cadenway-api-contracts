@@ -9,10 +9,10 @@ import type { Email } from './email';
  */
 export interface PasswordResetLinkSent {
   email: Email;
-  /** When a link sent now stops working, 30 minutes later ("Il reste valable 30 minutes."). */
+  /** When a link sent now stops working, 30 minutes later ("It stays valid for 30 minutes."). */
   expiresAt: string;
   /**
-     * When another link can be asked for ("Renvoyer l'e-mail dans 0:45"): 45 seconds later,
+     * When another link can be asked for ("Resend the email in 0:45"): 45 seconds later,
      * or the end of the hour once 5 links were asked for the address in it (see
      * `ResetThrottled`).
      */

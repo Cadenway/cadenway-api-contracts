@@ -4,7 +4,7 @@
  */
 
 /**
- * Default language of the organization ("Langue par défaut"), a BCP 47 tag: `fr` (Français),
+ * Default language of the organization ("Default language"), a BCP 47 tag: `fr` (Français),
  * `en` (English) or `de` (Deutsch). Later versions may accept more.
  */
 export type DefaultLanguage = typeof DefaultLanguage[keyof typeof DefaultLanguage];

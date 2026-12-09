@@ -39,7 +39,7 @@ paths:
       summary: Read recorded work for one calendar week of a list
       description: |
         Summarizes the same time entries as task detail for currently visible live tasks in a
-        readable list ("Feuille de temps"). The window begins on `weekStart` and includes
+        readable list ("Timesheet"). The window begins on `weekStart` and includes
         Monday through Sunday, according to each entry's stored work date.
         Entries follow their task across a move and are omitted while the task is archived
         or trashed. Removing an entry removes its minutes from the next read.
@@ -79,13 +79,13 @@ paths:
                 items:
                   - author: { userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
                     taskKey: CAD-482
-                    name: Refondre l’écran de connexion SSO
+                    name: Redesign the SSO sign-in screen
                     status: progress
                     minutesByDay: [0, 0, 0, 0, 0, 150, 45]
                     totalMinutes: 195
                   - author: { userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b31 }
                     taskKey: CAD-482
-                    name: Refondre l’écran de connexion SSO
+                    name: Redesign the SSO sign-in screen
                     status: progress
                     minutesByDay: [0, 0, 0, 0, 0, 95, 0]
                     totalMinutes: 95
@@ -154,7 +154,7 @@ paths:
                     authorUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
                     minutes: 150
                     workDate: '2026-11-07'
-                    note: Maquette et détection du domaine
+                    note: Mockup and domain detection
                     createdAt: '2026-11-07T13:10:00Z'
                 nextCursor: null
                 total: 3
@@ -195,8 +195,7 @@ paths:
           application/json:
             schema:
               $ref: '../../components/time.yaml#/components/schemas/TaskTimeEntryCreation'
-            example:
-              { minutes: 150, workDate: '2026-11-07', note: Maquette et détection du domaine }
+            example: { minutes: 150, workDate: '2026-11-07', note: Mockup and domain detection }
       responses:
         '201':
           description: The recorded entry.
@@ -216,7 +215,7 @@ paths:
                 authorUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
                 minutes: 150
                 workDate: '2026-11-07'
-                note: Maquette et détection du domaine
+                note: Mockup and domain detection
                 createdAt: '2026-11-07T13:10:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -448,7 +447,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Liste introuvable.
+            title: List not found.
             status: 404
             code: list.not-found
     BadRequest:
@@ -467,7 +466,7 @@ components:
           example:
             {
               type: about:blank,
-              title: Connectez-vous pour continuer.,
+              title: Sign in to continue.,
               status: 401,
               code: auth.session-required,
             }
@@ -479,7 +478,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+            title: This token does not have the scope this request needs.
             status: 403
             code: auth.scope-missing
             details: { requiredScopes: ['tasks:read'] }
@@ -494,7 +493,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Il faut le droit « Peut modifier » pour cette action.
+            title: This action requires the “Can edit” right.
             status: 403
             code: access.role-insufficient
             details: { role: view, requiredRole: edit }
@@ -509,7 +508,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Seul l’auteur peut supprimer cette saisie
+            title: Only the author can delete this entry
             status: 403
             code: time-entry.author-required
     TimeTaskNotFound:
@@ -521,8 +520,7 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
-          example:
-            { type: about:blank, title: Tâche introuvable., status: 404, code: task.not-found }
+          example: { type: about:blank, title: Task not found., status: 404, code: task.not-found }
     TimeEntryNotFound:
       description: |
         `time-entry.not-found` for an entry missing from the task. `task.not-found`, `task.trashed`
@@ -533,7 +531,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Saisie de temps introuvable
+            title: Time entry not found
             status: 404
             code: time-entry.not-found
     TaskArchived:
@@ -544,7 +542,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Cette tâche est archivée : restaurez-la depuis les Archives pour la modifier.'
+            title: 'This task is archived: restore it from the Archives to change it.'
             status: 409
             code: task.archived
             details: { key: CAD-482 }
@@ -593,7 +591,7 @@ components:
               value:
                 {
                   type: about:blank,
-                  title: 'Trop de requêtes : réessayez dans un instant.',
+                  title: 'Too many requests: try again in a moment.',
                   status: 429,
                   code: rate-limit.exceeded,
                 }

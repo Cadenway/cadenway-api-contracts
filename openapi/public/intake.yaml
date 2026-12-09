@@ -100,7 +100,7 @@ paths:
             schema:
               $ref: '../../components/intake.yaml#/components/schemas/IntakeFormPatch'
             example:
-              title: Déposer une demande
+              title: Submit a request
               fields: { description: required, contactEmail: optional }
               defaultStatus: triage
               defaultAssigneeId: null
@@ -228,7 +228,7 @@ paths:
               schema:
                 $ref: '../../components/intake.yaml#/components/schemas/TaskIntakeContact'
               example:
-                contactEmail: prenom.nom@example.com
+                contactEmail: first.last@example.com
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -268,8 +268,8 @@ paths:
               schema:
                 $ref: '../../components/intake.yaml#/components/schemas/PublicIntakeForm'
               example:
-                title: Déposer une demande
-                description: Décrivez votre besoin en quelques mots.
+                title: Submit a request
+                description: Describe your need in a few words.
                 fields:
                   description: optional
                   priority: optional
@@ -319,9 +319,9 @@ paths:
             schema:
               $ref: '../../components/intake.yaml#/components/schemas/IntakeSubmission'
             example:
-              title: Accès SSO pour Atelier Nord
-              description: Activer la connexion pour l’équipe du sprint 14.
-              contactEmail: prenom.nom@example.com
+              title: SSO access for Atelier Nord
+              description: Enable sign-in for the sprint 14 team.
+              contactEmail: first.last@example.com
       responses:
         '200':
           description: The submission is accepted and its task is committed. A matching replay returns the same acknowledgment.
@@ -619,8 +619,8 @@ components:
           schema:
             $ref: '../../components/intake.yaml#/components/schemas/IntakeFormConfiguration'
           example:
-            title: Déposer une demande
-            description: Décrivez votre besoin en quelques mots.
+            title: Submit a request
+            description: Describe your need in a few words.
             fields:
               description: optional
               priority: optional
@@ -646,7 +646,7 @@ components:
           example:
             {
               type: about:blank,
-              title: Connectez-vous pour continuer.,
+              title: Sign in to continue.,
               status: 401,
               code: auth.session-required,
             }
@@ -661,7 +661,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Il faut le droit « Peut modifier » pour cette action.
+            title: This action requires the “Can edit” right.
             status: 403
             code: access.role-insufficient
             details: { role: view, requiredRole: edit }
@@ -673,7 +673,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Il faut le droit « Peut modifier » pour cette action.
+            title: This action requires the “Can edit” right.
             status: 403
             code: access.role-insufficient
             details: { role: view, requiredRole: edit }
@@ -683,8 +683,7 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
-          example:
-            { type: about:blank, title: Liste introuvable., status: 404, code: list.not-found }
+          example: { type: about:blank, title: List not found., status: 404, code: list.not-found }
     IntakeTaskNotFound:
       description: |
         `task.not-found` for an invisible or unknown task, `task.trashed` for authorized
@@ -693,8 +692,7 @@ components:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
-          example:
-            { type: about:blank, title: Tâche introuvable., status: 404, code: task.not-found }
+          example: { type: about:blank, title: Task not found., status: 404, code: task.not-found }
     PublicIntakeNotFound:
       description: '`intake-form.not-found`: the key does not resolve to a valid active publication. The response is generic.'
       headers:
@@ -706,7 +704,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Formulaire introuvable
+            title: Form not found
             status: 404
             code: intake-form.not-found
     IntakeDraftNotFound:
@@ -722,7 +720,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Formulaire introuvable
+            title: Form not found
             status: 404
             code: intake-form.not-found
     IntakeListArchived:
@@ -733,7 +731,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Liste archivée
+            title: List archived
             status: 409
             code: intake-form.list-archived
     IntakeSubmissionInProgress:
@@ -755,7 +753,7 @@ components:
             storageQuotaExceeded:
               value:
                 type: about:blank
-                title: Cette pièce jointe ne peut pas être reçue.
+                title: This attachment cannot be received.
                 status: 409
                 code: attachment.storage-quota-exceeded
     IntakeAttachmentSubmissionConflict:
@@ -769,7 +767,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: La pièce jointe est en cours de vérification
+            title: The attachment is being checked
             status: 409
             code: attachment.upload-not-ready
     IntakeAttachmentCompletionConflict:
@@ -786,7 +784,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Cette pièce jointe ne peut pas être reçue.
+            title: This attachment cannot be received.
             status: 409
             code: attachment.storage-quota-exceeded
     IntakeAttachmentStartRefused:
@@ -824,7 +822,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -839,7 +837,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Valeurs par défaut invalides
+            title: Invalid default values
             status: 422
             code: intake-form.defaults-invalid
     IntakeSubmissionRefused:
@@ -876,7 +874,7 @@ components:
               value:
                 {
                   type: about:blank,
-                  title: 'Trop de requêtes : réessayez dans un instant.',
+                  title: 'Too many requests: try again in a moment.',
                   status: 429,
                   code: rate-limit.exceeded,
                 }

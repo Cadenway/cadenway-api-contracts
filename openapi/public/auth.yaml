@@ -29,7 +29,7 @@ info:
     policy of its current organization sets (1 hour, 12 hours, 7 days or 30 days;
     `openapi/public/organizations.yaml`), 12 hours without an organization.
 
-    **Two-step verification** ("Vérification en deux étapes"). The person turns it on from their
+    **Two-step verification**. The person turns it on from their
     account with an authenticator app (TOTP, RFC 6238: 30-second steps, 6 digits, one step of
     tolerance either way, a code accepted once only), which also gives them 10 backup codes
     (`XXXX-XXXX`, shown once, each used once), and may then add security keys or biometrics
@@ -43,8 +43,8 @@ info:
     backup codes reach the browser once each, in the answer of the route that creates them, and
     never travel in an event or an email.
 
-    **Trusted devices.** An answer with `trustDevice: true` ("Faire confiance à cet appareil pendant
-    30 jours") makes the gateway set a second cookie, `__Host-cw_trusted_device`
+    **Trusted devices.** An answer with `trustDevice: true` ("Trust this device for
+    30 days") makes the gateway set a second cookie, `__Host-cw_trusted_device`
     (`Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000`): for 30 days the sign-ins of that
     account from this browser skip the challenge. The cookie holds an opaque token of the account,
     which identity-service keeps hashed; the gateway sends it to identity-service only during
@@ -87,7 +87,7 @@ info:
     **Sign-in providers.** `GET /v1/auth/sign-in-providers` lists the social providers this
     deployment configures. The sign-in screen and the account offer only those. A federated
     sign-in requires an existing link to the provider subject. A person can add a link from
-    their account ("Fournisseurs de connexion"): the start
+    their account ("Sign-in providers"): the start
     (`POST /v1/me/sign-in-providers/linking`) runs the same federated flow with a link intent,
     bound to the session; the callback redirects to the link continuation page; the finish
     (`POST /v1/me/sign-in-providers/linking/finish`) links the verified provider subject to the
@@ -167,8 +167,8 @@ info:
     registration options) need no new confirmation: their start did.
 
     **Security emails.** identity-service tells notification-service what happened, through the
-    events of `asyncapi/identity-service.yaml`, and notification-service sends the email, in French
-    under "Sécurité · toujours envoyé": the person cannot turn these emails off. The reset link
+    events of `asyncapi/identity-service.yaml`, and notification-service sends the email, in the language of the account,
+    under "Security · always sent": the person cannot turn these emails off. The reset link
     travels only in a restricted event (`password-reset-link.issued.v1`), the code of a change of
     address in `one-time-code.issued.v1`, and the code for recent authentication in
     `reauthentication-code.issued.v1`; the other emails come from facts of the account
@@ -179,10 +179,11 @@ info:
     the backup codes are shown once in the web application, never emailed.
 
     **Errors.** Every error is an `application/problem+json` problem with a stable `code`. The
-    `code` is the contract. For a code the web application shows to the person, `title` is French
+    `code` is the contract. For a code the web application shows to the person, `title` is English
     text it may show as is, the same for every occurrence of the code; the other codes carry the
-    English reason phrase of the status. `details` carries the values the web application formats
-    its own lines from.
+    English reason phrase of the status. The French copy the person sees lives only in the web
+    application's `fr` translation, chosen by the `code`. `details` carries the values the web
+    application formats its own lines from.
     A failed password or code answers `422`, never `401`: `401` means that the session cookie is
     missing or no longer active, or that a bearer token is not valid, and the web application sends
     the person to the sign-in screen on it.
@@ -215,7 +216,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml. Adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers, only in a release that sends keyed organization creations to POST /internal/v1/organization-creations, and exposes it to the allowed web origins.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page.
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profile", "Preferences" and "Security", the user menu "Set a status message" and the "Status message" field of Account › Profile). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -288,7 +289,7 @@ paths:
       description: |
         Returns the social providers whose OAuth client identity-service has configured, in the
         order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
-        a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
+        a button for these providers only, and "Sign-in providers" offers "Link" for
         these only. The sign-up screen reads `GET /v1/auth/sign-up/providers` separately. A
         provider left out is not configured: its button is hidden,
         `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
@@ -756,7 +757,7 @@ paths:
       summary: Sign in with a password
       description: |
         Checks an address and its password. On success a session is opened and the gateway sets the
-        session cookie; `rememberMe` ("Rester connecté pendant 30 jours") makes the cookie
+        session cookie; `rememberMe` ("Stay signed in for 30 days") makes the cookie
         persistent.
 
         - A wrong address or password answers `422 auth.invalid-credentials` with
@@ -769,9 +770,9 @@ paths:
           deletion: the answer says so with `deletionCancelled: true`, and
           `user.deletion-cancelled.v1` is emitted. Signing in is the only way to cancel it.
         - A sign-in from a device the account did not use in the last 90 days (see
-          `session.opened-on-new-device.v1`) sends the email "Nouvelle connexion".
+          `session.opened-on-new-device.v1`) sends the email "New sign-in".
         - The right password of an account with two-step verification answers `202` with a
-          two-step challenge and no cookie ("Vérification en deux étapes"), unless the request
+          two-step challenge and no cookie ("Two-step verification"), unless the request
           carries the cookie `__Host-cw_trusted_device` of a device this account trusts (see
           "Trusted devices"). The web application then shows the challenge and answers it with one
           of `/v1/auth/sign-in/challenge/authenticator-app`, `/backup-code` or `/security-key`;
@@ -860,7 +861,7 @@ paths:
 
         As with `POST /v1/auth/sign-in`, the sign-in cancels a scheduled deletion of the account
         (`deletionCancelled: true`, `user.deletion-cancelled.v1`) and, from a device the account did
-        not use in the last 90 days, sends "Nouvelle connexion". The right code of an account with
+        not use in the last 90 days, sends "New sign-in". The right code of an account with
         two-step verification answers `202` with a two-step challenge and no cookie, unless the
         browser is a trusted device of the account, as `POST /v1/auth/sign-in` says: the email code
         proves the address, not the second step. Only a `200` means signed in. No session needed.
@@ -940,8 +941,8 @@ paths:
       operationId: answerSignInChallengeWithAuthenticatorApp
       summary: Answer a two-step challenge with a code of the app
       description: |
-        Checks the 6 digits the authenticator app shows ("Code de l'application", "Le code change
-        toutes les 30 secondes."). On success the session is opened, as a `200` sign-in does, and
+        Checks the 6 digits the authenticator app shows ("App code", "The code changes
+        every 30 seconds."). On success the session is opened, as a `200` sign-in does, and
         the gateway sets the session cookie, and the device cookie with `trustDevice`.
 
         - A wrong code, or one the account already used, answers `422 auth.two-step-code-invalid`
@@ -952,7 +953,7 @@ paths:
           checked first, so it counts no attempt.
         - The success uses the challenge up, cancels a scheduled deletion of the account
           (`deletionCancelled: true`, `user.deletion-cancelled.v1`), counts the device for
-          "Nouvelle connexion" (`session.opened-on-new-device.v1`) and ends the count of wrong
+          "New sign-in" (`session.opened-on-new-device.v1`) and ends the count of wrong
           answers.
 
         No session needed. Scopes: none.
@@ -986,9 +987,9 @@ paths:
       operationId: answerSignInChallengeWithBackupCode
       summary: Answer a two-step challenge with a backup code
       description: |
-        Checks a backup code ("Code de secours", `XXXX-XXXX`), which works once: the success uses
-        it up, and `backupCodesRemaining` of the next challenges counts one less ("Il vous reste 7
-        codes inutilisés. Pensez à en générer de nouveaux depuis votre profil."). The code is read
+        Checks a backup code ("Backup code", `XXXX-XXXX`), which works once: the success uses
+        it up, and `backupCodesRemaining` of the next challenges counts one less ("You have 7 unused
+        codes left. Remember to generate new ones from your profile."). The code is read
         without regard to case, with or without its dash. Otherwise as
         `POST /v1/auth/sign-in/challenge/authenticator-app`: the same refusals
         (`422 auth.two-step-code-invalid` for a wrong or used code, `422 auth.challenge-expired`,
@@ -1025,7 +1026,7 @@ paths:
       summary: Get the WebAuthn options to answer a challenge with a key
       description: |
         Returns the options the browser needs to ask a security key or the biometrics of the device
-        ("Utiliser ma clé de sécurité", "Touchez votre clé ou validez avec la biométrie…"): a new
+        ("Use my security key", "Touch your key or confirm with biometrics…"): a new
         WebAuthn challenge, valid 5 minutes, for the keys of the account only. The web application
         passes `options` to `navigator.credentials.get` (through
         `PublicKeyCredential.parseRequestOptionsFromJSON` or an equivalent), then sends the answer
@@ -1084,7 +1085,7 @@ paths:
       summary: Answer a two-step challenge with a security key
       description: |
         Checks the answer of a security key to the options of
-        `POST /v1/auth/sign-in/challenge/security-key/options` ("Clé reconnue : YubiKey 5C NFC").
+        `POST /v1/auth/sign-in/challenge/security-key/options` ("Key recognized: YubiKey 5C NFC").
         The web application sends `credential` as the browser gave it, serialized as JSON
         (`PublicKeyCredential.toJSON()` or an equivalent).
 
@@ -1173,17 +1174,17 @@ paths:
       operationId: requestPasswordReset
       summary: Request a password reset link
       description: |
-        Sends a link to choose a new password ("Mot de passe oublié") to the address when a
+        Sends a link to choose a new password ("Forgot password") to the address when a
         verified account uses it. Always answers `202` the same way, whether or not an account uses
-        the address ("Si un compte existe pour <email>, un lien de réinitialisation vient de
-        partir.").
+        the address ("If an account exists for <email>, a reset link has just
+        been sent.").
 
         - The link opens `<web application>/reset#token=<token>`: the token sits in the fragment,
           which no server receives or logs. It works once, for 30 minutes (`expiresAt`), from any
           browser: it is not bound to the browser that asked for it, so that the email can be
           opened on another device.
-        - A new request makes the previous link stop working ("Un nouveau lien vient de partir ;
-          le précédent ne fonctionne plus."). Asking again is how the link is resent.
+        - A new request makes the previous link stop working ("A new link has just been sent;
+          the previous one no longer works."). Asking again is how the link is resent.
           Changing the password while signed in also invalidates any open reset link.
         - Throttled per address, account or not, apart from the codes: a request is refused less
           than 45 seconds after the last accepted one, and once 5 were accepted in the current
@@ -1193,7 +1194,7 @@ paths:
           verifies it (`POST /v1/auth/sign-up/code`).
 
         Emits the restricted `password-reset-link.issued.v1`, from which notification-service sends
-        the email "Réinitialisez votre mot de passe Cadenway". No session needed. Scopes: none.
+        the email "Reset your Cadenway password". No session needed. Scopes: none.
       tags: [auth]
       security: []
       requestBody:
@@ -1228,16 +1229,16 @@ paths:
       operationId: inspectPasswordResetLink
       summary: Read the account of a password reset link
       description: |
-        Tells the reset screen ("Choisir un nouveau mot de passe") which account a link is for
-        ("Pour le compte <email>.") and how many sessions the reset would close ("3 appareils
-        connectés seront déconnectés"). The web application reads the token from the fragment of
+        Tells the reset screen ("Choose a new password") which account a link is for
+        ("For the account <email>.") and how many sessions the reset would close ("3 signed-in
+        devices will be signed out"). The web application reads the token from the fragment of
         the link and sends it in the body, never in a URL of the API. Reading a link does not use
         it.
 
         `sessionCount` counts every open session of the account: the reset runs without a session,
-        so none of them is "this device" (the mockup's "sauf celui-ci" does not apply). A link that
+        so none of them is "this device" (the mockup's "except this one" does not apply). A link that
         expired, was used, was replaced, was invalidated by a password or address change, or is
-        unknown answers `422 auth.reset-link-expired` ("Ce lien a expiré"): the web application offers to ask for a
+        unknown answers `422 auth.reset-link-expired` ("This link has expired"): the web application offers to ask for a
         new one. No session needed. Scopes: none.
       tags: [auth]
       security: []
@@ -1276,12 +1277,12 @@ paths:
       summary: Choose a new password with a reset link
       description: |
         Sets the new password of the account of the link and uses the link up. Never signs in:
-        the web application then offers "Se connecter".
+        the web application then offers "Sign in".
 
-        - `closeOtherSessions` ("Fermer mes autres sessions", ticked by default) closes every open
+        - `closeOtherSessions` ("Close my other sessions", ticked by default) closes every open
           session of the account; unticked, they stay open. `closedSessionCount` says how many
-          closed ("Vos 3 autres sessions ont été fermées." or "Vos autres sessions restent
-          ouvertes.").
+          closed ("Your 3 other sessions were closed." or "Your other sessions stay
+          open.").
         - The new password follows the rules of the sign-up: 12 characters at least, no
           composition rule (the four rules of the mockup's reset screen do not apply), not in the
           list of compromised passwords (`422 auth.password-too-short`,
@@ -1297,8 +1298,8 @@ paths:
           as before the reset.
 
         Emits `user.password-changed.v1` (`method: reset`), from which notification-service sends
-        "Votre mot de passe a été modifié" to the address of the account ("Un e-mail de
-        confirmation vient de partir vers <email>."), and `session.revoked.v1` for each closed
+        "Your password was changed" to the address of the account ("A confirmation email has
+        just been sent to <email>."), and `session.revoked.v1` for each closed
         session. No session needed. Scopes: none.
       tags: [auth]
       security: []
@@ -1469,8 +1470,8 @@ paths:
       operationId: getCurrentUser
       summary: Read the current user
       description: |
-        Returns the account of the session, its profile ("Profil") and its preferences
-        ("Préférences": date format, week start, list density, reduced motion and single-key
+        Returns the account of the session, its profile ("Profile") and its preferences
+        ("Preferences": date format, week start, list density, reduced motion and single-key
         shortcuts), which follow the account on every device. The theme is not one of them: it
         stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
         `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
@@ -1513,12 +1514,12 @@ paths:
       operationId: updateCurrentUser
       summary: Update the profile of the current user
       description: |
-        Applies a JSON Merge Patch (RFC 7396) to the profile of the account ("Informations
-        personnelles" and "Langue"): a member left out is unchanged, `null` clears `displayName` or
-        `jobTitle`. Colleagues see the change at once ("Vos collègues verront les changements tout
-        de suite.").
+        Applies a JSON Merge Patch (RFC 7396) to the profile of the account ("Personal
+        information" and "Language"): a member left out is unchanged, `null` clears `displayName` or
+        `jobTitle`. Colleagues see the change at once ("Your colleagues will see the changes right
+        away.").
 
-        The same patch changes the preferences of Compte › Préférences, each saved alone as the
+        The same patch changes the preferences of Account › Preferences, each saved alone as the
         person picks it: `dateFormat`, `weekStart`, `listDensity`, `reducedMotion` and
         `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
         list answers `400 request.invalid`. A change of a preference makes the version of the
@@ -1561,7 +1562,7 @@ paths:
               $ref: '#/components/schemas/ProfilePatch'
             example:
               displayName: camille
-              jobTitle: Responsable produit
+              jobTitle: Product manager
               timeZone: Europe/Paris
       responses:
         '200':
@@ -1593,9 +1594,9 @@ paths:
       operationId: getStatusMessage
       summary: Read the status message of the current user
       description: |
-        Returns the personal status message of the account ("Message de statut"), which the user
-        menu shows in its header with a clear button and Compte › Profil in its "Message de
-        statut" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
+        Returns the personal status message of the account ("Status message"), which the user
+        menu shows in its header with a clear button and Account › Profile in its "Status
+        message" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
         has passed: the expiry is computed when the message is read, not run by a job, so from
         `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
         instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
@@ -1642,9 +1643,9 @@ paths:
       operationId: setStatusMessage
       summary: Set the status message of the current user
       description: |
-        Replaces the whole status message of the account with the one of the dialog "Message de
-        statut" ("Enregistrer"): its pictogram, its text and when it is cleared ("Effacer
-        après", `clearAfter`). identity-service removes the surrounding white space of the text,
+        Replaces the whole status message of the account with the one of the dialog "Status
+        message" ("Save"): its pictogram, its text and when it is cleared ("Clear
+        after", `clearAfter`). identity-service removes the surrounding white space of the text,
         computes `clearsAt` from `clearAfter` with its own clock and the time zone of the account,
         so that a wrong clock in the browser changes nothing, and returns the stored message.
 
@@ -1663,8 +1664,8 @@ paths:
           again after a lost response means that the first one may have been applied: it reads
           the message and compares it with the one it saved before it tells the person anything.
         - A save whose `icon`, trimmed `text`, `clearAfter` and computed `clearsAt` equal the
-          current message answers `200` and emits nothing: saving "Aujourd’hui" again the same
-          day or "Jamais" again changes nothing, while saving "1 h" again restarts the hour. A save
+          current message answers `200` and emits nothing: saving "Today" again the same
+          day or "Never" again changes nothing, while saving "1 h" again restarts the hour. A save
           that changes the current message, or that replaces an expired one, emits
           `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
         - A save with an empty text clears the message: the web application sends
@@ -1687,16 +1688,16 @@ paths:
               $ref: '../../components/status-message.yaml#/components/schemas/StatusMessageInput'
             examples:
               inAMeeting:
-                summary: '"En réunion" for 1 hour'
+                summary: '"In a meeting" for 1 hour'
                 value:
                   icon: users
-                  text: En réunion
+                  text: In a meeting
                   clearAfter: 1-hour
               focusUntilCleared:
-                summary: '"Concentration" until the person clears it ("Jamais")'
+                summary: '"Focusing" until the person clears it ("Never")'
                 value:
                   icon: headphones
-                  text: Concentration
+                  text: Focusing
                   clearAfter: never
       responses:
         '200':
@@ -1728,7 +1729,7 @@ paths:
       summary: Clear the status message of the current user
       description: |
         Removes the status message of the account: the clear button of the header of the user
-        menu, and "Effacer" of Compte › Profil. Answers `204` also when there is none, or when it
+        menu, and "Clear" of Account › Profile. Answers `204` also when there is none, or when it
         has expired. Removing a current message moves the `version` of the status message and
         emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
         nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer
@@ -1767,9 +1768,9 @@ paths:
       operationId: changePassword
       summary: Change the password
       description: |
-        Replaces the password of the account ("Modifier le mot de passe") and invalidates any open
-        password reset link in the same transaction. The other sessions stay open ("Vos autres
-        sessions resteront ouvertes."), and so do the personal API tokens.
+        Replaces the password of the account ("Change password") and invalidates any open
+        password reset link in the same transaction. The other sessions stay open ("Your other
+        sessions will stay open."), and so do the personal API tokens.
 
         The checks run in this order:
 
@@ -1793,11 +1794,11 @@ paths:
         which stay open, drops their pending two-step setups and key registrations and the open
         challenge of the account, and forgets every trusted device of the account, this browser's
         included, so that the next sign-in of an account with two-step verification answers its
-        challenge everywhere. Answers the account, with its new `passwordChangedAt` ("Modifié
-        aujourd’hui") and the next `version`.
+        challenge everywhere. Answers the account, with its new `passwordChangedAt` ("Changed
+        today") and the next `version`.
         Emits `user.password-changed.v1` (`method: change`, no session closed), from which
-        notification-service sends "Votre mot de passe a été modifié" to the address of the
-        account ("Un e-mail de confirmation vient de partir vers <email>."). Session only: a
+        notification-service sends "Your password was changed" to the address of the
+        account ("A confirmation email has just been sent to <email>."). Session only: a
         personal API token gets `403 auth.api-token-not-accepted`.
       tags: [account]
       security:
@@ -1827,7 +1828,7 @@ paths:
                 email: camille.martin@ateliernord.fr
                 language: fr
                 displayName: camille
-                jobTitle: Responsable produit
+                jobTitle: Product manager
                 timeZone: Europe/Paris
                 passwordChangedAt: '2026-11-09T13:16:00Z'
                 dateFormat: numeric
@@ -1853,9 +1854,9 @@ paths:
       operationId: requestEmailChange
       summary: Ask to change the address
       description: |
-        Sends a 6-digit code to the new address ("Un code à 6 chiffres y sera envoyé."), valid 15
+        Sends a 6-digit code to the new address ("A 6-digit code will be sent to it."), valid 15
         minutes. The current address stays the address of the account, for the sign-in and the
-        emails, until the code is confirmed ("L'adresse actuelle reste active jusqu'à la
+        emails, until the code is confirmed ("The current address stays active until the
         confirmation."). A new request replaces the pending change and makes its code stop
         working; asking again for the same address is how the code is resent. The pending change
         belongs to this session: the end or the revocation of the session, and a change or a reset
@@ -1916,7 +1917,7 @@ paths:
       summary: Confirm the new address with its code
       description: |
         Checks the code sent to the new address and makes it the address of the account, verified
-        ("<email> est vérifiée et reçoit désormais vos e-mails."). Same rules for the code as the
+        ("<email> is verified and now receives your emails."). Same rules for the code as the
         sign-in code, except its 15 minutes: single use, and a few wrong attempts stop it.
 
         - The change belongs to the session that asked for it. From another session, without a
@@ -1960,7 +1961,7 @@ paths:
                 email: camille@ateliernord.fr
                 language: fr
                 displayName: camille
-                jobTitle: Responsable produit
+                jobTitle: Product manager
                 timeZone: Europe/Paris
                 passwordChangedAt: '2026-11-09T13:16:00Z'
                 dateFormat: numeric
@@ -1988,20 +1989,20 @@ paths:
       operationId: scheduleAccountDeletion
       summary: Schedule the deletion of the account
       description: |
-        Schedules the deletion of the account in 30 days ("Supprimer mon compte"). At once, every
+        Schedules the deletion of the account in 30 days ("Delete my account"). At once, every
         session of the account, this one included, and every personal API token are revoked, and
         every trusted device is forgotten: the gateway clears the session cookie and the web
         application shows the sign-out screen. The two-step verification stays: the sign-in that
         cancels the deletion answers its challenge first.
 
-        - Until `deleteAt`, signing in again cancels the deletion ("une connexion suffit pour
-          annuler"): `POST /v1/auth/sign-in` or `POST /v1/auth/sign-in/code/verification`, whose
+        - Until `deleteAt`, signing in again cancels the deletion ("signing in is enough to
+          cancel"): `POST /v1/auth/sign-in` or `POST /v1/auth/sign-in/code/verification`, whose
           answer then carries `deletionCancelled: true`. There is no other way to cancel it, since
           no session or token of the account outlives the scheduling. A password reset does not
           cancel it, and the cancellation does not bring back the revoked sessions and tokens.
         - At `deleteAt`, identity-service deletes the account (`user.deleted.v1`):
           organization-service removes its memberships, and the tasks and documents stay in the
-          organizations, attributed to « Ancien membre ». The address is free again.
+          organizations, attributed to "Former member". The address is free again.
 
         The checks run in this order:
 
@@ -2015,8 +2016,8 @@ paths:
            it counts here, and the owner deletes their account once the organization is gone.
         2. Recent authentication of this session (`403 auth.reauthentication-required`).
 
-        Emits `user.deletion-scheduled.v1`, from which notification-service sends "La suppression
-        de votre compte est programmée", and `session.revoked.v1` for each session. The body is an
+        Emits `user.deletion-scheduled.v1`, from which notification-service sends "The deletion
+        of your account is scheduled", and `session.revoked.v1` for each session. The body is an
         empty JSON object. Session only: a personal API token gets
         `403 auth.api-token-not-accepted`.
       tags: [account]
@@ -2058,12 +2059,12 @@ paths:
       operationId: getTwoStepVerification
       summary: Read the two-step verification of the account
       description: |
-        Returns the state of the card "Vérification en deux étapes" of the account: whether it is
-        on ("Activée" / "Désactivée"), the authenticator app ("Configurée le 3 mars 2026 · méthode
-        principale"), the security keys ("2 clés : YubiKey 5C NFC, Touch ID (MacBook Air)"), the
-        backup codes left ("7 codes inutilisés sur 10"), and the organizations whose policy
-        requires it of the person ("Exigée par Atelier Nord pour les propriétaires et
-        administrateurs."), which the web application names from `GET /v1/organizations`. Never
+        Returns the state of the card "Two-step verification" of the account: whether it is
+        on ("Enabled" / "Disabled"), the authenticator app ("Configured on 3 March 2026 · primary
+        method"), the security keys ("2 keys: YubiKey 5C NFC, Touch ID (MacBook Air)"), the
+        backup codes left ("7 unused codes out of 10"), and the organizations whose policy
+        requires it of the person ("Required by Atelier Nord for owners and
+        administrators."), which the web application names from `GET /v1/organizations`. Never
         returns a secret. Session only: a personal API token gets
         `403 auth.api-token-not-accepted`.
       tags: [two-step-verification]
@@ -2103,10 +2104,10 @@ paths:
       operationId: disableTwoStepVerification
       summary: Turn two-step verification off
       description: |
-        Turns the two-step verification of the account off ("Désactiver"): the authenticator app,
+        Turns the two-step verification of the account off ("Turn off"): the authenticator app,
         the security keys and the backup codes are deleted, and every trusted device is forgotten.
-        The next sign-ins open a session with the password or the email code alone ("Votre compte
-        n'est protégé que par un mot de passe."). Turning it off when it is off answers `204` and
+        The next sign-ins open a session with the password or the email code alone ("Your account
+        is protected only by a password."). Turning it off when it is off answers `204` and
         emits nothing.
 
         The checks run in this order:
@@ -2118,7 +2119,7 @@ paths:
 
         Emits `user.two-step-verification-changed.v1` (`change: disabled`), from which
         notification-service sends a security email and organization-service updates the column
-        "Deux étapes" of its members. Session only: a personal API token gets
+        "Two-step" of its members. Session only: a personal API token gets
         `403 auth.api-token-not-accepted`.
       tags: [two-step-verification]
       security:
@@ -2143,15 +2144,15 @@ paths:
       operationId: startAuthenticatorAppSetup
       summary: Start setting up the authenticator app
       description: |
-        Starts the setup of an authenticator app ("Configurer l'application d'authentification",
-        step "Scanner"): returns a new secret, once, with the `otpauth://` URI the web application
-        draws as a QR code ("Scannez ce code avec votre application, ou saisissez la clé :"), in
+        Starts the setup of an authenticator app ("Set up the authenticator app",
+        step "Scan"): returns a new secret, once, with the `otpauth://` URI the web application
+        draws as a QR code ("Scan this code with your app, or enter the key:"), in
         the browser, never through a remote service or a URL. The secret is a secret: the web
         application shows it grouped by 4 and copies it without spaces, and never keeps it. Nothing changes on the account until the confirmation with a
         code of the app (`POST /v1/me/two-step-verification/authenticator-app/setup/confirmation`).
 
         - The same route turns two-step verification on, when it is off, and reconfigures the app
-          ("Reconfigurer"), when it is on: the current app keeps working until the new one is
+          ("Reconfigure"), when it is on: the current app keeps working until the new one is
           confirmed.
         - The pending setup belongs to this session and expires 15 minutes later; a new start
           replaces it and its secret.
@@ -2197,17 +2198,17 @@ paths:
       operationId: confirmAuthenticatorAppSetup
       summary: Confirm the authenticator app with one of its codes
       description: |
-        Checks a code the new app shows ("Vérifier", "Code affiché par l'application") against the
+        Checks a code the new app shows ("Verify", "Code shown by the app") against the
         secret of the pending setup of this session, then makes it the authenticator app of the
         account.
 
         - When two-step verification was off, it turns on, with 10 new backup codes returned here
-          once ("Application configurée", "Conservez ces codes de secours hors ligne : chacun ne
-          sert qu'une fois."; toast "Vérification en deux étapes activée", "Elle vous sera
-          demandée à la prochaine connexion."). `change: enabled`.
+          once ("App configured", "Keep these backup codes offline: each one works
+          only once."; toast "Two-step verification enabled", "You will be asked for it
+          at your next sign-in."). `change: enabled`.
         - When it was on, the new app replaces the previous one, whose codes stop working; the
           backup codes stay, and `backupCodes` is `null`: the web application skips the step
-          "Codes de secours". `change: authenticator-app-replaced`.
+          "Backup codes". `change: authenticator-app-replaced`.
         - A wrong code answers `422 auth.two-step-code-invalid`, without a count of attempts: the
           setup stays pending. A setup that expired, was replaced, or belongs to another session,
           or no setup: `422 auth.two-step-setup-expired`, and the person starts again.
@@ -2216,7 +2217,7 @@ paths:
         as a recent two-step authentication of this session, and turning two-step verification on
         ends the windows that the other sessions of the account opened with a password. Emits
         `user.two-step-verification-changed.v1`, from which notification-service sends a security
-        email ("La vérification en deux étapes est activée") and organization-service updates its
+        email ("Two-step verification is on") and organization-service updates its
         directory. Session only: a personal API token gets `403 auth.api-token-not-accepted`.
       tags: [two-step-verification]
       security:
@@ -2281,10 +2282,10 @@ paths:
       operationId: regenerateBackupCodes
       summary: Generate new backup codes
       description: |
-        Replaces the backup codes of the account with 10 new ones, returned here once ("Nouveaux
-        codes de secours"); the previous ones stop working at once ("Les 7 codes précédents ne
-        fonctionnent plus."). The web application offers to copy them and to download
-        `cadenway-codes-de-secours.txt`. Two-step verification must be on
+        Replaces the backup codes of the account with 10 new ones, returned here once ("New
+        backup codes"); the previous ones stop working at once ("The 7 previous codes no
+        longer work."). The web application offers to copy them and to download
+        `cadenway-backup-codes.txt`. Two-step verification must be on
         (`409 auth.two-step-not-enabled`), and recent authentication of this session is required
         (`403 auth.reauthentication-required`). Emits `user.two-step-verification-changed.v1`
         (`change: backup-codes-regenerated`), from which notification-service sends a security
@@ -2337,8 +2338,8 @@ paths:
       operationId: startSecurityKeyRegistration
       summary: Get the WebAuthn options to register a security key
       description: |
-        Starts the registration of a security key or of the biometrics of the device ("Ajouter une
-        clé"): returns the options the web application passes to `navigator.credentials.create`
+        Starts the registration of a security key or of the biometrics of the device ("Add a
+        key"): returns the options the web application passes to `navigator.credentials.create`
         (through `PublicKeyCredential.parseCreationOptionsFromJSON` or an equivalent), with a new
         WebAuthn challenge and the keys the account already has, so that the browser refuses to
         register one twice. The pending registration belongs to this session and expires 5 minutes
@@ -2410,8 +2411,8 @@ paths:
       description: |
         Checks the answer of the browser to the options of
         `POST /v1/me/two-step-verification/security-keys/registration` and adds the key to the
-        account under `name` ("Clé de sécurité ajoutée", "Elle pourra servir dès la prochaine
-        connexion."). The web application sends `credential` as the browser gave it, serialized as
+        account under `name` ("Security key added", "It can be used from your next
+        sign-in."). The web application sends `credential` as the browser gave it, serialized as
         JSON (`PublicKeyCredential.toJSON()` or an equivalent). The key then answers the two-step
         challenges of the sign-ins.
 
@@ -2520,11 +2521,11 @@ paths:
       operationId: listLinkedSignInProviders
       summary: List the sign-in providers linked to the account
       description: |
-        Returns the card "Fournisseurs de connexion" of the account: the social provider accounts
-        linked to it ("Associé · camille.martin@ateliernord.fr", "Associé · @cmartin"), at most
-        one per provider, and whether the account has a password ("Gardez au moins une méthode :
-        mot de passe ou fournisseur associé."). The web application shows one row per provider
-        of `GET /v1/auth/sign-in-providers` ("Associer" when it is not linked, "Dissocier" when it
+        Returns the card "Sign-in providers" of the account: the social provider accounts
+        linked to it ("Linked · camille.martin@ateliernord.fr", "Linked · @cmartin"), at most
+        one per provider, and whether the account has a password ("Keep at least one method:
+        password or linked provider."). The web application shows one row per provider
+        of `GET /v1/auth/sign-in-providers` ("Link" when it is not linked, "Unlink" when it
         is), plus a row for each link whose provider is no longer configured.
 
         - A link keeps working when the address of the provider account differs from the address
@@ -2565,7 +2566,7 @@ paths:
       summary: Start linking a sign-in provider to the account
       description: |
         Starts the federated flow of `provider` with the intent of linking it to the account of
-        the session ("Associer"), and returns the authorization URL the browser navigates to. The
+        the session ("Link"), and returns the authorization URL the browser navigates to. The
         flow is the one of the federated sign-in (state, PKCE, nonce, browser binding, at most 10
         minutes), bound to this session and its account. The provider returns to the same
         callback, `GET /v1/auth/sign-in/federated/providers/{provider}/callback`, which redirects
@@ -2633,8 +2634,8 @@ paths:
         started the flow: another session, another account, a receipt of a sign-in flow or no
         receipt answers `422 auth.provider-link-expired`.
 
-        On success the provider account is linked to the account ("<Fournisseur> associé", "Vous
-        pouvez maintenant vous connecter avec <Fournisseur>."): from then on it signs in through
+        On success the provider account is linked to the account ("<Provider> linked", "You
+        can now sign in with <Provider>."): from then on it signs in through
         `POST /v1/auth/sign-in/federated/start`, with the two-step challenge of the account as
         any sign-in. Its address may differ from the address of the account: the link is the
         verified provider subject, never the address. Emits `user.sign-in-provider-linked.v1`,
@@ -2703,8 +2704,8 @@ paths:
       operationId: unlinkSignInProvider
       summary: Remove a sign-in provider from the account
       description: |
-        Removes the link of `provider` ("Dissocier"; "<Fournisseur> dissocié", "Vous ne pourrez
-        plus vous connecter avec ce fournisseur."): the provider account no longer signs in to
+        Removes the link of `provider` ("Unlink"; "<Provider> unlinked", "You will no longer be
+        able to sign in with this provider."): the provider account no longer signs in to
         this account, and a two-step challenge pending for a sign-in through it stops working.
         The open sessions stay open, including one that this link opened, and so do the trusted
         devices; `POST /v1/sessions/revoke-others` closes them. The provider account is free
@@ -2714,8 +2715,8 @@ paths:
 
         1. The account has a link of `provider`: otherwise `404 sign-in-provider.not-found`.
         2. Recent authentication of this session (`403 auth.reauthentication-required`).
-        3. The account keeps a sign-in method without this link ("Gardez au moins une méthode :
-           mot de passe ou fournisseur associé."): a password, another link whose provider is
+        3. The account keeps a sign-in method without this link ("Keep at least one method:
+           password or linked provider."): a password, another link whose provider is
            configured, or the company SSO of one of its organizations. Otherwise
            `409 auth.last-sign-in-method`. A link whose provider is no longer configured signs
            nobody in, so it never counts, and removing it is never refused. The sign-in by email
@@ -2765,11 +2766,11 @@ paths:
       operationId: listSessions
       summary: List the open sessions
       description: |
-        Lists the open sessions of the account ("Sessions actives"): neither signed out, revoked,
+        Lists the open sessions of the account ("Active sessions"): neither signed out, revoked,
         expired nor closed for inactivity. The session of the request is among them, marked
-        `current` ("Cet appareil"). A session closes after the inactivity the policy of its current
-        organization sets, 12 hours by default, which `inactivityTimeoutMinutes` gives ("Une
-        session inactive pendant 12 heures est fermée automatiquement.").
+        `current` ("This device"). A session closes after the inactivity the policy of its current
+        organization sets, 12 hours by default, which `inactivityTimeoutMinutes` gives ("A
+        session inactive for 12 hours is closed automatically.").
 
         Sorted by sign-in, the most recent first, then by id: a session keeps its place whatever
         its activity, so the pages hold still. The web application shows the current session
@@ -2846,8 +2847,8 @@ paths:
       operationId: revokeSession
       summary: Revoke a session
       description: |
-        Closes a session of the account ("Révoquer"; "Cet appareil devra se reconnecter pour
-        accéder à Cadenway."): its next request answers `401 auth.session-expired`.
+        Closes a session of the account ("Revoke"; "This device will have to sign in again to
+        access Cadenway."): its next request answers `401 auth.session-expired`.
 
         - Revoking a session that already ended answers `204`.
         - A session of another account, or an unknown id, answers `404 session.not-found`.
@@ -2888,9 +2889,9 @@ paths:
       operationId: revokeOtherSessions
       summary: Close every other session
       description: |
-        Closes every open session of the account except the one of the request ("Déconnecter les
-        autres"; "Tous vos appareils sauf celui-ci seront déconnectés."). `revokedCount` gives the
-        confirmation ("2 sessions fermées", "Seul cet appareil reste connecté."). Every trusted
+        Closes every open session of the account except the one of the request ("Sign out the
+        others"; "All your devices except this one will be signed out."). `revokedCount` gives the
+        confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
         device of the account is forgotten too, this browser's included: the next sign-in of an
         account with two-step verification answers its challenge on every device. The personal API
         tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each
@@ -3243,7 +3244,7 @@ components:
       description: |
         The address and its password, or its email code, are right, and the account has two-step
         verification: no session is opened and no cookie is set. The body is the challenge to
-        answer ("Vérification en deux étapes"); its `token` is a secret the web application keeps
+        answer ("Two-step verification"); its `token` is a secret the web application keeps
         for the life of the challenge, sends in bodies only, and never puts in a URL.
       content:
         application/json:
@@ -3271,7 +3272,7 @@ components:
               email: camille.martin@ateliernord.fr
               language: fr
               displayName: camille
-              jobTitle: Responsable produit
+              jobTitle: Product manager
               timeZone: Europe/Paris
               passwordChangedAt: '2026-08-12T09:30:00Z'
               dateFormat: numeric
@@ -3312,7 +3313,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Un compte existe déjà avec cette adresse.
+            title: An account already uses this address.
             status: 409
             code: auth.email-taken
     SignUpRefused:
@@ -3331,14 +3332,14 @@ components:
               summary: Terms not accepted
               value:
                 type: about:blank
-                title: Acceptez les conditions pour créer votre compte.
+                title: Accept the terms to create your account.
                 status: 422
                 code: auth.terms-not-accepted
             passwordTooShort:
               summary: Password too short
               value:
                 type: about:blank
-                title: Le mot de passe doit compter 12 caractères minimum.
+                title: The password must have at least 12 characters.
                 status: 422
                 code: auth.password-too-short
                 details:
@@ -3347,7 +3348,7 @@ components:
               summary: Compromised password
               value:
                 type: about:blank
-                title: 'Ce mot de passe figure parmi des mots de passe divulgués : choisissez-en un autre.'
+                title: 'This password appears among leaked passwords: choose another one.'
                 status: 422
                 code: auth.password-compromised
     CodeRefused:
@@ -3390,7 +3391,7 @@ components:
               summary: Another sign-up of the address
               value:
                 type: about:blank
-                title: 'Une autre inscription a été faite avec cette adresse : recommencez votre inscription.'
+                title: 'Another sign-up was made with this address: start your sign-up again.'
                 status: 422
                 code: auth.sign-up-replaced
     CredentialsRefused:
@@ -3404,7 +3405,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: E-mail ou mot de passe incorrect.
+            title: Incorrect email or password.
             status: 422
             code: auth.invalid-credentials
             details:
@@ -3423,7 +3424,7 @@ components:
               summary: Address not verified
               value:
                 type: about:blank
-                title: Confirmez votre adresse e-mail pour vous connecter.
+                title: Confirm your email address to sign in.
                 status: 403
                 code: auth.email-not-verified
             crossSiteRefused:
@@ -3455,7 +3456,7 @@ components:
               summary: Account locked
               value:
                 type: about:blank
-                title: Trop de tentatives échouées.
+                title: Too many failed attempts.
                 status: 429
                 code: auth.account-locked
                 details:
@@ -3488,7 +3489,7 @@ components:
               summary: Code asked for less than 30 seconds ago
               value:
                 type: about:blank
-                title: 'Un code vient d’être envoyé : patientez avant d’en demander un nouveau.'
+                title: 'A code was just sent: wait before asking for a new one.'
                 status: 429
                 code: auth.code-throttled
                 details:
@@ -3497,7 +3498,7 @@ components:
               summary: Five codes asked for in the hour
               value:
                 type: about:blank
-                title: 'Un code vient d’être envoyé : patientez avant d’en demander un nouveau.'
+                title: 'A code was just sent: wait before asking for a new one.'
                 status: 429
                 code: auth.code-throttled
                 details:
@@ -3532,21 +3533,21 @@ components:
               summary: No session cookie
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             sessionExpired:
               summary: Session ended
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             apiTokenInvalid:
               summary: Personal API token no longer valid
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     ApiTokenNotAccepted:
@@ -3584,7 +3585,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+            title: 'This information changed in the meantime: reload the page.'
             status: 412
             code: request.version-mismatch
             details:
@@ -3639,7 +3640,7 @@ components:
               summary: Link asked for less than 45 seconds ago
               value:
                 type: about:blank
-                title: 'Un lien vient d’être envoyé : patientez avant d’en demander un nouveau.'
+                title: 'A link was just sent: wait before asking for a new one.'
                 status: 429
                 code: auth.reset-throttled
                 details:
@@ -3755,7 +3756,7 @@ components:
               summary: No recent authentication
               value:
                 type: about:blank
-                title: Confirmez votre identité pour continuer.
+                title: Confirm your identity to continue.
                 status: 403
                 code: auth.reauthentication-required
                 details:
@@ -3764,7 +3765,7 @@ components:
               summary: No recent two-step proof, account with two-step verification
               value:
                 type: about:blank
-                title: Confirmez votre identité pour continuer.
+                title: Confirm your identity to continue.
                 status: 403
                 code: auth.reauthentication-required
                 details:
@@ -3773,7 +3774,7 @@ components:
               summary: Eligible federated account without a password or two-step verification
               value:
                 type: about:blank
-                title: Confirmez votre identité pour continuer.
+                title: Confirm your identity to continue.
                 status: 403
                 code: auth.reauthentication-required
                 details:
@@ -3782,7 +3783,7 @@ components:
               summary: Eligible federated account without a password, with two-step verification
               value:
                 type: about:blank
-                title: Confirmez votre identité pour continuer.
+                title: Confirm your identity to continue.
                 status: 403
                 code: auth.reauthentication-required
                 details:
@@ -3799,7 +3800,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'C’est déjà votre adresse actuelle : saisissez la nouvelle.'
+            title: 'This is already your current address: enter the new one.'
             status: 422
             code: auth.email-unchanged
     EmailChangeCodeRefused:
@@ -3824,7 +3825,7 @@ components:
         `account.organization-owner`: the person owns at least one organization, which must first
         have another owner. `details.organizationIds` lists them, as identity-service's copy of
         the memberships knows them; the web application names them from `GET /v1/organizations`
-        ("Atelier Nord doit d’abord avoir un autre propriétaire."). An organization whose deletion
+        ("Atelier Nord must first have another owner."). An organization whose deletion
         is pending is listed too, until its final deletion; the web application names it from
         `GET /v1/me/organization-deletions`.
       content:
@@ -3833,7 +3834,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Chaque organisation dont vous êtes propriétaire doit d’abord avoir un autre propriétaire.
+            title: Each organization you own must first have another owner.
             status: 409
             code: account.organization-owner
             details:
@@ -3846,7 +3847,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Session introuvable.
+            title: Session not found.
             status: 404
             code: session.not-found
     ChallengeExpired:
@@ -3897,7 +3898,7 @@ components:
               summary: Key not recognised
               value:
                 type: about:blank
-                title: 'Clé de sécurité non reconnue : réessayez ou choisissez une autre méthode.'
+                title: 'Security key not recognized: try again or choose another method.'
                 status: 422
                 code: auth.security-key-refused
                 details:
@@ -3928,14 +3929,14 @@ components:
         requires two-step verification for the role they have in it (see
         `openapi/public/organizations.yaml`), so it cannot be turned off. `details.organizationIds`
         lists those organizations; the web application names them from `GET /v1/organizations`
-        ("Exigée par Atelier Nord pour les propriétaires et administrateurs.").
+        ("Required by Atelier Nord for owners and administrators.").
       content:
         application/problem+json:
           schema:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Une de vos organisations exige la vérification en deux étapes : elle ne peut pas être désactivée.'
+            title: 'An organization you belong to requires two-step verification: it cannot be turned off.'
             status: 409
             code: auth.mfa-required-by-organization
             details:
@@ -3959,7 +3960,7 @@ components:
               summary: Wrong code of the new app
               value:
                 type: about:blank
-                title: Code incorrect ou déjà utilisé.
+                title: Incorrect or already used code.
                 status: 422
                 code: auth.two-step-code-invalid
     TwoStepNotEnabled:
@@ -3992,7 +3993,7 @@ components:
               summary: Ten keys already
               value:
                 type: about:blank
-                title: 'Nombre maximal de clés de sécurité atteint : retirez-en une pour en ajouter une autre.'
+                title: 'Maximum number of security keys reached: remove one to add another.'
                 status: 409
                 code: auth.security-key-limit-reached
                 details:
@@ -4016,7 +4017,7 @@ components:
               summary: Key answer that does not verify
               value:
                 type: about:blank
-                title: 'Clé de sécurité non reconnue : réessayez ou choisissez une autre méthode.'
+                title: 'Security key not recognized: try again or choose another method.'
                 status: 422
                 code: auth.security-key-refused
     SecurityKeyNotFound:
@@ -4027,7 +4028,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Clé de sécurité introuvable.
+            title: Security key not found.
             status: 404
             code: security-key.not-found
     SignInProviderLinkNotStartable:
@@ -4069,7 +4070,7 @@ components:
               summary: The provider account belongs to another Cadenway account
               value:
                 type: about:blank
-                title: Ce compte est déjà associé à un autre compte Cadenway.
+                title: This account is already linked to another Cadenway account.
                 status: 409
                 code: auth.provider-account-linked-elsewhere
                 details:
@@ -4085,7 +4086,7 @@ components:
 
         - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
           belongs to another session or account, or comes from a sign-in flow. The person starts
-          again from "Associer";
+          again from "Link";
         - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
         - `auth.provider-link-failed`: the provider response could not be verified, or the
           provider could not be reached during the callback.
@@ -4103,14 +4104,14 @@ components:
               summary: No usable receipt
               value:
                 type: about:blank
-                title: 'L’association a expiré : recommencez.'
+                title: 'The link expired: start again.'
                 status: 422
                 code: auth.provider-link-expired
             linkCancelled:
               summary: Cancelled at the provider
               value:
                 type: about:blank
-                title: L’association a été annulée.
+                title: The link was cancelled.
                 status: 422
                 code: auth.provider-link-cancelled
                 details:
@@ -4119,7 +4120,7 @@ components:
               summary: Provider response not verified
               value:
                 type: about:blank
-                title: 'L’association avec ce fournisseur a échoué : réessayez.'
+                title: 'Linking this provider failed: try again.'
                 status: 422
                 code: auth.provider-link-failed
                 details:
@@ -4132,7 +4133,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Ce fournisseur n’est pas associé à votre compte.
+            title: This provider is not linked to your account.
             status: 404
             code: sign-in-provider.not-found
     LastSignInMethod:
@@ -4146,7 +4147,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Gardez au moins une méthode : mot de passe ou fournisseur associé.'
+            title: 'Keep at least one method: password or linked provider.'
             status: 409
             code: auth.last-sign-in-method
             details:
@@ -4171,7 +4172,7 @@ components:
       summary: Provider not configured
       value:
         type: about:blank
-        title: Ce fournisseur de connexion n’est pas disponible.
+        title: This sign-in provider is not available.
         status: 409
         code: auth.provider-not-enabled
         details:
@@ -4180,7 +4181,7 @@ components:
       summary: A link of this provider exists
       value:
         type: about:blank
-        title: Un compte de ce fournisseur est déjà associé à votre compte.
+        title: An account of this provider is already linked to your account.
         status: 409
         code: auth.provider-already-linked
         details:
@@ -4193,7 +4194,7 @@ components:
         email: camille.martin@ateliernord.fr
         language: fr
         displayName: camille
-        jobTitle: Responsable produit
+        jobTitle: Product manager
         timeZone: Europe/Paris
         passwordChangedAt: '2026-08-12T09:30:00Z'
         dateFormat: numeric
@@ -4207,7 +4208,7 @@ components:
       value:
         statusMessage:
           icon: users
-          text: En réunion
+          text: In a meeting
           clearAfter: 1-hour
           clearsAt: '2026-11-24T10:00:00Z'
         version: 4
@@ -4240,7 +4241,7 @@ components:
       summary: Federated sign-in refused
       value:
         type: about:blank
-        title: La connexion via ce fournisseur a échoué.
+        title: Sign-in through this provider failed.
         status: 422
         code: auth.federated-sign-in-refused
     FederatedUnavailable:
@@ -4256,14 +4257,14 @@ components:
       summary: Reset link no longer usable
       value:
         type: about:blank
-        title: Ce lien a expiré
+        title: This link has expired
         status: 422
         code: auth.reset-link-expired
     PasswordTooShort:
       summary: Password too short
       value:
         type: about:blank
-        title: Le mot de passe doit compter 12 caractères minimum.
+        title: The password must have at least 12 characters.
         status: 422
         code: auth.password-too-short
         details:
@@ -4272,14 +4273,14 @@ components:
       summary: Compromised password
       value:
         type: about:blank
-        title: 'Ce mot de passe figure parmi des mots de passe divulgués : choisissez-en un autre.'
+        title: 'This password appears among leaked passwords: choose another one.'
         status: 422
         code: auth.password-compromised
     PasswordIncorrect:
       summary: Wrong password
       value:
         type: about:blank
-        title: Mot de passe incorrect.
+        title: Incorrect password.
         status: 422
         code: auth.password-incorrect
         details:
@@ -4288,28 +4289,28 @@ components:
       summary: Personal API token on a session-only route
       value:
         type: about:blank
-        title: Cette requête n’accepte pas de jeton d’API.
+        title: This request does not accept an API token.
         status: 403
         code: auth.api-token-not-accepted
     CodeInvalid:
       summary: Wrong code
       value:
         type: about:blank
-        title: 'Code incorrect ou expiré : vérifiez le dernier e-mail reçu.'
+        title: 'Incorrect or expired code: check the latest email you received.'
         status: 422
         code: auth.code-invalid
     CodeExpired:
       summary: Code no longer usable
       value:
         type: about:blank
-        title: 'Code incorrect ou expiré : vérifiez le dernier e-mail reçu.'
+        title: 'Incorrect or expired code: check the latest email you received.'
         status: 422
         code: auth.code-expired
     RateLimited:
       summary: Gateway limit reached
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
     SignInChallenge:
@@ -4354,14 +4355,14 @@ components:
       summary: Challenge no longer usable
       value:
         type: about:blank
-        title: 'La vérification a expiré : connectez-vous de nouveau.'
+        title: 'The verification expired: sign in again.'
         status: 422
         code: auth.challenge-expired
     TwoStepCodeInvalid:
       summary: Wrong or used two-step code
       value:
         type: about:blank
-        title: Code incorrect ou déjà utilisé.
+        title: Incorrect or already used code.
         status: 422
         code: auth.two-step-code-invalid
         details:
@@ -4370,7 +4371,7 @@ components:
       summary: Two-step answers locked
       value:
         type: about:blank
-        title: 'Trop de tentatives échouées : réessayez dans 15 minutes.'
+        title: 'Too many failed attempts: try again in 15 minutes.'
         status: 429
         code: auth.two-step-locked
         details:
@@ -4379,14 +4380,14 @@ components:
       summary: Two-step verification off
       value:
         type: about:blank
-        title: Activez d’abord la vérification en deux étapes.
+        title: Turn on two-step verification first.
         status: 409
         code: auth.two-step-not-enabled
     TwoStepSetupExpired:
       summary: Setup no longer pending
       value:
         type: about:blank
-        title: 'La configuration a expiré : recommencez.'
+        title: 'The setup expired: start again.'
         status: 422
         code: auth.two-step-setup-expired
   schemas:
@@ -4457,7 +4458,7 @@ components:
           description: |
             Locale of the web application build the person signs up from (`en`, or `fr` under
             `/fr/`). It becomes the language of the account, of the email that carries the
-            sign-up code and of the later emails, until the person changes it ("Langue").
+            sign-up code and of the later emails, until the person changes it ("Language").
             Optional: without it the account is in `en`, so an older client that sends no
             language gets English.
     Password:
@@ -4507,7 +4508,7 @@ components:
         rememberMe:
           type: boolean
           default: false
-          description: Keep the session for 30 days ("Rester connecté pendant 30 jours").
+          description: Keep the session for 30 days ("Stay signed in for 30 days").
         password:
           $ref: '#/components/schemas/Password'
           description: |
@@ -4530,7 +4531,7 @@ components:
         rememberMe:
           type: boolean
           default: false
-          description: Keep the session for 30 days ("Rester connecté pendant 30 jours").
+          description: Keep the session for 30 days ("Stay signed in for 30 days").
     PasswordSignIn:
       type: object
       required: [email, password]
@@ -4545,7 +4546,7 @@ components:
         rememberMe:
           type: boolean
           default: false
-          description: Keep the session for 30 days ("Rester connecté pendant 30 jours").
+          description: Keep the session for 30 days ("Stay signed in for 30 days").
     SignOutRequest:
       type: object
       additionalProperties: false
@@ -4562,8 +4563,8 @@ components:
           type: boolean
           description: |
             `true` when this sign-in cancelled the scheduled deletion of the account
-            (`POST /v1/me/deletion`): the web application tells the person (new copy: "La
-            suppression de votre compte est annulée."). Absent or `false` otherwise.
+            (`POST /v1/me/deletion`): the web application tells the person (new copy: "The
+            deletion of your account is cancelled."). Absent or `false` otherwise.
     Session:
       type: object
       required: [id, expiresAt]
@@ -4595,7 +4596,7 @@ components:
           format: uuid
         name:
           type: string
-          description: Full name ("Nom complet"); the web application derives the initials from it.
+          description: Full name ("Full name" field); the web application derives the initials from it.
           examples: [Camille Martin]
         email:
           $ref: '#/components/schemas/Email'
@@ -4604,12 +4605,12 @@ components:
         displayName:
           type: [string, 'null']
           description: |
-            "Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.
+            "Display name", used for the mentions (`@camille`); `null` until the person chooses one.
           examples: [camille]
         jobTitle:
           type: [string, 'null']
-          description: '"Poste (facultatif)"; `null` when there is none.'
-          examples: [Responsable produit]
+          description: '"Job title (optional)"; `null` when there is none.'
+          examples: [Product manager]
         avatarId:
           type: [string, 'null']
           format: uuid
@@ -4621,7 +4622,7 @@ components:
           format: date-time
           description: |
             When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.
-            The "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the
+            The "Password" row shows it ("Changed on 12 August 2026."). Always present once the
             gateway and identity-service run this version of the contracts.
         dateFormat:
           $ref: '#/components/schemas/DateFormat'
@@ -4632,15 +4633,15 @@ components:
         reducedMotion:
           type: boolean
           description: |
-            "Réduire les animations": `true` turns off the ripples, fades and slides in every
-            client of the account, whatever the setting of the system ("quel que soit le réglage du
-            système"); `false`, the default, follows the setting of the device.
+            "Reduce motion": `true` turns off the ripples, fades and slides in every
+            client of the account, whatever the setting of the system ("whatever the setting of the
+            system"); `false`, the default, follows the setting of the device.
           examples: [false]
         singleKeyShortcuts:
           type: boolean
           description: |
-            "Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de
-            réception."): `true`, the default, turns them on; `false` leaves only the shortcuts
+            "Single-key shortcuts" ("C to create a task, G then I for the
+            inbox."): `true`, the default, turns them on; `false` leaves only the shortcuts
             with a modifier key.
           examples: [true]
         version:
@@ -4653,9 +4654,9 @@ components:
     DateFormat:
       type: string
       description: |
-        "Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`
+        "Date format" of the account, as the mockup shows the 8 November 2026: `numeric`
         ("08/11/2026", the default: two-digit day, two-digit month and year, separated by
-        slashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of
+        slashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of
         the interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add
         formats; a client shows a format it does not know as `numeric`.
       x-extensible-enum: [numeric, abbreviated, iso]
@@ -4663,17 +4664,17 @@ components:
     WeekStart:
       type: string
       description: |
-        "Début de semaine": the first day of the weeks of calendars, date pickers and week
-        groupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`
-        ("Samedi"). Later versions may add days; a client takes a day it does not know as
+        "Week start": the first day of the weeks of calendars, date pickers and week
+        groupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`
+        ("Saturday"). Later versions may add days; a client takes a day it does not know as
         `monday`.
       x-extensible-enum: [monday, sunday, saturday]
       examples: [monday]
     ListDensity:
       type: string
       description: |
-        "Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`
-        ("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").
+        "List density" ("Row height of the List view and of the cards."): `compact`
+        ("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").
         Later versions may add densities; a client shows one it does not know as `standard`.
       x-extensible-enum: [compact, standard, comfortable]
       examples: [standard]
@@ -4682,7 +4683,7 @@ components:
       minLength: 1
       maxLength: 64
       description: |
-        IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person
+        IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person
         chooses another.
       examples: [Europe/Paris]
     ProfilePatch:
@@ -4694,47 +4695,47 @@ components:
           minLength: 1
           maxLength: 120
           description: |
-            Full name ("Nom complet"), as typed; surrounding spaces are removed, and a name made only
+            Full name ("Full name" field), as typed; surrounding spaces are removed, and a name made only
             of spaces is refused with `400 request.invalid`.
           examples: [Camille Martin]
         displayName:
           type: [string, 'null']
           minLength: 1
           maxLength: 60
-          description: '"Nom affiché", as typed and trimmed; `null` clears it.'
+          description: '"Display name", as typed and trimmed; `null` clears it.'
           examples: [camille]
         jobTitle:
           type: [string, 'null']
           minLength: 1
           maxLength: 120
-          description: '"Poste (facultatif)", as typed and trimmed; `null` clears it.'
-          examples: [Responsable produit]
+          description: '"Job title (optional)", as typed and trimmed; `null` clears it.'
+          examples: [Product manager]
         timeZone:
           $ref: '#/components/schemas/TimeZone'
         language:
           type: string
           description: |
-            Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),
+            Language of the account and of its emails ("Language"), a BCP 47 tag: `fr` (Français),
             `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
           enum: [fr, en, de, es]
         dateFormat:
           type: string
-          description: '"Format de date", as `CurrentUser.dateFormat` describes it.'
+          description: '"Date format", as `CurrentUser.dateFormat` describes it.'
           enum: [numeric, abbreviated, iso]
         weekStart:
           type: string
-          description: '"Début de semaine", as `CurrentUser.weekStart` describes it.'
+          description: '"Week start", as `CurrentUser.weekStart` describes it.'
           enum: [monday, sunday, saturday]
         listDensity:
           type: string
-          description: '"Densité des listes", as `CurrentUser.listDensity` describes it.'
+          description: '"List density", as `CurrentUser.listDensity` describes it.'
           enum: [compact, standard, comfortable]
         reducedMotion:
           type: boolean
-          description: '"Réduire les animations".'
+          description: '"Reduce motion".'
         singleKeyShortcuts:
           type: boolean
-          description: '"Raccourcis à une touche".'
+          description: '"Single-key shortcuts".'
     EmptyRequest:
       type: object
       additionalProperties: false
@@ -4755,12 +4756,12 @@ components:
         expiresAt:
           type: string
           format: date-time
-          description: When a link sent now stops working, 30 minutes later ("Il reste valable 30 minutes.").
+          description: When a link sent now stops working, 30 minutes later ("It stays valid for 30 minutes.").
         resendAvailableAt:
           type: string
           format: date-time
           description: |
-            When another link can be asked for ("Renvoyer l'e-mail dans 0:45"): 45 seconds later,
+            When another link can be asked for ("Resend the email in 0:45"): 45 seconds later,
             or the end of the hour once 5 links were asked for the address in it (see
             `ResetThrottled`).
     PasswordResetToken:
@@ -4783,7 +4784,7 @@ components:
       properties:
         email:
           $ref: '#/components/schemas/Email'
-          description: Address of the account of the link ("Pour le compte <email>.").
+          description: Address of the account of the link ("For the account <email>.").
         expiresAt:
           type: string
           format: date-time
@@ -4793,7 +4794,7 @@ components:
           minimum: 0
           description: |
             Open sessions of the account, every one of which the reset closes unless the person
-            unticks "Fermer mes autres sessions" ("3 appareils connectés seront déconnectés").
+            unticks "Close my other sessions" ("3 signed-in devices will be signed out").
     PasswordResetConfirmation:
       type: object
       required: [token, newPassword]
@@ -4806,7 +4807,7 @@ components:
           type: boolean
           default: true
           description: |
-            "Fermer mes autres sessions", ticked by default: closes every open session of the
+            "Close my other sessions", ticked by default: closes every open session of the
             account. `false` leaves them open.
     PasswordResetCompleted:
       type: object
@@ -4879,7 +4880,7 @@ components:
           type: string
           minLength: 1
           maxLength: 256
-          description: '"Mot de passe actuel". Never logged.'
+          description: '"Current password". Never logged.'
         newPassword:
           $ref: '#/components/schemas/Password'
     EmailChangeRequest:
@@ -4888,18 +4889,18 @@ components:
       properties:
         email:
           $ref: '#/components/schemas/Email'
-          description: '"Nouvelle adresse e-mail", where the code goes.'
+          description: '"New email address", where the code goes.'
     EmailChangeCodeSent:
       type: object
       required: [email, expiresAt, resendAvailableAt]
       properties:
         email:
           $ref: '#/components/schemas/Email'
-          description: The new address the code was sent to ("Code envoyé à <email>").
+          description: The new address the code was sent to ("Code sent to <email>").
         expiresAt:
           type: string
           format: date-time
-          description: When the code stops working, 15 minutes later ("Le code est valable 15 minutes.").
+          description: When the code stops working, 15 minutes later ("The code is valid for 15 minutes.").
         resendAvailableAt:
           type: string
           format: date-time
@@ -4963,7 +4964,7 @@ components:
           format: uuid
         current:
           type: boolean
-          description: '`true` for the session of the request ("Cet appareil").'
+          description: '`true` for the session of the request ("This device").'
         device:
           $ref: '#/components/schemas/Device'
         ipAddress:
@@ -4980,8 +4981,8 @@ components:
           type: string
           format: date-time
           description: |
-            Last request of the session, recorded at most once a minute ("Actif maintenant", "Il y
-            a 2 h").
+            Last request of the session, recorded at most once a minute ("Active now", "2 h
+            ago").
         expiresAt:
           type: string
           format: date-time
@@ -4991,8 +4992,8 @@ components:
           minimum: 1
           description: |
             Minutes of inactivity after which the session closes: the policy of its current
-            organization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("Une
-            session inactive pendant 12 heures est fermée automatiquement."). Always present once
+            organization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("A
+            session inactive for 12 hours is closed automatically."). Always present once
             the gateway and identity-service run this version of the contracts.
           examples: [720]
     OpenSessionPage:
@@ -5012,7 +5013,7 @@ components:
         revokedCount:
           type: integer
           minimum: 0
-          description: Sessions closed by the request ("2 sessions fermées").
+          description: Sessions closed by the request ("2 sessions closed").
     TwoStepCode:
       type: string
       pattern: '^[0-9]{6}$'
@@ -5037,8 +5038,8 @@ components:
     TwoStepMethod:
       type: string
       description: |
-        A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the
-        app), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").
+        A way to answer a two-step challenge: `authenticator-app` ("App", a code of the
+        app), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").
         Later versions may add methods; a client ignores one it does not know.
       x-extensible-enum: [authenticator-app, security-key, backup-code]
     SignInChallenge:
@@ -5056,7 +5057,7 @@ components:
           lockedUntil,
         ]
       description: |
-        A two-step challenge, the second step of a sign-in ("Vérification en deux étapes"). It
+        A two-step challenge, the second step of a sign-in ("Two-step verification"). It
         holds what the screen shows: the account above it, the tabs of `methods` in their order,
         the one that opens first, the names of the keys and the backup codes left.
       properties:
@@ -5096,7 +5097,7 @@ components:
           type: array
           maxItems: 10
           description: |
-            The keys of the account, by name ("2 clés enregistrées : YubiKey 5C NFC, Touch ID
+            The keys of the account, by name ("2 registered keys: YubiKey 5C NFC, Touch ID
             (MacBook Air).").
           items:
             type: object
@@ -5109,7 +5110,7 @@ components:
           type: integer
           minimum: 0
           maximum: 10
-          description: Backup codes not used yet ("Il vous reste 7 codes inutilisés.").
+          description: Backup codes not used yet ("You have 7 unused codes left.").
         lockedUntil:
           type: [string, 'null']
           format: date-time
@@ -5155,7 +5156,7 @@ components:
       type: boolean
       default: false
       description: |
-        "Faire confiance à cet appareil pendant 30 jours": the gateway sets the device cookie, and
+        "Trust this device for 30 days": the gateway sets the device cookie, and
         the sign-ins of this account from this browser skip the challenge for 30 days.
     WebAuthnCredentialDescriptor:
       type: object
@@ -5364,10 +5365,10 @@ components:
       properties:
         enabled:
           type: boolean
-          description: '"Activée" or "Désactivée": on while the account has an authenticator app.'
+          description: '"Enabled" or "Disabled": on while the account has an authenticator app.'
         primaryMethod:
           description: |
-            The method a challenge opens on ("méthode principale"), `authenticator-app` today;
+            The method a challenge opens on ("primary method"), `authenticator-app` today;
             `null` while two-step verification is off.
           oneOf:
             - $ref: '#/components/schemas/TwoStepMethod'
@@ -5383,28 +5384,28 @@ components:
         authenticatorApp:
           type: [object, 'null']
           required: [configuredAt]
-          description: The authenticator app ("Application d'authentification"), `null` while off.
+          description: The authenticator app ("Authenticator app"), `null` while off.
           properties:
             configuredAt:
               type: string
               format: date-time
-              description: When the current app was confirmed ("Configurée le 3 mars 2026").
+              description: When the current app was confirmed ("Configured on 3 March 2026").
         securityKeys:
           type: array
           maxItems: 10
-          description: The security keys ("Clés de sécurité et biométrie"), the oldest first.
+          description: The security keys ("Security keys and biometrics"), the oldest first.
           items:
             $ref: '#/components/schemas/SecurityKey'
         backupCodes:
           type: [object, 'null']
           required: [remaining, total, generatedAt]
-          description: The backup codes ("Codes de secours"), `null` while off.
+          description: The backup codes ("Backup codes"), `null` while off.
           properties:
             remaining:
               type: integer
               minimum: 0
               maximum: 10
-              description: Codes not used yet ("7 codes inutilisés sur 10").
+              description: Codes not used yet ("7 unused codes out of 10").
             total:
               type: integer
               minimum: 1
@@ -5417,8 +5418,8 @@ components:
           type: array
           description: |
             The organizations whose authentication policy requires two-step verification of the
-            person, for the role they have in each ("Exigée par Atelier Nord pour les propriétaires
-            et administrateurs."): while one is listed, it cannot be turned off.
+            person, for the role they have in each ("Required by Atelier Nord for owners
+            and administrators."): while one is listed, it cannot be turned off.
           items:
             $ref: '#/components/schemas/TwoStepRequirement'
     TwoStepRequirement:
@@ -5461,7 +5462,7 @@ components:
           pattern: '^[A-Z2-7]{32}$'
           description: |
             The TOTP secret of the new app, 160 random bits in base32 without padding, returned
-            here once ("saisissez la clé"). A secret: never logged, never kept by the web
+            here once ("enter the key"). A secret: never logged, never kept by the web
             application or the gateway; identity-service keeps it encrypted.
           examples: [JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP]
         otpauthUri:
@@ -5532,7 +5533,7 @@ components:
           minLength: 1
           maxLength: 60
           description: |
-            Name of the key, as typed and trimmed (new field, new copy: "Nom de la clé", for
+            Name of the key, as typed and trimmed (new field, new copy: "Key name", for
             example "YubiKey 5C NFC" or "Touch ID (MacBook Air)"). A name made only of spaces
             answers `400 request.invalid`.
           examples: [YubiKey 5C NFC]

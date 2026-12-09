@@ -4,8 +4,8 @@
  */
 
 /**
- * `payment-method-update` opens the portal on the change of payment method ("Modifier
- * le moyen de paiement"); `overview` opens its home page.
+ * `payment-method-update` opens the portal on the change of payment method ("Change
+ * the payment method"); `overview` opens its home page.
  */
 export type BillingPortalRequestFlow = typeof BillingPortalRequestFlow[keyof typeof BillingPortalRequestFlow];
 

@@ -3,7 +3,7 @@ info:
   title: Cadenway shared status message components
   version: 1.0.0
   description: |
-    The personal status message of an account ("Message de statut"): a pictogram, a short text and
+    The personal status message of an account ("Status message"): a pictogram, a short text and
     when it is cleared. identity-service owns it; the public and internal routes of
     `openapi/public/auth.yaml` and `openapi/internal/identity-service.yaml`, the member routes of
     `openapi/public/members.yaml` that show it to the organizations of the account, and the event
@@ -19,12 +19,12 @@ components:
     StatusMessageIcon:
       type: string
       description: |
-        Pictogram of a status message ("Icône du message"). The mockup choices include `chat`
-        ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
-        ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
-        `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
-        ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
-        ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The
+        Pictogram of a status message ("Message icon"). The mockup choices include `chat`
+        ("Message"), `users` ("Meeting"), `airplane` ("Travel"), `car`
+        ("Commute"), `train` ("Train"), `house` ("Remote work"), `headphones` ("Focus"),
+        `code` ("Development"), `pencil` ("Writing"), `lightbulb` ("Idea"), `calendar`
+        ("Calendar"), `coffee` ("Break"), `fork-knife` ("Meal"), `barbell` ("Sport"), `book`
+        ("Training"), `thermometer` ("Sick"), `sun-horizon` ("Time off") and `moon` ("Rest"). The
         catalog also includes pictograms for the office, appointments, availability and
         celebrations. The web application sends `chat` when the person picked none.
       enum:
@@ -104,7 +104,7 @@ components:
       maxLength: 80
       pattern: '^(?:[^\S\u0000-\u001F\u007F-\u009F\u2028\u2029]|[\u200B-\u200D\u2060\u3164\u2800])*[^\s\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069\u200B-\u200D\u2060\u3164\u2800][^\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]*$'
       description: |
-        Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+        Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
         (the counter "n / 80" of the dialog counts them, as the input of the web application
         does). That is the authoritative limit: identity-service and the generated request
         validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
@@ -120,21 +120,21 @@ components:
         only those, so it runs in linear time on any input. identity-service removes the
         surrounding white space before it stores the text, and the responses and events return
         the stored text.
-      examples: [En réunion]
+      examples: [In a meeting]
     StatusMessageClearAfter:
       type: string
       description: |
-        When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
-        ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
+        When the message is cleared, as the dialog offers it ("Clear after"): `30-minutes`
+        ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Today")
         at the end of the current day in the time zone of the account (`timeZone` of the profile:
-        the start of the next calendar day there), or `never` ("Jamais"). identity-service
+        the start of the next calendar day there), or `never` ("Never"). identity-service
         computes `clearsAt` from it with its own clock when it handles the save.
       enum: [30-minutes, 1-hour, 4-hours, today, never]
     StatusMessageClearAfterValue:
       type: string
       description: |
         A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
-        selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+        selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
         choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
       x-extensible-enum: [30-minutes, 1-hour, 4-hours, today, never]
     StatusMessageInput:
@@ -142,7 +142,7 @@ components:
       additionalProperties: false
       required: [icon, text, clearAfter]
       description: |
-        The whole status message, as the dialog saves it ("Enregistrer"). Every member is
+        The whole status message, as the dialog saves it ("Save"). Every member is
         required: a save replaces the current message.
       properties:
         icon:

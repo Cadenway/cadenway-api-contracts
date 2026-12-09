@@ -5,18 +5,18 @@
 import type { StatusCategory } from './statusCategory';
 
 /**
- * How a space shows one status ("Statuts de « Produit »").
+ * How a space shows one status ("Statuses of “Product”").
  */
 export interface SpaceStatus {
   category: StatusCategory;
   /**
      * The name the space gives the status, 24 characters at most; `null` for its default
-     * label, for example "À faire" for `todo`.
+     * label, for example "To do" for `todo`.
      * @nullable
      */
   name: string | null;
   /**
-     * Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the
+     * Whether the space no longer uses the status ("Stop using …"): it leaves the
      * status menus and the list groups, but a task that has it keeps it. Always `false` for
      * `todo` and `done`.
      */

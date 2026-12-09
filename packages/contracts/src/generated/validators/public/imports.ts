@@ -62,7 +62,7 @@ export const startImportUploadBodySizeBytesMax = 20971520;
 
 
 export const StartImportUploadBody = zod.strictObject({
-  "source": zod.enum(['trello', 'jira', 'csv']).describe('Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),\n`jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header\nrow). A closed input set: a later version adds a source as a new value of\n`ImportSourceValue` first.\n'),
+  "source": zod.enum(['trello', 'jira', 'csv']).describe('Tool the file comes from ("Source tool"): `trello` ("Trello", a board JSON export),\n`jira` ("Jira", a Jira CSV export) or `csv` ("CSV file", any CSV file with a header\nrow). A closed input set: a later version adds a source as a new value of\n`ImportSourceValue` first.\n'),
   "fileName": zod.string().min(startImportUploadBodyFileNameMin).max(startImportUploadBodyFileNameMax).describe('Name of the file as the person chose it, without a path; surrounding spaces are removed.\n`trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring\ncase (`422 import.file-type-unsupported` otherwise).\n'),
   "contentType": zod.enum(['application/json', 'text/csv']).describe('Media type of the file: `application/json` for `trello`, `text/csv` for `jira` and `csv`.\nAny other pairing answers `422 import.file-type-unsupported`.\n'),
   "sizeBytes": zod.int().min(1).max(startImportUploadBodySizeBytesMax).describe('Exact length of the file in bytes, 20,971,520 (20 MiB) at most\n(`422 import.file-too-large` above). The transfer must send exactly this length.\n')
@@ -221,13 +221,13 @@ export const CreateImportResponse = zod.object({
   "attachmentCount": zod.int().min(createImportResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
   "lists": zod.array(zod.object({
   "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
-  "name": zod.string().min(1).max(createImportResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(createImportResponseAnalysisOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "taskCount": zod.int().min(createImportResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
 }).describe('A list the import will create, in creation order.')).min(1).max(createImportResponseAnalysisOneListsMax),
   "statuses": zod.array(zod.object({
   "value": zod.string().min(1).max(createImportResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
   "taskCount": zod.int().min(createImportResponseAnalysisOneStatusesItemTaskCountMin),
-  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
 }).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(createImportResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
   "statusesOmitted": zod.int().min(createImportResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
   "members": zod.array(zod.object({
@@ -248,7 +248,7 @@ export const CreateImportResponse = zod.object({
   "mapping": zod.union([zod.object({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(createImportResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(createImportResponseMappingOneStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(createImportResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -262,13 +262,13 @@ export const CreateImportResponse = zod.object({
   "result": zod.union([zod.object({
   "lists": zod.array(zod.object({
   "listId": zod.uuid(),
-  "name": zod.string().min(1).max(createImportResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(createImportResponseResultOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
 })).min(1).max(createImportResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
   "tasksCreated": zod.int().min(createImportResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
   "subtasksCreated": zod.int().min(createImportResponseResultOneSubtasksCreatedMin),
   "commentsCreated": zod.int().min(createImportResponseResultOneCommentsCreatedMin),
   "checklistItemsCreated": zod.int().min(createImportResponseResultOneChecklistItemsCreatedMin),
-  "skippedCount": zod.int().min(createImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "skippedCount": zod.int().min(createImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("row skipped").'),
   "adjustedCount": zod.int().min(createImportResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
   "issues": zod.array(zod.object({
   "sourceRef": zod.string().max(createImportResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
@@ -424,13 +424,13 @@ export const ListImportsResponse = zod.object({
   "attachmentCount": zod.int().min(listImportsResponseItemsItemAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
   "lists": zod.array(zod.object({
   "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
-  "name": zod.string().min(1).max(listImportsResponseItemsItemAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(listImportsResponseItemsItemAnalysisOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "taskCount": zod.int().min(listImportsResponseItemsItemAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
 }).describe('A list the import will create, in creation order.')).min(1).max(listImportsResponseItemsItemAnalysisOneListsMax),
   "statuses": zod.array(zod.object({
   "value": zod.string().min(1).max(listImportsResponseItemsItemAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
   "taskCount": zod.int().min(listImportsResponseItemsItemAnalysisOneStatusesItemTaskCountMin),
-  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
 }).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(listImportsResponseItemsItemAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
   "statusesOmitted": zod.int().min(listImportsResponseItemsItemAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
   "members": zod.array(zod.object({
@@ -451,7 +451,7 @@ export const ListImportsResponse = zod.object({
   "mapping": zod.union([zod.object({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(listImportsResponseItemsItemMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(listImportsResponseItemsItemMappingOneStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(listImportsResponseItemsItemMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -465,13 +465,13 @@ export const ListImportsResponse = zod.object({
   "result": zod.union([zod.object({
   "lists": zod.array(zod.object({
   "listId": zod.uuid(),
-  "name": zod.string().min(1).max(listImportsResponseItemsItemResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(listImportsResponseItemsItemResultOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
 })).min(1).max(listImportsResponseItemsItemResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
   "tasksCreated": zod.int().min(listImportsResponseItemsItemResultOneTasksCreatedMin).describe('Top-level tasks created.'),
   "subtasksCreated": zod.int().min(listImportsResponseItemsItemResultOneSubtasksCreatedMin),
   "commentsCreated": zod.int().min(listImportsResponseItemsItemResultOneCommentsCreatedMin),
   "checklistItemsCreated": zod.int().min(listImportsResponseItemsItemResultOneChecklistItemsCreatedMin),
-  "skippedCount": zod.int().min(listImportsResponseItemsItemResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "skippedCount": zod.int().min(listImportsResponseItemsItemResultOneSkippedCountMin).describe('Source items for which no task was created ("row skipped").'),
   "adjustedCount": zod.int().min(listImportsResponseItemsItemResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
   "issues": zod.array(zod.object({
   "sourceRef": zod.string().max(listImportsResponseItemsItemResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
@@ -622,13 +622,13 @@ export const GetImportResponse = zod.object({
   "attachmentCount": zod.int().min(getImportResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
   "lists": zod.array(zod.object({
   "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
-  "name": zod.string().min(1).max(getImportResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(getImportResponseAnalysisOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "taskCount": zod.int().min(getImportResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
 }).describe('A list the import will create, in creation order.')).min(1).max(getImportResponseAnalysisOneListsMax),
   "statuses": zod.array(zod.object({
   "value": zod.string().min(1).max(getImportResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
   "taskCount": zod.int().min(getImportResponseAnalysisOneStatusesItemTaskCountMin),
-  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
 }).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(getImportResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
   "statusesOmitted": zod.int().min(getImportResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
   "members": zod.array(zod.object({
@@ -649,7 +649,7 @@ export const GetImportResponse = zod.object({
   "mapping": zod.union([zod.object({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(getImportResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(getImportResponseMappingOneStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(getImportResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -663,13 +663,13 @@ export const GetImportResponse = zod.object({
   "result": zod.union([zod.object({
   "lists": zod.array(zod.object({
   "listId": zod.uuid(),
-  "name": zod.string().min(1).max(getImportResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(getImportResponseResultOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
 })).min(1).max(getImportResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
   "tasksCreated": zod.int().min(getImportResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
   "subtasksCreated": zod.int().min(getImportResponseResultOneSubtasksCreatedMin),
   "commentsCreated": zod.int().min(getImportResponseResultOneCommentsCreatedMin),
   "checklistItemsCreated": zod.int().min(getImportResponseResultOneChecklistItemsCreatedMin),
-  "skippedCount": zod.int().min(getImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "skippedCount": zod.int().min(getImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("row skipped").'),
   "adjustedCount": zod.int().min(getImportResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
   "issues": zod.array(zod.object({
   "sourceRef": zod.string().max(getImportResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
@@ -841,13 +841,13 @@ export const RemapImportColumnsResponse = zod.object({
   "attachmentCount": zod.int().min(remapImportColumnsResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
   "lists": zod.array(zod.object({
   "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
-  "name": zod.string().min(1).max(remapImportColumnsResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(remapImportColumnsResponseAnalysisOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "taskCount": zod.int().min(remapImportColumnsResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
 }).describe('A list the import will create, in creation order.')).min(1).max(remapImportColumnsResponseAnalysisOneListsMax),
   "statuses": zod.array(zod.object({
   "value": zod.string().min(1).max(remapImportColumnsResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
   "taskCount": zod.int().min(remapImportColumnsResponseAnalysisOneStatusesItemTaskCountMin),
-  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
 }).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(remapImportColumnsResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
   "statusesOmitted": zod.int().min(remapImportColumnsResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
   "members": zod.array(zod.object({
@@ -868,7 +868,7 @@ export const RemapImportColumnsResponse = zod.object({
   "mapping": zod.union([zod.object({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(remapImportColumnsResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(remapImportColumnsResponseMappingOneStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(remapImportColumnsResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -882,13 +882,13 @@ export const RemapImportColumnsResponse = zod.object({
   "result": zod.union([zod.object({
   "lists": zod.array(zod.object({
   "listId": zod.uuid(),
-  "name": zod.string().min(1).max(remapImportColumnsResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(remapImportColumnsResponseResultOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
 })).min(1).max(remapImportColumnsResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
   "tasksCreated": zod.int().min(remapImportColumnsResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
   "subtasksCreated": zod.int().min(remapImportColumnsResponseResultOneSubtasksCreatedMin),
   "commentsCreated": zod.int().min(remapImportColumnsResponseResultOneCommentsCreatedMin),
   "checklistItemsCreated": zod.int().min(remapImportColumnsResponseResultOneChecklistItemsCreatedMin),
-  "skippedCount": zod.int().min(remapImportColumnsResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "skippedCount": zod.int().min(remapImportColumnsResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("row skipped").'),
   "adjustedCount": zod.int().min(remapImportColumnsResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
   "issues": zod.array(zod.object({
   "sourceRef": zod.string().max(remapImportColumnsResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
@@ -949,7 +949,7 @@ export const startImportBodyMemberMappingMax = 200;
 export const StartImportBody = zod.strictObject({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(startImportBodyStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(startImportBodyStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(startImportBodyMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -1068,13 +1068,13 @@ export const StartImportResponse = zod.object({
   "attachmentCount": zod.int().min(startImportResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
   "lists": zod.array(zod.object({
   "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
-  "name": zod.string().min(1).max(startImportResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(startImportResponseAnalysisOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "taskCount": zod.int().min(startImportResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
 }).describe('A list the import will create, in creation order.')).min(1).max(startImportResponseAnalysisOneListsMax),
   "statuses": zod.array(zod.object({
   "value": zod.string().min(1).max(startImportResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
   "taskCount": zod.int().min(startImportResponseAnalysisOneStatusesItemTaskCountMin),
-  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
 }).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(startImportResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
   "statusesOmitted": zod.int().min(startImportResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
   "members": zod.array(zod.object({
@@ -1095,7 +1095,7 @@ export const StartImportResponse = zod.object({
   "mapping": zod.union([zod.object({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(startImportResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(startImportResponseMappingOneStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(startImportResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -1109,13 +1109,13 @@ export const StartImportResponse = zod.object({
   "result": zod.union([zod.object({
   "lists": zod.array(zod.object({
   "listId": zod.uuid(),
-  "name": zod.string().min(1).max(startImportResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(startImportResponseResultOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
 })).min(1).max(startImportResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
   "tasksCreated": zod.int().min(startImportResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
   "subtasksCreated": zod.int().min(startImportResponseResultOneSubtasksCreatedMin),
   "commentsCreated": zod.int().min(startImportResponseResultOneCommentsCreatedMin),
   "checklistItemsCreated": zod.int().min(startImportResponseResultOneChecklistItemsCreatedMin),
-  "skippedCount": zod.int().min(startImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "skippedCount": zod.int().min(startImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("row skipped").'),
   "adjustedCount": zod.int().min(startImportResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
   "issues": zod.array(zod.object({
   "sourceRef": zod.string().max(startImportResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),
@@ -1273,13 +1273,13 @@ export const CancelImportResponse = zod.object({
   "attachmentCount": zod.int().min(cancelImportResponseAnalysisOneAttachmentCountMin).describe('Attachments referenced by the source, which are never copied.'),
   "lists": zod.array(zod.object({
   "sourceRef": zod.string().describe('The board id, the Jira project key or the value of the CSV `list` column.'),
-  "name": zod.string().min(1).max(cancelImportResponseAnalysisOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(cancelImportResponseAnalysisOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "taskCount": zod.int().min(cancelImportResponseAnalysisOneListsItemTaskCountMin).describe('Tasks and subtasks the list will receive, skipped items excluded.')
 }).describe('A list the import will create, in creation order.')).min(1).max(cancelImportResponseAnalysisOneListsMax),
   "statuses": zod.array(zod.object({
   "value": zod.string().min(1).max(cancelImportResponseAnalysisOneStatusesItemValueMax).describe('Trello list name, Jira status or CSV status cell, as found (trimmed).'),
   "taskCount": zod.int().min(cancelImportResponseAnalysisOneStatusesItemTaskCountMin),
-  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
+  "suggestedStatus": zod.union([zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),zod.null()]).describe('Status proposed from the name, never one the target space no longer uses, or `null`\nwhen none matches; the run then uses `todo` and adds the value as a label\n(`status-unmatched`).\n')
 }).describe('A distinct status of the source, with the Cadenway status proposed for it.')).max(cancelImportResponseAnalysisOneStatusesMax).describe('The 200 most used distinct source statuses, most used first: Trello lists, the Jira\n`Status` column, or the CSV column read as `status`.\n'),
   "statusesOmitted": zod.int().min(cancelImportResponseAnalysisOneStatusesOmittedMin).describe('Distinct statuses beyond the first 200, which cannot be mapped: their tasks are created\nin `todo` with the value as a label (`status-unmatched`).\n'),
   "members": zod.array(zod.object({
@@ -1300,7 +1300,7 @@ export const CancelImportResponse = zod.object({
   "mapping": zod.union([zod.object({
   "statusMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(cancelImportResponseMappingOneStatusMappingItemValueMax).describe('A `value` of `analysis.statuses`.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 })).max(cancelImportResponseMappingOneStatusMappingMax).optional(),
   "memberMapping": zod.array(zod.object({
   "value": zod.string().min(1).max(cancelImportResponseMappingOneMemberMappingItemValueMax).describe('A `value` of `analysis.members`.'),
@@ -1314,13 +1314,13 @@ export const CancelImportResponse = zod.object({
   "result": zod.union([zod.object({
   "lists": zod.array(zod.object({
   "listId": zod.uuid(),
-  "name": zod.string().min(1).max(cancelImportResponseResultOneListsItemNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(cancelImportResponseResultOneListsItemNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n')
 })).min(1).max(cancelImportResponseResultOneListsMax).describe('The lists created, in creation order; the first opens after the import.'),
   "tasksCreated": zod.int().min(cancelImportResponseResultOneTasksCreatedMin).describe('Top-level tasks created.'),
   "subtasksCreated": zod.int().min(cancelImportResponseResultOneSubtasksCreatedMin),
   "commentsCreated": zod.int().min(cancelImportResponseResultOneCommentsCreatedMin),
   "checklistItemsCreated": zod.int().min(cancelImportResponseResultOneChecklistItemsCreatedMin),
-  "skippedCount": zod.int().min(cancelImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("ligne ignorée").'),
+  "skippedCount": zod.int().min(cancelImportResponseResultOneSkippedCountMin).describe('Source items for which no task was created ("row skipped").'),
   "adjustedCount": zod.int().min(cancelImportResponseResultOneAdjustedCountMin).describe('Tasks created with at least one adjustment.'),
   "issues": zod.array(zod.object({
   "sourceRef": zod.string().max(cancelImportResponseResultOneIssuesItemSourceRefMax).describe('Trello card short link, Jira issue key, or the CSV `sourceId` of the row.'),

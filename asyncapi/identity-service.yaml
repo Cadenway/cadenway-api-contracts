@@ -39,7 +39,7 @@ info:
     `RESTRICTED_EVENT_NAMES`: identity-service and notification-service pass that list as
     `restrictedEvents` to the `MessagingModule`. Nobody logs the payload of a restricted event.
 
-    **Security emails.** The emails "Sécurité · toujours envoyé" come from facts of the account,
+    **Security emails.** The emails "Security · always sent" come from facts of the account,
     not from commands to send an email: each event carries what its email shows (the address it
     goes to, the name to greet, the language, the time zone of the dates, and the device and
     address of the browser where it applies) and nothing secret, except the restricted ones. The
@@ -69,7 +69,7 @@ info:
     - repository: cadenway-realtime-gateway
       uses: Planned, session.revoked.v1 and session.organization-changed.v1, to close revoked sockets and sockets bound to a previous organization context. Planned, user.status-message-changed.v1, relayed with the same version as the empty notice user.status-message-changed.v1 to the personal room of every ready connection of the account, so that the other tabs and devices of the person read the message again, and as member.status-message-changed.v1, naming only the local membership, to the room of each organization of the account, so that its colleagues read the member again.
     - repository: cadenway-organization-service
-      uses: user.signed-up.v1, user.email-verified.v1, user.profile-updated.v1 and user.email-changed.v1, for its user directory (names and addresses of the members, invitations matched with the account that verified their address); user.two-step-verification-changed.v1, for the column "Deux étapes" of its member list; user.activity-recorded.v1, for the column "Activité" of its member list (lastActiveAt, owner and admins only); user.deleted.v1, to remove the memberships of a deleted account. Planned, user.avatar-changed.v1 for the directory's avatar hint.
+      uses: user.signed-up.v1, user.email-verified.v1, user.profile-updated.v1 and user.email-changed.v1, for its user directory (names and addresses of the members, invitations matched with the account that verified their address); user.two-step-verification-changed.v1, for the column "Two-step" of its member list; user.activity-recorded.v1, for the column "Activity" of its member list (lastActiveAt, owner and admins only); user.deleted.v1, to remove the memberships of a deleted account. Planned, user.avatar-changed.v1 for the directory's avatar hint.
     - repository: cadenway-storage-service
       uses: Planned in P4, user.avatar-changed.v1 and user.avatar-upload-abandoned.v1 to reconcile private image assets, and user.deleted.v1 to discard all avatars and reservations for a deleted account.
 servers:
@@ -457,7 +457,7 @@ components:
     Device:
       type: object
       description: |
-        The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+        The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
         Windows"). A member it cannot read is `null`.
       required: [type, browser, browserVersion, os, osVersion]
       properties:
@@ -509,8 +509,8 @@ components:
     Client:
       type: object
       description: |
-        The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-        email. No place ("Lieu (approximatif)") is derived from the address.
+        The browser a request came from, shown in the rows "Device" and "IP address" of the
+        email. No place ("Location (approximate)") is derived from the address.
       required: [device, ipAddress]
       properties:
         device:
@@ -701,7 +701,7 @@ components:
             type: [string, 'null']
             maxLength: 120
             description: Job title; `null` when there is none.
-            examples: [Responsable produit]
+            examples: [Product manager]
           timeZone:
             type: string
             minLength: 1
@@ -876,7 +876,7 @@ components:
             userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
             statusMessage:
               icon: users
-              text: En réunion
+              text: In a meeting
               clearAfter: 1-hour
               clearsAt: '2026-11-24T10:00:00Z'
         - name: cleared
@@ -954,7 +954,7 @@ components:
       description: |
         Emitted when a session is revoked: when the user signs out, revokes it from the list of
         sessions or closes every other session, and for each session that a password reset with
-        "Fermer mes autres sessions" or the scheduling of the deletion of the account closes. A
+        "Close my other sessions" or the scheduling of the deletion of the account closes. A
         session that only expires, or closes for inactivity, emits nothing. `actor` is the user of
         the session in every case.
 
@@ -1268,13 +1268,13 @@ components:
       description: |
         Emitted when a new password is committed: by `PUT /v1/me/password` (`method: change`),
         which keeps every session, or by `POST /v1/auth/password-reset/confirmation`
-        (`method: reset`), which closes them unless the person unticked "Fermer mes autres
+        (`method: reset`), which closes them unless the person unticked "Close my other
         sessions". `actor` is the user in both cases: the reset link proves the account.
 
-        On it, notification-service sends the security email "Votre mot de passe a été modifié" to
+        On it, notification-service sends the security email "Your password was changed" to
         `recipient`, with the device rows of `client` and the date of `occurredAt` in `timeZone`.
-        The email states what happened to the sessions from `closedSessionCount` ("vos 3 autres
-        sessions ont été fermées", or that they stay open), instead of the mockup's fixed sentence.
+        The email states what happened to the sessions from `closedSessionCount` ("your 3 other
+        sessions were closed", or that they stay open), instead of the mockup's fixed sentence.
 
         Personal data: `recipient` (address and name of the account), `client` (device and IP
         address of the browser), `language` and `timeZone`. No password, hash or link.
@@ -1489,17 +1489,17 @@ components:
         says which; the other members give the state after it. `actor` is the user. Using a backup
         code, trusting a device and answering a challenge change nothing here and emit nothing.
 
-        - notification-service sends one security email per event to `recipient` ("Sécurité ·
-          toujours envoyé"), with the rows "Appareil", "Adresse IP" and "Date" from `client` and
-          `occurredAt` in `timeZone`: `enabled` is the mockup's "La vérification en deux étapes est
-          activée" ("Méthode" Application d’authentification, "Codes de récupération" from
-          `backupCodesRemaining`, "Activée le"; its button leads to `<web
+        - notification-service sends one security email per event to `recipient` ("Security ·
+          always sent"), with the rows "Device", "IP address" and "Date" from `client` and
+          `occurredAt` in `timeZone`: `enabled` is the mockup's "Two-step verification is
+          on" ("Method" Authenticator app, "Recovery codes" from
+          `backupCodesRemaining`, "Enabled on"; its button leads to `<web
           application>/account/security`, since the codes cannot be shown again); `disabled`,
           `authenticator-app-replaced`, `backup-codes-regenerated`, `security-key-added` and
           `security-key-removed` are new templates (new copy), the last two naming
           `securityKey.name`. Each says what to do if it was not the person.
         - organization-service keeps `enabled` in its user directory, by `version`, for the column
-          "Deux étapes" of the member list.
+          "Two-step" of the member list.
 
         Personal data: `recipient` (address and name of the account), `client` (device and IP
         address of the browser), `language` and `timeZone`, and the name of a key. No secret: no
@@ -1574,7 +1574,7 @@ components:
             type: integer
             minimum: 0
             maximum: 10
-            description: Backup codes not used yet after the change ("10 codes générés"); 0 when it is off.
+            description: Backup codes not used yet after the change ("10 codes generated"); 0 when it is off.
           securityKey:
             type: [object, 'null']
             description: |
@@ -1665,9 +1665,9 @@ components:
         on that provider account signs in to the account. `actor` is the user. A sign-in through
         an existing link emits nothing here.
 
-        notification-service sends one security email per event to `recipient` ("Sécurité ·
-        toujours envoyé"; new template, new copy: the provider named from `provider`, the
-        provider account from `accountLabel` when present, the rows "Appareil", "Adresse IP" and
+        notification-service sends one security email per event to `recipient` ("Security ·
+        always sent"; new template, new copy: the provider named from `provider`, the
+        provider account from `accountLabel` when present, the rows "Device", "IP address" and
         "Date" from `client` and `occurredAt` in `timeZone`, a button to
         `<web application>/account/security`, and what to do if it was not the person). The email
         goes to the address of the account, whatever the address of the provider account.
@@ -1767,9 +1767,9 @@ components:
         provider account no longer signs in to the account. `actor` is the user. The deletion of
         the account, which ends its links with it, emits `user.deleted.v1` only.
 
-        notification-service sends one security email per event to `recipient` ("Sécurité ·
-        toujours envoyé"; new template, new copy: the provider named from `provider`, the
-        provider account from `accountLabel` when present, the rows "Appareil", "Adresse IP" and
+        notification-service sends one security email per event to `recipient` ("Security ·
+        always sent"; new template, new copy: the provider named from `provider`, the
+        provider account from `accountLabel` when present, the rows "Device", "IP address" and
         "Date" from `client` and `occurredAt` in `timeZone`, and what to do if it was not the
         person).
 
@@ -1866,9 +1866,9 @@ components:
         Emitted when the person schedules the deletion of their account (`POST /v1/me/deletion`),
         in the transaction that revokes its sessions and personal API tokens. `actor` is the user.
 
-        On it, notification-service sends the security email "La suppression de votre compte est
-        programmée" to `recipient`: the date of `deleteAt` in `timeZone`, and the button "Annuler
-        la suppression" to `<web application>/account`, where signing in cancels the deletion. The
+        On it, notification-service sends the security email "The deletion of your account is
+        scheduled" to `recipient`: the date of `deleteAt` in `timeZone`, and the button "Cancel
+        deletion" to `<web application>/account`, where signing in cancels the deletion. The
         memberships stay until `user.deleted.v1`.
 
         Personal data: `recipient` (address and name of the account), `language` and `timeZone`.
@@ -2053,7 +2053,7 @@ components:
 
         - organization-service removes the memberships of the account, each with its
           `member.removed.v1` (actor `system`), and keeps the account in its directory as a former
-          member without name or address, so that its tasks and documents show « Ancien membre ».
+          member without name or address, so that its tasks and documents show "Former member".
         - notification-service, once it keeps a projection of the users, forgets the account.
         - storage-service permanently records the deleted account for avatar cleanup. It discards
           the active avatar and its reservations and ignores later attempts to reactivate them.
@@ -2101,7 +2101,7 @@ components:
       title: User activity recorded
       summary: An account acted on an organization during a new five-minute window.
       description: |
-        The last activity of a member, for the column "Activité" of Organisation › Membres
+        The last activity of a member, for the column "Activity" of Organization › Members
         (`lastActiveAt` of `openapi/public/members.yaml`). Activity is a member activity request:
         a request of the web application, with the session cookie, to a public route that acts
         on the current organization, reads included. The gateway marks it with
@@ -2212,10 +2212,10 @@ components:
         and operating system are, whatever their versions and addresses. The session that the
         sign-up verification opens, the first of the account, emits nothing. `actor` is the user.
 
-        On it, notification-service sends the security email "Nouvelle connexion depuis
-        <browser> sur <os>" to `recipient`, with the rows "Appareil", "Adresse IP" and "Date" from
-        `client` and `occurredAt` in `timeZone`, and the button "Vérifier mes sessions" to
-        `<web application>/account/security`. The row "Lieu (approximatif)" of the mockup is left
+        On it, notification-service sends the security email "New sign-in from
+        <browser> on <os>" to `recipient`, with the rows "Device", "IP address" and "Date" from
+        `client` and `occurredAt` in `timeZone`, and the button "Check my sessions" to
+        `<web application>/account/security`. The row "Location (approximate)" of the mockup is left
         out: no place is derived from the address.
 
         Personal data: `recipient` (address and name of the account), `client` (device and IP
@@ -2308,12 +2308,12 @@ components:
       description: |
         Restricted: published on `restricted.password-reset-link.issued.v1`, readable by
         cadenway-notification-service only. Emitted by `POST /v1/auth/password-reset` when a
-        verified account uses the address. Each event is one security email, "Réinitialisez votre
-        mot de passe Cadenway", always sent, to `recipient`: the button "Choisir un nouveau mot de
-        passe" opens `<web application>/reset#token=<token>`, the token in the fragment so that no
-        server receives or logs it; the rows "Appareil", "Adresse IP" and "Date" come from `client`
+        verified account uses the address. Each event is one security email, "Reset your
+        Cadenway password", always sent, to `recipient`: the button "Choose a new
+        password" opens `<web application>/reset#token=<token>`, the token in the fragment so that no
+        server receives or logs it; the rows "Device", "IP address" and "Date" come from `client`
         and `occurredAt` in `timeZone`; the note says the link expires in 30 minutes (the mockup's
-        "1 heure" is corrected). A new link of the account makes the previous one stop working, so
+        "1 hour" is corrected). A new link of the account makes the previous one stop working, so
         only the latest email holds a working link. A consumer does not send a link whose
         `expiresAt` has passed, and never logs the token, the link nor keeps them in its send log.
 

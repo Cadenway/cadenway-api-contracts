@@ -4,7 +4,7 @@
  */
 
 /**
- * Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+ * Published allowances of the plan. Where Organization › Billing and the Pricing
  * section of the public site differ, the catalog keeps the value more favorable to the
  * organization. `null` means the plan publishes no number: Team seats are bought on demand
  * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
@@ -16,8 +16,8 @@
  */
 export interface BillingPlanLimits {
   /**
-     * Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
-     * membres").
+     * Seats for active owners, administrators and members: ten on Free ("Up to 10
+     * members").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
@@ -25,7 +25,7 @@ export interface BillingPlanLimits {
   seatLimit: number | null;
   /**
      * Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
-     * Free ("5 Go de stockage").
+     * Free ("5 GB of storage").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable

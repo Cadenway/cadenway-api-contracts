@@ -62,7 +62,7 @@ components:
     InvitationLinkRoleRequest:
       type: string
       description: |
-        Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+        Role the link grants ("Member role"): `member` only in this version. A link never grants
         `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
         chosen lists that a link cannot name. Later versions may accept more values.
       enum: [member]
@@ -74,7 +74,7 @@ components:
       type: integer
       description: |
         How many days the link works after its creation or its last regeneration: `1`, `7` (the
-        default, "valable 7 jours") or `30`.
+        default, "valid for 7 days") or `30`.
       enum: [1, 7, 30]
     EmailDomain:
       type: string
@@ -95,8 +95,8 @@ components:
           $ref: '#/components/schemas/InvitationLinkValidityDays'
         allowedEmailDomain:
           description: |
-            Keeps the link to the people whose verified address is at this domain ("Réservé aux
-            adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+            Keeps the link to the people whose verified address is at this domain ("Restricted to
+            @ateliernord.fr addresses"), subdomains excluded; `null` or absent, anybody holding the
             link joins. The web application proposes the domain of the caller's address. Any
             domain is accepted in this version: verified domains do not exist yet.
           oneOf:
@@ -145,8 +145,8 @@ components:
         status:
           type: string
           description: |
-            `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
-            "Régénérer" makes it work again). Later versions may add statuses
+            `active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",
+            "Regenerate" makes it work again). Later versions may add statuses
             (`x-extensible-enum`).
           x-extensible-enum: [active, expired]
         createdBy:
@@ -175,7 +175,7 @@ components:
           examples: [atelier-nord]
         description:
           type: [string, 'null']
-          description: The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+          description: The description of the organization ("Shown on the invitation page."), `null` when there is none.
         memberCount:
           type: integer
           minimum: 1

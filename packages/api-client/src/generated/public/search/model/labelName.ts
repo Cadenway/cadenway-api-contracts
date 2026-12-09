@@ -4,7 +4,7 @@
  */
 
 /**
- * A label ("Étiquette"), trimmed; two labels that differ only by case are the same label.
+ * A label ("Label"), trimmed; two labels that differ only by case are the same label.
  * @minLength 1
  * @maxLength 32
  */

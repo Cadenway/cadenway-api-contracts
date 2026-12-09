@@ -4,8 +4,8 @@
  */
 
 /**
- * Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`
- * ("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of
+ * Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`
+ * ("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of
  * `@cadenway/contracts`. A closed set: another priority would be a breaking change.
  */
 export type PriorityKey = typeof PriorityKey[keyof typeof PriorityKey];

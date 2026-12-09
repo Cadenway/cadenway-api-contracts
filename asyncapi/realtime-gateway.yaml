@@ -634,8 +634,8 @@ x-cadenway-socket-io:
             $ref: '#/x-cadenway-socket-io/schemas/emptyPayload'
         member.status-message-changed.v1:
           description: |
-            The status message of a member of this organization changed ("Visible à côté de
-            votre nom dans l'organisation"). Answers identity-service's
+            The status message of a member of this organization changed ("Visible next to
+            your name in the organization"). Answers identity-service's
             evt.user.status-message-changed.v1 for an account with an active membership in this
             organization, one notice per organization of the account. `at` is the fact's time and
             `version` the producer's, the version of the status message of the account, which the

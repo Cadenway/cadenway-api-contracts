@@ -153,13 +153,13 @@ function filterParams(
 export class OrganizationsService {
   private readonly http = inject(HttpClient);
 /**
- * Creates an organization whose owner is the caller ("Vous en serez propriétaire."), with
+ * Creates an organization whose owner is the caller ("You will be its owner."), with
  * the plan `free`, and invites the addresses of `inviteEmails` as `member` in the same
- * transaction ("Inviter des collègues"). The session does not move to it: the web application
+ * transaction ("Invite colleagues"). The session does not move to it: the web application
  * then calls `PUT /v1/session/organization`, retrying for a few seconds while the membership
  * reaches identity-service.
  *
- * - `slug` ("Adresse") is derived from `name` when it is absent, as the creation form does:
+ * - `slug` ("Address") is derived from `name` when it is absent, as the creation form does:
  *   accents removed, lowercase, every run of other characters turned into `-`, dashes
  *   trimmed at both ends, cut to 63 characters. A derived address shorter than 2 characters
  *   answers `422 organization.slug-invalid`.
@@ -486,9 +486,9 @@ export class OrganizationsService {
   }
 /**
  * Lists the organizations the caller is a member of, whatever the current one, sorted by name
- * without regard to case or accents, then by id: the picker ("Vos organisations") and the
+ * without regard to case or accents, then by id: the picker ("Your organizations") and the
  * organization switcher. Works without a current organization. The last opening of each
- * organization ("Ouverte hier") is not in this version. An organization whose deletion is
+ * organization ("Opened yesterday") is not in this version. An organization whose deletion is
  * scheduled is listed to its owner only, with `deletion`, so that the picker offers to cancel
  * it rather than to open it; its other members and guests no longer see it. Session only: a
  * personal API token cannot call it.
@@ -527,7 +527,7 @@ export class OrganizationsService {
     );
   }
 /**
- * Returns the current organization of the session ("Profil de l'organisation") with the role
+ * Returns the current organization of the session ("Organization profile") with the role
  * of the caller in it. Without a current organization, `403 organization.not-selected`; an
  * organization the caller no longer belongs to, `404 organization.not-found`. Session only:
  * a personal API token cannot call it.
@@ -567,7 +567,7 @@ export class OrganizationsService {
  * Applies a JSON Merge Patch (RFC 7396) to the current organization: a member left out is
  * unchanged, `null` clears `description` or `website`. Owner and admins only
  * (`403 organization.role-forbidden`). The members see the new name and address at once
- * ("Les membres voient le nouveau nom et la nouvelle adresse.").
+ * ("Members see the new name and address.").
  *
  * - An address used by another organization answers `409 organization.slug-taken`.
  * - An address the web application keeps for its own pages (the list of `Slug`) answers
@@ -616,7 +616,7 @@ export class OrganizationsService {
   }
 /**
  * Makes an organization the caller belongs to the current organization of this session
- * ("Organisation : {name}"), and the one the next sessions of the caller start in. Every
+ * ("Organization: {name}"), and the one the next sessions of the caller start in. Every
  * organization-scoped route of this session then acts on it. Identity confirms the target
  * membership with Organization and checks that it agrees with Identity's membership copy.
  *

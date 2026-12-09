@@ -155,7 +155,7 @@ it.each([
     authorUserId: '019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31',
     minutes: 150,
     workDate: '2026-11-07',
-    note: 'Maquette et détection du domaine',
+    note: 'Mockup and domain detection',
     createdAt: '2026-11-07T13:10:00Z',
   });
   expect(contract.readResponse.parse(entry)).toEqual(entry);

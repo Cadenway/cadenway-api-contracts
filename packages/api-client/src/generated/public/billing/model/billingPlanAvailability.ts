@@ -5,8 +5,8 @@
 
 /**
  * How an organization gets the plan: `included` (the Free plan, without payment),
- * `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
- * ("Contacter l’équipe commerciale", the Enterprise plan, through
+ * `self-service` (hosted Checkout from Organization › Billing) or `contact-sales`
+ * ("Contact the sales team", the Enterprise plan, through
  * `submitBillingSalesRequest`). Consumers must handle later values.
  */
 export type BillingPlanAvailability = string;

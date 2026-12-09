@@ -35,12 +35,12 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 }
 
 /**
- * Creates a list in a space the caller has `edit` on, after its other lists ("Créer la
- * liste", "Liste créée"); with `sprint`, a sprint ("Créer le sprint", "Sprint créé"). An end
- * before the start answers `422 list.sprint-dates-invalid` ("La fin doit suivre le début.").
+ * Creates a list in a space the caller has `edit` on, after its other lists ("Create the
+ * list", "List created"); with `sprint`, a sprint ("Create the sprint", "Sprint created"). An end
+ * before the start answers `422 list.sprint-dates-invalid` ("The end must follow the start.").
  * The web application proposes the name, the dates and the appearance of a new sprint
  * ("Sprint 15", the day after the end of the last sprint, 14 days, the lightning and
- * "Améthyste"); the API takes what it is sent. `organizationAccess` is on unless the body
+ * "Amethyst"); the API takes what it is sent. `organizationAccess` is on unless the body
  * turns it off. A caller who sees the space without `edit` on it, through the grants of some
  * of its lists for example, gets `403 access.role-insufficient`.
  *
@@ -70,15 +70,15 @@ export const createListBodySprintOneGoalMax = 300;
 
 
 export const CreateListBody = zod.object({
-  "name": zod.string().min(1).max(createListBodyNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(createListBodyNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
   "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().default(createListBodyIconDefault).describe('One of the icons of `LookIcon`; `null`, the default, for the default icon.'),
   "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).default(createListBodyColorDefault).describe('One of the colors of `LookColor`; `gris` by default.'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début".'),
-  "endDate": zod.iso.date().describe('"Fin", on or after `startDate` ("La fin doit suivre le début.").'),
-  "goal": zod.string().max(createListBodySprintOneGoalMax).nullish().describe('"Objectif du sprint", trimmed; `null` or an empty text for none.')
+  "startDate": zod.iso.date().describe('"Start".'),
+  "endDate": zod.iso.date().describe('"End", on or after `startDate` ("The end must follow the start.").'),
+  "goal": zod.string().max(createListBodySprintOneGoalMax).nullish().describe('"Sprint goal", trimmed; `null` or an empty text for none.')
 }).describe('The dates and the goal of a sprint, the two dates always together; a `goal` left out is\nunchanged by a patch and `null` at a creation.\n'),zod.null()]).optional().describe('The dates and the goal to create a sprint ("Sprint"), both dates required; absent or\n`null` for a list.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" of the new list; absent, it is on (`true`), as\nfor every list created before the switch existed.\n')
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" of the new list; absent, it is on (`true`), as\nfor every list created before the switch existed.\n')
 }).describe('A new list or sprint. The members with a default declare their values themselves, the\nvalues of `LookIcon` and `LookColor`.\n')
 
 
@@ -88,18 +88,18 @@ export const CreateListBody = zod.object({
 export const CreateListResponse = zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -148,18 +148,18 @@ export const ListListsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -196,18 +196,18 @@ export const GetListHeader = caseInsensitiveHeaders(zod.object({
 export const GetListResponse = zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -218,16 +218,16 @@ export const GetListResponse = zod.object({
 
 
 /**
- * Applies a JSON Merge Patch to a list ("Modifier la liste", "Modifier le sprint", "Liste
- * modifiée", "Sprint modifié"): a member left out is unchanged, `icon: null` puts back the
+ * Applies a JSON Merge Patch to a list ("Edit the list", "Edit the sprint", "List
+ * updated", "Sprint updated"): a member left out is unchanged, `icon: null` puts back the
  * default icon.
  *
  * - `sprint` with its two dates makes a list a sprint or changes the dates of a sprint; an
- *   end before the start answers `422 list.sprint-dates-invalid` ("La fin doit suivre le
- *   début."). `sprint: null` makes a sprint a list again, without dates or goal; its tasks
+ *   end before the start answers `422 list.sprint-dates-invalid` ("The end must follow the
+ *   start."). `sprint: null` makes a sprint a list again, without dates or goal; its tasks
  *   stay in it.
- * - `organizationAccess` turns the switch "Accès de l’organisation" of the dialog
- *   "Partager" ("Tous les membres de Atelier Nord peuvent voir cette liste"). Off, in a space
+ * - `organizationAccess` turns the switch "Organization access" of the dialog
+ *   "Share" ("All members of Atelier Nord can see this list"). Off, in a space
  *   `organization`, the members of the organization who hold no grant stop seeing the list
  *   and its tasks at once; in a private space it changes nothing.
  * - `If-Match` is optional (`412 request.version-mismatch`).
@@ -258,15 +258,15 @@ export const updateListBodySprintOneGoalMax = 300;
 
 
 export const UpdateListBody = zod.object({
-  "name": zod.string().min(1).max(updateListBodyNameMax).optional().describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
-  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icône"). The mockup choices include `rocket`\n("Fusée"), `paint` ("Pinceau"), `megaphone`\n("Mégaphone"), `gear` ("Engrenage"), `code` ("Code"), `bug` ("Bogue"), `lightning`\n("Éclair"), `target` ("Cible"), `flag` ("Drapeau"), `briefcase` ("Mallette"), `chart`\n("Courbe"), `users` ("Équipe"), `book` ("Livre"), `cube` ("Cube"), `headset` ("Casque"),\n`globe` ("Globe") and `star` ("Étoile"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
-  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
+  "name": zod.string().min(1).max(updateListBodyNameMax).optional().describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icon"). The mockup choices include `rocket`\n("Rocket"), `paint` ("Brush"), `megaphone`\n("Megaphone"), `gear` ("Gear"), `code` ("Code"), `bug` ("Bug"), `lightning`\n("Lightning"), `target` ("Target"), `flag` ("Flag"), `briefcase` ("Briefcase"), `chart`\n("Chart"), `users` ("Team"), `book` ("Book"), `cube` ("Cube"), `headset` ("Headset"),\n`globe` ("Globe") and `star` ("Star"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
+  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Color"): `gris` ("Gray", the default), `violet` ("Amethyst"),\n`indigo` ("Indigo"), `azur` ("Azure"), `lagon` ("Lagoon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Beacon"), `orange` ("Carnelian"), `rouge` ("Garnet"), `rose` ("Pink"), `fuchsia`\n("Fuchsia") or `ardoise` ("Slate"). The keys of `LOOK_COLORS` of the mockup.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début".'),
-  "endDate": zod.iso.date().describe('"Fin", on or after `startDate` ("La fin doit suivre le début.").'),
-  "goal": zod.string().max(updateListBodySprintOneGoalMax).nullish().describe('"Objectif du sprint", trimmed; `null` or an empty text for none.')
+  "startDate": zod.iso.date().describe('"Start".'),
+  "endDate": zod.iso.date().describe('"End", on or after `startDate` ("The end must follow the start.").'),
+  "goal": zod.string().max(updateListBodySprintOneGoalMax).nullish().describe('"Sprint goal", trimmed; `null` or an empty text for none.')
 }).describe('The dates and the goal of a sprint, the two dates always together; a `goal` left out is\nunchanged by a patch and `null` at a creation.\n'),zod.null()]).optional(),
-  "organizationAccess": zod.boolean().optional().describe('Turns the switch "Accès de l’organisation" on or off ("Tous les membres de Atelier\nNord peuvent voir cette liste").\n')
+  "organizationAccess": zod.boolean().optional().describe('Turns the switch "Organization access" on or off ("All members of Atelier\nNord can see this list").\n')
 }).describe('JSON Merge Patch of a list; an empty object changes nothing. `sprint: null` makes a sprint\na list again, and drops its dates and goal.\n')
 
 
@@ -276,18 +276,18 @@ export const UpdateListBody = zod.object({
 export const UpdateListResponse = zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -298,15 +298,15 @@ export const UpdateListResponse = zod.object({
 
 
 /**
- * Deletes a list ("Supprimer la liste", "Liste « Bugs » supprimée"), archived or not, which
+ * Deletes a list ("Delete the list", "List “Bugs” deleted"), archived or not, which
  * needs `edit` on it (`403 access.role-insufficient`). The web application asks first for
- * the name of the list ("Pour confirmer, saisissez Bugs") and offers to archive it instead
- * ("Pour la garder de côté, archivez-la plutôt.").
+ * the name of the list ("To confirm, type Bugs") and offers to archive it instead
+ * ("To keep it aside, archive it instead.").
  *
  * The list and its tasks disappear at once for everyone: they answer `404` and leave every
  * collection and count. A job then moves the tasks to the trash in bounded batches, one entry
  * per top-level task with its subtasks (`openapi/public/trash.yaml`), within minutes ("N
- * tâches dans la corbeille, restaurables pendant 30 jours."); archived tasks go too and leave
+ * tasks in the trash, restorable for 30 days."); archived tasks go too and leave
  * the archives. Restoring one of them brings the list back, at the end of its space, without
  * its other tasks. The pending access requests of the list and its tasks are dropped.
  * `If-Match` is optional (`412 request.version-mismatch`).
@@ -331,7 +331,7 @@ export const DeleteListResponse = zod.void()
 
 
 /**
- * Creates an ordinary live list in the same space, with ` (copie)` appended to the name
+ * Creates an ordinary live list in the same space, with ` (copy)` appended to the name
  * after truncating the source portion to fit the name limit. Requires edit on both the source
  * list and destination space; an archived source list is allowed. It copies the complete live
  * task forest, regardless of filters, remapping parents and allocating fresh keys using the
@@ -373,18 +373,18 @@ export const DuplicateListResponse = zod.object({
   "list": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -397,7 +397,7 @@ export const DuplicateListResponse = zod.object({
 
 
 /**
- * Reads a sprint the caller can see ("Rapport du Sprint 14"). Each contribution requires
+ * Reads a sprint the caller can see ("Sprint 14 report"). Each contribution requires
  * current task visibility as well as access to the sprint. Only ordinary root tasks that
  * were in the sprint and eligible at the evaluated instant contribute. Milestones and
  * cancelled, archived or trashed tasks are excluded at that instant. A purged task leaves
@@ -496,7 +496,7 @@ export const GetSprintReportResponse = zod.object({
   "taskKey": zod.string().regex(getSprintReportResponseDeliveredOneItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
   "points": zod.number().min(getSprintReportResponseDeliveredOneItemsItemPointsMin).describe('Nonnegative points before presentation rounding.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task included in the observed sprint scope that is still readable by the caller.')).describe('Up to the first six tasks in task-key order for the drill-down preview.')
 }),zod.null()]).describe('Done tasks at the observation or sprint close, or null if that scope is unavailable.'),
   "remaining": zod.union([zod.object({
@@ -506,7 +506,7 @@ export const GetSprintReportResponse = zod.object({
   "taskKey": zod.string().regex(getSprintReportResponseRemainingOneItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
   "points": zod.number().min(getSprintReportResponseRemainingOneItemsItemPointsMin).describe('Nonnegative points before presentation rounding.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task included in the observed sprint scope that is still readable by the caller.')).describe('Up to the first six tasks in task-key order for the drill-down preview.')
 }),zod.null()]).describe('Remaining tasks at that same observation, or null if that scope is unavailable.'),
   "projectedRemainingPoints": zod.number().min(getSprintReportResponseProjectedRemainingPointsOneMin).nullable().describe('Nonnegative points when the observation is available, or null when it is unavailable.').describe('Forecast at the sprint end, or null until enough covered observations establish a rate.'),
@@ -529,7 +529,7 @@ export const GetSprintReportResponse = zod.object({
 
 
 /**
- * Reads the filtered live tasks the caller can see in a readable list ("Charge"). Tasks
+ * Reads the filtered live tasks the caller can see in a readable list ("Workload"). Tasks
  * require a due date and a positive estimate. Cancelled, archived and trashed tasks are
  * excluded. With no start date the interval begins on the due date. Allocate each estimate
  * across all Monday–Friday dates in its inclusive interval, then across its assignees for
@@ -572,8 +572,8 @@ export const getListWorkloadQueryLimitMax = 100;
 
 export const GetListWorkloadQueryParams = zod.object({
   "weekStart": zod.iso.date().regex(getListWorkloadQueryWeekStartRegExp).describe('Monday of the requested reporting window, as a calendar date.'),
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(getListWorkloadQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(getListWorkloadQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(getListWorkloadQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(getListWorkloadQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
   "assignee": zod.array(zod.string().regex(getListWorkloadQueryAssigneeItemRegExp)).min(1).max(getListWorkloadQueryAssigneeMax).optional().describe('Assignees to keep, separated by commas: account ids, `me` for the caller, `none` for the\ntasks nobody is assigned.\n'),
   "label": zod.array(zod.string().min(1).max(getListWorkloadQueryLabelItemMax)).min(1).max(getListWorkloadQueryLabelMax).optional().describe('Labels to keep, separated by commas, without regard to case.'),
   "search": zod.string().min(1).max(getListWorkloadQuerySearchMax).optional().describe('Text to find, without regard to case or accents.'),
@@ -625,7 +625,7 @@ export const GetListWorkloadResponse = zod.object({
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),zod.null()]).describe('Assignee account, or null for the unassigned bucket.'),
   "taskKey": zod.string().regex(getListWorkloadResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "minutesByDay": zod.array(zod.int().min(getListWorkloadResponseItemsItemMinutesByDayItemMin)).min(getListWorkloadResponseItemsItemMinutesByDayMin).max(getListWorkloadResponseItemsItemMinutesByDayMax).describe('Whole minutes per date aligned with the days of the page.'),
   "totalMinutes": zod.int().min(getListWorkloadResponseItemsItemTotalMinutesMin).describe('Sum of this row\'s allocations within the returned window.')
 }).describe('One task\'s allocation to an assignee or the unassigned bucket in this window.')),
@@ -634,9 +634,9 @@ export const GetListWorkloadResponse = zod.object({
 
 
 /**
- * Exports the filtered rows the caller can see in the list ("Exporter CSV"). It uses the
+ * Exports the filtered rows the caller can see in the list ("Export as CSV"). It uses the
  * same filters, stable order and root or subtask selection as `GET /v1/lists/{listId}/tasks`.
- * It includes the entire logical result across API pages. An optional Feuille sort
+ * It includes the entire logical result across API pages. An optional Sheet sort
  * chooses a published presentation column or an active custom field ID in this list's
  * space. Its direction defaults to ascending and the ordinary task sort breaks ties.
  * A direction without a column or a custom field unavailable in this space yields
@@ -650,10 +650,10 @@ export const GetListWorkloadResponse = zod.object({
  * custom field explicitly.
  *
  * The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled.
- * The headers are "Identifiant", "Nom", "Statut", "Priorité", "Assignés", "Échéance"
- * and "Étiquettes", followed by active custom field names in definition order.
- * The "Assignés" cell lists known directory names in assignment order, separated by a comma
- * and a space. Status and priority use their French labels. Formula-like untrusted text, including
+ * The headers are "ID", "Name", "Status", "Priority", "Assignees", "Due date"
+ * and "Labels", followed by active custom field names in definition order.
+ * The "Assignees" cell lists known directory names in assignment order, separated by a comma
+ * and a space. Status and priority use their English labels. Formula-like untrusted text, including
  * custom header names, is rendered literally when opened in a spreadsheet. The producer
  * checks the 10,000-row limit before sending any export data. The gateway serves the file
  * with the producer's safe filename. An unavailable assignee directory yields `503`
@@ -683,8 +683,8 @@ export const exportListTasksQuerySheetSortColumnTwoRegExp = new RegExp('^[0-9a-f
 
 
 export const ExportListTasksQueryParams = zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(exportListTasksQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(exportListTasksQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(exportListTasksQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(exportListTasksQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
   "assignee": zod.array(zod.string().regex(exportListTasksQueryAssigneeItemRegExp)).min(1).max(exportListTasksQueryAssigneeMax).optional().describe('Assignees to keep, separated by commas: account ids, `me` for the caller, `none` for the\ntasks nobody is assigned.\n'),
   "label": zod.array(zod.string().min(1).max(exportListTasksQueryLabelItemMax)).min(1).max(exportListTasksQueryLabelMax).optional().describe('Labels to keep, separated by commas, without regard to case.'),
   "search": zod.string().min(1).max(exportListTasksQuerySearchMax).optional().describe('Text to find, without regard to case or accents.'),
@@ -693,7 +693,7 @@ export const ExportListTasksQueryParams = zod.object({
   "level": zod.enum(['roots', 'all']).default(exportListTasksQueryLevelDefault).describe('`roots` for the top-level tasks only, `all` for the subtasks too.'),
   "milestone": zod.preprocess((value) => value === 'true' ? true : value === 'false' ? false : value, zod.boolean()).optional().describe('Keep only milestones when true, or only ordinary tasks when false; absent leaves both.'),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).default(exportListTasksQuerySortDefault).describe('Order of the tasks; a leading `-` reverses it.'),
-  "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Feuille column key from the mockup.'),zod.uuid().regex(exportListTasksQuerySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Feuille column key or an active custom field ID for this list\'s space.'),
+  "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),zod.uuid().regex(exportListTasksQuerySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Sheet column key or an active custom field ID for this list\'s space.'),
   "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Sheet export sort direction, ascending when omitted. Requires sheetSortColumn.')
 })
 
@@ -708,8 +708,8 @@ export const ExportListTasksResponse = zod.string()
 
 
 /**
- * Returns a list with the counts of its top-level tasks, for its header ("Sprint du 3 – 17
- * nov. · 98 tâches · 25 % terminé") and the progress of a sprint. `today` is the date of the
+ * Returns a list with the counts of its top-level tasks, for its header ("Sprint of Nov 3 – 17
+ * · 98 tasks · 25% done") and the progress of a sprint. `today` is the date of the
  * caller, for the late tasks.
  *
  * Scope `tasks:read` for a personal API token.
@@ -748,18 +748,18 @@ export const GetListCountsResponse = zod.object({
   "list": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -768,12 +768,12 @@ export const GetListCountsResponse = zod.object({
   "callerRole": zod.string().optional().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n')
 }).describe('A list of tasks of a space; with `sprint`, a sprint ("Sprint 14"). Lists keep the order of\ntheir creation.\n'),
   "counts": zod.object({
-  "total": zod.int().min(getListCountsResponseCountsTotalMin).describe('Every top-level task of the list ("32 tâches").'),
-  "open": zod.int().min(getListCountsResponseCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 ouvertes").'),
-  "done": zod.int().min(getListCountsResponseCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 terminées").'),
+  "total": zod.int().min(getListCountsResponseCountsTotalMin).describe('Every top-level task of the list ("32 tasks").'),
+  "open": zod.int().min(getListCountsResponseCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 open").'),
+  "done": zod.int().min(getListCountsResponseCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 done").'),
   "cancelled": zod.int().min(getListCountsResponseCountsCancelledMin).describe('The tasks of the key `cancelled`, left out of the progress.'),
-  "late": zod.int().min(getListCountsResponseCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 en retard").\n')
-}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 terminées", "38 %")\nis `done` out of `total` minus `cancelled`.\n')
+  "late": zod.int().min(getListCountsResponseCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 late").\n')
+}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 done", "38%")\nis `done` out of `total` minus `cancelled`.\n')
 }).describe('A list with the counts of its tasks.')
 
 
@@ -826,10 +826,10 @@ export const ListListDependenciesResponse = zod.object({
 
 /**
  * Lists the entries of the activity log of the tasks of a list, recorded while they were in
- * it, the most recent first (view "Activité": "Aujourd’hui", "Hier", "Samedi 7 novembre").
- * `kind` keeps the given kinds (the chips "Statuts", "Assignations", "Créations",
- * "Priorités", "Échéances"), `actorId` the given actors ("Tout le monde" when absent);
- * `total` counts what matches ("18 événements"). An entry shows the task with its name and
+ * it, the most recent first (view "Activity": "Today", "Yesterday", "Saturday, November 7").
+ * `kind` keeps the given kinds (the chips "Statuses", "Assignments", "Creations",
+ * "Priorities", "Due dates"), `actorId` the given actors ("Everyone" when absent);
+ * `total` counts what matches ("18 events"). An entry shows the task with its name and
  * status as they are now; the entries of a task the caller no longer sees, or that is
  * archived or in the trash, are left out of `items` and `total`.
  *
@@ -886,16 +886,16 @@ export const ListListActivityResponse = zod.object({
   "task": zod.object({
   "key": zod.string().regex(listListActivityResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),
   "listId": zod.uuid().describe('The list the task was in when the change was made, an id only, which may be a list the\ncaller no longer sees.\n'),
   "status": zod.object({
-  "from": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "to": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "from": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "to": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).optional().describe('For `status`, the status before and after.'),
   "priority": zod.object({
-  "from": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
-  "to": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "from": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "to": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }).optional().describe('For `priority`, the priority before and after.'),
   "dueDate": zod.object({
   "from": zod.iso.date().nullable(),
@@ -905,9 +905,9 @@ export const ListListActivityResponse = zod.object({
   "userId": zod.uuid(),
   "added": zod.boolean()
 }).optional().describe('For `assign`, who was assigned (`added: true`) or left the assignees (`added: false`);\nthe person themself when `userId` is the id of the actor.\n')
-}).describe('One entry of the activity log of a task ("Activité"); every entry names a task, and an entry\nabout a list or a space would come on a route of its own. The member that names the change\nis the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has\nnone. Comment creation records its ID and an excerpt of the current body; deleting the comment\nremoves the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind\nas "a modifié la tâche".\n')).describe('The entries, the most recent first.'),
+}).describe('One entry of the activity log of a task ("Activity"); every entry names a task, and an entry\nabout a list or a space would come on a route of its own. The member that names the change\nis the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has\nnone. Comment creation records its ID and an excerpt of the current body; deleting the comment\nremoves the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind\nas "changed the task".\n')).describe('The entries, the most recent first.'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "total": zod.int().min(listListActivityResponseTotalMin).describe('Entries that match the filters, on every page ("18 événements").')
+  "total": zod.int().min(listListActivityResponseTotalMin).describe('Entries that match the filters, on every page ("18 events").')
 })
 
 
@@ -963,29 +963,29 @@ export const ListSavedViewsResponse = zod.object({
   "id": zod.uuid(),
   "listId": zod.uuid(),
   "name": zod.string(),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "configuration": zod.object({
   "layout": zod.string().describe('Layout key; clients may ignore unknown future layouts.'),
   "filters": zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(listSavedViewsResponseItemsItemConfigurationFiltersAssigneeItemRegExp)).min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersLabelItemMax)).min(1).max(listSavedViewsResponseItemsItemConfigurationFiltersLabelMax).optional()
 }).describe('Existing task-query filters. `me` is resolved for the person applying the view, not its\ncreator. Search, milestone, level, collapsed groups, zoom and tab selection remain local.\n'),
   "sort": zod.string().describe('Signed server task sort; clients may ignore future values.'),
   "groupBy": zod.string().nullable().describe('Grouping key, or null for ungrouped; clients may ignore future values.'),
   "presentation": zod.object({
-  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
-  "hiddenSheetColumns": zod.array(zod.string().describe('Feuille column key; clients may ignore unknown future columns.')).optional(),
+  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
+  "hiddenSheetColumns": zod.array(zod.string().describe('Sheet column key; clients may ignore unknown future columns.')).optional(),
   "hiddenCustomFieldIds": zod.array(zod.uuid().regex(listSavedViewsResponseItemsItemConfigurationPresentationHiddenCustomFieldIdsItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).optional().describe('Stable IDs of hidden custom columns; clients ignore retired or unknown IDs.'),
   "sheetSort": zod.object({
-  "column": zod.string().describe('Feuille column key; clients may ignore unknown future columns.'),
+  "column": zod.string().describe('Sheet column key; clients may ignore unknown future columns.'),
   "direction": zod.string()
-}).optional().describe('Feuille-only sort applied to the fully loaded result by the client.'),
+}).optional().describe('Sheet-only sort applied to the fully loaded result by the client.'),
   "customFieldSort": zod.object({
   "fieldId": zod.uuid().regex(listSavedViewsResponseItemsItemConfigurationPresentationCustomFieldSortFieldIdRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
+}).optional().describe('Sheet-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
 }).optional().describe('Client presentation settings; sheet sort never changes the server query sort.')
 }).describe('Shared explicit query and presentation settings. `groupBy: null` is ungrouped and skips\nthe task-groups call. Signed `sort` values use the existing list-tasks vocabulary.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -1004,7 +1004,7 @@ export const ListSavedViewsResponse = zod.object({
  * belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
  * Stores the explicit configuration; `422 saved-view.limit-reached` means the list is full.
  * Search, milestone, subtask display, collapsed groups, zoom and standard tabs stay local;
- * Feuille-only sort is client presentation and is never sent as a server task sort.
+ * Sheet-only sort is client presentation and is never sent as a server task sort.
  * An optional Idempotency-Key replays the original response and Location for 24 hours;
  * a changed request answers `422 idempotency.key-reused` and an in-flight replay answers
  * `409 idempotency.request-in-progress`.
@@ -1049,29 +1049,29 @@ export const createSavedViewBodyConfigurationPresentationCustomFieldSortFieldIdR
 
 export const CreateSavedViewBody = zod.object({
   "name": zod.string().min(1).refine((value) => Array.from(value).length <= createSavedViewBodyNameMax, { message: 'At most 80 Unicode code points' }).regex(createSavedViewBodyNameRegExp).describe('A nonblank saved view or template name, at most 80 characters.'),
-  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icône"). The mockup choices include `rocket`\n("Fusée"), `paint` ("Pinceau"), `megaphone`\n("Mégaphone"), `gear` ("Engrenage"), `code` ("Code"), `bug` ("Bogue"), `lightning`\n("Éclair"), `target` ("Cible"), `flag` ("Drapeau"), `briefcase` ("Mallette"), `chart`\n("Courbe"), `users` ("Équipe"), `book` ("Livre"), `cube` ("Cube"), `headset` ("Casque"),\n`globe` ("Globe") and `star` ("Étoile"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
+  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icon"). The mockup choices include `rocket`\n("Rocket"), `paint` ("Brush"), `megaphone`\n("Megaphone"), `gear` ("Gear"), `code` ("Code"), `bug` ("Bug"), `lightning`\n("Lightning"), `target` ("Target"), `flag` ("Flag"), `briefcase` ("Briefcase"), `chart`\n("Chart"), `users` ("Team"), `book` ("Book"), `cube` ("Cube"), `headset` ("Headset"),\n`globe` ("Globe") and `star` ("Star"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
   "configuration": zod.object({
   "layout": zod.enum(['list', 'board', 'calendar', 'gantt', 'workload', 'table', 'form', 'activity', 'timesheet']).describe('Layout key from the task views in the mockup.'),
   "filters": zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(createSavedViewBodyConfigurationFiltersStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(createSavedViewBodyConfigurationFiltersPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(createSavedViewBodyConfigurationFiltersStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(createSavedViewBodyConfigurationFiltersPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(createSavedViewBodyConfigurationFiltersAssigneeItemRegExp)).min(1).max(createSavedViewBodyConfigurationFiltersAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(createSavedViewBodyConfigurationFiltersLabelItemMax)).min(1).max(createSavedViewBodyConfigurationFiltersLabelMax).optional()
 }).describe('Existing task-query filters. `me` is resolved for the person applying the view, not its\ncreator. Search, milestone, level, collapsed groups, zoom and tab selection remain local.\n'),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).describe('The signed sort vocabulary of the list tasks query, without a patch-time default.'),
   "groupBy": zod.union([zod.enum(['status', 'priority', 'assignee']),zod.null()]),
   "presentation": zod.object({
-  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
-  "hiddenSheetColumns": zod.array(zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Feuille column key from the mockup.')).optional(),
+  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
+  "hiddenSheetColumns": zod.array(zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.')).optional(),
   "hiddenCustomFieldIds": zod.array(zod.uuid().regex(createSavedViewBodyConfigurationPresentationHiddenCustomFieldIdsItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).max(createSavedViewBodyConfigurationPresentationHiddenCustomFieldIdsMax).optional().describe('IDs of custom columns to hide, including stored preferences for retired fields.'),
   "sheetSort": zod.object({
-  "column": zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Feuille column key from the mockup.'),
+  "column": zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort applied to the fully loaded result by the client.'),
+}).optional().describe('Sheet-only sort applied to the fully loaded result by the client.'),
   "customFieldSort": zod.object({
   "fieldId": zod.uuid().regex(createSavedViewBodyConfigurationPresentationCustomFieldSortFieldIdRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
+}).optional().describe('Sheet-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
 }).optional().describe('Client presentation settings; sheet sort never changes the server query sort.')
 }).describe('Shared explicit query and presentation settings. `groupBy: null` is ungrouped and skips\nthe task-groups call. Signed `sort` values use the existing list-tasks vocabulary.\n')
 })
@@ -1096,29 +1096,29 @@ export const CreateSavedViewResponse = zod.object({
   "id": zod.uuid(),
   "listId": zod.uuid(),
   "name": zod.string(),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "configuration": zod.object({
   "layout": zod.string().describe('Layout key; clients may ignore unknown future layouts.'),
   "filters": zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(createSavedViewResponseConfigurationFiltersStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(createSavedViewResponseConfigurationFiltersPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(createSavedViewResponseConfigurationFiltersStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(createSavedViewResponseConfigurationFiltersPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(createSavedViewResponseConfigurationFiltersAssigneeItemRegExp)).min(1).max(createSavedViewResponseConfigurationFiltersAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(createSavedViewResponseConfigurationFiltersLabelItemMax)).min(1).max(createSavedViewResponseConfigurationFiltersLabelMax).optional()
 }).describe('Existing task-query filters. `me` is resolved for the person applying the view, not its\ncreator. Search, milestone, level, collapsed groups, zoom and tab selection remain local.\n'),
   "sort": zod.string().describe('Signed server task sort; clients may ignore future values.'),
   "groupBy": zod.string().nullable().describe('Grouping key, or null for ungrouped; clients may ignore future values.'),
   "presentation": zod.object({
-  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
-  "hiddenSheetColumns": zod.array(zod.string().describe('Feuille column key; clients may ignore unknown future columns.')).optional(),
+  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
+  "hiddenSheetColumns": zod.array(zod.string().describe('Sheet column key; clients may ignore unknown future columns.')).optional(),
   "hiddenCustomFieldIds": zod.array(zod.uuid().regex(createSavedViewResponseConfigurationPresentationHiddenCustomFieldIdsItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).optional().describe('Stable IDs of hidden custom columns; clients ignore retired or unknown IDs.'),
   "sheetSort": zod.object({
-  "column": zod.string().describe('Feuille column key; clients may ignore unknown future columns.'),
+  "column": zod.string().describe('Sheet column key; clients may ignore unknown future columns.'),
   "direction": zod.string()
-}).optional().describe('Feuille-only sort applied to the fully loaded result by the client.'),
+}).optional().describe('Sheet-only sort applied to the fully loaded result by the client.'),
   "customFieldSort": zod.object({
   "fieldId": zod.uuid().regex(createSavedViewResponseConfigurationPresentationCustomFieldSortFieldIdRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
+}).optional().describe('Sheet-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
 }).optional().describe('Client presentation settings; sheet sort never changes the server query sort.')
 }).describe('Shared explicit query and presentation settings. `groupBy: null` is ungrouped and skips\nthe task-groups call. Signed `sort` values use the existing list-tasks vocabulary.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -1169,29 +1169,29 @@ export const GetSavedViewResponse = zod.object({
   "id": zod.uuid(),
   "listId": zod.uuid(),
   "name": zod.string(),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "configuration": zod.object({
   "layout": zod.string().describe('Layout key; clients may ignore unknown future layouts.'),
   "filters": zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(getSavedViewResponseConfigurationFiltersStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(getSavedViewResponseConfigurationFiltersPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(getSavedViewResponseConfigurationFiltersStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(getSavedViewResponseConfigurationFiltersPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(getSavedViewResponseConfigurationFiltersAssigneeItemRegExp)).min(1).max(getSavedViewResponseConfigurationFiltersAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(getSavedViewResponseConfigurationFiltersLabelItemMax)).min(1).max(getSavedViewResponseConfigurationFiltersLabelMax).optional()
 }).describe('Existing task-query filters. `me` is resolved for the person applying the view, not its\ncreator. Search, milestone, level, collapsed groups, zoom and tab selection remain local.\n'),
   "sort": zod.string().describe('Signed server task sort; clients may ignore future values.'),
   "groupBy": zod.string().nullable().describe('Grouping key, or null for ungrouped; clients may ignore future values.'),
   "presentation": zod.object({
-  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
-  "hiddenSheetColumns": zod.array(zod.string().describe('Feuille column key; clients may ignore unknown future columns.')).optional(),
+  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
+  "hiddenSheetColumns": zod.array(zod.string().describe('Sheet column key; clients may ignore unknown future columns.')).optional(),
   "hiddenCustomFieldIds": zod.array(zod.uuid().regex(getSavedViewResponseConfigurationPresentationHiddenCustomFieldIdsItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).optional().describe('Stable IDs of hidden custom columns; clients ignore retired or unknown IDs.'),
   "sheetSort": zod.object({
-  "column": zod.string().describe('Feuille column key; clients may ignore unknown future columns.'),
+  "column": zod.string().describe('Sheet column key; clients may ignore unknown future columns.'),
   "direction": zod.string()
-}).optional().describe('Feuille-only sort applied to the fully loaded result by the client.'),
+}).optional().describe('Sheet-only sort applied to the fully loaded result by the client.'),
   "customFieldSort": zod.object({
   "fieldId": zod.uuid().regex(getSavedViewResponseConfigurationPresentationCustomFieldSortFieldIdRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
+}).optional().describe('Sheet-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
 }).optional().describe('Client presentation settings; sheet sort never changes the server query sort.')
 }).describe('Shared explicit query and presentation settings. `groupBy: null` is ungrouped and skips\nthe task-groups call. Signed `sort` values use the existing list-tasks vocabulary.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -1249,23 +1249,23 @@ export const updateSavedViewBodyConfigurationPresentationOneCustomFieldSortOneFi
 
 export const UpdateSavedViewBody = zod.object({
   "name": zod.string().min(1).refine((value) => Array.from(value).length <= updateSavedViewBodyNameMax, { message: 'At most 80 Unicode code points' }).regex(updateSavedViewBodyNameRegExp).optional().describe('A nonblank saved view or template name, at most 80 characters.'),
-  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icône"). The mockup choices include `rocket`\n("Fusée"), `paint` ("Pinceau"), `megaphone`\n("Mégaphone"), `gear` ("Engrenage"), `code` ("Code"), `bug` ("Bogue"), `lightning`\n("Éclair"), `target` ("Cible"), `flag` ("Drapeau"), `briefcase` ("Mallette"), `chart`\n("Courbe"), `users` ("Équipe"), `book` ("Livre"), `cube` ("Cube"), `headset` ("Casque"),\n`globe` ("Globe") and `star` ("Étoile"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
+  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icon"). The mockup choices include `rocket`\n("Rocket"), `paint` ("Brush"), `megaphone`\n("Megaphone"), `gear` ("Gear"), `code` ("Code"), `bug` ("Bug"), `lightning`\n("Lightning"), `target` ("Target"), `flag` ("Flag"), `briefcase` ("Briefcase"), `chart`\n("Chart"), `users` ("Team"), `book` ("Book"), `cube` ("Cube"), `headset` ("Headset"),\n`globe` ("Globe") and `star` ("Star"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
   "configuration": zod.object({
   "layout": zod.enum(['list', 'board', 'calendar', 'gantt', 'workload', 'table', 'form', 'activity', 'timesheet']).optional().describe('Layout key from the task views in the mockup.'),
   "filters": zod.object({
-  "status": zod.union([zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(updateSavedViewBodyConfigurationFiltersStatusOneMax),zod.null()]).optional(),
-  "priority": zod.union([zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(updateSavedViewBodyConfigurationFiltersPriorityOneMax),zod.null()]).optional(),
+  "status": zod.union([zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(updateSavedViewBodyConfigurationFiltersStatusOneMax),zod.null()]).optional(),
+  "priority": zod.union([zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(updateSavedViewBodyConfigurationFiltersPriorityOneMax),zod.null()]).optional(),
   "assignee": zod.union([zod.array(zod.string().regex(updateSavedViewBodyConfigurationFiltersAssigneeOneItemRegExp)).min(1).max(updateSavedViewBodyConfigurationFiltersAssigneeOneMax),zod.null()]).optional(),
   "label": zod.union([zod.array(zod.string().min(1).max(updateSavedViewBodyConfigurationFiltersLabelOneItemMax)).min(1).max(updateSavedViewBodyConfigurationFiltersLabelOneMax),zod.null()]).optional()
 }).optional().describe('A nested merge patch; null removes the named filter.'),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).optional().describe('The signed sort vocabulary of the list tasks query, without a patch-time default.'),
   "groupBy": zod.union([zod.enum(['status', 'priority', 'assignee']),zod.null()]).optional(),
   "presentation": zod.union([zod.object({
-  "hiddenBoardStatusKeys": zod.union([zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')),zod.null()]).optional(),
-  "hiddenSheetColumns": zod.union([zod.array(zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Feuille column key from the mockup.')),zod.null()]).optional(),
+  "hiddenBoardStatusKeys": zod.union([zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')),zod.null()]).optional(),
+  "hiddenSheetColumns": zod.union([zod.array(zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.')),zod.null()]).optional(),
   "hiddenCustomFieldIds": zod.union([zod.array(zod.uuid().regex(updateSavedViewBodyConfigurationPresentationOneHiddenCustomFieldIdsOneItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).max(updateSavedViewBodyConfigurationPresentationOneHiddenCustomFieldIdsOneMax),zod.null()]).optional(),
   "sheetSort": zod.union([zod.object({
-  "column": zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).optional().describe('Feuille column key from the mockup.'),
+  "column": zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).optional().describe('Sheet column key from the mockup.'),
   "direction": zod.enum(['asc', 'desc']).optional()
 }),zod.null()]).optional(),
   "customFieldSort": zod.union([zod.object({
@@ -1296,29 +1296,29 @@ export const UpdateSavedViewResponse = zod.object({
   "id": zod.uuid(),
   "listId": zod.uuid(),
   "name": zod.string(),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "configuration": zod.object({
   "layout": zod.string().describe('Layout key; clients may ignore unknown future layouts.'),
   "filters": zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(updateSavedViewResponseConfigurationFiltersStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(updateSavedViewResponseConfigurationFiltersPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(updateSavedViewResponseConfigurationFiltersStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(updateSavedViewResponseConfigurationFiltersPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(updateSavedViewResponseConfigurationFiltersAssigneeItemRegExp)).min(1).max(updateSavedViewResponseConfigurationFiltersAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(updateSavedViewResponseConfigurationFiltersLabelItemMax)).min(1).max(updateSavedViewResponseConfigurationFiltersLabelMax).optional()
 }).describe('Existing task-query filters. `me` is resolved for the person applying the view, not its\ncreator. Search, milestone, level, collapsed groups, zoom and tab selection remain local.\n'),
   "sort": zod.string().describe('Signed server task sort; clients may ignore future values.'),
   "groupBy": zod.string().nullable().describe('Grouping key, or null for ungrouped; clients may ignore future values.'),
   "presentation": zod.object({
-  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
-  "hiddenSheetColumns": zod.array(zod.string().describe('Feuille column key; clients may ignore unknown future columns.')).optional(),
+  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
+  "hiddenSheetColumns": zod.array(zod.string().describe('Sheet column key; clients may ignore unknown future columns.')).optional(),
   "hiddenCustomFieldIds": zod.array(zod.uuid().regex(updateSavedViewResponseConfigurationPresentationHiddenCustomFieldIdsItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).optional().describe('Stable IDs of hidden custom columns; clients ignore retired or unknown IDs.'),
   "sheetSort": zod.object({
-  "column": zod.string().describe('Feuille column key; clients may ignore unknown future columns.'),
+  "column": zod.string().describe('Sheet column key; clients may ignore unknown future columns.'),
   "direction": zod.string()
-}).optional().describe('Feuille-only sort applied to the fully loaded result by the client.'),
+}).optional().describe('Sheet-only sort applied to the fully loaded result by the client.'),
   "customFieldSort": zod.object({
   "fieldId": zod.uuid().regex(updateSavedViewResponseConfigurationPresentationCustomFieldSortFieldIdRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
+}).optional().describe('Sheet-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
 }).optional().describe('Client presentation settings; sheet sort never changes the server query sort.')
 }).describe('Shared explicit query and presentation settings. `groupBy: null` is ungrouped and skips\nthe task-groups call. Signed `sort` values use the existing list-tasks vocabulary.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -1362,7 +1362,7 @@ export const DeleteSavedViewResponse = zod.void()
  * permanently removes its views; restoring a list does not recreate them. Up to 50 views
  * belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
  * Creates a new view with a fresh ID and version immediately after the source, appending
- * ` (copie)` to its name after truncating the source portion to the 80-character ceiling.
+ * ` (copy)` to its name after truncating the source portion to the 80-character ceiling.
  * If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
  * is full. The duplicate emits the same creation fact as an ordinary new view.
  * An optional Idempotency-Key replays the original response and Location for 24 hours;
@@ -1410,29 +1410,29 @@ export const DuplicateSavedViewResponse = zod.object({
   "id": zod.uuid(),
   "listId": zod.uuid(),
   "name": zod.string(),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "configuration": zod.object({
   "layout": zod.string().describe('Layout key; clients may ignore unknown future layouts.'),
   "filters": zod.object({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(duplicateSavedViewResponseConfigurationFiltersStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(duplicateSavedViewResponseConfigurationFiltersPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(duplicateSavedViewResponseConfigurationFiltersStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(duplicateSavedViewResponseConfigurationFiltersPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(duplicateSavedViewResponseConfigurationFiltersAssigneeItemRegExp)).min(1).max(duplicateSavedViewResponseConfigurationFiltersAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(duplicateSavedViewResponseConfigurationFiltersLabelItemMax)).min(1).max(duplicateSavedViewResponseConfigurationFiltersLabelMax).optional()
 }).describe('Existing task-query filters. `me` is resolved for the person applying the view, not its\ncreator. Search, milestone, level, collapsed groups, zoom and tab selection remain local.\n'),
   "sort": zod.string().describe('Signed server task sort; clients may ignore future values.'),
   "groupBy": zod.string().nullable().describe('Grouping key, or null for ungrouped; clients may ignore future values.'),
   "presentation": zod.object({
-  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
-  "hiddenSheetColumns": zod.array(zod.string().describe('Feuille column key; clients may ignore unknown future columns.')).optional(),
+  "hiddenBoardStatusKeys": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).optional(),
+  "hiddenSheetColumns": zod.array(zod.string().describe('Sheet column key; clients may ignore unknown future columns.')).optional(),
   "hiddenCustomFieldIds": zod.array(zod.uuid().regex(duplicateSavedViewResponseConfigurationPresentationHiddenCustomFieldIdsItemRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')).optional().describe('Stable IDs of hidden custom columns; clients ignore retired or unknown IDs.'),
   "sheetSort": zod.object({
-  "column": zod.string().describe('Feuille column key; clients may ignore unknown future columns.'),
+  "column": zod.string().describe('Sheet column key; clients may ignore unknown future columns.'),
   "direction": zod.string()
-}).optional().describe('Feuille-only sort applied to the fully loaded result by the client.'),
+}).optional().describe('Sheet-only sort applied to the fully loaded result by the client.'),
   "customFieldSort": zod.object({
   "fieldId": zod.uuid().regex(duplicateSavedViewResponseConfigurationPresentationCustomFieldSortFieldIdRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.'),
   "direction": zod.enum(['asc', 'desc'])
-}).optional().describe('Feuille-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
+}).optional().describe('Sheet-only sort by a custom field\'s stable ID. It takes precedence over sheetSort while\nthe list has that active definition. Otherwise the client falls back to sheetSort.\n')
 }).optional().describe('Client presentation settings; sheet sort never changes the server query sort.')
 }).describe('Shared explicit query and presentation settings. `groupBy: null` is ungrouped and skips\nthe task-groups call. Signed `sort` values use the existing list-tasks vocabulary.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -1528,8 +1528,8 @@ export const queryGetListWorkloadBodyLimitMax = 100;
 
 export const QueryGetListWorkloadBody = zod.strictObject({
   "weekStart": zod.iso.date().regex(queryGetListWorkloadBodyWeekStartRegExp).describe('Work date in the caller\'s time zone from 0001-01-01 to 9999-12-31, independent of the UTC creation instant.'),
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryGetListWorkloadBodyStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryGetListWorkloadBodyPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryGetListWorkloadBodyStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryGetListWorkloadBodyPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(queryGetListWorkloadBodyAssigneeItemRegExp)).min(1).max(queryGetListWorkloadBodyAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(queryGetListWorkloadBodyLabelItemMax)).min(1).max(queryGetListWorkloadBodyLabelMax).optional(),
   "search": zod.string().min(1).max(queryGetListWorkloadBodySearchMax).optional(),
@@ -1574,7 +1574,7 @@ export const QueryGetListWorkloadResponse = zod.object({
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),zod.null()]).describe('Assignee account, or null for the unassigned bucket.'),
   "taskKey": zod.string().regex(queryGetListWorkloadResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "minutesByDay": zod.array(zod.int().min(queryGetListWorkloadResponseItemsItemMinutesByDayItemMin)).min(queryGetListWorkloadResponseItemsItemMinutesByDayMin).max(queryGetListWorkloadResponseItemsItemMinutesByDayMax).describe('Whole minutes per date aligned with the days of the page.'),
   "totalMinutes": zod.int().min(queryGetListWorkloadResponseItemsItemTotalMinutesMin).describe('Sum of this row\'s allocations within the returned window.')
 }).describe('One task\'s allocation to an assignee or the unassigned bucket in this window.')),
@@ -1617,8 +1617,8 @@ export const queryExportListTasksBodySheetSortColumnTwoRegExp = new RegExp('^[0-
 
 
 export const QueryExportListTasksBody = zod.strictObject({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryExportListTasksBodyStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryExportListTasksBodyPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryExportListTasksBodyStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryExportListTasksBodyPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(queryExportListTasksBodyAssigneeItemRegExp)).min(1).max(queryExportListTasksBodyAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(queryExportListTasksBodyLabelItemMax)).min(1).max(queryExportListTasksBodyLabelMax).optional(),
   "search": zod.string().min(1).max(queryExportListTasksBodySearchMax).optional(),
@@ -1627,7 +1627,7 @@ export const QueryExportListTasksBody = zod.strictObject({
   "level": zod.enum(['roots', 'all']).default(queryExportListTasksBodyLevelDefault),
   "milestone": zod.boolean().optional(),
   "sort": zod.enum(['manual', '-manual', 'dueDate', '-dueDate', 'priority', '-priority', 'name', '-name', 'createdAt', '-createdAt']).default(queryExportListTasksBodySortDefault),
-  "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Feuille column key from the mockup.'),zod.uuid().regex(queryExportListTasksBodySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Existing sheet column or stable ID of a custom field.'),
+  "sheetSortColumn": zod.union([zod.enum(['name', 'status', 'priority', 'people', 'due', 'estimate', 'spent', 'labels', 'list', 'points', 'client']).describe('Sheet column key from the mockup.'),zod.uuid().regex(queryExportListTasksBodySheetSortColumnTwoRegExp).describe('A stable UUID v7 identifying one custom field definition, in lowercase.')]).optional().describe('Existing sheet column or stable ID of a custom field.'),
   "sheetSortDirection": zod.enum(['asc', 'desc']).optional().describe('Order of the selected sheet column in the CSV export.')
 })
 
@@ -1689,16 +1689,16 @@ export const QueryListListActivityResponse = zod.object({
   "task": zod.object({
   "key": zod.string().regex(queryListListActivityResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),
   "listId": zod.uuid().describe('The list the task was in when the change was made, an id only, which may be a list the\ncaller no longer sees.\n'),
   "status": zod.object({
-  "from": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "to": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "from": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "to": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).optional().describe('For `status`, the status before and after.'),
   "priority": zod.object({
-  "from": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
-  "to": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "from": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "to": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }).optional().describe('For `priority`, the priority before and after.'),
   "dueDate": zod.object({
   "from": zod.iso.date().nullable(),
@@ -1708,7 +1708,7 @@ export const QueryListListActivityResponse = zod.object({
   "userId": zod.uuid(),
   "added": zod.boolean()
 }).optional().describe('For `assign`, who was assigned (`added: true`) or left the assignees (`added: false`);\nthe person themself when `userId` is the id of the actor.\n')
-}).describe('One entry of the activity log of a task ("Activité"); every entry names a task, and an entry\nabout a list or a space would come on a route of its own. The member that names the change\nis the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has\nnone. Comment creation records its ID and an excerpt of the current body; deleting the comment\nremoves the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind\nas "a modifié la tâche".\n')).describe('The entries, the most recent first.'),
+}).describe('One entry of the activity log of a task ("Activity"); every entry names a task, and an entry\nabout a list or a space would come on a route of its own. The member that names the change\nis the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has\nnone. Comment creation records its ID and an excerpt of the current body; deleting the comment\nremoves the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind\nas "changed the task".\n')).describe('The entries, the most recent first.'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "total": zod.int().min(queryListListActivityResponseTotalMin).describe('Entries that match the filters, on every page ("18 événements").')
+  "total": zod.int().min(queryListListActivityResponseTotalMin).describe('Entries that match the filters, on every page ("18 events").')
 })

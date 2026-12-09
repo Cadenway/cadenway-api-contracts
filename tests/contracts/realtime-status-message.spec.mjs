@@ -96,7 +96,7 @@ describe('status message relay of the realtime gateway', () => {
 
       expect(notice.rooms).toEqual(['member:<memberId>']);
       expect(data.safeParse({}).success).toBe(true);
-      expect(data.safeParse({ text: 'En réunion' }).success).toBe(false);
+      expect(data.safeParse({ text: 'In a meeting' }).success).toBe(false);
       expect(data.safeParse({ userId: fact.userId }).success).toBe(false);
     });
 
@@ -125,7 +125,7 @@ describe('status message relay of the realtime gateway', () => {
       expect(data.safeParse({}).success).toBe(false);
       expect(data.safeParse({ memberId, organizationId: ATELIER_NORD }).success).toBe(false);
       expect(data.safeParse({ memberId, userId: fact.userId }).success).toBe(false);
-      expect(data.safeParse({ memberId, text: 'En réunion' }).success).toBe(false);
+      expect(data.safeParse({ memberId, text: 'In a meeting' }).success).toBe(false);
     });
 
     it("keeps the producer's time and version under its own id in the documented example", () => {

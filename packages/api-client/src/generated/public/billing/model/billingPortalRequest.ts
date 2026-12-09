@@ -6,15 +6,15 @@ import type { BillingPortalRequestFlow } from './billingPortalRequestFlow';
 
 export interface BillingPortalRequest {
   /**
-     * `payment-method-update` opens the portal on the change of payment method ("Modifier
-     * le moyen de paiement"); `overview` opens its home page.
+     * `payment-method-update` opens the portal on the change of payment method ("Change
+     * the payment method"); `overview` opens its home page.
      */
   flow?: BillingPortalRequestFlow;
   /**
      * Path of the web application the portal returns to, with an optional query, for
-     * example the localized Facturation page. Billing appends it to the web application
+     * example the localized Billing page. Billing appends it to the web application
      * origin of its configuration, so the portal never returns elsewhere. When absent,
-     * Billing uses the Facturation page of its configuration.
+     * Billing uses the Billing page of its configuration.
      * @minLength 1
      * @maxLength 512
      * @pattern ^/(?!/)[A-Za-z0-9._~%/?=&-]*$

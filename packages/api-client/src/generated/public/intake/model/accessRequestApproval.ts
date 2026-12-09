@@ -5,7 +5,7 @@
 import type { AccessRole } from './accessRole';
 
 /**
- * The role an approval gives the requester ("Droit d’accès").
+ * The role an approval gives the requester ("Access right").
  */
 export interface AccessRequestApproval {
   role: AccessRole;

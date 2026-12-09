@@ -11,7 +11,7 @@ import type { OAuthSignInProvider } from './oAuthSignInProvider';
 export interface LinkedSignInProvider {
   provider: OAuthSignInProvider;
   /**
-     * How the row names the provider account ("Associé · <accountLabel>"): its address for
+     * How the row names the provider account ("Linked · <accountLabel>"): its address for
      * Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
      * from the verified provider response at the link and refreshed by each sign-in
      * through it; `null` when the provider gave none. Display only: never an identifier,

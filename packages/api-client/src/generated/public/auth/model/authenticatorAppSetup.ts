@@ -6,7 +6,7 @@
 export interface AuthenticatorAppSetup {
   /**
      * The TOTP secret of the new app, 160 random bits in base32 without padding, returned
-     * here once ("saisissez la clé"). A secret: never logged, never kept by the web
+     * here once ("enter the key"). A secret: never logged, never kept by the web
      * application or the gateway; identity-service keeps it encrypted.
      * @pattern ^[A-Z2-7]{32}$
      */

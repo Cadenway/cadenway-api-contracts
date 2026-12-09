@@ -19,7 +19,7 @@ export interface SavedViewPresentation {
      * @maxItems 30
      */
   hiddenCustomFieldIds?: CustomFieldId[];
-  /** Feuille-only sort applied to the fully loaded result by the client. */
+  /** Sheet-only sort applied to the fully loaded result by the client. */
   sheetSort?: SavedViewPresentationSheetSort;
   customFieldSort?: SavedViewCustomFieldSort;
 }

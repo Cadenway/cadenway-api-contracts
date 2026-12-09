@@ -162,7 +162,7 @@ const HUGO_ID: string = '019a5f3c-a0b1-7c2d-9e3f-5a6b7c8d9e32';
  * Constant SPRINT_14_ID
  *
  * @description
- * UUID v7 standing for the list "Sprint 14" of the space "Produit".
+ * UUID v7 standing for the list "Sprint 14" of the space "Product".
  *
  * @type {string}
  */
@@ -186,7 +186,7 @@ const taskAssigned: TaskAssignedV1 = {
   spaceId: '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01',
   listId: SPRINT_14_ID,
   parentKey: null,
-  name: 'Journaliser les connexions SSO',
+  name: 'Log SSO sign-ins',
   status: 'todo',
   cancelReason: null,
   priority: 'moyenne',
@@ -217,11 +217,11 @@ const taskCancelled: TaskStatusChangedV1 = {
   spaceId: '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01',
   listId: SPRINT_14_ID,
   parentKey: null,
-  name: 'Ancien écran de connexion',
+  name: 'Old sign-in screen',
   status: 'cancelled',
   previousStatus: 'todo',
   cancelReason: 'duplicate',
-  cancelNote: 'Remplacée par CAD-482',
+  cancelNote: 'Replaced by CAD-482',
   priority: 'basse',
   assigneeIds: [],
   dueDate: null,
@@ -280,17 +280,17 @@ describe('shared enumerations in the task contracts', () => {
 });
 
 describe('creations', () => {
-  it('creates a task in "À faire", of priority "Moyenne", with nobody and nothing by default', () => {
-    expect(CreateTaskBody.parse({ name: 'Ajouter la connexion par lien magique' })).toEqual({
-      name: 'Ajouter la connexion par lien magique',
+  it('creates a task in "To do", of priority "Medium", with nobody and nothing by default', () => {
+    expect(CreateTaskBody.parse({ name: 'Add magic link sign-in' })).toEqual({
+      name: 'Add magic link sign-in',
       status: 'todo',
       priority: 'moyenne',
       assigneeIds: [],
       labels: [],
       subtasks: [],
     });
-    expect(CreateSubtaskBody.parse({ name: 'Tester la connexion avec Okta' })).toEqual({
-      name: 'Tester la connexion avec Okta',
+    expect(CreateSubtaskBody.parse({ name: 'Test sign-in with Okta' })).toEqual({
+      name: 'Test sign-in with Okta',
       status: 'todo',
       priority: 'moyenne',
       labels: [],
@@ -298,7 +298,7 @@ describe('creations', () => {
   });
 
   it('bounds the subtasks, assignees and labels of a creation', () => {
-    const name: string = 'Refondre l’écran de connexion SSO';
+    const name: string = 'Redesign the SSO sign-in screen';
 
     expect(
       CreateTaskBody.safeParse({ name, subtasks: Array.from({ length: 25 }, () => ({ name })) })
@@ -316,8 +316,8 @@ describe('creations', () => {
   });
 
   it('creates a space with the initial, the gray and the whole organization by default', () => {
-    expect(CreateSpaceBody.parse({ name: 'Ressources humaines', prefix: 'RH' })).toEqual({
-      name: 'Ressources humaines',
+    expect(CreateSpaceBody.parse({ name: 'Human resources', prefix: 'RH' })).toEqual({
+      name: 'Human resources',
       prefix: 'RH',
       icon: null,
       color: 'gris',
@@ -327,17 +327,17 @@ describe('creations', () => {
 
   it('takes a prefix of 2 to 5 letters without accent', () => {
     for (const prefix of ['RH', 'CAD', 'ABCDE']) {
-      expect(CreateSpaceBody.safeParse({ name: 'Produit', prefix }).success).toBe(true);
+      expect(CreateSpaceBody.safeParse({ name: 'Product', prefix }).success).toBe(true);
     }
     for (const prefix of ['R', 'ABCDEF', 'rh', 'RÉ', 'R1']) {
-      expect(CreateSpaceBody.safeParse({ name: 'Produit', prefix }).success).toBe(false);
+      expect(CreateSpaceBody.safeParse({ name: 'Product', prefix }).success).toBe(false);
     }
   });
 
   it('accepts the expanded icon catalog on space and list writes', () => {
     for (const [schema, creation] of [
-      [CreateSpaceBody, { name: 'Ressources humaines', prefix: 'RH' }],
-      [CreateSpaceInternalBody, { name: 'Ressources humaines', prefix: 'RH' }],
+      [CreateSpaceBody, { name: 'Human resources', prefix: 'RH' }],
+      [CreateSpaceInternalBody, { name: 'Human resources', prefix: 'RH' }],
       [CreateListBody, { name: 'Backlog' }],
       [CreateListInternalBody, { name: 'Backlog' }],
       [UpdateSpaceBody, {}],
@@ -392,7 +392,7 @@ describe('changes', () => {
 
   it('renames, hides or resets the statuses of a space', () => {
     const patch: Record<string, unknown> = {
-      statuses: { review: { name: 'Relecture' }, testing: { hidden: true }, triage: null },
+      statuses: { review: { name: 'Peer review' }, testing: { hidden: true }, triage: null },
     };
 
     expect(UpdateSpaceBody.parse(patch)).toEqual(patch);
@@ -405,17 +405,17 @@ describe('changes', () => {
   it('changes the assignees and the labels through their own routes, never by the patch', () => {
     expect(
       UpdateTaskBody.parse({
-        name: 'Refondre l’écran',
+        name: 'Redesign the screen',
         assigneeIds: [CAMILLE_ID],
         labels: ['Auth'],
       }),
-    ).toEqual({ name: 'Refondre l’écran' });
+    ).toEqual({ name: 'Redesign the screen' });
     expect(AssignTaskParams.parse({ taskKey: 'CAD-482', userId: HUGO_ID })).toEqual({
       taskKey: 'CAD-482',
       userId: HUGO_ID,
     });
     expect(AssignTaskParams.safeParse({ taskKey: 'CAD-482', userId: 'me' }).success).toBe(false);
-    expect(AddTaskLabelBody.parse({ name: 'Sécurité' })).toEqual({ name: 'Sécurité' });
+    expect(AddTaskLabelBody.parse({ name: 'Security' })).toEqual({ name: 'Security' });
     expect(AddTaskLabelBody.safeParse({ name: 'x'.repeat(33) }).success).toBe(false);
   });
 
@@ -435,7 +435,7 @@ describe('changes', () => {
     ] as const) {
       expect(paramsValidator.parse(params)).toEqual(params);
       expect(
-        paramsValidator.safeParse({ ...params, checklistItemId: 'Textes relus' }).success,
+        paramsValidator.safeParse({ ...params, checklistItemId: 'Copy reviewed' }).success,
       ).toBe(false);
       expect(headerValidator.parse({ 'if-match': '"7"' })).toEqual({ 'If-Match': '"7"' });
       expect(headerValidator.parse({})).toEqual({});
@@ -445,9 +445,7 @@ describe('changes', () => {
 
   it('makes a sprint a list again with null, and changes its dates only together', () => {
     expect(UpdateListBody.parse({ sprint: null })).toEqual({ sprint: null });
-    expect(UpdateListBody.safeParse({ sprint: { goal: 'Ouvrir la facturation' } }).success).toBe(
-      false,
-    );
+    expect(UpdateListBody.safeParse({ sprint: { goal: 'Open billing' } }).success).toBe(false);
   });
 });
 
@@ -473,7 +471,7 @@ describe('queries', () => {
 
   it('refuses an unknown status, assignee or order', () => {
     expect(ListTasksQueryParams.safeParse({ status: ['archived'] }).success).toBe(false);
-    expect(ListTasksQueryParams.safeParse({ assignee: ['moi'] }).success).toBe(false);
+    expect(ListTasksQueryParams.safeParse({ assignee: ['myself'] }).success).toBe(false);
     expect(ListTasksQueryParams.safeParse({ sort: 'status' }).success).toBe(false);
     expect(ListTasksQueryParams.safeParse({ dueFrom: '08/11/2026' }).success).toBe(false);
   });
@@ -493,8 +491,8 @@ describe('sets a later version may grow', () => {
           id: '019a7004-5e6f-7a8b-9c0d-1e2f3a4b5c30',
           occurredAt: '2026-11-08T08:12:00Z',
           kind: 'comment',
-          actor: { type: 'form', id: 'formulaire-public' },
-          task: { key: 'CAD-482', name: 'Refondre l’écran de connexion SSO', status: 'progress' },
+          actor: { type: 'form', id: 'public-form' },
+          task: { key: 'CAD-482', name: 'Redesign the SSO sign-in screen', status: 'progress' },
           listId: SPRINT_14_ID,
         },
       ],
@@ -619,7 +617,7 @@ describe('dependencies, milestones and recurrence', () => {
         name: 'CAD',
         milestone: true,
         recurrence: 'weekly',
-        checklist: [{ text: 'Maquette validée' }],
+        checklist: [{ text: 'Mockup approved' }],
       }).success,
     ).toBe(true);
     expect(CreateTaskBody.safeParse({ name: 'CAD' }).success).toBe(true);
@@ -661,7 +659,7 @@ describe('dependencies, milestones and recurrence', () => {
   it('requires milestone page items to have a true milestone flag', () => {
     const task: Record<string, unknown> = {
       key: 'CAD-482',
-      name: 'Refondre l’écran de connexion SSO',
+      name: 'Redesign the SSO sign-in screen',
       status: 'todo',
       cancelReason: null,
       priority: 'haute',

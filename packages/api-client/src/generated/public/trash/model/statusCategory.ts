@@ -4,8 +4,8 @@
  */
 
 /**
- * Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`
- * ("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":
+ * Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`
+ * ("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":
  * `done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of
  * `@cadenway/contracts`; the category of a key never changes.
  */

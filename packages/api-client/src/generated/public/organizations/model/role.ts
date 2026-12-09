@@ -4,8 +4,8 @@
  */
 
 /**
- * Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
- * ("Membre") or `guest` ("Invité").
+ * Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+ * ("Member") or `guest` ("Guest").
  */
 export type Role = typeof Role[keyof typeof Role];
 

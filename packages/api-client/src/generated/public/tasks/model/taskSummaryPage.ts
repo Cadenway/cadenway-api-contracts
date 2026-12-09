@@ -9,7 +9,7 @@ export interface TaskSummaryPage {
   items: TaskSummary[];
   nextCursor: NextCursor | null;
   /**
-     * Tasks that match the filters, on every page ("12 sur 98 tâches").
+     * Tasks that match the filters, on every page ("12 of 98 tasks").
      * @minimum 0
      */
   total: number;

@@ -12,10 +12,10 @@ import type { TwoStepVerificationBackupCodes } from './twoStepVerificationBackup
  * The two-step verification of the account, without any secret.
  */
 export interface TwoStepVerification {
-  /** "Activée" or "Désactivée": on while the account has an authenticator app. */
+  /** "Enabled" or "Disabled": on while the account has an authenticator app. */
   enabled: boolean;
   /**
-     * The method a challenge opens on ("méthode principale"), `authenticator-app` today;
+     * The method a challenge opens on ("primary method"), `authenticator-app` today;
      * `null` while two-step verification is off.
      */
   primaryMethod: TwoStepMethod | null;
@@ -26,24 +26,24 @@ export interface TwoStepVerification {
      */
   methods: TwoStepMethod[];
   /**
-     * The authenticator app ("Application d'authentification"), `null` while off.
+     * The authenticator app ("Authenticator app"), `null` while off.
      * @nullable
      */
   authenticatorApp: TwoStepVerificationAuthenticatorApp;
   /**
-     * The security keys ("Clés de sécurité et biométrie"), the oldest first.
+     * The security keys ("Security keys and biometrics"), the oldest first.
      * @maxItems 10
      */
   securityKeys: SecurityKey[];
   /**
-     * The backup codes ("Codes de secours"), `null` while off.
+     * The backup codes ("Backup codes"), `null` while off.
      * @nullable
      */
   backupCodes: TwoStepVerificationBackupCodes;
   /**
      * The organizations whose authentication policy requires two-step verification of the
-     * person, for the role they have in each ("Exigée par Atelier Nord pour les propriétaires
-     * et administrateurs."): while one is listed, it cannot be turned off.
+     * person, for the role they have in each ("Required by Atelier Nord for owners
+     * and administrators."): while one is listed, it cannot be turned off.
      */
   requiredBy: TwoStepRequirement[];
 }

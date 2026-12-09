@@ -109,7 +109,7 @@ describe('invitation link of an organization', () => {
     for (const header of headers) {
       expect(header.safeParse({}).success).toBe(false);
       expect(header.safeParse({ 'Idempotency-Key': '' }).success).toBe(false);
-      expect(header.safeParse({ 'Idempotency-Key': 'clé avec espace' }).success).toBe(false);
+      expect(header.safeParse({ 'Idempotency-Key': 'key with space' }).success).toBe(false);
       expect(
         header.safeParse({ 'idempotency-key': '9b2c4f1e-6a7d-4e3b-8c5f-2d1a0e9b7c64' }).success,
       ).toBe(true);

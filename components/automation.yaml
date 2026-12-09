@@ -301,7 +301,7 @@ components:
           $ref: './http.yaml#/components/schemas/NextCursor'
   examples:
     AtelierNordRule:
-      summary: Notifier Hugo quand une tâche est terminée dans Atelier Nord
+      summary: Notify Hugo when a task is done in Atelier Nord
       value:
         ruleId: 019a700b-1a2b-7c3d-8e4f-5a6b7c8d9e01
         trigger:

@@ -13,21 +13,21 @@ import type { TimeZone } from './timeZone';
  */
 export interface ProfilePatch {
   /**
-     * Full name ("Nom complet"), as typed; surrounding spaces are removed, and a name made only
+     * Full name ("Full name" field), as typed; surrounding spaces are removed, and a name made only
      * of spaces is refused with `400 request.invalid`.
      * @minLength 1
      * @maxLength 120
      */
   name?: string;
   /**
-     * "Nom affiché", as typed and trimmed; `null` clears it.
+     * "Display name", as typed and trimmed; `null` clears it.
      * @minLength 1
      * @maxLength 60
      * @nullable
      */
   displayName?: string | null;
   /**
-     * "Poste (facultatif)", as typed and trimmed; `null` clears it.
+     * "Job title (optional)", as typed and trimmed; `null` clears it.
      * @minLength 1
      * @maxLength 120
      * @nullable
@@ -35,18 +35,18 @@ export interface ProfilePatch {
   jobTitle?: string | null;
   timeZone?: TimeZone;
   /**
-     * Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),
+     * Language of the account and of its emails ("Language"), a BCP 47 tag: `fr` (Français),
      * `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
      */
   language?: ProfilePatchLanguage;
-  /** "Format de date", as `CurrentUser.dateFormat` describes it. */
+  /** "Date format", as `CurrentUser.dateFormat` describes it. */
   dateFormat?: ProfilePatchDateFormat;
-  /** "Début de semaine", as `CurrentUser.weekStart` describes it. */
+  /** "Week start", as `CurrentUser.weekStart` describes it. */
   weekStart?: ProfilePatchWeekStart;
-  /** "Densité des listes", as `CurrentUser.listDensity` describes it. */
+  /** "List density", as `CurrentUser.listDensity` describes it. */
   listDensity?: ProfilePatchListDensity;
-  /** "Réduire les animations". */
+  /** "Reduce motion". */
   reducedMotion?: boolean;
-  /** "Raccourcis à une touche". */
+  /** "Single-key shortcuts". */
   singleKeyShortcuts?: boolean;
 }

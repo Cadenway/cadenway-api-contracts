@@ -6,7 +6,7 @@ import type { BillingPlanOffer } from './billingPlanOffer';
 
 export interface BillingPlanCatalog {
   /**
-     * Every plan, from the smallest to the largest, as Organisation › Facturation lists them.
+     * Every plan, from the smallest to the largest, as Organization › Billing lists them.
      * @maxItems 20
      */
   plans: BillingPlanOffer[];

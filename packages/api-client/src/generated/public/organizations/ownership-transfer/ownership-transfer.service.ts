@@ -151,7 +151,7 @@ export class OwnershipTransferService {
   private readonly http = inject(HttpClient);
 /**
  * Returns the latest transfer of ownership of the current organization while it is pending
- * or expired, so that "Zone sensible" can say who must accept it and until when. Without
+ * or expired, so that "Danger zone" can say who must accept it and until when. Without
  * one, or once it was accepted, declined or cancelled, `404 ownership-transfer.not-found`.
  * Owner only (`403 organization.role-forbidden`): the proposed owner reads it under
  * `/v1/me/ownership-transfers`. A caller who is not a member of the current organization
@@ -189,9 +189,9 @@ export class OwnershipTransferService {
     );
   }
 /**
- * Asks an admin or a member to become the owner ("Transférer la propriété d'Atelier Nord ?",
- * "Transférer la propriété"). Nothing changes until they accept, within 7 days ("Demande de
- * transfert envoyée", "Inès Robert doit l’accepter sous 7 jours."); the owner stays the owner
+ * Asks an admin or a member to become the owner ("Transfer ownership of Atelier Nord?",
+ * "Transfer ownership"). Nothing changes until they accept, within 7 days ("Transfer request
+ * sent", "Inès Robert must accept it within 7 days."); the owner stays the owner
  * meanwhile.
  *
  * The checks run in this order, after the session, the cross-site check and the current
@@ -210,7 +210,7 @@ export class OwnershipTransferService {
  * 4. `If-Match`, optional: the version of the organization the owner saw, as
  *    `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
  * 5. `memberId` names a member of the organization: `404 member.not-found` otherwise.
- * 6. That member is an admin or a member ("Administrateurs", "Membres" of the list), never a
+ * 6. That member is an admin or a member ("Administrators", "Members" of the list), never a
  *    guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise.
  *
  * A pending transfer is replaced: it is cancelled in the same transaction
@@ -359,9 +359,9 @@ export class OwnershipTransferService {
   }
 /**
  * Accepts a transfer proposed to the caller. In one transaction, the caller becomes the
- * owner ("Le nouveau propriétaire reçoit la facturation et pourra supprimer
- * l'organisation.") and the previous owner becomes an admin ("Vous resterez
- * Administratrice."); the number of seats does not change. The version of the organization
+ * owner ("The new owner receives billing and will be able to delete
+ * the organization.") and the previous owner becomes an admin ("You will stay
+ * an administrator."); the number of seats does not change. The version of the organization
  * moves by one.
  *
  * The checks run in this order:

@@ -5,22 +5,22 @@
 
 /**
  * Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards
- * and the sprint progress count them. The progress of a list ("12 / 32 terminées", "38 %")
+ * and the sprint progress count them. The progress of a list ("12 / 32 done", "38%")
  * is `done` out of `total` minus `cancelled`.
  */
 export interface TaskCounts {
   /**
-     * Every top-level task of the list ("32 tâches").
+     * Every top-level task of the list ("32 tasks").
      * @minimum 0
      */
   total: number;
   /**
-     * The tasks that are not closed, of the categories `open` and `active` ("14 ouvertes").
+     * The tasks that are not closed, of the categories `open` and `active` ("14 open").
      * @minimum 0
      */
   open: number;
   /**
-     * The tasks of the key `done` ("12 / 32 terminées").
+     * The tasks of the key `done` ("12 / 32 done").
      * @minimum 0
      */
   done: number;
@@ -31,7 +31,7 @@ export interface TaskCounts {
   cancelled: number;
   /**
      * The tasks that are not closed and whose due date is before the `today` of the request
-     * ("3 en retard").
+     * ("3 late").
      * @minimum 0
      */
   late: number;

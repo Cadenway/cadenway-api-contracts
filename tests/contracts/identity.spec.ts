@@ -90,7 +90,7 @@ const USER_ID: string = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30';
  * Constant MOCKUP_PREFERENCES
  *
  * @description
- * The preferences Compte › Préférences shows for Camille Martin: "08/11/2026", "Lundi",
+ * The preferences Account › Preferences shows for Camille Martin: "08/11/2026", "Monday",
  * "Standard", animations not reduced and single-key shortcuts on, which are also the defaults.
  *
  * @type {Readonly<Record<string, string | boolean>>}
@@ -219,7 +219,7 @@ const passwordChanged: UserPasswordChangedV1 = {
  *
  * @description
  * Payload of `user.two-step-verification-changed.v1` when Camille Martin turns two-step
- * verification on, as the mockup email "La vérification en deux étapes est activée" shows it.
+ * verification on, as the mockup email "Two-step verification is on" shows it.
  *
  * @type {UserTwoStepVerificationChangedV1}
  */
@@ -246,7 +246,7 @@ const twoStepEnabled: UserTwoStepVerificationChangedV1 = {
  *
  * @description
  * Payload of `user.sign-in-provider-linked.v1` when Camille Martin links her GitHub account
- * `@cmartin`, as the card "Fournisseurs de connexion" of the mockup names it.
+ * `@cmartin`, as the card "Sign-in providers" of the mockup names it.
  *
  * @type {UserSignInProviderLinkedV1}
  */
@@ -281,7 +281,7 @@ const CHALLENGE_TOKEN: string = 'ExampleOnlyChallengeToken00000000000000000';
  *
  * @description
  * The two-step challenge of the sign-in of Camille Martin, with her app, her two keys and 7
- * backup codes left, as the screen "Vérification en deux étapes" of the mockup shows it.
+ * backup codes left, as the screen "Two-step verification" of the mockup shows it.
  *
  * @type {Record<string, unknown>}
  */
@@ -503,7 +503,7 @@ describe('routes of authentication', () => {
       SignUpBody.safeParse({
         name: 'Camille Martin',
         email: 'camille.martin@ateliernord.fr',
-        password: 'court',
+        password: 'short',
         acceptTerms: false,
       }).success,
     ).toBe(true);
@@ -609,7 +609,7 @@ describe('routes of authentication', () => {
       GetUserResponse.parse({
         ...account,
         displayName: 'camille',
-        jobTitle: 'Responsable produit',
+        jobTitle: 'Product manager',
         timeZone: 'Europe/Paris',
       }),
     ).toMatchObject({ displayName: 'camille', timeZone: 'Europe/Paris' });
@@ -622,7 +622,7 @@ describe('routes of authentication', () => {
       email: 'camille.martin@ateliernord.fr',
       language: 'fr',
       displayName: 'camille',
-      jobTitle: 'Responsable produit',
+      jobTitle: 'Product manager',
       timeZone: 'Europe/Paris',
       ...MOCKUP_PREFERENCES,
       version: 3,
@@ -677,7 +677,7 @@ describe('routes of authentication', () => {
       userId: USER_ID,
       name: 'Camille Martin',
       displayName: 'camille',
-      jobTitle: 'Responsable produit',
+      jobTitle: 'Product manager',
       timeZone: 'Europe/Paris',
       language: 'fr',
       changed: ['jobTitle'],
@@ -709,7 +709,7 @@ describe('routes of authentication', () => {
 describe('routes of account security', () => {
   it('carries the session of a token creation so that identity-service checks its recent authentication', () => {
     const creation: { name: string; scopes: ['tasks:read'] } = {
-      name: 'Synchronisation GitLab',
+      name: 'GitLab sync',
       scopes: ['tasks:read'],
     };
 
@@ -744,7 +744,7 @@ describe('routes of account security', () => {
     expect(
       ChangePasswordBody.safeParse({
         currentPassword: 'atelier-nord-sprint-14',
-        newPassword: 'court',
+        newPassword: 'short',
       }).success,
     ).toBe(true);
   });

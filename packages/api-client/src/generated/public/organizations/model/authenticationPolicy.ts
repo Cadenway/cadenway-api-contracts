@@ -5,29 +5,29 @@
 import type { AuthenticationPolicyMembersWithoutTwoStepVerification } from './authenticationPolicyMembersWithoutTwoStepVerification';
 
 /**
- * "Politique d'authentification" of the organization, kept and applied by identity-service.
+ * "Authentication policy" of the organization, kept and applied by identity-service.
  * A new organization has the default policy: `nobody`, `720`.
  */
 export interface AuthenticationPolicy {
   /**
-     * Who must have two-step verification: `nobody` (both switches off), `admins` ("Exiger
-     * la vérification en deux étapes des administrateurs": the owner and the admins) or
-     * `everyone` ("L’exiger pour tous les membres": every member, guests included, which
+     * Who must have two-step verification: `nobody` (both switches off), `admins` ("Require
+     * two-step verification for administrators": the owner and the admins) or
+     * `everyone` ("Require it for all members": every member, guests included, which
      * implies the admins). Later versions may add values (`x-extensible-enum`).
      */
   twoStepVerificationRequiredFor: string;
   /**
-     * "Expiration des sessions inactives", in minutes: `60` ("1 heure"), `720` ("12 heures",
-     * the default), `10080` ("7 jours") or `43200` ("30 jours"). A session acting on the
-     * organization closes after this much inactivity ("Au-delà, la page « Session expirée »
-     * s'affiche."). Later versions may add values (`x-extensible-enum`).
+     * "Idle session timeout", in minutes: `60` ("1 hour"), `720` ("12 hours",
+     * the default), `10080` ("7 days") or `43200` ("30 days"). A session acting on the
+     * organization closes after this much inactivity ("Beyond that, the “Session expired” page
+     * shows."). Later versions may add values (`x-extensible-enum`).
      * @minimum 1
      */
   sessionInactivityTimeoutMinutes: number;
   /**
      * Members whose account has no two-step verification, for the hints of the switches ("7
-     * personnes ne l’ont pas configurée : elles devront le faire à leur prochaine
-     * connexion.").
+     * people have not set it up: they will have to at their next
+     * sign-in.").
      */
   membersWithoutTwoStepVerification: AuthenticationPolicyMembersWithoutTwoStepVerification;
   /**

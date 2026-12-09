@@ -430,7 +430,7 @@ export const gitPrReopenedV1Schema = zod.strictObject({
   changed: zod.array(zod.literal('state')).min(1).max(1),
 }) satisfies zod.ZodType<GitPrReopenedV1>;
 
-/** Name of the event `list.access-changed.v1`. The grants or the switch "Accès de l’organisation" of a list changed. */
+/** Name of the event `list.access-changed.v1`. The grants or the switch "Organization access" of a list changed. */
 export const LIST_ACCESS_CHANGED_V1 = 'list.access-changed.v1';
 
 /** Payload of the event `list.access-changed.v1`. */
@@ -452,7 +452,7 @@ export interface ListAccessChangedV1 {
   listId: string;
   spaceId: string;
   /**
-   * The switch "Accès de l’organisation": on, every owner, admin and member of the
+   * The switch "Organization access": on, every owner, admin and member of the
    * organization has `edit` on the list when its space is `organization`.
    */
   organizationAccess: boolean;
@@ -464,8 +464,8 @@ export interface ListAccessChangedV1 {
     /** Account of the person given access. */
     userId: string;
     /**
-     * A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-     * ("Lecture seule") today, from the most to the least. The set may grow without a new event
+     * A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+     * ("Read only") today, from the most to the least. The set may grow without a new event
      * version: a consumer treats an unknown role as `view`.
      */
     role: string;
@@ -556,8 +556,8 @@ export interface MemberRemovedV1 {
   memberId: string;
   userId: string;
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   role: 'owner' | 'admin' | 'member' | 'guest';
 }
@@ -599,13 +599,13 @@ export interface MemberRoleChangedV1 {
   memberId: string;
   userId: string;
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   role: 'owner' | 'admin' | 'member' | 'guest';
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   previousRole: 'owner' | 'admin' | 'member' | 'guest';
 }
@@ -855,8 +855,8 @@ export interface SpaceAccessChangedV1 {
     /** Account of the person given access. */
     userId: string;
     /**
-     * A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-     * ("Lecture seule") today, from the most to the least. The set may grow without a new event
+     * A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+     * ("Read only") today, from the most to the least. The set may grow without a new event
      * version: a consumer treats an unknown role as `view`.
      */
     role: string;
@@ -911,8 +911,8 @@ export interface SpaceAccessRepublishedV1 {
     /** Account of the person given access. */
     userId: string;
     /**
-     * A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-     * ("Lecture seule") today, from the most to the least. The set may grow without a new event
+     * A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+     * ("Read only") today, from the most to the least. The set may grow without a new event
      * version: a consumer treats an unknown role as `view`.
      */
     role: string;
@@ -1481,7 +1481,7 @@ export interface TaskStatusChangedV1 {
    * status is `cancelled`. Another value would take new event versions.
    */
   cancelReason: 'duplicate' | 'wontdo' | 'scope' | 'obsolete' | null;
-  /** "Précision" of the cancellation; `null` when there is none or the task is not cancelled. */
+  /** "Details" of the cancellation; `null` when there is none or the task is not cancelled. */
   cancelNote: string | null;
   /** Priority, `PRIORITY_KEYS` of `@cadenway/contracts`; another value would take new event versions. */
   priority: 'urgente' | 'haute' | 'moyenne' | 'basse';
@@ -1802,7 +1802,7 @@ export interface UserStatusMessageChangedV1 {
      */
     icon: string;
     /**
-     * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+     * Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
      * (the counter "n / 80" of the dialog counts them, as the input of the web application
      * does). That is the authoritative limit: identity-service and the generated request
      * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
@@ -1822,7 +1822,7 @@ export interface UserStatusMessageChangedV1 {
     text: string;
     /**
      * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
-     * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+     * selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
      * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
      */
     clearAfter: string;

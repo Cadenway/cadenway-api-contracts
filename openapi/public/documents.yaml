@@ -67,7 +67,7 @@ paths:
                 items:
                   - id: 019a7005-4b2c-7d4e-8f5a-6b7c8d9e0f17
                     spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-                    title: Notes de version 3.1
+                    title: Release notes 3.1
                     authorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                     createdAt: '2026-11-07T08:00:00Z'
                     updatedAt: '2026-11-09T17:20:00Z'
@@ -109,7 +109,7 @@ paths:
               $ref: '../../components/documents.yaml#/components/schemas/DocumentCreation'
             example:
               spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-              title: Notes de version 3.1
+              title: Release notes 3.1
               body: ''
       responses:
         '201':
@@ -196,11 +196,11 @@ paths:
             schema:
               $ref: '../../components/documents.yaml#/components/schemas/DocumentPatch'
             example:
-              title: Notes de version 3.1
+              title: Release notes 3.1
               body: |-
-                # Nouveautés
-                - Vue Tableau : limite configurable par colonne
-                - Export CSV qui respecte les filtres et le tri
+                # What is new
+                - Board view: configurable limit per column
+                - CSV export that follows the filters and the sort
       responses:
         '200':
           $ref: '#/components/responses/DocumentResult'
@@ -386,7 +386,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:

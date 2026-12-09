@@ -4,7 +4,7 @@
  */
 
 /**
- * What "Vider la corbeille" took out ("Corbeille vidée", "12 éléments effacés définitivement.").
+ * What "Empty the trash" took out ("Trash emptied", "12 items erased for good.").
  */
 export interface TrashEmptied {
   /**

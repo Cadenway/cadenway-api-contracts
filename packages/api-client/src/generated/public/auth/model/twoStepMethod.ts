@@ -4,8 +4,8 @@
  */
 
 /**
- * A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the
- * app), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").
+ * A way to answer a two-step challenge: `authenticator-app` ("App", a code of the
+ * app), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").
  * Later versions may add methods; a client ignores one it does not know.
  */
 export type TwoStepMethod = string;

@@ -10,7 +10,7 @@ export interface ArchivedTaskPage {
   items: ArchivedTask[];
   nextCursor: NextCursor | null;
   /**
-     * Archived roots the caller sees, on every page ("1 tâche archivée").
+     * Archived roots the caller sees, on every page ("1 archived task").
      * @minimum 0
      */
   total: number;

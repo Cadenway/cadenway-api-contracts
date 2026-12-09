@@ -228,8 +228,8 @@ export type RealtimeSessionSamlSourceMembership = {
 };
 
 /**
- * Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
- * ("Membre") or `guest` ("Invité").
+ * Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+ * ("Member") or `guest` ("Guest").
  */
 export type Role = typeof Role[keyof typeof Role];
 
@@ -306,7 +306,7 @@ export interface StatusMessageLookup {
 export type StatusMessageIconValue = string;
 
 /**
- * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
  * (the counter "n / 80" of the dialog counts them, as the input of the web application
  * does). That is the authoritative limit: identity-service and the generated request
  * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
@@ -330,7 +330,7 @@ export type StatusMessageText = string;
 
 /**
  * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
- * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
  * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
  */
 export type StatusMessageClearAfterValue = string;
@@ -534,7 +534,7 @@ export interface User {
      */
   passwordChangedAt?: string;
   /**
-     * "Format de date": `numeric` ("08/11/2026"), `abbreviated` ("8 nov. 2026") or `iso`
+     * "Date format": `numeric` ("08/11/2026"), `abbreviated` ("8 Nov 2026") or `iso`
      * ("2026-11-08"). identity-service always sends the five preferences from this version
      * on, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set
      * them; they are optional here so that the API gateway can move to this version first,
@@ -542,13 +542,13 @@ export interface User {
      * as those defaults.
      */
   dateFormat?: string;
-  /** "Début de semaine": `monday`, `sunday` or `saturday`. */
+  /** "Week start": `monday`, `sunday` or `saturday`. */
   weekStart?: string;
-  /** "Densité des listes": `compact`, `standard` or `comfortable`. */
+  /** "List density": `compact`, `standard` or `comfortable`. */
   listDensity?: string;
-  /** "Réduire les animations"; `false` follows the setting of the device. */
+  /** "Reduce motion"; `false` follows the setting of the device. */
   reducedMotion?: boolean;
-  /** "Raccourcis à une touche". */
+  /** "Single-key shortcuts". */
   singleKeyShortcuts?: boolean;
   /**
      * Version of the account. A change of the profile, preferences, avatar, password,
@@ -1586,7 +1586,7 @@ export interface SignInProviderLinkStart {
 export interface LinkedSignInProvider {
   provider: OAuthSignInProvider;
   /**
-     * How the row names the provider account ("Associé · <accountLabel>"): its address for
+     * How the row names the provider account ("Linked · <accountLabel>"): its address for
      * Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
      * from the verified provider response at the link and refreshed by each sign-in
      * through it; `null` when the provider gave none. Display only: never an identifier,
@@ -1612,7 +1612,7 @@ export interface LinkedSignInProvider {
 }
 
 /**
- * The card "Fournisseurs de connexion" of an account.
+ * The card "Sign-in providers" of an account.
  */
 export interface LinkedSignInProviders {
   /**
@@ -1623,7 +1623,7 @@ export interface LinkedSignInProviders {
   items: LinkedSignInProvider[];
   /**
      * Whether the account has a password, the method the card keeps besides the links
-     * ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+     * ("Keep at least one method: password or linked provider.").
      */
   hasPassword: boolean;
 }
@@ -1776,12 +1776,12 @@ export interface ProfileMediaPreparation {
 }
 
 /**
- * Pictogram of a status message ("Icône du message"). The mockup choices include `chat`
- * ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
- * ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
- * `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
- * ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
- * ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The
+ * Pictogram of a status message ("Message icon"). The mockup choices include `chat`
+ * ("Message"), `users` ("Meeting"), `airplane` ("Travel"), `car`
+ * ("Commute"), `train` ("Train"), `house` ("Remote work"), `headphones` ("Focus"),
+ * `code` ("Development"), `pencil` ("Writing"), `lightbulb` ("Idea"), `calendar`
+ * ("Calendar"), `coffee` ("Break"), `fork-knife` ("Meal"), `barbell` ("Sport"), `book`
+ * ("Training"), `thermometer` ("Sick"), `sun-horizon` ("Time off") and `moon` ("Rest"). The
  * catalog also includes pictograms for the office, appointments, availability and
  * celebrations. The web application sends `chat` when the person picked none.
  */
@@ -1822,10 +1822,10 @@ export const StatusMessageIcon = {
 } as const;
 
 /**
- * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
- * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
+ * When the message is cleared, as the dialog offers it ("Clear after"): `30-minutes`
+ * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Today")
  * at the end of the current day in the time zone of the account (`timeZone` of the profile:
- * the start of the next calendar day there), or `never` ("Jamais"). identity-service
+ * the start of the next calendar day there), or `never` ("Never"). identity-service
  * computes `clearsAt` from it with its own clock when it handles the save.
  */
 export type StatusMessageClearAfter = typeof StatusMessageClearAfter[keyof typeof StatusMessageClearAfter];
@@ -1840,7 +1840,7 @@ export const StatusMessageClearAfter = {
 } as const;
 
 /**
- * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
+ * The whole status message, as the dialog saves it ("Save"). Every member is
  * required: a save replaces the current message.
  */
 export interface StatusMessageInput {
@@ -1894,7 +1894,7 @@ export interface Problem {
 
 /**
  * The provider is not linked, with `details.provider`; the gateway forwards the code, its
- * `details` and the French title of `openapi/public/auth.yaml`:
+ * `details` and the English title of `openapi/public/auth.yaml`:
  *
  * - `auth.provider-not-enabled`: the provider is not configured;
  * - `auth.provider-already-linked`: the actor has an active link of this provider;
@@ -1904,7 +1904,7 @@ export interface Problem {
 export type SignInProviderLinkConflictResponse = Problem;
 
 /**
- * The receipt links nothing; the gateway forwards the code, its `details` and the French
+ * The receipt links nothing; the gateway forwards the code, its `details` and the English
  * title of `openapi/public/auth.yaml`:
  *
  * - `auth.provider-link-expired`: the receipt is unknown, expired, used, of intent
@@ -1927,7 +1927,7 @@ export type UserSessionOrSignInProviderNotFoundResponse = Problem;
  * `auth.last-sign-in-method`, with `details.provider`: without the link the account would
  * have no password, no other link whose provider is configured and no configured SAML link
  * whose originating organization membership is still active.
- * The gateway forwards it with the French title of `openapi/public/auth.yaml`.
+ * The gateway forwards it with the English title of `openapi/public/auth.yaml`.
  */
 export type LastSignInMethodResponse = Problem;
 
@@ -2066,7 +2066,7 @@ export type UserSessionOrSecurityKeyNotFoundResponse = Problem;
 /**
  * - `organization.mfa-required`: the policy of the organization requires two-step
  *   verification for the role of the actor, who has none; `details.organizationId` names it.
- *   The gateway forwards it with the French title of `openapi/public/organizations.yaml`;
+ *   The gateway forwards it with the English title of `openapi/public/organizations.yaml`;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
  */
 export type OrganizationChoiceRefusedResponse = Problem;
@@ -2075,7 +2075,7 @@ export type OrganizationChoiceRefusedResponse = Problem;
  * - `organization.role-forbidden`: only the owner and the admins of the organization, in the
  *   copy of the memberships, read and change its policy;
  * - `auth.reauthentication-required`, on a change: the session has no authentication in the
- *   last 10 minutes, with `details.methods`; the gateway forwards it with its French title;
+ *   last 10 minutes, with `details.methods`; the gateway forwards it with its English title;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, `auth.organization-required`: see
  *   the internal token.
  */
@@ -2288,7 +2288,7 @@ export type PasswordChangeRefusedResponse = Problem;
  *   minutes that counts for its account, the provided proof does not match the account, or
  *   the account is ineligible for an email code. `details.methods` can contain `password`,
  *   `authenticator-app`, `email-code` or `email-code-and-authenticator-app` as described in
- *   "Recent authentication". The gateway forwards the code, details and French title of
+ *   "Recent authentication". The gateway forwards the code, details and English title of
  *   `openapi/public/auth.yaml`;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, and `auth.organization-required` on
  *   a route that requires an organization: see the internal token.

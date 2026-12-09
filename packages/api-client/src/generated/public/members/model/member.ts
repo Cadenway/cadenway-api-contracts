@@ -9,7 +9,7 @@ import type { StatusMessage } from './statusMessage';
 export interface Member {
   /** Id of the membership, the `memberId` of the routes. */
   id: string;
-  /** Id of the account; the web application marks its own row "(vous)" with it. */
+  /** Id of the account; the web application marks its own row "(you)" with it. */
   userId: string;
   /**
      * Last observed opaque avatar reference or null, for display only.
@@ -28,8 +28,8 @@ export interface Member {
      */
   version: number;
   /**
-     * Whether the account of the member has two-step verification ("Deux étapes":
-     * "Configurée" / "Non configurée"), as organization-service last learnt it from
+     * Whether the account of the member has two-step verification ("Two-step":
+     * "Set up" / "Not set up"), as organization-service last learnt it from
      * `user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for
      * the owner and the admins only, absent for a member or a personal API token of a member,
      * so that nobody else learns which accounts have none. Present for them once the gateway
@@ -37,7 +37,7 @@ export interface Member {
      */
   twoStepVerificationEnabled?: boolean;
   /**
-     * The status message of the account of the member ("Message de statut"), shown next to
+     * The status message of the account of the member ("Status message"), shown next to
      * the member's name; `null` when the person has none or when its `clearsAt` has passed,
      * an expiry identity-service applies at the read. The same for every organization of the
      * account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
@@ -59,9 +59,9 @@ export interface Member {
      */
   statusMessageVersion?: number;
   /**
-     * When the person last used Cadenway in this organization ("Activité"): the start of
+     * When the person last used Cadenway in this organization ("Activity"): the start of
      * the last five-minute UTC window, a multiple of 5 minutes, in which they made a member
-     * activity request to it (see "Last activity"); `null` ("Jamais") while no activity of the
+     * activity request to it (see "Last activity"); `null` ("Never") while no activity of the
      * membership has been recorded. Updated at most once every 5 minutes per member, within
      * seconds. Present for the owner and the admins only, absent for a member, a guest or a
      * personal API token of one, so that only those who manage the seats learn when each

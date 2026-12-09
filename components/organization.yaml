@@ -15,6 +15,6 @@ components:
     Role:
       type: string
       description: |
-        Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-        ("Membre") or `guest` ("Invité").
+        Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+        ("Member") or `guest` ("Guest").
       enum: [owner, admin, member, guest]

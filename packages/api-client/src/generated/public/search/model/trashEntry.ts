@@ -8,7 +8,7 @@ import type { TaskKey } from './taskKey';
 import type { TaskRef } from './taskRef';
 
 /**
- * One element of the trash ("Corbeille"): a task and its subtasks at every level, deleted
+ * One element of the trash ("Trash"): a task and its subtasks at every level, deleted
  * together, which come back or are erased together. Deleting a subtask makes an entry of its
  * own subtree; deleting a list or a space makes one entry per top-level task.
  */
@@ -16,22 +16,22 @@ export interface TrashEntry {
   id: string;
   task: TaskRef;
   /**
-     * The parent the root had when it was deleted ("Sous-tâche de CAD-482"); `null` for a
+     * The parent the root had when it was deleted ("Subtask of CAD-482"); `null` for a
      * top-level task.
      */
   parentKey: TaskKey | null;
   /**
-     * The subtasks deleted with it, at every level ("Avec 3 sous-tâches").
+     * The subtasks deleted with it, at every level ("With 3 subtasks").
      * @minimum 0
      */
   subtaskCount: number;
   list: ListRef;
-  /** "Supprimée il y a 2 jours" */
+  /** "Deleted 2 days ago" */
   trashedAt: string;
   trashedBy: Actor;
   /**
-     * When the entry is erased for good, 30 days after `trashedAt` ("Effacée définitivement
-     * dans 28 jours").
+     * When the entry is erased for good, 30 days after `trashedAt` ("Erased for good
+     * in 28 days").
      */
   purgeAt: string;
 }

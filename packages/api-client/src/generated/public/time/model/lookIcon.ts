@@ -4,12 +4,12 @@
  */
 
 /**
- * Icon of a space, list or saved view ("Icône"). The mockup choices include `rocket`
- * ("Fusée"), `paint` ("Pinceau"), `megaphone`
- * ("Mégaphone"), `gear` ("Engrenage"), `code` ("Code"), `bug` ("Bogue"), `lightning`
- * ("Éclair"), `target` ("Cible"), `flag` ("Drapeau"), `briefcase` ("Mallette"), `chart`
- * ("Courbe"), `users` ("Équipe"), `book` ("Livre"), `cube` ("Cube"), `headset` ("Casque"),
- * `globe` ("Globe") and `star` ("Étoile"). The catalog also includes icons for documents,
+ * Icon of a space, list or saved view ("Icon"). The mockup choices include `rocket`
+ * ("Rocket"), `paint` ("Brush"), `megaphone`
+ * ("Megaphone"), `gear` ("Gear"), `code` ("Code"), `bug` ("Bug"), `lightning`
+ * ("Lightning"), `target` ("Target"), `flag` ("Flag"), `briefcase` ("Briefcase"), `chart`
+ * ("Chart"), `users` ("Team"), `book` ("Book"), `cube` ("Cube"), `headset` ("Headset"),
+ * `globe` ("Globe") and `star` ("Star"). The catalog also includes icons for documents,
  * planning, administration and support. Use `null` for the default icon of the resource:
  * the initial of a space, the list or sprint icon, or the layout icon of a saved view.
  * @nullable

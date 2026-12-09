@@ -42,16 +42,16 @@ export interface TaskCreation {
   checklist?: ChecklistItemCreation[];
   name: TaskName;
   description?: TaskDescription | null;
-  /** "Statut", one of `StatusKey`; `todo` ("À faire") by default. */
+  /** "Status", one of `StatusKey`; `todo` ("To do") by default. */
   status?: TaskCreationStatus;
   cancelReason?: CancelReasonInput;
   /**
-     * "Précision (facultatif)" of a cancellation, trimmed; only with the status `cancelled`.
+     * "Details (optional)" of a cancellation, trimmed; only with the status `cancelled`.
      * @maxLength 500
      * @nullable
      */
   cancelNote?: string | null;
-  /** "Priorité", one of `PriorityKey`; `moyenne` by default. */
+  /** "Priority", one of `PriorityKey`; `moyenne` by default. */
   priority?: TaskCreationPriority;
   /**
      * Accounts to assign, current members of the organization other than guests; the same
@@ -60,7 +60,7 @@ export interface TaskCreation {
      */
   assigneeIds?: string[];
   /**
-     * "Échéance".
+     * "Due date".
      * @nullable
      */
   dueDate?: string | null;
@@ -71,12 +71,12 @@ export interface TaskCreation {
   startDate?: string | null;
   estimateMinutes?: EstimateMinutes | null;
   /**
-     * "Étiquettes"; trimmed, and a label that repeats another without regard to case is ignored.
+     * "Labels"; trimmed, and a label that repeats another without regard to case is ignored.
      * @maxItems 20
      */
   labels?: LabelName[];
   /**
-     * Subtasks to create with the task ("Sous-tâches"), in this order. Each takes the next key
+     * Subtasks to create with the task ("Subtasks"), in this order. Each takes the next key
      * after the task, its list and its first assignee, the status `todo` and the priority
      * `moyenne`.
      * @maxItems 25

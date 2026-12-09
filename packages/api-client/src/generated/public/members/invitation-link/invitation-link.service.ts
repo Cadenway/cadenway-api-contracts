@@ -80,9 +80,9 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class InvitationLinkService {
   private readonly http = inject(HttpClient);
 /**
- * Returns the reusable invitation link of the current organization ("Lien d'invitation"),
+ * Returns the reusable invitation link of the current organization ("Invitation link"),
  * expired or not, with its token, so that the web application shows and copies
- * `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
+ * `<web application>/invite/link#token=<token>` ("Copy", "Link copied"). Without a link, never
  * created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
  * only. Session only. The answer carries `Cache-Control: private, no-store`.
  * @summary Read the invitation link of the current organization
@@ -118,9 +118,9 @@ export class InvitationLinkService {
     );
   }
 /**
- * Turns the invitation link on (the switch "Lien d'invitation") with a new token, the role it
- * grants, how many days it works and the address domain it is kept to ("Réservé aux adresses
- * @ateliernord.fr, rôle Membre, valable 7 jours."). An organization has at most one link: an
+ * Turns the invitation link on (the switch "Invitation link") with a new token, the role it
+ * grants, how many days it works and the address domain it is kept to ("Restricted to
+ * @ateliernord.fr addresses, Member role, valid for 7 days."). An organization has at most one link: an
  * existing one, expired or not, is replaced, and its token stops working at once. The link
  * works for `validityDays` from now; afterwards it answers `409 invitation-link.expired`
  * until it is created again or regenerated. Creating it sends nothing and takes nothing from
@@ -170,7 +170,7 @@ export class InvitationLinkService {
     );
   }
 /**
- * Turns the invitation link off (the switch "Lien d'invitation"): its token stops working at
+ * Turns the invitation link off (the switch "Invitation link"): its token stops working at
  * once (`404 invitation-link.not-found` for whoever opens it). Disabling it again answers
  * `204`. People who already joined with it stay members. Owner and admins only. Session
  * only. Emits nothing: organization-service records it in the audit log
@@ -208,8 +208,8 @@ export class InvitationLinkService {
     );
   }
 /**
- * Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
- * lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
+ * Replaces the token of the invitation link ("Regenerate", "New link generated", "The old
+ * link no longer works."), expired or not, keeping its role, its domain and its number of
  * days, which start again from now. The previous token stops working at once. Without a
  * link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
  * `Idempotency-Key`; a retry with the same key replays the original answer and its token
@@ -302,7 +302,7 @@ export class InvitationLinkService {
   }
 /**
  * Makes the caller a member of the organization of the link, with the role of the link
- * ("Rejoindre"). The session does not move to it: the web application then calls
+ * ("Join"). The session does not move to it: the web application then calls
  * `PUT /v1/session/organization`, retrying for a few seconds, as after the acceptance of an
  * invitation. The token travels in the body, never in a URL of the API.
  *

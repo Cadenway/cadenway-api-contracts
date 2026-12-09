@@ -5,7 +5,7 @@
 
 /**
  * A pending deletion of an organization the caller owns, which the owner can still cancel
- * ("Annuler la suppression").
+ * ("Cancel deletion").
  */
 export interface OwnedOrganizationDeletion {
   /** Id of the scheduled deletion, the `deletionId` of its cancellation. */

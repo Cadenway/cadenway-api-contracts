@@ -28,8 +28,8 @@ export interface InvitationLink {
      */
   allowedEmailDomain: string | null;
   /**
-     * `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
-     * "Régénérer" makes it work again). Later versions may add statuses
+     * `active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",
+     * "Regenerate" makes it work again). Later versions may add statuses
      * (`x-extensible-enum`).
      */
   status: string;

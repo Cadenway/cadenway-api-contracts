@@ -5,7 +5,7 @@
 import type { AccessRole } from './accessRole';
 
 /**
- * The role to give ("Droit d’accès"); it replaces the role the person had there.
+ * The role to give ("Access right"); it replaces the role the person had there.
  */
 export interface GrantChange {
   role: AccessRole;

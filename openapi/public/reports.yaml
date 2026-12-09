@@ -19,7 +19,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Relays the routes to openapi/internal/task-service.yaml through its generated client.
     - repository: cadenway-webapp
-      uses: Calls the routes through @cadenway/api-client for Tableaux de bord.
+      uses: Calls the routes through @cadenway/api-client for Dashboards.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -132,7 +132,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Connectez-vous pour continuer.'
+            title: 'Sign in to continue.'
             status: 401
             code: auth.session-required
     TasksReadForbidden:
@@ -146,7 +146,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Ce jeton n’a pas la portée nécessaire pour cette requête.'
+            title: 'This token does not have the scope this request needs.'
             status: 403
             code: auth.scope-missing
             details:
@@ -160,7 +160,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Organisation introuvable.'
+            title: 'Organization not found.'
             status: 404
             code: organization.not-found
     RateLimited:
@@ -187,7 +187,7 @@ components:
               summary: Gateway limit reached
               value:
                 type: about:blank
-                title: 'Trop de requêtes : réessayez dans un instant.'
+                title: 'Too many requests: try again in a moment.'
                 status: 429
                 code: rate-limit.exceeded
             apiCallsExceeded:

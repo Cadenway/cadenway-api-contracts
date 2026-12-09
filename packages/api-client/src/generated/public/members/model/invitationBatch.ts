@@ -7,12 +7,12 @@ import type { Email } from './email';
 
 export interface InvitationBatch {
   /**
-     * Addresses to invite ("Adresses e-mail"); the web application splits what is typed on
+     * Addresses to invite ("Email addresses"); the web application splits what is typed on
      * spaces, commas and semicolons. The same address twice counts once.
      * @minItems 1
      * @maxItems 50
      */
   emails: Email[];
-  /** Role of every address of the batch ("Rôle"); `member` by default. */
+  /** Role of every address of the batch ("Role"); `member` by default. */
   role?: AssignableRole;
 }

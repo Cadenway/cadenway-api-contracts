@@ -4,8 +4,8 @@
  */
 
 /**
- * Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),
- * `jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header
+ * Tool the file comes from ("Source tool"): `trello` ("Trello", a board JSON export),
+ * `jira` ("Jira", a Jira CSV export) or `csv` ("CSV file", any CSV file with a header
  * row). A closed input set: a later version adds a source as a new value of
  * `ImportSourceValue` first.
  */

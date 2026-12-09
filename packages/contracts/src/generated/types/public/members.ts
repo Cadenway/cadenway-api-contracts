@@ -3,8 +3,8 @@
  * Do not edit: change the spec and run `pnpm generate`.
  */
 /**
- * Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
- * ("Membre") or `guest` ("Invité").
+ * Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+ * ("Member") or `guest` ("Guest").
  */
 export type Role = typeof Role[keyof typeof Role];
 
@@ -43,9 +43,9 @@ export interface ListMembersQuery {
 export type Email = string;
 
 /**
- * A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`
- * ("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,
- * gratuit"). Never `owner`.
+ * A role that can be given: `admin` ("Administrator — manages members and settings"), `member`
+ * ("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,
+ * free"). Never `owner`.
  */
 export type AssignableRole = typeof AssignableRole[keyof typeof AssignableRole];
 
@@ -68,7 +68,7 @@ export interface EmptyRequest { [key: string]: never }
 export type StatusMessageIconValue = string;
 
 /**
- * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
  * (the counter "n / 80" of the dialog counts them, as the input of the web application
  * does). That is the authoritative limit: identity-service and the generated request
  * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
@@ -92,7 +92,7 @@ export type StatusMessageText = string;
 
 /**
  * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
- * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
  * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
  */
 export type StatusMessageClearAfterValue = string;
@@ -119,7 +119,7 @@ export interface StatusMessage {
 export interface Member {
   /** Id of the membership, the `memberId` of the routes. */
   id: string;
-  /** Id of the account; the web application marks its own row "(vous)" with it. */
+  /** Id of the account; the web application marks its own row "(you)" with it. */
   userId: string;
   /**
      * Last observed opaque avatar reference or null, for display only.
@@ -138,8 +138,8 @@ export interface Member {
      */
   version: number;
   /**
-     * Whether the account of the member has two-step verification ("Deux étapes":
-     * "Configurée" / "Non configurée"), as organization-service last learnt it from
+     * Whether the account of the member has two-step verification ("Two-step":
+     * "Set up" / "Not set up"), as organization-service last learnt it from
      * `user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for
      * the owner and the admins only, absent for a member or a personal API token of a member,
      * so that nobody else learns which accounts have none. Present for them once the gateway
@@ -147,7 +147,7 @@ export interface Member {
      */
   twoStepVerificationEnabled?: boolean;
   /**
-     * The status message of the account of the member ("Message de statut"), shown next to
+     * The status message of the account of the member ("Status message"), shown next to
      * the member's name; `null` when the person has none or when its `clearsAt` has passed,
      * an expiry identity-service applies at the read. The same for every organization of the
      * account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
@@ -169,9 +169,9 @@ export interface Member {
      */
   statusMessageVersion?: number;
   /**
-     * When the person last used Cadenway in this organization ("Activité"): the start of
+     * When the person last used Cadenway in this organization ("Activity"): the start of
      * the last five-minute UTC window, a multiple of 5 minutes, in which they made a member
-     * activity request to it (see "Last activity"); `null` ("Jamais") while no activity of the
+     * activity request to it (see "Last activity"); `null` ("Never") while no activity of the
      * membership has been recorded. Updated at most once every 5 minutes per member, within
      * seconds. Present for the owner and the admins only, absent for a member, a guest or a
      * personal API token of one, so that only those who manage the seats learn when each
@@ -222,13 +222,13 @@ export interface MemberPatch {
 
 export interface InvitationBatch {
   /**
-     * Addresses to invite ("Adresses e-mail"); the web application splits what is typed on
+     * Addresses to invite ("Email addresses"); the web application splits what is typed on
      * spaces, commas and semicolons. The same address twice counts once.
      * @minItems 1
      * @maxItems 50
      */
   emails: Email[];
-  /** Role of every address of the batch ("Rôle"); `member` by default. */
+  /** Role of every address of the batch ("Role"); `member` by default. */
   role?: AssignableRole;
 }
 
@@ -258,7 +258,7 @@ export interface InvitationBatchResult {
 }
 
 /**
- * Who sent the invitation ("Invité par {nom}").
+ * Who sent the invitation ("Invited by {name}").
  */
 export interface Inviter {
   userId: string;
@@ -271,7 +271,7 @@ export interface Invitation {
   role: AssignableRole;
   invitedBy: Inviter;
   /**
-     * `pending` ("Expire dans {n} jours") or `expired` ("Expirée le {date}"); the list holds
+     * `pending` ("Expires in {n} days") or `expired` ("Expired on {date}"); the list holds
      * no other. Later versions may add statuses (`x-extensible-enum`).
      */
   status: string;
@@ -335,7 +335,7 @@ export interface InvitingOrganization {
   name: string;
   slug: string;
   /**
-     * The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+     * The description of the organization ("Shown on the invitation page."), `null` when there is none.
      * @nullable
      */
   description: string | null;
@@ -347,7 +347,7 @@ export interface InvitingOrganization {
 }
 
 /**
- * An invitation addressed to the caller ("Inès Robert vous invite comme Membre · expire le 15 nov.").
+ * An invitation addressed to the caller ("Inès Robert invites you as Member · expires on 15 Nov").
  */
 export interface ReceivedInvitation {
   id: string;
@@ -412,8 +412,8 @@ export interface InvitationLink {
      */
   allowedEmailDomain: string | null;
   /**
-     * `active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",
-     * "Régénérer" makes it work again). Later versions may add statuses
+     * `active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",
+     * "Regenerate" makes it work again). Later versions may add statuses
      * (`x-extensible-enum`).
      */
   status: string;
@@ -425,7 +425,7 @@ export interface InvitationLink {
 }
 
 /**
- * Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+ * Role the link grants ("Member role"): `member` only in this version. A link never grants
  * `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
  * chosen lists that a link cannot name. Later versions may accept more values.
  */
@@ -438,7 +438,7 @@ export const InvitationLinkRoleRequest = {
 
 /**
  * How many days the link works after its creation or its last regeneration: `1`, `7` (the
- * default, "valable 7 jours") or `30`.
+ * default, "valid for 7 days") or `30`.
  */
 export type InvitationLinkValidityDays = typeof InvitationLinkValidityDays[keyof typeof InvitationLinkValidityDays];
 
@@ -466,8 +466,8 @@ export interface InvitationLinkCreation {
   role?: InvitationLinkRoleRequest;
   validityDays?: InvitationLinkValidityDays;
   /**
-     * Keeps the link to the people whose verified address is at this domain ("Réservé aux
-     * adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+     * Keeps the link to the people whose verified address is at this domain ("Restricted to
+     * @ateliernord.fr addresses"), subdomains excluded; `null` or absent, anybody holding the
      * link joins. The web application proposes the domain of the caller's address. Any
      * domain is accepted in this version: verified domains do not exist yet.
      */
@@ -494,7 +494,7 @@ export interface InvitationLinkOrganization {
   name: string;
   slug: string;
   /**
-     * The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+     * The description of the organization ("Shown on the invitation page."), `null` when there is none.
      * @nullable
      */
   description: string | null;
@@ -522,7 +522,7 @@ export interface InvitationLinkPreview {
 
 /**
  * The organization just joined, with the members of `MyOrganization` of
- * `openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").
+ * `openapi/public/organizations.yaml`, so that the picker adds it ("New").
  */
 export interface JoinedOrganization {
   id: string;
@@ -569,12 +569,12 @@ export interface Problem {
 }
 
 /**
- * Pictogram of a status message ("Icône du message"). The mockup choices include `chat`
- * ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
- * ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
- * `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
- * ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
- * ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The
+ * Pictogram of a status message ("Message icon"). The mockup choices include `chat`
+ * ("Message"), `users` ("Meeting"), `airplane` ("Travel"), `car`
+ * ("Commute"), `train` ("Train"), `house` ("Remote work"), `headphones` ("Focus"),
+ * `code` ("Development"), `pencil` ("Writing"), `lightbulb` ("Idea"), `calendar`
+ * ("Calendar"), `coffee` ("Break"), `fork-knife` ("Meal"), `barbell` ("Sport"), `book`
+ * ("Training"), `thermometer` ("Sick"), `sun-horizon` ("Time off") and `moon` ("Rest"). The
  * catalog also includes pictograms for the office, appointments, availability and
  * celebrations. The web application sends `chat` when the person picked none.
  */
@@ -615,10 +615,10 @@ export const StatusMessageIcon = {
 } as const;
 
 /**
- * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
- * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
+ * When the message is cleared, as the dialog offers it ("Clear after"): `30-minutes`
+ * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Today")
  * at the end of the current day in the time zone of the account (`timeZone` of the profile:
- * the start of the next calendar day there), or `never` ("Jamais"). identity-service
+ * the start of the next calendar day there), or `never` ("Never"). identity-service
  * computes `clearsAt` from it with its own clock when it handles the save.
  */
 export type StatusMessageClearAfter = typeof StatusMessageClearAfter[keyof typeof StatusMessageClearAfter];
@@ -633,7 +633,7 @@ export const StatusMessageClearAfter = {
 } as const;
 
 /**
- * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
+ * The whole status message, as the dialog saves it ("Save"). Every member is
  * required: a save replaces the current message.
  */
 export interface StatusMessageInput {
@@ -675,7 +675,7 @@ export type BadRequestResponse = Problem;
  * - `auth.session-required`: the request carries neither a session cookie nor a bearer token;
  * - `auth.session-expired`: the cookie names a session that ended;
  * - `auth.api-token-invalid`: the bearer token is unknown, revoked or expired, or its user
- *   no longer belongs to its organization ("recevront une erreur 401 immédiatement").
+ *   no longer belongs to its organization ("will receive a 401 error immediately").
  */
 export type UnauthenticatedResponse = Problem;
 

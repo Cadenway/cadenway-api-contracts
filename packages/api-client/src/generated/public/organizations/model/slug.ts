@@ -4,7 +4,7 @@
  */
 
 /**
- * Address of the organization ("Adresse", `app.cadenway.example/<slug>`): lowercase letters,
+ * Address of the organization ("Address", `app.cadenway.example/<slug>`): lowercase letters,
  * digits and single dashes, unique across organizations.
  *
  * The first path segments of the web application are reserved and answer

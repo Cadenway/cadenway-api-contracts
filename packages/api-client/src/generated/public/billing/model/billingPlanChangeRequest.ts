@@ -7,7 +7,7 @@ import type { BillingPlanChangeRequestPlan } from './billingPlanChangeRequestPla
 export interface BillingPlanChangeRequest {
   /**
      * Plan to move to at the end of the current billing period. The return to Free
-     * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+     * ("Downgrade") is the self-service downgrade; an upgrade from Free goes through
      * `startBillingCheckout` and the Enterprise plan through the sales team.
      */
   plan: BillingPlanChangeRequestPlan;

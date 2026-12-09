@@ -31,8 +31,8 @@ components:
       type: string
       enum: [trello, jira, csv]
       description: |
-        Tool the file comes from ("Outil d’origine"): `trello` ("Trello", a board JSON export),
-        `jira` ("Jira", a Jira CSV export) or `csv` ("Fichier CSV", any CSV file with a header
+        Tool the file comes from ("Source tool"): `trello` ("Trello", a board JSON export),
+        `jira` ("Jira", a Jira CSV export) or `csv` ("CSV file", any CSV file with a header
         row). A closed input set: a later version adds a source as a new value of
         `ImportSourceValue` first.
     ImportSourceValue:
@@ -47,7 +47,7 @@ components:
         Name of the file as the person chose it, without a path; surrounding spaces are removed.
         `trello` requires the extension `.json`, `jira` and `csv` the extension `.csv`, ignoring
         case (`422 import.file-type-unsupported` otherwise).
-      examples: [export-projets.csv]
+      examples: [project-export.csv]
     ImportContentType:
       type: string
       enum: [application/json, text/csv]
@@ -74,7 +74,7 @@ components:
         sizeBytes: { $ref: '#/components/schemas/ImportFileSize' }
       examples:
         - source: csv
-          fileName: export-projets.csv
+          fileName: project-export.csv
           contentType: text/csv
           sizeBytes: 184320
     ImportUploadReservation:
@@ -111,7 +111,7 @@ components:
         sizeBytes: { $ref: '#/components/schemas/ImportFileSize' }
       examples:
         - expiresAt: '2026-11-08T08:10:00Z'
-          fileName: export-projets.csv
+          fileName: project-export.csv
           contentType: text/csv
           sizeBytes: 184320
     ImportUpload:
@@ -524,9 +524,9 @@ components:
           items: { $ref: '#/components/schemas/ImportMemberMapping' }
       examples:
         - statusMapping:
-            - { value: À faire, status: todo }
-            - { value: En cours, status: progress }
-            - { value: Terminé, status: done }
+            - { value: To do, status: todo }
+            - { value: In progress, status: progress }
+            - { value: Done, status: done }
           memberMapping:
             - { value: camille.martin@ateliernord.fr, userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
     ImportProgress:
@@ -660,7 +660,7 @@ components:
         skippedCount:
           type: integer
           minimum: 0
-          description: Source items for which no task was created ("ligne ignorée").
+          description: Source items for which no task was created ("row skipped").
         adjustedCount:
           type: integer
           minimum: 0
@@ -789,7 +789,7 @@ components:
       examples:
         - id: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
           source: csv
-          fileName: export-projets.csv
+          fileName: project-export.csv
           sizeBytes: 184320
           spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
           status: completed
@@ -801,11 +801,11 @@ components:
             skippedCount: 0
             attachmentCount: 0
             lists:
-              - { sourceRef: export-projets, name: export-projets, taskCount: 214 }
+              - { sourceRef: project-export, name: project-export, taskCount: 214 }
             statuses:
-              - { value: À faire, taskCount: 120, suggestedStatus: todo }
-              - { value: En cours, taskCount: 58, suggestedStatus: progress }
-              - { value: Terminé, taskCount: 36, suggestedStatus: done }
+              - { value: To do, taskCount: 120, suggestedStatus: todo }
+              - { value: In progress, taskCount: 58, suggestedStatus: progress }
+              - { value: Done, taskCount: 36, suggestedStatus: done }
             members:
               - value: camille.martin@ateliernord.fr
                 displayName: null
@@ -815,17 +815,12 @@ components:
             statusesOmitted: 0
             membersOmitted: 0
             columns:
-              - {
-                  index: 0,
-                  header: Titre,
-                  field: name,
-                  samples: [Refondre l’écran de connexion SSO],
-                }
-              - { index: 1, header: Statut, field: status, samples: [En cours] }
-              - { index: 2, header: Échéance, field: dueDate, samples: ['2026-11-12'] }
+              - { index: 0, header: Title, field: name, samples: [Redesign the SSO sign-in screen] }
+              - { index: 1, header: Status, field: status, samples: [In progress] }
+              - { index: 2, header: Due date, field: dueDate, samples: ['2026-11-12'] }
               - {
                   index: 3,
-                  header: Assigné,
+                  header: Assignee,
                   field: assignees,
                   samples: [camille.martin@ateliernord.fr],
                 }
@@ -840,7 +835,7 @@ components:
           progress: null
           result:
             lists:
-              - { listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31, name: export-projets }
+              - { listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31, name: project-export }
             tasksCreated: 214
             subtasksCreated: 0
             commentsCreated: 0

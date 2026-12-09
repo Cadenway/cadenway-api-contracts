@@ -4,8 +4,8 @@
  */
 
 /**
- * "Taille de l'équipe": `1-5` ("Petite équipe"), `6-20` ("Équipe"), `21-100` ("Plusieurs
- * équipes") or `over-100` ("Entreprise"). Kept with the organization; no route returns
+ * "Team size": `1-5` ("Small team"), `6-20` ("Team"), `21-100` ("Several
+ * teams") or `over-100` ("Company"). Kept with the organization; no route returns
  * it in this version.
  */
 export type OrganizationCreationTeamSize = typeof OrganizationCreationTeamSize[keyof typeof OrganizationCreationTeamSize];

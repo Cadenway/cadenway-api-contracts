@@ -315,8 +315,8 @@ export interface BillingPeriod {
 }
 
 /**
- * A seat decrease Billing has scheduled for the renewal ("retirés au prochain
- * renouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat
+ * A seat decrease Billing has scheduled for the renewal ("removed at the next
+ * renewal"). Until `effectiveAt` the organization keeps its billed quantity and seat
  * limit; nothing is refunded or credited.
  */
 export interface BillingScheduledSeatChange {
@@ -350,7 +350,7 @@ export interface BillingScheduledPlanChange {
 }
 
 /**
- * The next invoice Stripe will issue for the subscription ("Prochaine facture").
+ * The next invoice Stripe will issue for the subscription ("Next invoice").
  */
 export interface BillingUpcomingInvoice {
   /**
@@ -368,7 +368,7 @@ export interface BillingUpcomingInvoice {
   issuesAt: string;
   /**
      * `renewal` for the invoice of the next billing period, `seat-adjustment` for the
-     * prorated seats added during the period ("sièges ajoutés en cours d'année").
+     * prorated seats added during the period ("seats added during the year").
      * Consumers must handle later values.
      */
   reason: string;
@@ -448,7 +448,7 @@ export interface BillingTaxId {
      */
   type: string;
   /**
-     * The tax ID as the owner entered it ("N° de TVA").
+     * The tax ID as the owner entered it ("VAT number").
      * @maxLength 100
      */
   value: string;
@@ -464,12 +464,12 @@ export interface BillingContact {
      */
   name: string | null;
   /**
-     * Address invoices are sent to ("Envoi des factures").
+     * Address invoices are sent to ("Invoice delivery").
      * @maxLength 512
      * @nullable
      */
   email: string | null;
-  /** Billing address ("Adresse de facturation"). */
+  /** Billing address ("Billing address"). */
   address: BillingAddress | null;
   /** @maxItems 10 */
   taxIds: BillingTaxId[];
@@ -498,8 +498,8 @@ export interface BillingPrice {
      */
   unitAmountMinorUnits: number;
   /**
-     * Amount per seat and per month, in the currency's smallest unit, for display ("par
-     * siège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
+     * Amount per seat and per month, in the currency's smallest unit, for display ("per
+     * seat per month"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
      * price, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.
      * @minimum 0
      * @maximum 9007199254740991
@@ -530,7 +530,7 @@ export interface BillingSubscriptionDetails {
   version: number;
   seats: BillingSeatAllocation;
   /**
-     * Price per seat of the paid subscription ("Annuel" when `interval` is `year`);
+     * Price per seat of the paid subscription ("Annual" when `interval` is `year`);
      * `null` without a paid subscription or when listed in `partial`.
      */
   price: BillingPrice | null;
@@ -558,7 +558,7 @@ export interface BillingSubscriptionDetails {
 
 /**
  * Plan to move to at the end of the current billing period. The return to Free
- * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+ * ("Downgrade") is the self-service downgrade; an upgrade from Free goes through
  * `startBillingCheckout` and the Enterprise plan through the sales team.
  */
 export type BillingPlanChangeRequestPlan = typeof BillingPlanChangeRequestPlan[keyof typeof BillingPlanChangeRequestPlan];
@@ -571,7 +571,7 @@ export const BillingPlanChangeRequestPlan = {
 export interface BillingPlanChangeRequest {
   /**
      * Plan to move to at the end of the current billing period. The return to Free
-     * ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+     * ("Downgrade") is the self-service downgrade; an upgrade from Free goes through
      * `startBillingCheckout` and the Enterprise plan through the sales team.
      */
   plan: BillingPlanChangeRequestPlan;
@@ -589,8 +589,8 @@ export interface BillingPlanChangeResult {
 }
 
 /**
- * `payment-method-update` opens the portal on the change of payment method ("Modifier
- * le moyen de paiement"); `overview` opens its home page.
+ * `payment-method-update` opens the portal on the change of payment method ("Change
+ * the payment method"); `overview` opens its home page.
  */
 export type BillingPortalRequestFlow = typeof BillingPortalRequestFlow[keyof typeof BillingPortalRequestFlow];
 
@@ -602,15 +602,15 @@ export const BillingPortalRequestFlow = {
 
 export interface BillingPortalRequest {
   /**
-     * `payment-method-update` opens the portal on the change of payment method ("Modifier
-     * le moyen de paiement"); `overview` opens its home page.
+     * `payment-method-update` opens the portal on the change of payment method ("Change
+     * the payment method"); `overview` opens its home page.
      */
   flow?: BillingPortalRequestFlow;
   /**
      * Path of the web application the portal returns to, with an optional query, for
-     * example the localized Facturation page. Billing appends it to the web application
+     * example the localized Billing page. Billing appends it to the web application
      * origin of its configuration, so the portal never returns elsewhere. When absent,
-     * Billing uses the Facturation page of its configuration.
+     * Billing uses the Billing page of its configuration.
      * @minLength 1
      * @maxLength 512
      * @pattern ^/(?!/)[A-Za-z0-9._~%/?=&-]*$
@@ -666,7 +666,7 @@ export const BillingSalesRequestSubmissionPlan = {
 } as const;
 
 /**
- * Organisation › Facturation sends the request in one click, with an empty body; the
+ * Organization › Billing sends the request in one click, with an empty body; the
  * members let a later form add what the sales team needs. Every member is optional.
  */
 export interface BillingSalesRequestSubmission {
@@ -704,26 +704,26 @@ export interface BillingSalesRequestReceipt {
 
 /**
  * How an organization gets the plan: `included` (the Free plan, without payment),
- * `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
- * ("Contacter l’équipe commerciale", the Enterprise plan, through
+ * `self-service` (hosted Checkout from Organization › Billing) or `contact-sales`
+ * ("Contact the sales team", the Enterprise plan, through
  * `submitBillingSalesRequest`). Consumers must handle later values.
  */
 export type BillingPlanAvailability = string;
 
 /**
- * A capability the plan card lists, the union of Organisation › Facturation and the
- * Tarifs section of the public site. The web application turns each key into its copy:
+ * A capability the plan card lists, the union of Organization › Billing and the
+ * Pricing section of the public site. The web application turns each key into its copy:
  *
- * - Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),
- *   `all-views-and-documents` ("Les huit vues et les documents").
- * - Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres
- *   illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en
- *   deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`
- *   ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").
- * - Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),
- *   `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),
- *   `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`
- *   ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").
+ * - Free: `social-sign-in` ("Google, GitHub, GitLab and email sign-in"),
+ *   `all-views-and-documents` ("All eight views and documents").
+ * - Team: `on-demand-seats` ("Seats on demand"), `unlimited-members` ("Unlimited
+ *   members, free guests"), `enforceable-two-step-verification` ("Enforceable two-step
+ *   verification"), `oidc-sso` ("OpenID Connect and Entra ID SSO"), `space-roles`
+ *   ("Roles per space, guests"), `email-support` ("Email support within 48 hours").
+ * - Enterprise: `saml-sso` and `scim-provisioning` ("SAML SSO and SCIM provisioning"),
+ *   `unlimited-audit-log` and `siem-export` ("Unlimited audit log and SIEM export"),
+ *   `uptime-sla` ("99.9% uptime commitment"), `migration-assistance`
+ *   ("Migration assistance"), `priority-support` ("Priority support").
  *
  * A plan includes the features of the smaller plans; each plan lists only its own.
  * Consumers must ignore keys they do not know.
@@ -731,7 +731,7 @@ export type BillingPlanAvailability = string;
 export type BillingPlanFeature = string;
 
 /**
- * Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+ * Published allowances of the plan. Where Organization › Billing and the Pricing
  * section of the public site differ, the catalog keeps the value more favorable to the
  * organization. `null` means the plan publishes no number: Team seats are bought on demand
  * (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
@@ -743,8 +743,8 @@ export type BillingPlanFeature = string;
  */
 export interface BillingPlanLimits {
   /**
-     * Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
-     * membres").
+     * Seats for active owners, administrators and members: ten on Free ("Up to 10
+     * members").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
@@ -752,7 +752,7 @@ export interface BillingPlanLimits {
   seatLimit: number | null;
   /**
      * Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
-     * Free ("5 Go de stockage").
+     * Free ("5 GB of storage").
      * @minimum 1
      * @maximum 9007199254740991
      * @nullable
@@ -795,7 +795,7 @@ export interface BillingPlanOffer {
   features: BillingPlanFeature[];
   /**
      * Recurring prices per seat Billing accepts for the plan, one per interval. Empty for
-     * the Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no
+     * the Free plan, for a plan sold on quotation ("on quote"), and while Billing has no
      * active Stripe Price configured for the plan.
      * @maxItems 10
      */
@@ -810,7 +810,7 @@ export interface BillingPlanOffer {
 
 export interface BillingPlanCatalog {
   /**
-     * Every plan, from the smallest to the largest, as Organisation › Facturation lists them.
+     * Every plan, from the smallest to the largest, as Organization › Billing lists them.
      * @maxItems 20
      */
   plans: BillingPlanOffer[];
@@ -827,7 +827,7 @@ export const BillingCheckoutRequestPlan = {
 } as const;
 
 /**
- * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+ * Billing interval the owner picks, monthly ("Monthly") or annual ("Annual"), one of the
  * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
  * `defaultCheckoutInterval`, the interval of its configured Checkout price.
  */
@@ -843,7 +843,7 @@ export interface BillingCheckoutRequest {
   /** The Team plan is available through self-service checkout. */
   plan: BillingCheckoutRequestPlan;
   /**
-     * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+     * Billing interval the owner picks, monthly ("Monthly") or annual ("Annual"), one of the
      * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
      * `defaultCheckoutInterval`, the interval of its configured Checkout price.
      */

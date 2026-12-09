@@ -155,7 +155,7 @@ export class AccessService {
  * who holds no grant, is `owner` of the space (`openapi/public/spaces.yaml`). Whoever sees
  * the space reads them, through some of its lists only included: a grant of the space opens
  * every list of it, so these people are among those who have access to each list
- * ("Personnes ayant accès").
+ * ("People with access").
  *
  * Scope `tasks:read` for a personal API token.
  * @summary List the grants of a space
@@ -296,9 +296,9 @@ export class AccessService {
     );
   }
 /**
- * Lists the people a list is shared with and their roles ("Personnes ayant accès"), in the
+ * Lists the people a list is shared with and their roles ("People with access"), in the
  * order they were first given access; `total` counts them, on every page (200 at most). The
- * owner of the space ("Propriétaire") and the grants of the space are read from the space.
+ * owner of the space ("Owner") and the grants of the space are read from the space.
  * Any role on the list reads them.
  *
  * Scope `tasks:read` for a personal API token.
@@ -341,8 +341,8 @@ export class AccessService {
     );
   }
 /**
- * Gives a person a role on a list ("Inviter", "Invitation envoyée", "… peut maintenant
- * modifier la liste."), or changes the role they have there ("Accès de Léa Petit"). The person
+ * Gives a person a role on a list ("Invite", "Invitation sent", "… can now edit the
+ * list."), or changes the role they have there ("Access for Léa Petit"). The person
  * is a current member or guest of the organization (`422 access.grantee-invalid`) and not the
  * owner of the space (`422 access.owner-unchangeable`); a list holds 200 grants at most
  * (`422 access.grant-limit-reached`). It needs `edit` on the list
@@ -395,8 +395,8 @@ export class AccessService {
     );
   }
 /**
- * Removes the grant of a person on a list ("Retirer l’accès de Léa Petit ?", "Léa Petit ne
- * verra plus cette liste ni ses tâches. Vous pourrez l’inviter à nouveau."): they keep what
+ * Removes the grant of a person on a list ("Remove Léa Petit's access?", "Léa Petit will no
+ * longer see this list or its tasks. You can invite them again."): they keep what
  * the rule of the organization or a grant of the space gives them. A person without a grant
  * answers `204` with the same version; the owner of the space answers
  * `422 access.owner-unchangeable`. It needs `edit` on the list

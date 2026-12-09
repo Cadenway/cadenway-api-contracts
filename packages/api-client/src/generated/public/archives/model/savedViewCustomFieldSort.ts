@@ -6,7 +6,7 @@ import type { CustomFieldId } from './customFieldId';
 import type { SavedViewCustomFieldSortDirection } from './savedViewCustomFieldSortDirection';
 
 /**
- * Feuille-only sort by a custom field's stable ID. It takes precedence over sheetSort while
+ * Sheet-only sort by a custom field's stable ID. It takes precedence over sheetSort while
  * the list has that active definition. Otherwise the client falls back to sheetSort.
  */
 export interface SavedViewCustomFieldSort {

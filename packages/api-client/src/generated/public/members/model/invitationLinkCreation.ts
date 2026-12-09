@@ -14,8 +14,8 @@ export interface InvitationLinkCreation {
   role?: InvitationLinkRoleRequest;
   validityDays?: InvitationLinkValidityDays;
   /**
-     * Keeps the link to the people whose verified address is at this domain ("Réservé aux
-     * adresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the
+     * Keeps the link to the people whose verified address is at this domain ("Restricted to
+     * @ateliernord.fr addresses"), subdomains excluded; `null` or absent, anybody holding the
      * link joins. The web application proposes the domain of the caller's address. Any
      * domain is accepted in this version: verified domains do not exist yet.
      */

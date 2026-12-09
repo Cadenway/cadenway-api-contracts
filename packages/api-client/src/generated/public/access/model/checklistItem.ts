@@ -4,12 +4,12 @@
  */
 
 /**
- * One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").
+ * One item of a checklist ("A checklist is for small steps without a status or an assignee.").
  */
 export interface ChecklistItem {
   id: string;
-  /** "Élément de checklist", 300 characters at most. */
+  /** "Checklist item", 300 characters at most. */
   text: string;
-  /** Ticked ("Terminer") or not ("Rouvrir"). */
+  /** Ticked ("Complete") or not ("Reopen"). */
   done: boolean;
 }

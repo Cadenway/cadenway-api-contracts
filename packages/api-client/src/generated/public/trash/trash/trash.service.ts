@@ -152,11 +152,11 @@ function filterParams(
 export class TrashService {
   private readonly http = inject(HttpClient);
 /**
- * Moves a task and its subtasks at every level to the trash as one entry ("Supprimer
- * CAD-482 ?", "« Refondre l’écran de connexion SSO », ses 3 sous-tâches, sa checklist et ses 3
- * commentaires iront à la corbeille pendant 30 jours.", "CAD-482 supprimée", "Avec 3
- * sous-tâches. Conservées 30 jours dans la corbeille."). The answer is the entry, so that
- * "Annuler" restores it at once. It needs `edit` on the list
+ * Moves a task and its subtasks at every level to the trash as one entry ("Delete
+ * CAD-482?", "“Redesign the SSO sign-in screen”, its 3 subtasks, its checklist and its 3
+ * comments will go to the trash for 30 days.", "CAD-482 deleted", "With 3
+ * subtasks. Kept 30 days in the trash."). The answer is the entry, so that
+ * "Undo" restores it at once. It needs `edit` on the list
  * (`403 access.role-insufficient`); an archived task answers `409 task.archived`, a task in
  * the trash already `404 task.trashed`. `If-Match` is optional
  * (`412 request.version-mismatch`), with the version of the task.
@@ -207,11 +207,11 @@ export class TrashService {
     );
   }
 /**
- * Lists the entries of the trash the caller may restore ("Corbeille"), the most recently
- * deleted first: the root of each with its parent, its list ("Liste supprimée" when the list
- * was deleted), who deleted it and when, and when it is erased ("Effacée définitivement dans
- * 28 jours"). `total` counts them, on every page ("2 éléments · effacés définitivement après
- * 30 jours", the count of the sidebar).
+ * Lists the entries of the trash the caller may restore ("Trash"), the most recently
+ * deleted first: the root of each with its parent, its list ("Deleted list" when the list
+ * was deleted), who deleted it and when, and when it is erased ("Erased for good in
+ * 28 days"). `total` counts them, on every page ("2 items · erased for good after
+ * 30 days", the count of the sidebar).
  *
  * Scope `tasks:read` for a personal API token.
  * @summary List the trash
@@ -249,9 +249,9 @@ export class TrashService {
     );
   }
 /**
- * Erases an entry at once, its root and every subtask of it ("Supprimer définitivement
- * CAD-452 ?", "« Ancien écran de connexion » sera effacée. Cette action est irréversible.",
- * "CAD-452 effacée", "Supprimée définitivement."). An entry the caller may not restore, or
+ * Erases an entry at once, its root and every subtask of it ("Delete
+ * CAD-452 forever?", "“Old sign-in screen” will be erased. This action cannot be undone.",
+ * "CAD-452 erased", "Deleted for good."). An entry the caller may not restore, or
  * that is gone, answers `404 trash-entry.not-found`.
  *
  * Emits `task.purged.v1` for each task of the entry. Scope `tasks:write` for a personal API
@@ -289,13 +289,13 @@ export class TrashService {
     );
   }
 /**
- * Brings an entry back to its list, its root and every subtask of it ("Restaurer CAD-452",
- * "CAD-452 restaurée", "Avec 2 sous-tâches, de retour dans Sprint 14.", "Restaurer la tâche"
- * of the page "Tâche supprimée"). A parent that is no longer live, or can no longer take it,
- * detaches the root (`detached`, ", détachée de son parent supprimé"); a deleted list comes
+ * Brings an entry back to its list, its root and every subtask of it ("Restore CAD-452",
+ * "CAD-452 restored", "With 2 subtasks, back in Sprint 14.", "Restore the task"
+ * of the page "Task deleted"). A parent that is no longer live, or can no longer take it,
+ * detaches the root (`detached`, ", detached from its deleted parent"); a deleted list comes
  * back with it, at the end of its space (`listRestored`), and a deleted space at the end of
  * the sidebar (`spaceRestored`). An entry the caller may not restore, or that is gone,
- * restored or erased already, answers `404 trash-entry.not-found` ("Déjà restaurée").
+ * restored or erased already, answers `404 trash-entry.not-found` ("Already restored").
  *
  * While list deletion is still batching, an entry the caller could restore afterwards answers
  * `404 trash-entry.not-found` by default. With `reportNotReady=true` it instead answers
@@ -352,14 +352,14 @@ export class TrashService {
     );
   }
 /**
- * Takes every entry the caller may restore out of the trash ("Vider la corbeille ?", "N
- * éléments seront effacés définitivement, sous-tâches et pièces jointes comprises. Cette
- * action est irréversible.", "Corbeille vidée"); the web application asks first for the word
- * "corbeille". The entries leave the trash at once and no longer restore; a job erases them
+ * Takes every entry the caller may restore out of the trash ("Empty the trash?", "N
+ * items will be erased for good, subtasks and attachments included. This
+ * action cannot be undone.", "Trash emptied"); the web application asks first for the word
+ * "trash". The entries leave the trash at once and no longer restore; a job erases them
  * in bounded batches within minutes. The entries the caller may not restore stay.
  *
- * An action: answers `202` with the count of the entries taken out ("12 éléments effacés
- * définitivement."). Emits `task.purged.v1` for each task as the job erases it. Scope
+ * An action: answers `202` with the count of the entries taken out ("12 items erased
+ * for good."). Emits `task.purged.v1` for each task as the job erases it. Scope
  * `tasks:write` for a personal API token.
  * @summary Empty the trash
  */

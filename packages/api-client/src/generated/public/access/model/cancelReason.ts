@@ -4,8 +4,8 @@
  */
 
 /**
- * Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera
- * pas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of
+ * Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not
+ * be done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of
  * `@cadenway/contracts`. A closed set: another reason would be a breaking change.
  */
 export type CancelReason = typeof CancelReason[keyof typeof CancelReason];

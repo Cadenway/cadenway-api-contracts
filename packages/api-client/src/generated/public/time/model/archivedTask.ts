@@ -7,7 +7,7 @@ import type { ListRef } from './listRef';
 import type { TaskSummary } from './taskSummary';
 
 /**
- * A task of the archives ("Archives", tab "Tâches"): the root of a subtree archived together,
+ * A task of the archives ("Archives", tab "Tasks"): the root of a subtree archived together,
  * which comes back together.
  */
 export interface ArchivedTask {
@@ -18,7 +18,7 @@ export interface ArchivedTask {
      * @minimum 0
      */
   subtaskCount: number;
-  /** "archivée le 5 nov." */
+  /** "archived on Nov 5" */
   archivedAt: string;
   archivedBy: Actor;
 }

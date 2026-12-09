@@ -9,7 +9,7 @@ export interface PasswordResetConfirmation {
   token: ResetToken;
   newPassword: Password;
   /**
-     * "Fermer mes autres sessions", ticked by default: closes every open session of the
+     * "Close my other sessions", ticked by default: closes every open session of the
      * account. `false` leaves them open.
      */
   closeOtherSessions?: boolean;

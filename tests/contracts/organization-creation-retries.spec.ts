@@ -42,7 +42,7 @@ const NOT_V7: readonly string[] = [
   '3b9d5f71-6a2c-4e8b-9d0f-2a4c6e8b0d13',
   '',
   'a key',
-  'clé',
+  'key',
   'k'.repeat(255),
 ];
 

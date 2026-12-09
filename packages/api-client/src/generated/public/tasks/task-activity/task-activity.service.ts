@@ -162,7 +162,7 @@ export class TaskActivityService {
   private readonly http = inject(HttpClient);
 /**
  * Lists the entries of the activity log of a task the caller sees, the most recent first (tab
- * "Activité"): its creation, and the changes of its status, priority, due date and
+ * "Activity"): its creation, and the changes of its status, priority, due date and
  * assignees, each with its actor (a person, an automation, the Git integration or a service).
  * `kind` keeps the given kinds; `total` counts what matches.
  *

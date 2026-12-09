@@ -6,7 +6,7 @@ import type { Device } from './device';
 
 export interface OpenSession {
   id: string;
-  /** `true` for the session of the request ("Cet appareil"). */
+  /** `true` for the session of the request ("This device"). */
   current: boolean;
   device: Device;
   /**
@@ -17,16 +17,16 @@ export interface OpenSession {
   /** When the sign-in opened the session. */
   signedInAt: string;
   /**
-     * Last request of the session, recorded at most once a minute ("Actif maintenant", "Il y
-     * a 2 h").
+     * Last request of the session, recorded at most once a minute ("Active now", "2 h
+     * ago").
      */
   lastActiveAt: string;
   /** When the session ends at the latest, whatever its activity. */
   expiresAt: string;
   /**
      * Minutes of inactivity after which the session closes: the policy of its current
-     * organization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("Une
-     * session inactive pendant 12 heures est fermée automatiquement."). Always present once
+     * organization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("A
+     * session inactive for 12 hours is closed automatically."). Always present once
      * the gateway and identity-service run this version of the contracts.
      * @minimum 1
      */

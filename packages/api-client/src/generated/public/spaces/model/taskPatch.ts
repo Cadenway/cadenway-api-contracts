@@ -45,7 +45,7 @@ export interface TaskPatch {
      */
   cancelReason?: CancelReason | null;
   /**
-     * "Précision" of a cancellation, trimmed; `null` clears it.
+     * "Details" of a cancellation, trimmed; `null` clears it.
      * @maxLength 500
      * @nullable
      */
@@ -64,13 +64,13 @@ export interface TaskPatch {
   startDate?: string | null;
   estimateMinutes?: EstimateMinutes | null;
   /**
-     * The list to move the task to ("Déplacer vers…"), in this space or another; its
+     * The list to move the task to ("Move to…"), in this space or another; its
      * subtasks follow, and a subtask leaves its parent first.
      */
   listId?: string;
   /**
-     * The task to attach this one to ("Devenir sous-tâche de…"), which brings it and its
-     * subtasks to the list of the parent; `null` detaches it ("Détacher de CAD-482").
+     * The task to attach this one to ("Become a subtask of…"), which brings it and its
+     * subtasks to the list of the parent; `null` detaches it ("Detach from CAD-482").
      */
   parentKey?: TaskKey | null;
 }

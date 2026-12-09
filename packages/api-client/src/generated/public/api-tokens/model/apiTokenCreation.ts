@@ -7,21 +7,21 @@ import type { ApiTokenScope } from './apiTokenScope';
 
 export interface ApiTokenCreation {
   /**
-     * Name of the token ("Nom"), as typed; surrounding spaces are removed, and a name made
+     * Name of the token ("Name"), as typed; surrounding spaces are removed, and a name made
      * only of spaces is refused with `400 request.invalid`.
      * @minLength 1
      * @maxLength 100
      */
   name: string;
   /**
-     * Scopes of the token ("Portées"), at least one; the same scope twice counts once.
+     * Scopes of the token ("Scopes"), at least one; the same scope twice counts once.
      * @minItems 1
      * @maxItems 4
      */
   scopes: ApiTokenScope[];
   /**
-     * "Expiration": `30-days` ("30 jours", by default), `90-days` ("90 jours"), `1-year`
-     * ("1 an") or `never` ("Sans expiration"), counted from the creation.
+     * "Expiration": `30-days` ("30 days", by default), `90-days` ("90 days"), `1-year`
+     * ("1 year") or `never` ("No expiration"), counted from the creation.
      */
   expiration?: ApiTokenCreationExpiration;
 }

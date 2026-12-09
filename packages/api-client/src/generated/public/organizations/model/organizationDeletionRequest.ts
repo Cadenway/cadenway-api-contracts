@@ -5,7 +5,7 @@
 
 export interface OrganizationDeletionRequest {
   /**
-     * What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its
+     * What the owner typed under "Type “Atelier Nord” to confirm". Once its
      * surrounding white space is removed, it must be exactly the current name of the
      * organization, case and accents included; otherwise
      * `422 organization.deletion-confirmation-mismatch`.

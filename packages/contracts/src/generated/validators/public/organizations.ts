@@ -35,13 +35,13 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 }
 
 /**
- * Creates an organization whose owner is the caller ("Vous en serez propriétaire."), with
+ * Creates an organization whose owner is the caller ("You will be its owner."), with
  * the plan `free`, and invites the addresses of `inviteEmails` as `member` in the same
- * transaction ("Inviter des collègues"). The session does not move to it: the web application
+ * transaction ("Invite colleagues"). The session does not move to it: the web application
  * then calls `PUT /v1/session/organization`, retrying for a few seconds while the membership
  * reaches identity-service.
  *
- * - `slug` ("Adresse") is derived from `name` when it is absent, as the creation form does:
+ * - `slug` ("Address") is derived from `name` when it is absent, as the creation form does:
  *   accents removed, lowercase, every run of other characters turned into `-`, dashes
  *   trimmed at both ends, cut to 63 characters. A derived address shorter than 2 characters
  *   answers `422 organization.slug-invalid`.
@@ -357,11 +357,11 @@ export const createOrganizationBodyInviteEmailsMax = 50;
 
 
 export const CreateOrganizationBody = zod.object({
-  "name": zod.string().min(1).max(createOrganizationBodyNameMax).describe('Name of the organization ("Nom"), as typed; surrounding spaces are removed, and a name made\nonly of spaces is refused with `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(createOrganizationBodyNameMax).describe('Name of the organization ("Name"), as typed; surrounding spaces are removed, and a name made\nonly of spaces is refused with `400 request.invalid`.\n'),
   "slug": zod.string().min(createOrganizationBodySlugMin).max(createOrganizationBodySlugMax).regex(createOrganizationBodySlugRegExp).optional().describe('Address to use; derived from `name` when absent (see `POST /v1/organizations`).'),
-  "teamSize": zod.enum(['1-5', '6-20', '21-100', 'over-100']).default(createOrganizationBodyTeamSizeDefault).describe('"Taille de l\'équipe": `1-5` ("Petite équipe"), `6-20` ("Équipe"), `21-100` ("Plusieurs\néquipes") or `over-100` ("Entreprise"). Kept with the organization; no route returns\nit in this version.\n'),
-  "primaryUse": zod.enum(['product-engineering', 'agency-client-projects', 'marketing-content', 'operations-support', 'other']).default(createOrganizationBodyPrimaryUseDefault).describe('"Usage principal": `product-engineering` ("Produit et ingénierie"),\n`agency-client-projects` ("Agence et projets clients"), `marketing-content`\n("Marketing et contenus"), `operations-support` ("Opérations et support") or `other`\n("Autre"). Kept with the organization; no route returns it in this version.\n'),
-  "inviteEmails": zod.array(zod.email().max(createOrganizationBodyInviteEmailsItemMax).describe('Email address, compared without regard to case.')).max(createOrganizationBodyInviteEmailsMax).default(createOrganizationBodyInviteEmailsDefault).describe('Addresses to invite as `member` ("Inviter des collègues", "rôle Membre par défaut"). The\nsame address twice counts once.\n')
+  "teamSize": zod.enum(['1-5', '6-20', '21-100', 'over-100']).default(createOrganizationBodyTeamSizeDefault).describe('"Team size": `1-5` ("Small team"), `6-20` ("Team"), `21-100` ("Several\nteams") or `over-100` ("Company"). Kept with the organization; no route returns\nit in this version.\n'),
+  "primaryUse": zod.enum(['product-engineering', 'agency-client-projects', 'marketing-content', 'operations-support', 'other']).default(createOrganizationBodyPrimaryUseDefault).describe('"Main use": `product-engineering` ("Product and engineering"),\n`agency-client-projects` ("Agency and client projects"), `marketing-content`\n("Marketing and content"), `operations-support` ("Operations and support") or `other`\n("Other"). Kept with the organization; no route returns it in this version.\n'),
+  "inviteEmails": zod.array(zod.email().max(createOrganizationBodyInviteEmailsItemMax).describe('Email address, compared without regard to case.')).max(createOrganizationBodyInviteEmailsMax).default(createOrganizationBodyInviteEmailsDefault).describe('Addresses to invite as `member` ("Invite colleagues", "Member role by default"). The\nsame address twice counts once.\n')
 })
 
 
@@ -379,7 +379,7 @@ export const CreateOrganizationResponse = zod.object({
   "website": zod.string().nullable().describe('Absolute `https` or `http` URL, the only schemes accepted; `null` when there is none.'),
   "logoId": zod.uuid().nullish().describe('Current opaque logo reference or null. Read the image with GET /v1/organization/logo.'),
   "defaultLanguage": zod.string().describe('BCP 47 tag; `fr`, `en` or `de` today, more later (`x-extensible-enum`).'),
-  "plan": zod.string().describe('Plan of the organization: `free` ("Gratuit"), `team` ("Équipe") or `enterprise`\n("Entreprise"). Read-only. This is the latest Billing entitlement applied by\nOrganization, or `free` before the first entitlement. A recent change may take\ntime to reach this view.\n'),
+  "plan": zod.string().describe('Plan of the organization: `free` ("Free"), `team` ("Team") or `enterprise`\n("Enterprise"). Read-only. This is the latest Billing entitlement applied by\nOrganization, or `free` before the first entitlement. A recent change may take\ntime to reach this view.\n'),
   "memberCount": zod.int().min(1).describe('Members that take a seat (owner, admins and members); guests are not counted.'),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in this organization.'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -395,9 +395,9 @@ export const CreateOrganizationResponse = zod.object({
 
 /**
  * Lists the organizations the caller is a member of, whatever the current one, sorted by name
- * without regard to case or accents, then by id: the picker ("Vos organisations") and the
+ * without regard to case or accents, then by id: the picker ("Your organizations") and the
  * organization switcher. Works without a current organization. The last opening of each
- * organization ("Ouverte hier") is not in this version. An organization whose deletion is
+ * organization ("Opened yesterday") is not in this version. An organization whose deletion is
  * scheduled is listed to its owner only, with `deletion`, so that the picker offers to cancel
  * it rather than to open it; its other members and guests no longer see it. Session only: a
  * personal API token cannot call it.
@@ -424,18 +424,18 @@ export const ListMyOrganizationsResponse = zod.object({
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in it.'),
   "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.'),
   "plan": zod.string().describe('Latest Billing entitlement applied by Organization, or `free` before the first\nentitlement. A recent change may take time to reach this view.\n'),
-  "joinedAt": zod.iso.datetime({"offset":true}).describe('When the caller joined it; the web application marks a recent one "Nouveau".'),
+  "joinedAt": zod.iso.datetime({"offset":true}).describe('When the caller joined it; the web application marks a recent one "New".'),
   "deletion": zod.union([zod.object({
   "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
   "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
-}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization, present on the owner\'s entry only, since\nnobody else sees an organization whose deletion is scheduled; `null` when none is\npending. Choosing such an organization answers `404 organization.not-found`: the\npicker offers "Annuler la suppression" instead\n(`POST /v1/me/organization-deletions/{deletionId}/cancellation`). A release of\norganization-service from before the deletion leaves the member out; a client reads\nit as `null`.\n')
-}).describe('An organization of the caller, as the picker shows it ("{rôle} · {n} membres · plan {plan}").')),
+}).describe('The pending deletion of an organization, shown to its owner only ("Deletion\nscheduled for 9 January").\n'),zod.null()]).optional().describe('The pending deletion of the organization, present on the owner\'s entry only, since\nnobody else sees an organization whose deletion is scheduled; `null` when none is\npending. Choosing such an organization answers `404 organization.not-found`: the\npicker offers "Cancel deletion" instead\n(`POST /v1/me/organization-deletions/{deletionId}/cancellation`). A release of\norganization-service from before the deletion leaves the member out; a client reads\nit as `null`.\n')
+}).describe('An organization of the caller, as the picker shows it ("{role} · {n} members · {plan} plan").')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
- * Returns the current organization of the session ("Profil de l'organisation") with the role
+ * Returns the current organization of the session ("Organization profile") with the role
  * of the caller in it. Without a current organization, `403 organization.not-selected`; an
  * organization the caller no longer belongs to, `404 organization.not-found`. Session only:
  * a personal API token cannot call it.
@@ -460,7 +460,7 @@ export const GetCurrentOrganizationResponse = zod.object({
   "website": zod.string().nullable().describe('Absolute `https` or `http` URL, the only schemes accepted; `null` when there is none.'),
   "logoId": zod.uuid().nullish().describe('Current opaque logo reference or null. Read the image with GET /v1/organization/logo.'),
   "defaultLanguage": zod.string().describe('BCP 47 tag; `fr`, `en` or `de` today, more later (`x-extensible-enum`).'),
-  "plan": zod.string().describe('Plan of the organization: `free` ("Gratuit"), `team` ("Équipe") or `enterprise`\n("Entreprise"). Read-only. This is the latest Billing entitlement applied by\nOrganization, or `free` before the first entitlement. A recent change may take\ntime to reach this view.\n'),
+  "plan": zod.string().describe('Plan of the organization: `free` ("Free"), `team` ("Team") or `enterprise`\n("Enterprise"). Read-only. This is the latest Billing entitlement applied by\nOrganization, or `free` before the first entitlement. A recent change may take\ntime to reach this view.\n'),
   "memberCount": zod.int().min(1).describe('Members that take a seat (owner, admins and members); guests are not counted.'),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in this organization.'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -472,7 +472,7 @@ export const GetCurrentOrganizationResponse = zod.object({
  * Applies a JSON Merge Patch (RFC 7396) to the current organization: a member left out is
  * unchanged, `null` clears `description` or `website`. Owner and admins only
  * (`403 organization.role-forbidden`). The members see the new name and address at once
- * ("Les membres voient le nouveau nom et la nouvelle adresse.").
+ * ("Members see the new name and address.").
  *
  * - An address used by another organization answers `409 organization.slug-taken`.
  * - An address the web application keeps for its own pages (the list of `Slug`) answers
@@ -508,11 +508,11 @@ export const updateCurrentOrganizationBodyWebsiteMax = 2048;
 
 
 export const UpdateCurrentOrganizationBody = zod.object({
-  "name": zod.string().min(1).max(updateCurrentOrganizationBodyNameMax).optional().describe('Name of the organization ("Nom"), as typed; surrounding spaces are removed, and a name made\nonly of spaces is refused with `400 request.invalid`.\n'),
-  "slug": zod.string().min(updateCurrentOrganizationBodySlugMin).max(updateCurrentOrganizationBodySlugMax).regex(updateCurrentOrganizationBodySlugRegExp).optional().describe('Address of the organization ("Adresse", `app.cadenway.example/<slug>`): lowercase letters,\ndigits and single dashes, unique across organizations.\n\nThe first path segments of the web application are reserved and answer\n`422 organization.slug-reserved`: its pages `login`, `signup`, `forgot`, `reset`, `invite`,\n`auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`\nand `media` that its web server may answer itself, and the language tags `en`, `fr` and\n`de`. Its page `f` is reserved too, but already shorter than an address can be. Later\nversions may reserve more; an organization keeps an address that became reserved after it\nwas chosen.\n'),
-  "description": zod.string().max(updateCurrentOrganizationBodyDescriptionMax).nullish().describe('"Description (facultatif)", shown on the invitation page; `null` clears it.'),
-  "website": zod.url().max(updateCurrentOrganizationBodyWebsiteMax).nullish().describe('"Site web", an absolute URL; `null` clears it. Only the schemes `https` and `http` are\naccepted: any other (`javascript:`, `data:`, `mailto:`, `ftp:`) answers\n`400 request.invalid` with an issue on `website`.\n'),
-  "defaultLanguage": zod.enum(['fr', 'en', 'de']).optional().describe('Default language of the organization ("Langue par défaut"), a BCP 47 tag: `fr` (Français),\n`en` (English) or `de` (Deutsch). Later versions may accept more.\n')
+  "name": zod.string().min(1).max(updateCurrentOrganizationBodyNameMax).optional().describe('Name of the organization ("Name"), as typed; surrounding spaces are removed, and a name made\nonly of spaces is refused with `400 request.invalid`.\n'),
+  "slug": zod.string().min(updateCurrentOrganizationBodySlugMin).max(updateCurrentOrganizationBodySlugMax).regex(updateCurrentOrganizationBodySlugRegExp).optional().describe('Address of the organization ("Address", `app.cadenway.example/<slug>`): lowercase letters,\ndigits and single dashes, unique across organizations.\n\nThe first path segments of the web application are reserved and answer\n`422 organization.slug-reserved`: its pages `login`, `signup`, `forgot`, `reset`, `invite`,\n`auth`, `organizations`, `home`, `account`, `org`, `logged-out`, the paths `api`, `assets`\nand `media` that its web server may answer itself, and the language tags `en`, `fr` and\n`de`. Its page `f` is reserved too, but already shorter than an address can be. Later\nversions may reserve more; an organization keeps an address that became reserved after it\nwas chosen.\n'),
+  "description": zod.string().max(updateCurrentOrganizationBodyDescriptionMax).nullish().describe('"Description (optional)", shown on the invitation page; `null` clears it.'),
+  "website": zod.url().max(updateCurrentOrganizationBodyWebsiteMax).nullish().describe('"Website", an absolute URL; `null` clears it. Only the schemes `https` and `http` are\naccepted: any other (`javascript:`, `data:`, `mailto:`, `ftp:`) answers\n`400 request.invalid` with an issue on `website`.\n'),
+  "defaultLanguage": zod.enum(['fr', 'en', 'de']).optional().describe('Default language of the organization ("Default language"), a BCP 47 tag: `fr` (Français),\n`en` (English) or `de` (Deutsch). Later versions may accept more.\n')
 }).describe('JSON Merge Patch of the organization; an empty object changes nothing.')
 
 
@@ -527,7 +527,7 @@ export const UpdateCurrentOrganizationResponse = zod.object({
   "website": zod.string().nullable().describe('Absolute `https` or `http` URL, the only schemes accepted; `null` when there is none.'),
   "logoId": zod.uuid().nullish().describe('Current opaque logo reference or null. Read the image with GET /v1/organization/logo.'),
   "defaultLanguage": zod.string().describe('BCP 47 tag; `fr`, `en` or `de` today, more later (`x-extensible-enum`).'),
-  "plan": zod.string().describe('Plan of the organization: `free` ("Gratuit"), `team` ("Équipe") or `enterprise`\n("Entreprise"). Read-only. This is the latest Billing entitlement applied by\nOrganization, or `free` before the first entitlement. A recent change may take\ntime to reach this view.\n'),
+  "plan": zod.string().describe('Plan of the organization: `free` ("Free"), `team` ("Team") or `enterprise`\n("Enterprise"). Read-only. This is the latest Billing entitlement applied by\nOrganization, or `free` before the first entitlement. A recent change may take\ntime to reach this view.\n'),
   "memberCount": zod.int().min(1).describe('Members that take a seat (owner, admins and members); guests are not counted.'),
   "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role of the caller in this organization.'),
   "createdAt": zod.iso.datetime({"offset":true}),
@@ -537,7 +537,7 @@ export const UpdateCurrentOrganizationResponse = zod.object({
 
 /**
  * Makes an organization the caller belongs to the current organization of this session
- * ("Organisation : {name}"), and the one the next sessions of the caller start in. Every
+ * ("Organization: {name}"), and the one the next sessions of the caller start in. Every
  * organization-scoped route of this session then acts on it. Identity confirms the target
  * membership with Organization and checks that it agrees with Identity's membership copy.
  *
@@ -575,12 +575,12 @@ export const SwitchOrganizationResponse = zod.object({
 
 
 /**
- * Returns the "Politique d'authentification" of the current organization: who must have
- * two-step verification ("Exiger la vérification en deux étapes des administrateurs",
- * "L’exiger pour tous les membres") and the inactivity after which its sessions close
- * ("Expiration des sessions inactives"), with the count of its members without two-step
- * verification ("7 personnes ne l’ont pas configurée : elles devront le faire à leur
- * prochaine connexion."). Answered by identity-service from its policies and its copy of the
+ * Returns the "Authentication policy" of the current organization: who must have
+ * two-step verification ("Require two-step verification for administrators",
+ * "Require it for all members") and the inactivity after which its sessions close
+ * ("Idle session timeout"), with the count of its members without two-step
+ * verification ("7 people have not set it up: they will have to at their
+ * next sign-in."). Answered by identity-service from its policies and its copy of the
  * memberships. Owner and admins only (`403 organization.role-forbidden`). Session only: a
  * personal API token cannot call it.
  * @summary Read the authentication policy of the current organization
@@ -601,14 +601,14 @@ export const getAuthenticationPolicyResponseMembersWithoutTwoStepVerificationEve
 
 
 export const GetAuthenticationPolicyResponse = zod.object({
-  "twoStepVerificationRequiredFor": zod.string().describe('Who must have two-step verification: `nobody` (both switches off), `admins` ("Exiger\nla vérification en deux étapes des administrateurs": the owner and the admins) or\n`everyone` ("L’exiger pour tous les membres": every member, guests included, which\nimplies the admins). Later versions may add values (`x-extensible-enum`).\n'),
-  "sessionInactivityTimeoutMinutes": zod.int().min(1).describe('"Expiration des sessions inactives", in minutes: `60` ("1 heure"), `720` ("12 heures",\nthe default), `10080` ("7 jours") or `43200` ("30 jours"). A session acting on the\norganization closes after this much inactivity ("Au-delà, la page « Session expirée »\ns\'affiche."). Later versions may add values (`x-extensible-enum`).\n'),
+  "twoStepVerificationRequiredFor": zod.string().describe('Who must have two-step verification: `nobody` (both switches off), `admins` ("Require\ntwo-step verification for administrators": the owner and the admins) or\n`everyone` ("Require it for all members": every member, guests included, which\nimplies the admins). Later versions may add values (`x-extensible-enum`).\n'),
+  "sessionInactivityTimeoutMinutes": zod.int().min(1).describe('"Idle session timeout", in minutes: `60` ("1 hour"), `720` ("12 hours",\nthe default), `10080` ("7 days") or `43200` ("30 days"). A session acting on the\norganization closes after this much inactivity ("Beyond that, the “Session expired” page\nshows."). Later versions may add values (`x-extensible-enum`).\n'),
   "membersWithoutTwoStepVerification": zod.object({
   "admins": zod.int().min(getAuthenticationPolicyResponseMembersWithoutTwoStepVerificationAdminsMin).describe('The owner and the admins among them.'),
   "everyone": zod.int().min(getAuthenticationPolicyResponseMembersWithoutTwoStepVerificationEveryoneMin).describe('All of them, guests included.')
-}).describe('Members whose account has no two-step verification, for the hints of the switches ("7\npersonnes ne l’ont pas configurée : elles devront le faire à leur prochaine\nconnexion.").\n'),
+}).describe('Members whose account has no two-step verification, for the hints of the switches ("7\npeople have not set it up: they will have to at their next\nsign-in.").\n'),
   "version": zod.int().min(1).describe('Version of the policy, also sent as `ETag`; 1 for the default policy.')
-}).describe('"Politique d\'authentification" of the organization, kept and applied by identity-service.\nA new organization has the default policy: `nobody`, `720`.\n')
+}).describe('"Authentication policy" of the organization, kept and applied by identity-service.\nA new organization has the default policy: `nobody`, `720`.\n')
 
 
 /**
@@ -616,18 +616,18 @@ export const GetAuthenticationPolicyResponse = zod.object({
  * organization: a member left out is unchanged. Identity checks the caller's current role
  * with Organization. Owner and admins only (`403 organization.role-forbidden`). The change
  * applies from the next request of every session and personal token acting on the organization
- * (toast "Politique de session mise à jour", "Les sessions inactives expirent désormais après
- * 12 heures.").
+ * (toast "Session policy updated", "Idle sessions now expire after
+ * 12 hours.").
  *
- * - `twoStepVerificationRequiredFor`: `admins` ("Propriétaire et administrateurs ne peuvent
- *   plus se connecter sans elle.") or `everyone` withholds the organization from the people
+ * - `twoStepVerificationRequiredFor`: `admins` ("The owner and administrators can
+ *   no longer sign in without it.") or `everyone` withholds the organization from the people
  *   concerned without two-step verification, until they set it up
  *   (`403 organization.mfa-required`), and forbids them to turn it off
  *   (`409 auth.mfa-required-by-organization`). There is no grace period. Requiring it for a
  *   role the caller has, while the caller has no two-step verification, answers
  *   `409 auth.two-step-not-enabled`: nobody locks themselves out of their own organization.
- * - `sessionInactivityTimeoutMinutes`: `60` ("1 heure"), `720` ("12 heures"), `10080` ("7
- *   jours") or `43200` ("30 jours"). A session idle for longer than the new value closes at
+ * - `sessionInactivityTimeoutMinutes`: `60` ("1 hour"), `720` ("12 hours"), `10080` ("7
+ *   days") or `43200` ("30 days"). A session idle for longer than the new value closes at
  *   its next request.
  * - `If-Match` is optional; a version that is no longer the current one answers
  *   `412 request.version-mismatch`. A patch that changes nothing answers `200` with the same
@@ -662,19 +662,19 @@ export const updateAuthenticationPolicyResponseMembersWithoutTwoStepVerification
 
 
 export const UpdateAuthenticationPolicyResponse = zod.object({
-  "twoStepVerificationRequiredFor": zod.string().describe('Who must have two-step verification: `nobody` (both switches off), `admins` ("Exiger\nla vérification en deux étapes des administrateurs": the owner and the admins) or\n`everyone` ("L’exiger pour tous les membres": every member, guests included, which\nimplies the admins). Later versions may add values (`x-extensible-enum`).\n'),
-  "sessionInactivityTimeoutMinutes": zod.int().min(1).describe('"Expiration des sessions inactives", in minutes: `60` ("1 heure"), `720` ("12 heures",\nthe default), `10080` ("7 jours") or `43200` ("30 jours"). A session acting on the\norganization closes after this much inactivity ("Au-delà, la page « Session expirée »\ns\'affiche."). Later versions may add values (`x-extensible-enum`).\n'),
+  "twoStepVerificationRequiredFor": zod.string().describe('Who must have two-step verification: `nobody` (both switches off), `admins` ("Require\ntwo-step verification for administrators": the owner and the admins) or\n`everyone` ("Require it for all members": every member, guests included, which\nimplies the admins). Later versions may add values (`x-extensible-enum`).\n'),
+  "sessionInactivityTimeoutMinutes": zod.int().min(1).describe('"Idle session timeout", in minutes: `60` ("1 hour"), `720` ("12 hours",\nthe default), `10080` ("7 days") or `43200` ("30 days"). A session acting on the\norganization closes after this much inactivity ("Beyond that, the “Session expired” page\nshows."). Later versions may add values (`x-extensible-enum`).\n'),
   "membersWithoutTwoStepVerification": zod.object({
   "admins": zod.int().min(updateAuthenticationPolicyResponseMembersWithoutTwoStepVerificationAdminsMin).describe('The owner and the admins among them.'),
   "everyone": zod.int().min(updateAuthenticationPolicyResponseMembersWithoutTwoStepVerificationEveryoneMin).describe('All of them, guests included.')
-}).describe('Members whose account has no two-step verification, for the hints of the switches ("7\npersonnes ne l’ont pas configurée : elles devront le faire à leur prochaine\nconnexion.").\n'),
+}).describe('Members whose account has no two-step verification, for the hints of the switches ("7\npeople have not set it up: they will have to at their next\nsign-in.").\n'),
   "version": zod.int().min(1).describe('Version of the policy, also sent as `ETag`; 1 for the default policy.')
-}).describe('"Politique d\'authentification" of the organization, kept and applied by identity-service.\nA new organization has the default policy: `nobody`, `720`.\n')
+}).describe('"Authentication policy" of the organization, kept and applied by identity-service.\nA new organization has the default policy: `nobody`, `720`.\n')
 
 
 /**
  * Returns the latest transfer of ownership of the current organization while it is pending
- * or expired, so that "Zone sensible" can say who must accept it and until when. Without
+ * or expired, so that "Danger zone" can say who must accept it and until when. Without
  * one, or once it was accepted, declined or cancelled, `404 ownership-transfer.not-found`.
  * Owner only (`403 organization.role-forbidden`): the proposed owner reads it under
  * `/v1/me/ownership-transfers`. A caller who is not a member of the current organization
@@ -704,13 +704,13 @@ export const GetOwnershipTransferResponse = zod.object({
   "requestedAt": zod.iso.datetime({"offset":true}),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
-}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+}).describe('A request to transfer the ownership of an organization ("Transfer request sent",\n"{name} must accept it within 7 days.").\n')
 
 
 /**
- * Asks an admin or a member to become the owner ("Transférer la propriété d'Atelier Nord ?",
- * "Transférer la propriété"). Nothing changes until they accept, within 7 days ("Demande de
- * transfert envoyée", "Inès Robert doit l’accepter sous 7 jours."); the owner stays the owner
+ * Asks an admin or a member to become the owner ("Transfer ownership of Atelier Nord?",
+ * "Transfer ownership"). Nothing changes until they accept, within 7 days ("Transfer request
+ * sent", "Inès Robert must accept it within 7 days."); the owner stays the owner
  * meanwhile.
  *
  * The checks run in this order, after the session, the cross-site check and the current
@@ -729,7 +729,7 @@ export const GetOwnershipTransferResponse = zod.object({
  * 4. `If-Match`, optional: the version of the organization the owner saw, as
  *    `GET /v1/organization` gave it; another version answers `412 request.version-mismatch`.
  * 5. `memberId` names a member of the organization: `404 member.not-found` otherwise.
- * 6. That member is an admin or a member ("Administrateurs", "Membres" of the list), never a
+ * 6. That member is an admin or a member ("Administrators", "Members" of the list), never a
  *    guest nor the owner: `422 ownership-transfer.recipient-ineligible` otherwise.
  *
  * A pending transfer is replaced: it is cancelled in the same transaction
@@ -780,7 +780,7 @@ export const RequestOwnershipTransferHeader = caseInsensitiveHeaders(zod.object(
 }))
 
 export const RequestOwnershipTransferBody = zod.object({
-  "memberId": zod.uuid().describe('The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of\nthe organization, never a guest nor the owner.\n')
+  "memberId": zod.uuid().describe('The membership of the proposed owner ("New owner"), an admin or a member of\nthe organization, never a guest nor the owner.\n')
 })
 
 export const RequestOwnershipTransferResponse = zod.object({
@@ -799,7 +799,7 @@ export const RequestOwnershipTransferResponse = zod.object({
   "requestedAt": zod.iso.datetime({"offset":true}),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
-}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+}).describe('A request to transfer the ownership of an organization ("Transfer request sent",\n"{name} must accept it within 7 days.").\n')
 
 
 /**
@@ -850,16 +850,16 @@ export const ListReceivedOwnershipTransfersResponse = zod.object({
   "name": zod.string().nullable()
 }).describe('The owner who asked.'),
   "expiresAt": zod.iso.datetime({"offset":true})
-}).describe('A pending transfer proposed to the caller ("Camille Martin vous propose de devenir\npropriétaire d’Atelier Nord").\n')),
+}).describe('A pending transfer proposed to the caller ("Camille Martin offers you to become the\nowner of Atelier Nord").\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
  * Accepts a transfer proposed to the caller. In one transaction, the caller becomes the
- * owner ("Le nouveau propriétaire reçoit la facturation et pourra supprimer
- * l'organisation.") and the previous owner becomes an admin ("Vous resterez
- * Administratrice."); the number of seats does not change. The version of the organization
+ * owner ("The new owner receives billing and will be able to delete
+ * the organization.") and the previous owner becomes an admin ("You will stay
+ * an administrator."); the number of seats does not change. The version of the organization
  * moves by one.
  *
  * The checks run in this order:
@@ -905,7 +905,7 @@ export const AcceptOwnershipTransferResponse = zod.object({
   "requestedAt": zod.iso.datetime({"offset":true}),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
-}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+}).describe('A request to transfer the ownership of an organization ("Transfer request sent",\n"{name} must accept it within 7 days.").\n')
 
 
 /**
@@ -926,7 +926,7 @@ export const DeclineOwnershipTransferResponse = zod.void()
 
 
 /**
- * Returns the numbers of the row "Supprimer l'organisation" and of its dialog: the members
+ * Returns the numbers of the row "Delete organization" and of its dialog: the members
  * and guests who lose access, the spaces and tasks, and the bytes of files that the deletion
  * removes. Owner only (`403 organization.role-forbidden`); a caller who is not a member of
  * the current organization answers `404 organization.not-found`.
@@ -967,12 +967,12 @@ export const GetOrganizationDeletionImpactResponse = zod.object({
   "tasks": zod.int().min(getOrganizationDeletionImpactResponseTasksMin).nullable().describe('Tasks of the organization that are not in the trash, subtasks and archived tasks\nincluded, whoever sees them; `null` when `partial` names `content`.\n'),
   "storageBytes": zod.int().min(getOrganizationDeletionImpactResponseStorageBytesMin).nullable().describe('Bytes of the ready attachments of the organization, as billing-service measures them\nfor its storage quota; `null` when `partial` names `storage`.\n'),
   "partial": zod.array(zod.string()).describe('The parts the gateway could not read, the rest being complete; empty when every part\nis there. `content` (spaces and tasks, task-service) or `storage` (billing-service).\nLater versions may name other parts (`x-extensible-enum`).\n')
-}).describe('What the deletion of the current organization removes, for the row "Supprimer\nl\'organisation" ("6 espaces, 1 284 tâches et 1,2 Go de fichiers supprimés après 30\njours.") and the dialog ("16 membres et 2 invités perdront l’accès à 6 espaces et 1 284\ntâches. Restauration possible pendant 30 jours, puis suppression définitive."). The\ngateway composes it: `members` and `guests` from organization-service, `spaces` and\n`tasks` from task-service, `storageBytes` from billing-service. A part it could not read\nis `null` and named in `partial`.\n')
+}).describe('What the deletion of the current organization removes, for the row "Delete\norganization" ("6 spaces, 1,284 tasks and 1.2 GB of files deleted after 30\ndays.") and the dialog ("16 members and 2 guests will lose access to 6 spaces and 1,284\ntasks. Restoration possible for 30 days, then permanent deletion."). The\ngateway composes it: `members` and `guests` from organization-service, `spaces` and\n`tasks` from task-service, `storageBytes` from billing-service. A part it could not read\nis `null` and named in `partial`.\n')
 
 
 /**
- * Schedules the deletion of the current organization in 30 days ("Supprimer
- * l'organisation"), with the effects of "Deletion of an organization" above: at once,
+ * Schedules the deletion of the current organization in 30 days ("Delete
+ * organization"), with the effects of "Deletion of an organization" above: at once,
  * nobody keeps the organization, and the owner alone can cancel the deletion until
  * `deleteAt`, from `/v1/me/organization-deletions`.
  *
@@ -1058,7 +1058,7 @@ export const scheduleOrganizationDeletionBodyConfirmationNameMax = 200;
 
 
 export const ScheduleOrganizationDeletionBody = zod.object({
-  "confirmationName": zod.string().min(1).max(scheduleOrganizationDeletionBodyConfirmationNameMax).describe('What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its\nsurrounding white space is removed, it must be exactly the current name of the\norganization, case and accents included; otherwise\n`422 organization.deletion-confirmation-mismatch`.\n')
+  "confirmationName": zod.string().min(1).max(scheduleOrganizationDeletionBodyConfirmationNameMax).describe('What the owner typed under "Type “Atelier Nord” to confirm". Once its\nsurrounding white space is removed, it must be exactly the current name of the\norganization, case and accents included; otherwise\n`422 organization.deletion-confirmation-mismatch`.\n')
 })
 
 export const ScheduleOrganizationDeletionResponse = zod.object({
@@ -1093,13 +1093,13 @@ export const ListOwnedOrganizationDeletionsResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string().describe('Address of the organization, kept for it until its final deletion.'),
   "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
-}).describe('A pending deletion of an organization the caller owns, which the owner can still cancel\n("Annuler la suppression").\n')),
+}).describe('A pending deletion of an organization the caller owns, which the owner can still cancel\n("Cancel deletion").\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
- * Cancels a pending deletion ("Annuler la suppression") and gives the organization back to
+ * Cancels a pending deletion ("Cancel deletion") and gives the organization back to
  * its members and guests at once, from the commit: organization-service's membership proof
  * accepts it again, and it is in their list again. Nothing is restored in the sessions: a
  * person selects it again (`PUT /v1/session/organization`) only if their session context was
@@ -1133,10 +1133,10 @@ export const CancelOrganizationDeletionResponse = zod.void()
 
 
 /**
- * Lists the entries of the "Journal d'audit" of the current organization ("Actions sensibles
- * des 90 derniers jours"), the most recent first: `occurredAt` descending, then `id`
- * descending. Each entry says when (column "Date"), who (column "Auteur"), what and on what
- * (column "Action") and from which address (column "Adresse IP"); see "Audit log" above for
+ * Lists the entries of the "Audit log" of the current organization ("Sensitive actions
+ * of the last 90 days"), the most recent first: `occurredAt` descending, then `id`
+ * descending. Each entry says when (column "Date"), who (column "Author"), what and on what
+ * (column "Action") and from which address (column "IP address"); see "Audit log" above for
  * what is recorded and for how long. The filters are optional and combine: the mockup shows
  * none, so the web application sends none until it gains them. An unknown parameter answers
  * `400 request.invalid`, as does `occurredFrom` later than `occurredTo`. A cursor carries the
@@ -1207,13 +1207,13 @@ export const ListAuditLogResponse = zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
   "name": zod.string().max(listAuditLogResponseItemsItemActorNameMax).nullable().describe('Name of the person when the entry was recorded; `null` for any other type (the web\napplication shows "Cadenway" for `system`) and once the account is deleted.\n')
-}).describe('Who did it (column "Auteur"). An action made with a personal API token is recorded as its\nuser.\n'),
+}).describe('Who did it (column "Author"). An action made with a personal API token is recorded as its\nuser.\n'),
   "target": zod.union([zod.object({
   "type": zod.string().describe('`organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions\nadd types (`x-extensible-enum`).\n'),
   "id": zod.string().max(listAuditLogResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership, the invitation or the invitation link (never\nits token), or the metric of a quota (`seats`, `storage`, `api-calls`,\n`automation-runs`); `null` when the target has none.\n'),
   "label": zod.string().max(listAuditLogResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota or an\ninvitation link, whose label the web application derives from `details`, and once the\naccount of a member is deleted.\n')
 }).describe('What the action was on (the muted text after the action).'),zod.null()]).describe('What the action was on; `null` when it has no target.'),
-  "ipAddress": zod.string().max(listAuditLogResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
+  "ipAddress": zod.string().max(listAuditLogResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "IP address"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
   "details": zod.object({
   "role": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
   "previousRole": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
@@ -1231,22 +1231,22 @@ export const ListAuditLogResponse = zod.object({
   "previousOwnerUserId": zod.uuid().optional().describe('Account of the previous owner of a transfer of ownership, by which organization-service\nfinds the entry when that account is deleted.\n'),
   "previousOwnerName": zod.string().max(listAuditLogResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account of `previousOwnerUserId` is deleted.\n')
 }).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
-}).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
+}).describe('One line of the "Audit log". Entries never change once recorded.')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Actions sensibles\ndes 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2\nans"). Later plans may keep another duration (`x-extensible-enum`).\n')
+  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Sensitive actions\nof the last 90 days"), or `730` on the plan `enterprise` ("Audit log over 2\nyears"). Later plans may keep another duration (`x-extensible-enum`).\n')
 })
 
 
 /**
  * Downloads the entries `GET /v1/organization/audit-log` would list with the same filters,
- * every page at once, in the same order ("Exporter (CSV)"). Without a filter, it is the whole
+ * every page at once, in the same order ("Export (CSV)"). Without a filter, it is the whole
  * log the retention keeps.
  *
  * The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled, and the
- * headers of the mockup: "Date", "Auteur", "Action", "Cible" and "Adresse IP". "Date" is the
- * UTC instant in ISO 8601 with `Z`; "Auteur" the recorded name of the actor, "Cadenway" for
- * `system`; "Action" the French label of the action ("a changé le rôle de Inès Robert");
- * "Cible" the label of the target ("Membre → Administratrice"); "Adresse IP" the address or
+ * headers of the mockup: "Date", "Author", "Action", "Target" and "IP address". "Date" is the
+ * UTC instant in ISO 8601 with `Z`; "Author" the recorded name of the actor, "Cadenway" for
+ * `system`; "Action" the English label of the action ("changed the role of Inès Robert");
+ * "Target" the label of the target ("Member → Administrator"); "IP address" the address or
  * "—" when none was recorded. Formula-like text (a name, an address, a label starting with
  * `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
  *

@@ -1,6 +1,6 @@
 # Internal routes of task-service, called by cadenway-api-gateway: the spaces of
 # openapi/public/spaces.yaml, the lists and sprints of openapi/public/lists.yaml, the tasks,
-# queries, "Mes tâches" and "Accueil" of openapi/public/tasks.yaml, the grants and access requests
+# queries, "My tasks" and "Home" of openapi/public/tasks.yaml, the grants and access requests
 # of openapi/public/access.yaml, the archives of openapi/public/archives.yaml, the trash of
 # openapi/public/trash.yaml, the work logs, status durations and timesheets of openapi/public/time.yaml,
 # goals and reports, the intake form and attachment access, and the imports of
@@ -191,7 +191,7 @@ info:
     transaction of its organization, and can stop and resume: the deletion of a list or a space
     moves its tasks to the trash, one entry per top-level task, with the actor of the deletion; the
     daily purge erases the entries 30 days after their deletion, and the tombstone of a deleted
-    list or space once its last entry is erased; "Vider la corbeille" hands its entries to the
+    list or space once its last entry is erased; "Empty the trash" hands its entries to the
     purge. A job that moves or erases a task emits its events as it goes.
 
     **Access requests.** task-service counts the requests of each actor over the last hour, stored
@@ -212,7 +212,7 @@ info:
     **Events.** Every change emits the events of `asyncapi/task-service.yaml` through the outbox of
     `@cadenway/nest-messaging`, in the transaction of the change.
 
-    **Errors.** The gateway forwards the `code` and the `details` and answers the French `title` of
+    **Errors.** The gateway forwards the `code` and the `details` and answers the English `title` of
     the public spec; the titles here are English. The gateway's internal client turns any `401`
     into `503 upstream.unauthorized`, and answers `403 auth.issuer-not-allowed`,
     `403 auth.actor-not-allowed` and `403 auth.organization-required`, configuration defects, as
@@ -265,7 +265,7 @@ tags:
   - name: task-queries
     description: The tasks of a list, filtered, sorted and counted by group, and the labels.
   - name: users
-    description: '"Mes tâches" and "Accueil" of the actor.'
+    description: '"My tasks" and "Home" of the actor.'
   - name: access
     description: The grants of spaces and lists, attachment access and realtime room access.
   - name: access-requests
@@ -331,7 +331,7 @@ paths:
                   - kind: task
                     id: CAD-482
                     version: 12
-                    name: Refondre l’écran de connexion SSO
+                    name: Redesign the SSO sign-in screen
                     status: progress
                     lifecycle: active
                     listId: 019a7001-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -399,7 +399,7 @@ paths:
                       kind: task
                       id: CAD-482
                       version: 12
-                      name: Refondre l’écran de connexion SSO
+                      name: Redesign the SSO sign-in screen
                       lifecycle: active
                       status: progress
                       listId: 019a7001-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -538,7 +538,7 @@ paths:
       summary: Create a space
       description: |
         Creates a space owned by the actor and its first list, in one transaction, as
-        `POST /v1/spaces` says. The first list is "Première liste" when `language`, compared
+        `POST /v1/spaces` says. The first list is the French translation of "First list" when `language`, compared
         without regard to case, is `fr` or starts with `fr-` (`FR-ca` included), "First list"
         otherwise or without `language`; the gateway forwards
         `language` unchanged and omits it when the public request had none. A guest gets
@@ -555,7 +555,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SpaceCreation'
             example:
-              name: Ressources humaines
+              name: Human resources
               prefix: RH
       responses:
         '201':
@@ -660,7 +660,7 @@ paths:
             example:
               statuses:
                 review:
-                  name: Relecture
+                  name: Peer review
       responses:
         '200':
           description: The space after the change.
@@ -960,7 +960,7 @@ paths:
       x-cadenway-strict-empty: true
       summary: Duplicate a list
       description: |
-        Creates an ordinary live list in the same space, with ` (copie)` appended to the name
+        Creates an ordinary live list in the same space, with ` (copy)` appended to the name
         after truncating the source portion to fit the name limit. Requires edit on both the source
         list and destination space; an archived source list is allowed. It copies the complete live
         task forest, regardless of filters, remapping parents and allocating fresh keys using the
@@ -1205,10 +1205,10 @@ paths:
                 $ref: '#/components/schemas/ListTaskExport'
               example:
                 filename: sprint-14.csv
-                header: '"Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes";"Points";"Client"'
+                header: '"ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels";"Points";"Client"'
                 rows:
                   - beforeAssignees:
-                      ['"CAD-482"', '"Refondre l’écran de connexion SSO"', '"En cours"', '"Haute"']
+                      ['"CAD-482"', '"Redesign the SSO sign-in screen"', '"In progress"', '"High"']
                     assigneeIds:
                       [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30, 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31]
                     afterAssignees: ['"2026-11-12"', '"Auth, Front"', '"5"', '"Coopérative Lumen"']
@@ -1250,8 +1250,8 @@ paths:
                         minimum: 0
                         maximum: 10000
               example: |
-                {"kind":"metadata","filename":"sprint-14.csv","header":"\"Identifiant\";\"Nom\";\"Statut\";\"Priorité\";\"Assignés\";\"Échéance\";\"Étiquettes\";\"Points\";\"Client\""}
-                {"kind":"row","row":{"beforeAssignees":["\"CAD-482\"","\"Refondre l’écran de connexion SSO\"","\"En cours\"","\"Haute\""],"assigneeIds":["019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30","019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31"],"afterAssignees":["\"2026-11-12\"","\"Auth, Front\"","\"5\"","\"Coopérative Lumen\""]}}
+                {"kind":"metadata","filename":"sprint-14.csv","header":"\"ID\";\"Name\";\"Status\";\"Priority\";\"Assignees\";\"Due date\";\"Labels\";\"Points\";\"Client\""}
+                {"kind":"row","row":{"beforeAssignees":["\"CAD-482\"","\"Redesign the SSO sign-in screen\"","\"In progress\"","\"High\""],"assigneeIds":["019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30","019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31"],"afterAssignees":["\"2026-11-12\"","\"Auth, Front\"","\"5\"","\"Coopérative Lumen\""]}}
                 {"kind":"complete","rowCount":1}
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -1447,7 +1447,7 @@ paths:
             schema:
               $ref: '#/components/schemas/TaskCreation'
             example:
-              name: Ajouter la connexion par lien magique
+              name: Add magic link sign-in
               priority: haute
               assigneeIds: [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30]
       responses:
@@ -1976,7 +1976,7 @@ paths:
               $ref: '#/components/schemas/AutomationTaskCommentCommand'
             example:
               ruleAuthorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
-              body: La maquette est prête pour la revue.
+              body: The mockup is ready for review.
       responses:
         '200':
           $ref: '#/components/responses/AutomationTaskCommentReceipt'
@@ -2138,7 +2138,7 @@ paths:
             schema:
               $ref: '#/components/schemas/LabelChange'
             example:
-              name: Sécurité
+              name: Security
       responses:
         '200':
           description: The task with its labels.
@@ -2214,7 +2214,7 @@ paths:
       x-cadenway-strict-empty: true
       summary: Duplicate a task
       description: |
-        Duplicates one live task in its own list with ` (copie)` appended, truncating the source
+        Duplicates one live task in its own list with ` (copy)` appended, truncating the source
         portion to fit the existing name limit. It allocates a fresh task key and timestamps and
         fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
         cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
@@ -2348,8 +2348,7 @@ paths:
           application/json:
             schema:
               $ref: '../../components/time.yaml#/components/schemas/TaskTimeEntryCreation'
-            example:
-              { minutes: 150, workDate: '2026-11-07', note: Maquette et détection du domaine }
+            example: { minutes: 150, workDate: '2026-11-07', note: Mockup and domain detection }
       responses:
         '201':
           description: The recorded entry.
@@ -2581,7 +2580,7 @@ paths:
               $ref: '#/components/schemas/TaskApprovalVote'
             example:
               decision: changes-requested
-              reason: Merci de vérifier le parcours de connexion.
+              reason: Please check the sign-in flow.
       responses:
         '200':
           description: The recorded decision and resulting task version.
@@ -2691,7 +2690,7 @@ paths:
             schema:
               $ref: '#/components/schemas/CommentCreation'
             example:
-              body: '@Camille Martin, la maquette est prête.'
+              body: '@Camille Martin, the mockup is ready.'
               mentions:
                 - userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                   start: 0
@@ -2718,7 +2717,7 @@ paths:
                 id: 019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01
                 taskKey: CAD-482
                 actor: { type: user, id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31 }
-                body: '@Camille Martin, la maquette est prête.'
+                body: '@Camille Martin, the mockup is ready.'
                 createdAt: '2026-11-08T10:40:00Z'
                 editedAt: null
                 version: 1
@@ -2767,7 +2766,7 @@ paths:
                 id: 019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01
                 taskKey: CAD-482
                 actor: { type: user, id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31 }
-                body: La maquette est prête.
+                body: The mockup is ready.
                 createdAt: '2026-11-08T10:40:00Z'
                 editedAt: null
                 version: 1
@@ -2829,7 +2828,7 @@ paths:
                 id: 019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01
                 taskKey: CAD-482
                 actor: { type: user, id: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31 }
-                body: La maquette est prête.
+                body: The mockup is ready.
                 createdAt: '2026-11-08T10:40:00Z'
                 editedAt: '2026-11-08T11:00:00Z'
                 version: 2
@@ -3088,7 +3087,7 @@ paths:
                   - id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                     blocker:
                       key: CAD-482
-                      name: Refondre l’écran de connexion SSO
+                      name: Redesign the SSO sign-in screen
                       status: progress
                       cancelReason: null
                       priority: haute
@@ -3115,7 +3114,7 @@ paths:
                       version: 12
                     blocked:
                       key: CAD-483
-                      name: Messages d’erreur et verrouillage
+                      name: Error messages and lockout
                       status: progress
                       cancelReason: null
                       priority: haute
@@ -3196,7 +3195,7 @@ paths:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 blocker:
                   key: CAD-482
-                  name: Refondre l’écran de connexion SSO
+                  name: Redesign the SSO sign-in screen
                   status: progress
                   cancelReason: null
                   priority: haute
@@ -3223,7 +3222,7 @@ paths:
                   version: 12
                 blocked:
                   key: CAD-483
-                  name: Messages d’erreur et verrouillage
+                  name: Error messages and lockout
                   status: progress
                   cancelReason: null
                   priority: haute
@@ -3284,7 +3283,7 @@ paths:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 blocker:
                   key: CAD-482
-                  name: Refondre l’écran de connexion SSO
+                  name: Redesign the SSO sign-in screen
                   status: progress
                   cancelReason: null
                   priority: haute
@@ -3311,7 +3310,7 @@ paths:
                   version: 12
                 blocked:
                   key: CAD-483
-                  name: Messages d’erreur et verrouillage
+                  name: Error messages and lockout
                   status: progress
                   cancelReason: null
                   priority: haute
@@ -3457,7 +3456,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SubtaskCreation'
             example:
-              name: Tester la connexion avec Okta
+              name: Test sign-in with Okta
       responses:
         '201':
           description: The subtask exists.
@@ -3504,7 +3503,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ChecklistItemCreation'
             example:
-              text: Relire les messages d’erreur
+              text: Review the error messages
       responses:
         '201':
           description: The item exists; the answer is the task.
@@ -3698,7 +3697,7 @@ paths:
       - $ref: '#/components/parameters/UserId'
     get:
       operationId: getHomeInternal
-      summary: Read the task part of "Accueil"
+      summary: Read the task part of "Home"
       description: |
         Returns the counters, the priorities, the current sprints and the first lists of the
         actor, as `GET /v1/me/home` says. A `userId` other than the actor answers
@@ -3708,7 +3707,7 @@ paths:
         - $ref: '#/components/parameters/Today'
       responses:
         '200':
-          description: The task part of "Accueil".
+          description: The task part of "Home".
           content:
             application/json:
               schema:
@@ -3915,7 +3914,7 @@ paths:
             example:
               {
                 source: trello,
-                fileName: produit.json,
+                fileName: product.json,
                 contentType: application/json,
                 sizeBytes: 2457600,
               }
@@ -3935,7 +3934,7 @@ paths:
               example:
                 uploadId: 019a7010-4b5c-7d6e-8f7a-9b0c1d2e3f50
                 source: trello
-                fileName: produit.json
+                fileName: product.json
                 contentType: application/json
                 sizeBytes: 2457600
                 expiresAt: '2026-11-08T10:15:00Z'
@@ -4482,7 +4481,7 @@ paths:
               $ref: '#/components/schemas/AccessRequestCreation'
             example:
               spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e09
-              message: Je dois chiffrer la part outillage du budget 2027.
+              message: I need to cost the tooling share of the 2027 budget.
       responses:
         '202':
           description: The request is taken; nothing tells whether it was stored.
@@ -5232,8 +5231,8 @@ paths:
                     display:
                       taskId: 019a7002-3c4d-7e5f-8a6b-7c8d9e0f1a23
                       taskKey: CAD-482
-                      taskName: Refondre l’écran de connexion SSO
-                      commentExcerpt: Le verrouillage après 5 essais est prêt côté API, branche auth/lockout.
+                      taskName: Redesign the SSO sign-in screen
+                      commentExcerpt: The lockout after 5 attempts is ready on the API side, branch auth/lockout.
                   - visible: false
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -5272,18 +5271,18 @@ paths:
                 items:
                   - id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                     spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-                    name: Connexion SSO
-                    title: Refondre l’écran de connexion SSO
-                    description: Remplacer l’écran actuel par la connexion d’entreprise.
+                    name: SSO sign-in
+                    title: Redesign the SSO sign-in screen
+                    description: Replace the current screen with company sign-in.
                     priority: haute
                     labels:
                       - Auth
                       - Front
                     checklist: []
                     subtasks:
-                      - Messages d’erreur et verrouillage
+                      - Error messages and lockout
                       - Tests de bout en bout du SSO
-                      - Documenter la connexion SSO
+                      - Document SSO sign-in
                     createdAt: '2026-11-08T10:40:00Z'
                     version: 1
                 nextCursor: null
@@ -5324,7 +5323,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TaskTemplateCreation'
-            example: { sourceTaskKey: CAD-482, name: Connexion SSO }
+            example: { sourceTaskKey: CAD-482, name: SSO sign-in }
       responses:
         '201':
           description: Resource created.
@@ -5344,16 +5343,16 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-                name: Connexion SSO
-                title: Refondre l’écran de connexion SSO
-                description: Remplacer l’écran actuel par la connexion d’entreprise.
+                name: SSO sign-in
+                title: Redesign the SSO sign-in screen
+                description: Replace the current screen with company sign-in.
                 priority: haute
                 labels: [Auth, Front]
                 checklist: []
                 subtasks:
-                  - Messages d’erreur et verrouillage
+                  - Error messages and lockout
                   - Tests de bout en bout du SSO
-                  - Documenter la connexion SSO
+                  - Document SSO sign-in
                 createdAt: '2026-11-08T10:40:00Z'
                 version: 1
         '400':
@@ -5397,18 +5396,18 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-                name: Connexion SSO
-                title: Refondre l’écran de connexion SSO
-                description: Remplacer l’écran actuel par la connexion d’entreprise.
+                name: SSO sign-in
+                title: Redesign the SSO sign-in screen
+                description: Replace the current screen with company sign-in.
                 priority: haute
                 labels:
                   - Auth
                   - Front
                 checklist: []
                 subtasks:
-                  - Messages d’erreur et verrouillage
+                  - Error messages and lockout
                   - Tests de bout en bout du SSO
-                  - Documenter la connexion SSO
+                  - Document SSO sign-in
                 createdAt: '2026-11-08T10:40:00Z'
                 version: 1
         '400':
@@ -5475,7 +5474,7 @@ paths:
                 items:
                   - id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                     listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                    name: Bugs critiques
+                    name: Critical bugs
                     icon: bug
                     configuration:
                       layout: list
@@ -5508,7 +5507,7 @@ paths:
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Stores the explicit configuration; `422 saved-view.limit-reached` means the list is full.
         Search, milestone, subtask display, collapsed groups, zoom and standard tabs stay local;
-        Feuille-only sort is client presentation and is never sent as a server task sort.
+        Sheet-only sort is client presentation and is never sent as a server task sort.
         An optional Idempotency-Key replays the original response and Location for 24 hours;
         a changed request answers `422 idempotency.key-reused` and an in-flight replay answers
         `409 idempotency.request-in-progress`.
@@ -5524,7 +5523,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SavedViewCreation'
             example:
-              name: Bugs critiques
+              name: Critical bugs
               icon: bug
               configuration:
                 layout: list
@@ -5550,7 +5549,7 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                name: Bugs critiques
+                name: Critical bugs
                 icon: bug
                 configuration:
                   layout: list
@@ -5603,7 +5602,7 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                name: Bugs critiques
+                name: Critical bugs
                 icon: bug
                 configuration:
                   layout: list
@@ -5717,7 +5716,7 @@ paths:
         permanently removes its views; restoring a list does not recreate them. Up to 50 views
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Creates a new view with a fresh ID and version immediately after the source, appending
-        ` (copie)` to its name after truncating the source portion to the 80-character ceiling.
+        ` (copy)` to its name after truncating the source portion to the 80-character ceiling.
         If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
         is full. The duplicate emits the same creation fact as an ordinary new view.
         An optional Idempotency-Key replays the original response and Location for 24 hours;
@@ -5755,7 +5754,7 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f03
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                name: Bugs critiques (copie)
+                name: Critical bugs (copy)
                 icon: bug
                 configuration:
                   layout: list
@@ -6260,25 +6259,25 @@ paths:
             schema:
               $ref: '#/components/schemas/GoalCreation'
             example:
-              name: Lancer le SSO pour les entreprises
+              name: Launch SSO for companies
               ownerUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
               dueDate: '2026-12-31'
               quarter: 2026-Q4
               spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
               results:
                 - kind: list-progress
-                  label: Tâches du Sprint 14 terminées
+                  label: Sprint 14 tasks done
                   listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                 - kind: number
-                  label: Organisations clientes connectées en SSO
+                  label: Client organizations signed in with SSO
                   startValue: 0
                   currentValue: 4
                   targetValue: 10
                 - kind: checkbox
-                  label: Documentation SSO publiée
+                  label: SSO documentation published
                   checked: false
                 - kind: milestone
-                  label: Démo SSO aux clients
+                  label: SSO demo for clients
                   taskKey: CAD-580
       responses:
         '201':
@@ -6427,7 +6426,7 @@ paths:
               $ref: '#/components/schemas/GoalResultCreation'
             example:
               kind: list-progress
-              label: Tâches du Sprint 14 terminées
+              label: Sprint 14 tasks done
               listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
       responses:
         '201':
@@ -6507,7 +6506,7 @@ paths:
             schema:
               $ref: '#/components/schemas/GoalResultPatch'
             example:
-              label: Tâches SSO terminées
+              label: SSO tasks done
       responses:
         '200':
           description: The updated result.
@@ -6636,7 +6635,7 @@ paths:
             schema:
               $ref: '../../components/intake.yaml#/components/schemas/IntakeFormPatch'
             example:
-              title: Déposer une demande
+              title: Submit a request
               fields: { description: required, contactEmail: optional }
               defaultStatus: triage
               defaultAssigneeId: null
@@ -6735,7 +6734,7 @@ paths:
               schema:
                 $ref: '../../components/intake.yaml#/components/schemas/TaskIntakeContact'
               example:
-                contactEmail: prenom.nom@example.com
+                contactEmail: first.last@example.com
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6764,8 +6763,8 @@ paths:
               schema:
                 $ref: '../../components/intake.yaml#/components/schemas/PublicIntakeForm'
               example:
-                title: Déposer une demande
-                description: Décrivez votre besoin en quelques mots.
+                title: Submit a request
+                description: Describe your need in a few words.
                 fields:
                   description: optional
                   priority: optional
@@ -6808,9 +6807,9 @@ paths:
             schema:
               $ref: '../../components/intake.yaml#/components/schemas/IntakeSubmission'
             example:
-              title: Accès SSO pour Atelier Nord
-              description: Activer la connexion pour l’équipe du sprint 14.
-              contactEmail: prenom.nom@example.com
+              title: SSO access for Atelier Nord
+              description: Enable sign-in for the sprint 14 team.
+              contactEmail: first.last@example.com
       responses:
         '200':
           description: The submission is accepted and its task is committed.
@@ -6989,7 +6988,7 @@ components:
       name: sheetSortColumn
       in: query
       required: false
-      description: Feuille column key or an active custom field ID for this list's space.
+      description: Sheet column key or an active custom field ID for this list's space.
       schema:
         $ref: '../../components/reporting.yaml#/components/schemas/SheetExportColumn'
     SheetExportDirection:
@@ -7513,10 +7512,10 @@ components:
             $ref: '#/components/schemas/ListTaskExport'
           example:
             filename: sprint-14.csv
-            header: '"Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes";"Points";"Client"'
+            header: '"ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels";"Points";"Client"'
             rows:
               - beforeAssignees:
-                  ['"CAD-482"', '"Refondre l’écran de connexion SSO"', '"En cours"', '"Haute"']
+                  ['"CAD-482"', '"Redesign the SSO sign-in screen"', '"In progress"', '"High"']
                 assigneeIds:
                   [019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30, 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31]
                 afterAssignees: ['"2026-11-12"', '"Auth, Front"', '"5"', '"Coopérative Lumen"']
@@ -7558,8 +7557,8 @@ components:
                     minimum: 0
                     maximum: 10000
           example: |
-            {"kind":"metadata","filename":"sprint-14.csv","header":"\"Identifiant\";\"Nom\";\"Statut\";\"Priorité\";\"Assignés\";\"Échéance\";\"Étiquettes\";\"Points\";\"Client\""}
-            {"kind":"row","row":{"beforeAssignees":["\"CAD-482\"","\"Refondre l’écran de connexion SSO\"","\"En cours\"","\"Haute\""],"assigneeIds":["019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30","019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31"],"afterAssignees":["\"2026-11-12\"","\"Auth, Front\"","\"5\"","\"Coopérative Lumen\""]}}
+            {"kind":"metadata","filename":"sprint-14.csv","header":"\"ID\";\"Name\";\"Status\";\"Priority\";\"Assignees\";\"Due date\";\"Labels\";\"Points\";\"Client\""}
+            {"kind":"row","row":{"beforeAssignees":["\"CAD-482\"","\"Redesign the SSO sign-in screen\"","\"In progress\"","\"High\""],"assigneeIds":["019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30","019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31"],"afterAssignees":["\"2026-11-12\"","\"Auth, Front\"","\"5\"","\"Coopérative Lumen\""]}}
             {"kind":"complete","rowCount":1}
     ListActivitySuccess:
       description: One page of entries.
@@ -7966,8 +7965,8 @@ components:
           schema:
             $ref: '../../components/intake.yaml#/components/schemas/IntakeFormConfiguration'
           example:
-            title: Déposer une demande
-            description: Décrivez votre besoin en quelques mots.
+            title: Submit a request
+            description: Describe your need in a few words.
             fields:
               description: optional
               priority: optional
@@ -9654,7 +9653,7 @@ components:
                 code: task.trashed
                 details:
                   key: CAD-452
-                  name: Ancien écran de connexion
+                  name: Old sign-in screen
                   entryId: 019a7006-7a8b-7c9d-8e0f-1a2b3c4d5e01
                   rootKey: CAD-452
                   trashedAt: '2026-11-06T16:20:00Z'
@@ -9792,7 +9791,7 @@ components:
             treeTooLarge:
               value:
                 type: about:blank
-                title: L’arborescence contient trop de tâches pour être mise à la corbeille.
+                title: The tree holds too many tasks to be moved to the trash.
                 status: 409
                 code: trash.tree-too-large
                 details:

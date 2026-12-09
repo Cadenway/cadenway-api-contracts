@@ -149,9 +149,9 @@ function filterParams(
 export class ApiTokensService {
   private readonly http = inject(HttpClient);
 /**
- * Creates a token of the caller in the current organization of the session ("Créer un
- * jeton", "Accordez seulement les portées nécessaires."). The answer carries the secret, the
- * only time it is ever returned ("Copiez-le maintenant : il ne sera plus affiché."): neither
+ * Creates a token of the caller in the current organization of the session ("Create a
+ * token", "Grant only the scopes you need."). The answer carries the secret, the
+ * only time it is ever returned ("Copy it now: it will not be shown again."): neither
  * the gateway nor identity-service log it, and no route gives it again.
  *
  * Requires a recent authentication of the session (see "Recent authentication" above):
@@ -200,7 +200,7 @@ export class ApiTokensService {
   }
 /**
  * Lists the tokens of the caller in the current organization that are neither revoked nor
- * expired ("Aucun jeton actif" when there is none), the most recently created first. A token
+ * expired ("No active token" when there is none), the most recently created first. A token
  * is never listed with its secret. Session only.
  * @summary List the personal API tokens
  */
@@ -237,8 +237,8 @@ export class ApiTokensService {
     );
   }
 /**
- * Revokes a token of the caller in the current organization ("Révoquer", "{nom} ne peut plus
- * appeler l’API."): the next request with it answers `401 auth.api-token-invalid`, since the
+ * Revokes a token of the caller in the current organization ("Revoke", "{name} can no longer
+ * call the API."): the next request with it answers `401 auth.api-token-invalid`, since the
  * gateway checks every token with identity-service, without a cache. Revoking it again answers
  * `204`; a token of another user or organization, or an unknown id, answers
  * `404 api-token.not-found`. Session only.

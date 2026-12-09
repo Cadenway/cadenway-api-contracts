@@ -4,7 +4,7 @@
  */
 
 /**
- * "Description" ("Facultatif"), trimmed; `null` or an empty text for none.
+ * "Description" ("Optional"), trimmed; `null` or an empty text for none.
  * @maxLength 500
  * @nullable
  */

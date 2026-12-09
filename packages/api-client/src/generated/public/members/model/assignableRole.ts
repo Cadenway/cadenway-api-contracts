@@ -4,9 +4,9 @@
  */
 
 /**
- * A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`
- * ("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,
- * gratuit"). Never `owner`.
+ * A role that can be given: `admin` ("Administrator — manages members and settings"), `member`
+ * ("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,
+ * free"). Never `owner`.
  */
 export type AssignableRole = typeof AssignableRole[keyof typeof AssignableRole];
 

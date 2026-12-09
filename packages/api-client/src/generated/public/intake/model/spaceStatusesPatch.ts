@@ -5,8 +5,8 @@
 import type { SpaceStatusPatch } from './spaceStatusPatch';
 
 /**
- * Change of the statuses by key ("Statuts de « Produit »"); `null` puts back every default
- * ("Rétablir par défaut").
+ * Change of the statuses by key ("Statuses of “Product”"); `null` puts back every default
+ * ("Reset to defaults").
  * @nullable
  */
 export type SpaceStatusesPatch = {

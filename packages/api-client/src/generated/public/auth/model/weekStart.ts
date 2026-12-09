@@ -4,9 +4,9 @@
  */
 
 /**
- * "Début de semaine": the first day of the weeks of calendars, date pickers and week
- * groupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`
- * ("Samedi"). Later versions may add days; a client takes a day it does not know as
+ * "Week start": the first day of the weeks of calendars, date pickers and week
+ * groupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`
+ * ("Saturday"). Later versions may add days; a client takes a day it does not know as
  * `monday`.
  */
 export type WeekStart = string;

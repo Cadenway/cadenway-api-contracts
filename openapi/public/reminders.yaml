@@ -68,9 +68,9 @@ paths:
                 items:
                   - id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                     taskKey: CAD-488
-                    taskName: Relecture des maquettes
+                    taskName: Mockup review
                     remindAt: '2026-11-08T14:00:00Z'
-                    note: Relancer Léa pour les maquettes
+                    note: Follow up with Léa about the mockups
                     firedAt: null
                     completedAt: null
                     version: 1
@@ -122,9 +122,9 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-08T14:00:00Z'
-                note: Relancer Léa pour les maquettes
+                note: Follow up with Léa about the mockups
                 firedAt: null
                 completedAt: null
                 version: 1
@@ -169,7 +169,7 @@ paths:
               $ref: '#/components/schemas/TaskReminderSchedule'
             example:
               remindAt: '2026-11-08T14:00:00Z'
-              note: Relancer Léa pour les maquettes
+              note: Follow up with Léa about the mockups
       responses:
         '200':
           description: Pending reminder after updating it.
@@ -183,9 +183,9 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-08T14:00:00Z'
-                note: Relancer Léa pour les maquettes
+                note: Follow up with Léa about the mockups
                 firedAt: null
                 completedAt: null
                 version: 1
@@ -208,9 +208,9 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-08T14:00:00Z'
-                note: Relancer Léa pour les maquettes
+                note: Follow up with Léa about the mockups
                 firedAt: null
                 completedAt: null
                 version: 1
@@ -260,9 +260,9 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-08T14:00:00Z'
-                note: Relancer Léa pour les maquettes
+                note: Follow up with Léa about the mockups
                 firedAt: null
                 completedAt: null
                 version: 1
@@ -316,7 +316,7 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-08T14:00:00Z'
                 note: null
                 firedAt: null
@@ -410,9 +410,9 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-09T08:00:00Z'
-                note: Relancer Léa pour les maquettes
+                note: Follow up with Léa about the mockups
                 firedAt: null
                 completedAt: null
                 version: 2
@@ -466,9 +466,9 @@ paths:
               example:
                 id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e12
                 taskKey: CAD-488
-                taskName: Relecture des maquettes
+                taskName: Mockup review
                 remindAt: '2026-11-08T14:00:00Z'
-                note: Relancer Léa pour les maquettes
+                note: Follow up with Léa about the mockups
                 firedAt: null
                 completedAt: '2026-11-08T13:42:00Z'
                 version: 2
@@ -554,7 +554,7 @@ components:
             $ref: ../../components/http.yaml#/components/schemas/Problem
           example:
             type: about:blank
-            title: Organisation introuvable.
+            title: Organization not found.
             status: 404
             code: organization.not-found
     ReminderNotFound:
@@ -569,13 +569,13 @@ components:
             reminder.not-found:
               value:
                 type: about:blank
-                title: Rappel introuvable.
+                title: Reminder not found.
                 status: 404
                 code: reminder.not-found
             organization.not-found:
               value:
                 type: about:blank
-                title: Organisation introuvable.
+                title: Organization not found.
                 status: 404
                 code: organization.not-found
     TaskReminderNotFound:
@@ -590,19 +590,19 @@ components:
             task.not-found:
               value:
                 type: about:blank
-                title: Tâche introuvable.
+                title: Task not found.
                 status: 404
                 code: task.not-found
             reminder.not-found:
               value:
                 type: about:blank
-                title: Rappel introuvable.
+                title: Reminder not found.
                 status: 404
                 code: reminder.not-found
             organization.not-found:
               value:
                 type: about:blank
-                title: Organisation introuvable.
+                title: Organization not found.
                 status: 404
                 code: organization.not-found
     ScheduleTaskNotFound:
@@ -617,13 +617,13 @@ components:
             task.not-found:
               value:
                 type: about:blank
-                title: Tâche introuvable.
+                title: Task not found.
                 status: 404
                 code: task.not-found
             organization.not-found:
               value:
                 type: about:blank
-                title: Organisation introuvable.
+                title: Organization not found.
                 status: 404
                 code: organization.not-found
     AlreadyCompleted:
@@ -634,7 +634,7 @@ components:
             $ref: ../../components/http.yaml#/components/schemas/Problem
           example:
             type: about:blank
-            title: Ce rappel est déjà terminé.
+            title: This reminder is already done.
             status: 409
             code: reminder.already-completed
     VersionMismatch:
@@ -650,7 +650,7 @@ components:
             $ref: ../../components/http.yaml#/components/schemas/Problem
           example:
             type: about:blank
-            title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+            title: 'This information changed in the meantime: reload the page.'
             status: 412
             code: request.version-mismatch
             details:
@@ -675,7 +675,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -690,7 +690,7 @@ components:
             $ref: ../../components/http.yaml#/components/schemas/Problem
           example:
             type: about:blank
-            title: Choisissez une date et une heure à venir.
+            title: Choose a date and a time in the future.
             status: 422
             code: reminder.date-not-in-future
     Unauthenticated:
@@ -703,19 +703,19 @@ components:
             auth.session-required:
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             auth.session-expired:
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             auth.api-token-invalid:
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     OrganizationReadForbidden:
@@ -728,21 +728,20 @@ components:
             auth.api-token-not-accepted:
               value:
                 type: about:blank
-                title: Cette requête n’accepte pas de jeton d’API.
+                title: This request does not accept an API token.
                 status: 403
                 code: auth.api-token-not-accepted
             organization.not-selected:
               value:
                 type: about:blank
-                title: Choisissez une organisation pour continuer.
+                title: Choose an organization to continue.
                 status: 403
                 code: organization.not-selected
             organization.mfa-required:
               value:
                 type: about:blank
-                title:
-                  'Cette organisation exige la vérification en deux étapes : configurez-la depuis
-                  votre compte.'
+                title: 'This organization requires two-step verification: set it up from
+                  your account.'
                 status: 403
                 code: organization.mfa-required
     OrganizationWriteForbidden:
@@ -757,7 +756,7 @@ components:
             auth.api-token-not-accepted:
               value:
                 type: about:blank
-                title: Cette requête n’accepte pas de jeton d’API.
+                title: This request does not accept an API token.
                 status: 403
                 code: auth.api-token-not-accepted
             auth.csrf-rejected:
@@ -769,15 +768,14 @@ components:
             organization.not-selected:
               value:
                 type: about:blank
-                title: Choisissez une organisation pour continuer.
+                title: Choose an organization to continue.
                 status: 403
                 code: organization.not-selected
             organization.mfa-required:
               value:
                 type: about:blank
-                title:
-                  'Cette organisation exige la vérification en deux étapes : configurez-la depuis
-                  votre compte.'
+                title: 'This organization requires two-step verification: set it up from
+                  your account.'
                 status: 403
                 code: organization.mfa-required
     RateLimited:
@@ -794,7 +792,7 @@ components:
             $ref: ../../components/http.yaml#/components/schemas/Problem
           example:
             type: about:blank
-            title: 'Trop de requêtes : réessayez dans un instant.'
+            title: 'Too many requests: try again in a moment.'
             status: 429
             code: rate-limit.exceeded
     Unavailable:

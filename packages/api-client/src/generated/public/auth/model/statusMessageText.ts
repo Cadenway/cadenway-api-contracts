@@ -4,7 +4,7 @@
  */
 
 /**
- * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
  * (the counter "n / 80" of the dialog counts them, as the input of the web application
  * does). That is the authoritative limit: identity-service and the generated request
  * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as

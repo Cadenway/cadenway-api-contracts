@@ -4,8 +4,8 @@
  */
 
 /**
- * `active` for a list of the sidebar, `archived` for a list of the archives ("Liste
- * archivée"), `deleted` for a deleted list ("Liste supprimée"), which comes back when one of
+ * `active` for a list of the sidebar, `archived` for a list of the archives ("Archived
+ * list"), `deleted` for a deleted list ("Deleted list"), which comes back when one of
  * its tasks is restored. Later versions may add states (`x-extensible-enum`).
  */
 export type ListStateValue = string;

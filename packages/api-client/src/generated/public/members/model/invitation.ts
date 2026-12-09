@@ -12,7 +12,7 @@ export interface Invitation {
   role: AssignableRole;
   invitedBy: Inviter;
   /**
-     * `pending` ("Expire dans {n} jours") or `expired` ("Expirée le {date}"); the list holds
+     * `pending` ("Expires in {n} days") or `expired` ("Expired on {date}"); the list holds
      * no other. Later versions may add statuses (`x-extensible-enum`).
      */
   status: string;

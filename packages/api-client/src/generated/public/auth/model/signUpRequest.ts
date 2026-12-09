@@ -24,7 +24,7 @@ export interface SignUpRequest {
   /**
      * Locale of the web application build the person signs up from (`en`, or `fr` under
      * `/fr/`). It becomes the language of the account, of the email that carries the
-     * sign-up code and of the later emails, until the person changes it ("Langue").
+     * sign-up code and of the later emails, until the person changes it ("Language").
      * Optional: without it the account is in `en`, so an older client that sends no
      * language gets English.
      */

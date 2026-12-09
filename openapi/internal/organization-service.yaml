@@ -257,13 +257,13 @@ info:
     On `user.deleted.v1` it removes the memberships of the account (`member.removed.v1`) and
     forgets its name and address. It also keeps whether each account has two-step verification,
     from the `enabled` of `user.two-step-verification-changed.v1`, applied by the `version` of the
-    account like the other parts, `false` until an event says otherwise, for the column "Deux
-    étapes" of the member list.
+    account like the other parts, `false` until an event says otherwise, for the column "Two-step"
+    of the member list.
 
     **Last activity.** organization-service keeps, per membership, the last five-minute window
     in which its person made a member activity request to the organization (as "Member
     activity" of `openapi/internal/identity-service.yaml` defines it), from
-    `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`), for the column "Activité" of
+    `user.activity-recorded.v1` (`asyncapi/identity-service.yaml`), for the column "Activity" of
     the member list (`lastActiveAt` of `Member`). It applies an event to the membership
     `memberId` of the event's organization only while that membership is active, keeps the
     greatest `lastActiveAt` (a late or repeated event never moves it back), and stores nothing
@@ -277,8 +277,8 @@ info:
     deliveries. Member image reads still check live membership and resolve Identity's current
     reference before accessing Storage.
 
-    **Audit log.** organization-service owns the audit log of each organization ("Journal
-    d'audit", `openapi/public/organizations.yaml`): it stores the entries in the tenant of the
+    **Audit log.** organization-service owns the audit log of each organization ("Audit
+    log", `openapi/public/organizations.yaml`): it stores the entries in the tenant of the
     organization, never changes one, and deletes those older than the retention, 90 days, or 730
     days while the latest entitlement applied from `subscription.changed.v1` is the plan
     `enterprise`. It records its own actions in the transaction that commits them, the
@@ -302,7 +302,7 @@ info:
     from a token of the issuer `api-gateway` and keeps it in the `ipAddress` of the audit entries
     of the action; any other caller's header is ignored. A call without it records `null`.
 
-    **Errors.** The gateway forwards the `code` and the `details` and answers the French `title`
+    **Errors.** The gateway forwards the `code` and the `details` and answers the English `title`
     of the public spec; the titles here are English. The internal client does not carry the
     headers of a problem: on a `429` the gateway derives `Retry-After` from `details`
     (`resendAvailableAt` or `nextAvailableAt`), as for identity-service; the `Retry-After` these
@@ -1442,8 +1442,8 @@ paths:
               schema:
                 type: string
               example: |
-                "Date";"Auteur";"Action";"Cible";"Adresse IP"
-                "2026-11-07T18:03:00Z";"Camille Martin";"a changé le rôle de Inès Robert";"Membre → Administratrice";"192.0.2.14"
+                "Date";"Author";"Action";"Target";"IP address"
+                "2026-11-07T18:03:00Z";"Camille Martin";"changed the role of Inès Robert";"Member → Administrator";"192.0.2.14"
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3534,7 +3534,7 @@ components:
         id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
         name: Atelier Nord
         slug: atelier-nord
-        description: Studio de conception de mobilier et d’aménagement, 18 personnes entre Lille et Lyon.
+        description: Furniture and interior design studio, 18 people between Lille and Lyon.
         website: https://ateliernord.fr
         defaultLanguage: fr
         plan: free

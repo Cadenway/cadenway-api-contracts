@@ -4,19 +4,19 @@
  */
 
 /**
- * A capability the plan card lists, the union of Organisation › Facturation and the
- * Tarifs section of the public site. The web application turns each key into its copy:
+ * A capability the plan card lists, the union of Organization › Billing and the
+ * Pricing section of the public site. The web application turns each key into its copy:
  *
- * - Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),
- *   `all-views-and-documents` ("Les huit vues et les documents").
- * - Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres
- *   illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en
- *   deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`
- *   ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").
- * - Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),
- *   `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),
- *   `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`
- *   ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").
+ * - Free: `social-sign-in` ("Google, GitHub, GitLab and email sign-in"),
+ *   `all-views-and-documents` ("All eight views and documents").
+ * - Team: `on-demand-seats` ("Seats on demand"), `unlimited-members` ("Unlimited
+ *   members, free guests"), `enforceable-two-step-verification` ("Enforceable two-step
+ *   verification"), `oidc-sso` ("OpenID Connect and Entra ID SSO"), `space-roles`
+ *   ("Roles per space, guests"), `email-support` ("Email support within 48 hours").
+ * - Enterprise: `saml-sso` and `scim-provisioning` ("SAML SSO and SCIM provisioning"),
+ *   `unlimited-audit-log` and `siem-export` ("Unlimited audit log and SIEM export"),
+ *   `uptime-sla` ("99.9% uptime commitment"), `migration-assistance`
+ *   ("Migration assistance"), `priority-support` ("Priority support").
  *
  * A plan includes the features of the smaller plans; each plan lists only its own.
  * Consumers must ignore keys they do not know.

@@ -5,7 +5,7 @@
 import type { MyTaskStateParameter } from './myTaskStateParameter';
 
 export type ListMyTasksParams = {
-  /** `open` ("À faire", not closed) or `closed` ("Terminées", `done` and `cancelled`). */
+  /** `open` ("To do", not closed) or `closed` ("Done", `done` and `cancelled`). */
   state?: MyTaskStateParameter;
   /** Opaque cursor taken from the `nextCursor` of the previous page. */
   cursor?: string;

@@ -21,12 +21,12 @@ export interface ApiToken {
   organizationId: string;
   createdAt: string;
   /**
-     * When the token stops working; `null` for `never` ("Sans expiration").
+     * When the token stops working; `null` for `never` ("No expiration").
      * @nullable
      */
   expiresAt: string | null;
   /**
-     * Last request made with it, to the minute; `null` before the first ("Jamais").
+     * Last request made with it, to the minute; `null` before the first ("Never").
      * @nullable
      */
   lastUsedAt: string | null;

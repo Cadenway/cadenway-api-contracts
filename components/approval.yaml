@@ -117,4 +117,4 @@ components:
               maxLength: 5000
               pattern: '\S'
               description: Nonblank Markdown of up to 5,000 Unicode code points, stored as a task comment.
-              examples: ['Merci de vérifier le parcours de connexion.']
+              examples: ['Please check the sign-in flow.']

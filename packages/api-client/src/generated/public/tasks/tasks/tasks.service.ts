@@ -179,8 +179,8 @@ function filterParams(
 export class TasksService {
   private readonly http = inject(HttpClient);
 /**
- * Creates a task in a list the caller sees ("Créer la tâche", "Tâche CAD-495 créée", "Sprint
- * 14 · À faire · 2 sous-tâches."), with the next key of the space of the list, and, in the
+ * Creates a task in a list the caller sees ("Create the task", "Task CAD-495 created", "Sprint
+ * 14 · To do · 2 subtasks."), with the next key of the space of the list, and, in the
  * same transaction, the subtasks of `subtasks`, which take the keys that follow, the list and
  * the first assignee of the task, the status `todo` and the priority `moyenne`.
  * The caller's first creation through this route in their onboarding space also completes
@@ -299,8 +299,8 @@ export class TasksService {
 /**
  * Returns a task the caller sees, with its description and its checklist; an archived task
  * too, with `archivedAt` and `archivedBy`. A task in the trash answers `404 task.trashed`,
- * with who deleted it and when, to a caller who could change its list (page "Tâche
- * supprimée": "Restaurer la tâche", "Ouvrir la corbeille"), and `404 task.not-found` to
+ * with who deleted it and when, to a caller who could change its list (page "Task
+ * deleted": "Restore the task", "Open the trash"), and `404 task.not-found` to
  * anyone else. Scope `tasks:read` for a personal API token.
  * @summary Read a task
  */
@@ -348,17 +348,17 @@ export class TasksService {
  *   days and keeps the duration, unless the patch sets `startDate` too; removing the due date
  *   removes the start. `startDate` needs a due date and is on or before it
  *   (`422 task.start-date-invalid`).
- * - `listId` ("Déplacer vers…", "CAD-482 déplacée", "Vers Bugs."): the task moves to the list,
+ * - `listId` ("Move to…", "CAD-482 moved", "To Bugs."): the task moves to the list,
  *   in this space or another, with its subtasks, and keeps its key; a subtask leaves its
  *   parent first. A list the caller does not see answers `422 task.list-invalid`.
- * - `parentKey` ("Devenir sous-tâche de…", "CAD-490 rattachée à CAD-482"): the task becomes a
+ * - `parentKey` ("Become a subtask of…", "CAD-490 attached to CAD-482"): the task becomes a
  *   subtask of a task the caller sees, and moves with its subtasks to the list of the parent.
  *   The parent may be neither the task nor one of its subtasks, nor unknown
  *   (`422 task.parent-invalid`); the task and its subtasks must fit within 3 levels under it
  *   (`422 task.subtask-depth-exceeded`), and the parent must have fewer than 25 subtasks
  *   (`422 task.subtask-limit-reached`). With `listId` in the same patch, it must be the list
- *   of the parent (`422 task.list-invalid`). `null` detaches it ("CAD-490 détachée", "C’est
- *   de nouveau une tâche de premier niveau."); it stays in its list.
+ *   of the parent (`422 task.list-invalid`). `null` detaches it ("CAD-490 detached", "It is
+ *   a top-level task again."); it stays in its list.
  * - The statuses a space no longer uses are those of the space the task is in after the
  *   patch: a move or an attachment keeps the status the task has, even one the new space no
  *   longer uses, while a new `status` in the same patch must be used by the new space.
@@ -439,7 +439,7 @@ export class TasksService {
     );
   }
 /**
- * Duplicates one live task in its own list with ` (copie)` appended, truncating the source
+ * Duplicates one live task in its own list with ` (copy)` appended, truncating the source
  * portion to fit the existing name limit. It allocates a fresh task key and timestamps and
  * fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
  * cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
@@ -492,9 +492,9 @@ export class TasksService {
     );
   }
 /**
- * Returns what the task detail shows ("Détails", "Propriétés"): the task, its space with its
- * statuses, its list, its parent ("Sous-tâche de CAD-482 · Refondre l’écran de connexion
- * SSO") and its direct subtasks ("Sous-tâches 3"), those archived or in the trash left out
+ * Returns what the task detail shows ("Details", "Properties"): the task, its space with its
+ * statuses, its list, its parent ("Subtask of CAD-482 · Redesign the SSO sign-in
+ * screen") and its direct subtasks ("Subtasks 3"), those archived or in the trash left out
  * but for an archived task, whose detail shows the subtasks archived with it, and `list`
  * carries the role of the caller (`callerRole`). The gateway composes it; `partial` names
  * the parts it could not read, so that the web application shows the rest. A failure of the
@@ -1367,8 +1367,8 @@ export class TasksService {
     );
   }
 /**
- * Lists the direct subtasks of a task the caller sees, in the order of their creation ("Afficher
- * les 3 sous-tâches de CAD-482"); 25 at most, so one page of the default size holds them all.
+ * Lists the direct subtasks of a task the caller sees, in the order of their creation ("Show
+ * the 3 subtasks of CAD-482"); 25 at most, so one page of the default size holds them all.
  * The archived subtasks and those in the trash are left out, but for an archived task, which
  * lists the subtasks archived with it. Scope `tasks:read` for a personal API token.
  * @summary List the subtasks of a task
@@ -1410,8 +1410,8 @@ export class TasksService {
     );
   }
 /**
- * Creates a subtask of a task the caller sees ("Nouvelle sous-tâche", "Sous-tâche CAD-733
- * créée", "Dans CAD-482 · Refondre l’écran de connexion SSO"), with the next key of the space
+ * Creates a subtask of a task the caller sees ("New subtask", "Subtask CAD-733
+ * created", "In CAD-482 · Redesign the SSO sign-in screen"), with the next key of the space
  * of the list of the parent, in the list of the parent; without `assigneeIds`, it takes the
  * first assignee of the parent. A parent at the third level answers
  * `422 task.subtask-depth-exceeded`, a parent with 25 subtasks
@@ -1461,8 +1461,8 @@ export class TasksService {
     );
   }
 /**
- * Adds an item, not ticked, at the end of the checklist of a task the caller sees ("Ajouter
- * un élément"). A checklist holds 100 items at most (`422 task.checklist-limit-reached`).
+ * Adds an item, not ticked, at the end of the checklist of a task the caller sees ("Add
+ * an item"). A checklist holds 100 items at most (`422 task.checklist-limit-reached`).
  * Answers the task, with a new version. Not recorded in the activity log. Emits
  * `task.updated.v1` with `changed: [checklist]`. Scope `tasks:write` for a personal API token.
  * @summary Add a checklist item
@@ -1505,8 +1505,8 @@ export class TasksService {
     );
   }
 /**
- * Ticks an item of the checklist of a task ("Terminer : Maquette validée") or unticks it
- * ("Rouvrir : Maquette validée"). The same state answers `200` with the same version.
+ * Ticks an item of the checklist of a task ("Complete: Mockup approved") or unticks it
+ * ("Reopen: Mockup approved"). The same state answers `200` with the same version.
  * `If-Match` is optional (`412 request.version-mismatch`), with the version of the task.
  * Answers the task. Not recorded in the activity log. Emits `task.updated.v1` with
  * `changed: [checklist]` when the item changed. Scope `tasks:write` for a personal API token.
@@ -1600,14 +1600,14 @@ export class TasksService {
     );
   }
 /**
- * Adds a person to the assignees of a task the caller sees, after the others ("Assignés",
- * "Inès Robert assigné"). The person is a current member of the organization, guests
+ * Adds a person to the assignees of a task the caller sees, after the others ("Assignees",
+ * "Inès Robert assigned"). The person is a current member of the organization, guests
  * excepted (`422 task.assignee-invalid`); a task has 20 assignees at most
  * (`422 task.assignee-limit-reached`). A person already assigned answers `200` with the same
  * version, checked first: an assignee who has become a guest since stays. `If-Match` is optional (`412 request.version-mismatch`).
  *
- * Records an entry `assign` in the activity log ("a assigné Inès Robert", "s’est assigné la
- * tâche"). Emits `task.updated.v1` with `changed: [assigneeIds]` and `task.assigned.v1`.
+ * Records an entry `assign` in the activity log ("assigned Inès Robert", "assigned themselves the
+ * task"). Emits `task.updated.v1` with `changed: [assigneeIds]` and `task.assigned.v1`.
  * Scope `tasks:write` for a personal API token.
  * @summary Assign a person
  */
@@ -1653,12 +1653,12 @@ export class TasksService {
     );
   }
 /**
- * Removes a person from the assignees of a task the caller sees ("Inès Robert retiré"). A
+ * Removes a person from the assignees of a task the caller sees ("Inès Robert removed"). A
  * person who is not assigned answers `204` with the same version. `If-Match` is optional
  * (`412 request.version-mismatch`); `ETag` gives the version after the change.
  *
- * Records an entry `assign` in the activity log ("a retiré Inès Robert", "s’est retiré de la
- * tâche"). Emits `task.updated.v1` with `changed: [assigneeIds]` when the person was
+ * Records an entry `assign` in the activity log ("removed Inès Robert", "left the
+ * task"). Emits `task.updated.v1` with `changed: [assigneeIds]` when the person was
  * assigned. Scope `tasks:write` for a personal API token.
  * @summary Remove an assignee
  */
@@ -1697,7 +1697,7 @@ export class TasksService {
     );
   }
 /**
- * Adds a label to a task the caller sees, after the others ("Étiquettes"). The label is
+ * Adds a label to a task the caller sees, after the others ("Labels"). The label is
  * trimmed; one that repeats a label of the task without regard to case answers `200` with
  * the same version. A task has 20 labels at most (`422 task.label-limit-reached`). A label
  * travels in the body, never in a path, since it is free text. `If-Match` is optional
@@ -1793,7 +1793,7 @@ export class TasksService {
   }
 /**
  * Lists the labels of the tasks the caller sees, archived tasks and the trash left out, for
- * the picker ("Étiquettes"), in alphabetical order without regard to case or accents. Two
+ * the picker ("Labels"), in alphabetical order without regard to case or accents. Two
  * spellings of one label that differ only by case are listed once, in the spelling that
  * comes first in that order. `search` keeps the labels that contain the text, without regard
  * to case or accents.

@@ -19,17 +19,17 @@ import type { WeekStart } from './weekStart';
  */
 export interface CurrentUser {
   id: string;
-  /** Full name ("Nom complet"); the web application derives the initials from it. */
+  /** Full name ("Full name" field); the web application derives the initials from it. */
   name: string;
   email: Email;
   language: Language;
   /**
-     * "Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.
+     * "Display name", used for the mentions (`@camille`); `null` until the person chooses one.
      * @nullable
      */
   displayName: string | null;
   /**
-     * "Poste (facultatif)"; `null` when there is none.
+     * "Job title (optional)"; `null` when there is none.
      * @nullable
      */
   jobTitle: string | null;
@@ -41,7 +41,7 @@ export interface CurrentUser {
   timeZone: TimeZone;
   /**
      * When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.
-     * The "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the
+     * The "Password" row shows it ("Changed on 12 August 2026."). Always present once the
      * gateway and identity-service run this version of the contracts.
      */
   passwordChangedAt?: string;
@@ -49,14 +49,14 @@ export interface CurrentUser {
   weekStart?: WeekStart;
   listDensity?: ListDensity;
   /**
-     * "Réduire les animations": `true` turns off the ripples, fades and slides in every
-     * client of the account, whatever the setting of the system ("quel que soit le réglage du
-     * système"); `false`, the default, follows the setting of the device.
+     * "Reduce motion": `true` turns off the ripples, fades and slides in every
+     * client of the account, whatever the setting of the system ("whatever the setting of the
+     * system"); `false`, the default, follows the setting of the device.
      */
   reducedMotion?: boolean;
   /**
-     * "Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de
-     * réception."): `true`, the default, turns them on; `false` leaves only the shortcuts
+     * "Single-key shortcuts" ("C to create a task, G then I for the
+     * inbox."): `true`, the default, turns them on; `false` leaves only the shortcuts
      * with a modifier key.
      */
   singleKeyShortcuts?: boolean;

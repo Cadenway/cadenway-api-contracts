@@ -4,12 +4,12 @@
  */
 
 /**
- * The backup codes ("Codes de secours"), `null` while off.
+ * The backup codes ("Backup codes"), `null` while off.
  * @nullable
  */
 export type TwoStepVerificationBackupCodes = {
   /**
-     * Codes not used yet ("7 codes inutilisés sur 10").
+     * Codes not used yet ("7 unused codes out of 10").
      * @minimum 0
      * @maximum 10
      */

@@ -149,11 +149,11 @@ function filterParams(
 export class SessionsService {
   private readonly http = inject(HttpClient);
 /**
- * Lists the open sessions of the account ("Sessions actives"): neither signed out, revoked,
+ * Lists the open sessions of the account ("Active sessions"): neither signed out, revoked,
  * expired nor closed for inactivity. The session of the request is among them, marked
- * `current` ("Cet appareil"). A session closes after the inactivity the policy of its current
- * organization sets, 12 hours by default, which `inactivityTimeoutMinutes` gives ("Une
- * session inactive pendant 12 heures est fermée automatiquement.").
+ * `current` ("This device"). A session closes after the inactivity the policy of its current
+ * organization sets, 12 hours by default, which `inactivityTimeoutMinutes` gives ("A
+ * session inactive for 12 hours is closed automatically.").
  *
  * Sorted by sign-in, the most recent first, then by id: a session keeps its place whatever
  * its activity, so the pages hold still. The web application shows the current session
@@ -195,8 +195,8 @@ export class SessionsService {
     );
   }
 /**
- * Closes a session of the account ("Révoquer"; "Cet appareil devra se reconnecter pour
- * accéder à Cadenway."): its next request answers `401 auth.session-expired`.
+ * Closes a session of the account ("Revoke"; "This device will have to sign in again to
+ * access Cadenway."): its next request answers `401 auth.session-expired`.
  *
  * - Revoking a session that already ended answers `204`.
  * - A session of another account, or an unknown id, answers `404 session.not-found`.
@@ -238,9 +238,9 @@ export class SessionsService {
     );
   }
 /**
- * Closes every open session of the account except the one of the request ("Déconnecter les
- * autres"; "Tous vos appareils sauf celui-ci seront déconnectés."). `revokedCount` gives the
- * confirmation ("2 sessions fermées", "Seul cet appareil reste connecté."). Every trusted
+ * Closes every open session of the account except the one of the request ("Sign out the
+ * others"; "All your devices except this one will be signed out."). `revokedCount` gives the
+ * confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
  * device of the account is forgotten too, this browser's included: the next sign-in of an
  * account with two-step verification answers its challenge on every device. The personal API
  * tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each

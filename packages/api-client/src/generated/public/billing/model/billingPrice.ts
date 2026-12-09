@@ -16,8 +16,8 @@ export interface BillingPrice {
      */
   unitAmountMinorUnits: number;
   /**
-     * Amount per seat and per month, in the currency's smallest unit, for display ("par
-     * siège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
+     * Amount per seat and per month, in the currency's smallest unit, for display ("per
+     * seat per month"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
      * price, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.
      * @minimum 0
      * @maximum 9007199254740991

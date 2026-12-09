@@ -9,7 +9,7 @@ export interface BillingCheckoutRequest {
   /** The Team plan is available through self-service checkout. */
   plan: BillingCheckoutRequestPlan;
   /**
-     * Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the
+     * Billing interval the owner picks, monthly ("Monthly") or annual ("Annual"), one of the
      * `prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan's
      * `defaultCheckoutInterval`, the interval of its configured Checkout price.
      */

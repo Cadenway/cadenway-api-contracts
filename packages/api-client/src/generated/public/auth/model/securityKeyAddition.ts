@@ -6,7 +6,7 @@ import type { SecurityKeyAttestation } from './securityKeyAttestation';
 
 export interface SecurityKeyAddition {
   /**
-     * Name of the key, as typed and trimmed (new field, new copy: "Nom de la clé", for
+     * Name of the key, as typed and trimmed (new field, new copy: "Key name", for
      * example "YubiKey 5C NFC" or "Touch ID (MacBook Air)"). A name made only of spaces
      * answers `400 request.invalid`.
      * @minLength 1

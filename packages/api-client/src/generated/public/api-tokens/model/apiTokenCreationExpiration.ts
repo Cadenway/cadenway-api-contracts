@@ -4,8 +4,8 @@
  */
 
 /**
- * "Expiration": `30-days` ("30 jours", by default), `90-days` ("90 jours"), `1-year`
- * ("1 an") or `never` ("Sans expiration"), counted from the creation.
+ * "Expiration": `30-days` ("30 days", by default), `90-days` ("90 days"), `1-year`
+ * ("1 year") or `never` ("No expiration"), counted from the creation.
  */
 export type ApiTokenCreationExpiration = typeof ApiTokenCreationExpiration[keyof typeof ApiTokenCreationExpiration];
 

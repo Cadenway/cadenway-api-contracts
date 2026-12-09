@@ -42,7 +42,7 @@ describe('generated Angular QUERY client', () => {
   it.each(['body', 'events', 'response'])(
     'reads a CSV QUERY as text with observe %s',
     (observe) => {
-      const csv = '"Identifiant";"Nom"\n"CAD-482";"Tâche"';
+      const csv = '"ID";"Name"\n"CAD-482";"Task"';
       const query = vi.fn((_url, _body, options) =>
         options.responseType === 'text' ? csv : JSON.parse(csv),
       );

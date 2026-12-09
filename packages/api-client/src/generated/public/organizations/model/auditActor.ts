@@ -4,7 +4,7 @@
  */
 
 /**
- * Who did it (column "Auteur"). An action made with a personal API token is recorded as its
+ * Who did it (column "Author"). An action made with a personal API token is recorded as its
  * user.
  */
 export interface AuditActor {

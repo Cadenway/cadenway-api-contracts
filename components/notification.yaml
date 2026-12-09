@@ -254,9 +254,9 @@ components:
       examples:
         - id: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e11
           taskKey: CAD-488
-          taskName: Page des quotas de l’organisation
+          taskName: Organization quotas page
           remindAt: '2026-11-08T14:00:00Z'
-          note: Relancer Léa pour les maquettes
+          note: Follow up with Léa about the mockups
           firedAt: null
           completedAt: null
           version: 1
@@ -293,7 +293,7 @@ components:
           $ref: '#/components/schemas/ReminderNote'
       examples:
         - remindAt: '2026-11-08T14:00:00Z'
-          note: Relancer Léa pour les maquettes
+          note: Follow up with Léa about the mockups
     ReminderNotePatch:
       type: object
       additionalProperties: false

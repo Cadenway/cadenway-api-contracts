@@ -40,7 +40,7 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
  * who holds no grant, is `owner` of the space (`openapi/public/spaces.yaml`). Whoever sees
  * the space reads them, through some of its lists only included: a grant of the space opens
  * every list of it, so these people are among those who have access to each list
- * ("Personnes ayant accès").
+ * ("People with access").
  *
  * Scope `tasks:read` for a personal API token.
  * @summary List the grants of a space
@@ -81,7 +81,7 @@ export const ListSpaceGrantsResponse = zod.object({
   "id": zod.string().min(1),
   "provider": zod.string().optional().describe('Verified provider for Git activity. Other actors and earlier Git activity omit it.')
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n')
-}).describe('The access of one person to a space or a list ("Personnes ayant accès"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Propriétaire").\n')),
+}).describe('The access of one person to a space or a list ("People with access"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Owner").\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listSpaceGrantsResponseTotalMin).describe('Grants of the space or the list, on every page.')
 })
@@ -114,8 +114,8 @@ export const SetSpaceGrantHeader = caseInsensitiveHeaders(zod.object({
 }))
 
 export const SetSpaceGrantBody = zod.object({
-  "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Droit d’accès"): `edit` ("Peut modifier"), `comment` ("Peut\ncommenter", which reads like `view` until comments exist) or `view` ("Lecture seule"),\nfrom the most to the least. The owner of a space ("Propriétaire") holds no grant: they\nalways have `edit` on it and on its lists.\n')
-}).describe('The role to give ("Droit d’accès"); it replaces the role the person had there.')
+  "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Access right"): `edit` ("Can edit"), `comment` ("Can\ncomment", which reads like `view` until comments exist) or `view` ("Read only"),\nfrom the most to the least. The owner of a space ("Owner") holds no grant: they\nalways have `edit` on it and on its lists.\n')
+}).describe('The role to give ("Access right"); it replaces the role the person had there.')
 
 
 
@@ -129,7 +129,7 @@ export const SetSpaceGrantResponse = zod.object({
   "id": zod.string().min(1),
   "provider": zod.string().optional().describe('Verified provider for Git activity. Other actors and earlier Git activity omit it.')
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n')
-}).describe('The access of one person to a space or a list ("Personnes ayant accès"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Propriétaire").\n')
+}).describe('The access of one person to a space or a list ("People with access"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Owner").\n')
 
 
 /**
@@ -160,9 +160,9 @@ export const RemoveSpaceGrantResponse = zod.void()
 
 
 /**
- * Lists the people a list is shared with and their roles ("Personnes ayant accès"), in the
+ * Lists the people a list is shared with and their roles ("People with access"), in the
  * order they were first given access; `total` counts them, on every page (200 at most). The
- * owner of the space ("Propriétaire") and the grants of the space are read from the space.
+ * owner of the space ("Owner") and the grants of the space are read from the space.
  * Any role on the list reads them.
  *
  * Scope `tasks:read` for a personal API token.
@@ -204,15 +204,15 @@ export const ListListGrantsResponse = zod.object({
   "id": zod.string().min(1),
   "provider": zod.string().optional().describe('Verified provider for Git activity. Other actors and earlier Git activity omit it.')
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n')
-}).describe('The access of one person to a space or a list ("Personnes ayant accès"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Propriétaire").\n')),
+}).describe('The access of one person to a space or a list ("People with access"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Owner").\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listListGrantsResponseTotalMin).describe('Grants of the space or the list, on every page.')
 })
 
 
 /**
- * Gives a person a role on a list ("Inviter", "Invitation envoyée", "… peut maintenant
- * modifier la liste."), or changes the role they have there ("Accès de Léa Petit"). The person
+ * Gives a person a role on a list ("Invite", "Invitation sent", "… can now edit the
+ * list."), or changes the role they have there ("Access for Léa Petit"). The person
  * is a current member or guest of the organization (`422 access.grantee-invalid`) and not the
  * owner of the space (`422 access.owner-unchangeable`); a list holds 200 grants at most
  * (`422 access.grant-limit-reached`). It needs `edit` on the list
@@ -237,8 +237,8 @@ export const SetListGrantHeader = caseInsensitiveHeaders(zod.object({
 }))
 
 export const SetListGrantBody = zod.object({
-  "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Droit d’accès"): `edit` ("Peut modifier"), `comment` ("Peut\ncommenter", which reads like `view` until comments exist) or `view` ("Lecture seule"),\nfrom the most to the least. The owner of a space ("Propriétaire") holds no grant: they\nalways have `edit` on it and on its lists.\n')
-}).describe('The role to give ("Droit d’accès"); it replaces the role the person had there.')
+  "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Access right"): `edit` ("Can edit"), `comment` ("Can\ncomment", which reads like `view` until comments exist) or `view` ("Read only"),\nfrom the most to the least. The owner of a space ("Owner") holds no grant: they\nalways have `edit` on it and on its lists.\n')
+}).describe('The role to give ("Access right"); it replaces the role the person had there.')
 
 
 
@@ -252,12 +252,12 @@ export const SetListGrantResponse = zod.object({
   "id": zod.string().min(1),
   "provider": zod.string().optional().describe('Verified provider for Git activity. Other actors and earlier Git activity omit it.')
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n')
-}).describe('The access of one person to a space or a list ("Personnes ayant accès"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Propriétaire").\n')
+}).describe('The access of one person to a space or a list ("People with access"), given by someone\nwho manages it. A space or a list holds 200 grants at most. The owner of the space holds\nnone: they always have `edit` ("Owner").\n')
 
 
 /**
- * Removes the grant of a person on a list ("Retirer l’accès de Léa Petit ?", "Léa Petit ne
- * verra plus cette liste ni ses tâches. Vous pourrez l’inviter à nouveau."): they keep what
+ * Removes the grant of a person on a list ("Remove Léa Petit's access?", "Léa Petit will no
+ * longer see this list or its tasks. You can invite them again."): they keep what
  * the rule of the organization or a grant of the space gives them. A person without a grant
  * answers `204` with the same version; the owner of the space answers
  * `422 access.owner-unchangeable`. It needs `edit` on the list
@@ -285,8 +285,8 @@ export const RemoveListGrantResponse = zod.void()
 
 
 /**
- * Asks for access to a space, a list or a task the caller does not see ("Demander l’accès",
- * "Demande envoyée"), with an optional message ("Message pour Léa (facultatif)", 500
+ * Asks for access to a space, a list or a task the caller does not see ("Request access",
+ * "Request sent"), with an optional message ("Message for Léa (optional)", 500
  * characters at most). The body names exactly one target: `spaceId`, `listId` or `taskKey`
  * (`400 request.invalid` for none or several).
  *
@@ -317,8 +317,8 @@ export const CreateAccessRequestBody = zod.object({
   "spaceId": zod.uuid().optional().describe('A space to have a role on.'),
   "listId": zod.uuid().optional().describe('A list to see.'),
   "taskKey": zod.string().regex(createAccessRequestBodyTaskKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "message": zod.string().max(createAccessRequestBodyMessageMax).nullish().describe('"Message pour Léa (facultatif)", trimmed; `null` or an empty text for none.')
-}).describe('A request for access ("Demander l’accès"): exactly one of `spaceId`, `listId` and\n`taskKey`, as the link the caller followed names the target; none or several answer\n`400 request.invalid`.\n')
+  "message": zod.string().max(createAccessRequestBodyMessageMax).nullish().describe('"Message for Léa (optional)", trimmed; `null` or an empty text for none.')
+}).describe('A request for access ("Request access"): exactly one of `spaceId`, `listId` and\n`taskKey`, as the link the caller followed names the target; none or several answer\n`400 request.invalid`.\n')
 
 export const CreateAccessRequestResponse = zod.void()
 
@@ -366,7 +366,7 @@ export const ListAccessRequestsResponse = zod.object({
   "task": zod.union([zod.object({
   "key": zod.string().regex(listAccessRequestsResponseItemsItemTaskOneKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),zod.null()]).describe('The task of a task target, with its name and status as they are now; `null` otherwise.'),
   "requester": zod.object({
   "userId": zod.uuid()
@@ -414,8 +414,8 @@ export const ApproveAccessRequestHeader = caseInsensitiveHeaders(zod.object({
 }))
 
 export const ApproveAccessRequestBody = zod.object({
-  "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Droit d’accès"): `edit` ("Peut modifier"), `comment` ("Peut\ncommenter", which reads like `view` until comments exist) or `view` ("Lecture seule"),\nfrom the most to the least. The owner of a space ("Propriétaire") holds no grant: they\nalways have `edit` on it and on its lists.\n')
-}).describe('The role an approval gives the requester ("Droit d’accès").')
+  "role": zod.enum(['edit', 'comment', 'view']).describe('A role given by a grant ("Access right"): `edit` ("Can edit"), `comment` ("Can\ncomment", which reads like `view` until comments exist) or `view` ("Read only"),\nfrom the most to the least. The owner of a space ("Owner") holds no grant: they\nalways have `edit` on it and on its lists.\n')
+}).describe('The role an approval gives the requester ("Access right").')
 
 export const approveAccessRequestResponseTaskOneKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{0,8}$');
 
@@ -429,7 +429,7 @@ export const ApproveAccessRequestResponse = zod.object({
   "task": zod.union([zod.object({
   "key": zod.string().regex(approveAccessRequestResponseTaskOneKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),zod.null()]).describe('The task of a task target, with its name and status as they are now; `null` otherwise.'),
   "requester": zod.object({
   "userId": zod.uuid()
@@ -484,7 +484,7 @@ export const RefuseAccessRequestResponse = zod.object({
   "task": zod.union([zod.object({
   "key": zod.string().regex(refuseAccessRequestResponseTaskOneKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),zod.null()]).describe('The task of a task target, with its name and status as they are now; `null` otherwise.'),
   "requester": zod.object({
   "userId": zod.uuid()

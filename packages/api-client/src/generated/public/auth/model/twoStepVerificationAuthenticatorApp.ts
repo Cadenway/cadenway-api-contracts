@@ -4,10 +4,10 @@
  */
 
 /**
- * The authenticator app ("Application d'authentification"), `null` while off.
+ * The authenticator app ("Authenticator app"), `null` while off.
  * @nullable
  */
 export type TwoStepVerificationAuthenticatorApp = {
-  /** When the current app was confirmed ("Configurée le 3 mars 2026"). */
+  /** When the current app was confirmed ("Configured on 3 March 2026"). */
   configuredAt: string;
 } | null;

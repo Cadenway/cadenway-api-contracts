@@ -20,7 +20,7 @@ import type { CurrentUser } from '@cadenway/contracts/types/public/auth';
 // documents share: the client publishes them like the models a document declares itself.
 const savedMessage: StatusMessageInput = {
   icon: StatusMessageIcon.users,
-  text: 'En réunion',
+  text: 'In a meeting',
   clearAfter: StatusMessageClearAfter['1-hour'],
 };
 const storedMessage: StatusMessage = {

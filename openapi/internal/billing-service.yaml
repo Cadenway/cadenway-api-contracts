@@ -160,7 +160,7 @@ paths:
                 $ref: '../../components/billing.yaml#/components/schemas/BillingSubscription'
               examples:
                 free:
-                  summary: Exemple d’Atelier Nord au plan Gratuit
+                  summary: Example of Atelier Nord on the Free plan
                   value:
                     plan: free
                     seats:
@@ -688,7 +688,7 @@ paths:
         Billing Portal session for it with its configured portal configuration, which allows the
         payment method, billing details and invoice history and disables cancellation, plan
         switching and quantity changes. The return URL is the configured web application origin
-        followed by `returnPath`, or the configured Facturation page when it is absent; Billing
+        followed by `returnPath`, or the configured Billing page when it is absent; Billing
         never accepts an origin from the request. `payment-method-update` starts the portal on
         that flow. Without a bound customer it returns `409 billing.customer-missing`. The
         response is never stored or replayed.

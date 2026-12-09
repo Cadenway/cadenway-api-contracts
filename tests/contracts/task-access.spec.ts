@@ -84,7 +84,7 @@ const ORGANIZATION_ID: string = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f';
  * Constant CAMILLE_ID
  *
  * @description
- * UUID v7 standing for the account of Camille Martin, owner of the space "Produit".
+ * UUID v7 standing for the account of Camille Martin, owner of the space "Product".
  *
  * @type {string}
  */
@@ -104,7 +104,7 @@ const NADIA_ID: string = '019a6f00-1b2c-7d3e-8f4a-5b6c7d8e9f40';
  * Constant SPACE_ID
  *
  * @description
- * UUID v7 standing for the space "Produit".
+ * UUID v7 standing for the space "Product".
  *
  * @type {string}
  */
@@ -114,7 +114,7 @@ const SPACE_ID: string = '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01';
  * Constant SPRINT_14_ID
  *
  * @description
- * UUID v7 standing for the list "Sprint 14" of the space "Produit".
+ * UUID v7 standing for the list "Sprint 14" of the space "Product".
  *
  * @type {string}
  */
@@ -145,13 +145,13 @@ const STATUSES: Record<string, unknown> = {
  * Constant SPACE_P3A
  *
  * @description
- * The space "Produit" as a task-service of P3a answers it, without the role of the caller.
+ * The space "Product" as a task-service of P3a answers it, without the role of the caller.
  *
  * @type {Record<string, unknown>}
  */
 const SPACE_P3A: Record<string, unknown> = {
   id: SPACE_ID,
-  name: 'Produit',
+  name: 'Product',
   prefix: 'CAD',
   description: null,
   icon: 'rocket',
@@ -193,7 +193,7 @@ const LIST_P3A: Record<string, unknown> = {
  */
 const TASK_P3A: Record<string, unknown> = {
   key: 'CAD-482',
-  name: 'Refondre l’écran de connexion SSO',
+  name: 'Redesign the SSO sign-in screen',
   description: null,
   status: 'progress',
   cancelReason: null,
@@ -227,7 +227,7 @@ const TASK_P3A: Record<string, unknown> = {
  */
 const TRASH_ENTRY: Record<string, unknown> = {
   id: '019a7006-7a8b-7c9d-8e0f-1a2b3c4d5e01',
-  task: { key: 'CAD-452', name: 'Ancien écran de connexion', status: 'cancelled' },
+  task: { key: 'CAD-452', name: 'Old sign-in screen', status: 'cancelled' },
   parentKey: null,
   subtaskCount: 0,
   list: { id: SPRINT_14_ID, spaceId: SPACE_ID, name: 'Sprint 14', state: 'active' },
@@ -279,7 +279,7 @@ const taskTrashed: TaskTrashedV1 = {
   spaceId: SPACE_ID,
   listId: SPRINT_14_ID,
   parentKey: null,
-  name: 'Ancien écran de connexion',
+  name: 'Old sign-in screen',
   status: 'cancelled',
   cancelReason: 'duplicate',
   priority: 'basse',
@@ -292,7 +292,7 @@ const taskTrashed: TaskTrashedV1 = {
 };
 
 describe('roles of a grant', () => {
-  it('gives "Peut modifier", "Peut commenter" or "Lecture seule", in every generated entry point', () => {
+  it('gives "Can edit", "Can comment" or "View only", in every generated entry point', () => {
     for (const roles of [
       SpacesAccessRole,
       AccessAccessRole,
@@ -304,7 +304,7 @@ describe('roles of a grant', () => {
     for (const role of ['edit', 'comment', 'view']) {
       expect(SetListGrantBody.parse({ role })).toEqual({ role });
     }
-    for (const role of ['owner', 'admin', 'Lecture seule']) {
+    for (const role of ['owner', 'admin', 'View only']) {
       expect(SetListGrantBody.safeParse({ role }).success).toBe(false);
     }
     expect(ApproveAccessRequestBody.safeParse({}).success).toBe(false);

@@ -4,8 +4,8 @@
  */
 
 /**
- * The pending deletion of an organization, shown to its owner only ("Suppression
- * programmée le 9 janvier").
+ * The pending deletion of an organization, shown to its owner only ("Deletion
+ * scheduled for 9 January").
  */
 export interface OrganizationDeletionState {
   /** Id of the scheduled deletion, the `deletionId` of its cancellation. */

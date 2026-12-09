@@ -4,7 +4,7 @@
  */
 
 /**
- * "Densité des listes", as `CurrentUser.listDensity` describes it.
+ * "List density", as `CurrentUser.listDensity` describes it.
  */
 export type ProfilePatchListDensity = typeof ProfilePatchListDensity[keyof typeof ProfilePatchListDensity];
 

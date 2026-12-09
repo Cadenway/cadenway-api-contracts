@@ -112,7 +112,7 @@ components:
           description: |
             The short name of a linked branch, without `refs/heads/`; `null` for a pull or merge
             request, whose source branch is `sourceBranch`.
-          examples: [cad-482-ecran-connexion-sso]
+          examples: [cad-482-sso-sign-in-screen]
         headSha:
           type: [string, 'null']
           pattern: '^(?:[0-9a-f]{40}|[0-9a-f]{64})$'
@@ -180,7 +180,7 @@ components:
             `object_attributes.source_branch` on GitLab). Never present for a branch, whose name
             is `branch`. Absent until integration-service has recorded it from the provider's
             webhook.
-          examples: [cad-482-ecran-connexion-sso]
+          examples: [cad-482-sso-sign-in-screen]
         author:
           $ref: '#/components/schemas/GitAuthor'
         checks:
@@ -349,7 +349,7 @@ components:
             repository:
               fullName: atelier-nord/cadenway-web
               url: https://github.com/atelier-nord/cadenway-web
-            sourceBranch: cad-482-ecran-connexion-sso
+            sourceBranch: cad-482-sso-sign-in-screen
             author: { login: cmartin }
             checks: { state: running }
             reviewRequested: true
@@ -389,13 +389,13 @@ components:
             state: branch
             providerRepositoryId: 734912058
             number: null
-            branch: cad-482-ecran-connexion-sso
+            branch: cad-482-sso-sign-in-screen
             headSha: null
             checksCompletedAt: null
             createdAt: '2026-11-03T09:30:00Z'
             updatedAt: '2026-11-03T09:30:00Z'
             version: 1
-            url: https://github.com/atelier-nord/cadenway-web/tree/cad-482-ecran-connexion-sso
+            url: https://github.com/atelier-nord/cadenway-web/tree/cad-482-sso-sign-in-screen
             repository:
               fullName: atelier-nord/cadenway-web
               url: https://github.com/atelier-nord/cadenway-web

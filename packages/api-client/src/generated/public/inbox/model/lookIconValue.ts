@@ -5,8 +5,8 @@
 
 /**
  * An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name
- * for a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par
- * défaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as
+ * for a space ("Initial"), and for a list its bullets, or the lightning for a sprint
+ * ("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as
  * `null`.
  * @nullable
  */

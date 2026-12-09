@@ -4,9 +4,9 @@
  */
 
 /**
- * What a token may do: `tasks:read` ("Lire les tâches, listes et espaces"), `tasks:write`
- * ("Créer et modifier des tâches"), `members:read` ("Lire les membres de l’organisation") or
- * `webhooks:manage` ("Créer et supprimer des webhooks"). Later versions add scopes; this set
+ * What a token may do: `tasks:read` ("Read tasks, lists and spaces"), `tasks:write`
+ * ("Create and edit tasks"), `members:read` ("Read the organization's members") or
+ * `webhooks:manage` ("Create and delete webhooks"). Later versions add scopes; this set
  * is also the one `cadenway/security-scopes` accepts in a security requirement.
  */
 export type ApiTokenScope = typeof ApiTokenScope[keyof typeof ApiTokenScope];

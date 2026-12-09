@@ -152,8 +152,8 @@ function filterParams(
 export class ArchivesService {
   private readonly http = inject(HttpClient);
 /**
- * Archives a list ("Archiver la liste", "Liste archivée", "Sprint archivé", "… n’apparaît plus
- * dans la barre latérale."). Its tasks stay as they are. A list archived already answers
+ * Archives a list ("Archive the list", "List archived", "Sprint archived", "… no longer shows
+ * in the sidebar."). Its tasks stay as they are. A list archived already answers
  * `200` with the same version. `If-Match` is optional (`412 request.version-mismatch`).
  *
  * An action: answers `200` with the list, `archivedAt` set. Emits `list.archived.v1`. Scope
@@ -198,8 +198,8 @@ export class ArchivesService {
     );
   }
 /**
- * Restores an archived list at the end of its space ("Restaurer la liste Sprint 13", "Sprint
- * restauré", "Sprint 13 est de retour dans Produit."). A list that is not archived answers
+ * Restores an archived list at the end of its space ("Restore the list Sprint 13", "Sprint
+ * restored", "Sprint 13 is back in Product."). A list that is not archived answers
  * `200` with the same version. `If-Match` is optional (`412 request.version-mismatch`).
  *
  * An action: answers `200` with the list, `archivedAt` back to `null`. Emits
@@ -244,8 +244,8 @@ export class ArchivesService {
     );
   }
 /**
- * Archives a task and its subtasks at every level, whatever their status ("Archiver",
- * "CAD-430 archivée", "Retrouvez-la dans les Archives, en bas de la barre latérale."). The
+ * Archives a task and its subtasks at every level, whatever their status ("Archive",
+ * "CAD-430 archived", "Find it in the Archives, at the bottom of the sidebar."). The
  * subtasks archived before keep their own archive. A task archived already answers `200`
  * with the same version; a task in the trash answers `404 task.trashed`. `If-Match` is
  * optional (`412 request.version-mismatch`), with the version of the task.
@@ -293,8 +293,8 @@ export class ArchivesService {
   }
 /**
  * Restores the archive a task belongs to, from its root: the root and the subtasks archived
- * with it go back to their list ("Restaurer CAD-430", "CAD-430 restaurée", "De retour dans sa
- * liste."), which is restored too, at the end of its space, when it is archived. A parent
+ * with it go back to their list ("Restore CAD-430", "CAD-430 restored", "Back in its
+ * list."), which is restored too, at the end of its space, when it is archived. A parent
  * that is no longer live, or can no longer take it, detaches the root. A task that is not
  * archived answers `200` with the same version. `If-Match` is optional
  * (`412 request.version-mismatch`), with the version of the task of the path.
@@ -342,10 +342,10 @@ export class ArchivesService {
     );
   }
 /**
- * Lists the archived lists and sprints the caller sees ("Archives", tab "Listes"), the most
- * recently archived first, with the count of their top-level tasks ("Produit · 14 tâches ·
- * archivée le 3 nov. par Camille Martin"); `total` counts them, on every page, for the tab
- * and the count of the sidebar ("2 listes et 1 tâche archivée.").
+ * Lists the archived lists and sprints the caller sees ("Archives", tab "Lists"), the most
+ * recently archived first, with the count of their top-level tasks ("Product · 14 tasks ·
+ * archived on Nov 3 by Camille Martin"); `total` counts them, on every page, for the tab
+ * and the count of the sidebar ("2 lists and 1 archived task.").
  *
  * Scope `tasks:read` for a personal API token.
  * @summary List the archived lists
@@ -383,9 +383,9 @@ export class ArchivesService {
     );
   }
 /**
- * Lists the roots of the archived subtrees the caller sees ("Archives", tab "Tâches"), the
- * most recently archived first, with their list ("Sprint 14 · archivée le 5 nov. par Hugo
- * Dubois", "Liste archivée" when the list is archived too); `total` counts them, on every
+ * Lists the roots of the archived subtrees the caller sees ("Archives", tab "Tasks"), the
+ * most recently archived first, with their list ("Sprint 14 · archived on Nov 5 by Hugo
+ * Dubois", "Archived list" when the list is archived too); `total` counts them, on every
  * page.
  *
  * Scope `tasks:read` for a personal API token.

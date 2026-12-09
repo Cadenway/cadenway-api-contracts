@@ -4,7 +4,7 @@
  */
 
 /**
- * Feuille column key from the mockup.
+ * Sheet column key from the mockup.
  */
 export type SavedViewSheetColumn = typeof SavedViewSheetColumn[keyof typeof SavedViewSheetColumn];
 

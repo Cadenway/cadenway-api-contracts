@@ -7,7 +7,7 @@ import type { Inviter } from './inviter';
 import type { InvitingOrganization } from './invitingOrganization';
 
 /**
- * An invitation addressed to the caller ("Inès Robert vous invite comme Membre · expire le 15 nov.").
+ * An invitation addressed to the caller ("Inès Robert invites you as Member · expires on 15 Nov").
  */
 export interface ReceivedInvitation {
   id: string;

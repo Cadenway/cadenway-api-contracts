@@ -35,9 +35,9 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 }
 
 /**
- * Creates a token of the caller in the current organization of the session ("Créer un
- * jeton", "Accordez seulement les portées nécessaires."). The answer carries the secret, the
- * only time it is ever returned ("Copiez-le maintenant : il ne sera plus affiché."): neither
+ * Creates a token of the caller in the current organization of the session ("Create a
+ * token", "Grant only the scopes you need."). The answer carries the secret, the
+ * only time it is ever returned ("Copy it now: it will not be shown again."): neither
  * the gateway nor identity-service log it, and no route gives it again.
  *
  * Requires a recent authentication of the session (see "Recent authentication" above):
@@ -65,9 +65,9 @@ export const createApiTokenBodyScopesMax = 4;
 export const createApiTokenBodyExpirationDefault = `30-days`;
 
 export const CreateApiTokenBody = zod.object({
-  "name": zod.string().min(1).max(createApiTokenBodyNameMax).describe('Name of the token ("Nom"), as typed; surrounding spaces are removed, and a name made\nonly of spaces is refused with `400 request.invalid`.\n'),
-  "scopes": zod.array(zod.enum(['tasks:read', 'tasks:write', 'members:read', 'webhooks:manage']).describe('What a token may do: `tasks:read` ("Lire les tâches, listes et espaces"), `tasks:write`\n("Créer et modifier des tâches"), `members:read` ("Lire les membres de l’organisation") or\n`webhooks:manage` ("Créer et supprimer des webhooks"). Later versions add scopes; this set\nis also the one `cadenway/security-scopes` accepts in a security requirement.\n')).min(1).max(createApiTokenBodyScopesMax).describe('Scopes of the token ("Portées"), at least one; the same scope twice counts once.'),
-  "expiration": zod.enum(['30-days', '90-days', '1-year', 'never']).default(createApiTokenBodyExpirationDefault).describe('"Expiration": `30-days` ("30 jours", by default), `90-days` ("90 jours"), `1-year`\n("1 an") or `never` ("Sans expiration"), counted from the creation.\n')
+  "name": zod.string().min(1).max(createApiTokenBodyNameMax).describe('Name of the token ("Name"), as typed; surrounding spaces are removed, and a name made\nonly of spaces is refused with `400 request.invalid`.\n'),
+  "scopes": zod.array(zod.enum(['tasks:read', 'tasks:write', 'members:read', 'webhooks:manage']).describe('What a token may do: `tasks:read` ("Read tasks, lists and spaces"), `tasks:write`\n("Create and edit tasks"), `members:read` ("Read the organization\'s members") or\n`webhooks:manage` ("Create and delete webhooks"). Later versions add scopes; this set\nis also the one `cadenway/security-scopes` accepts in a security requirement.\n')).min(1).max(createApiTokenBodyScopesMax).describe('Scopes of the token ("Scopes"), at least one; the same scope twice counts once.'),
+  "expiration": zod.enum(['30-days', '90-days', '1-year', 'never']).default(createApiTokenBodyExpirationDefault).describe('"Expiration": `30-days` ("30 days", by default), `90-days` ("90 days"), `1-year`\n("1 year") or `never` ("No expiration"), counted from the creation.\n')
 })
 
 export const createApiTokenResponseApiTokenPrefixMin = 11;
@@ -84,8 +84,8 @@ export const CreateApiTokenResponse = zod.object({
   "scopes": zod.array(zod.string()).describe('Scopes of the token. Later versions add scopes (`x-extensible-enum`); a client shows an\nunknown one as is.\n'),
   "organizationId": zod.uuid().describe('Organization the token acts in, the current one of the session that created it.'),
   "createdAt": zod.iso.datetime({"offset":true}),
-  "expiresAt": zod.iso.datetime({"offset":true}).nullable().describe('When the token stops working; `null` for `never` ("Sans expiration").'),
-  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last request made with it, to the minute; `null` before the first ("Jamais").')
+  "expiresAt": zod.iso.datetime({"offset":true}).nullable().describe('When the token stops working; `null` for `never` ("No expiration").'),
+  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last request made with it, to the minute; `null` before the first ("Never").')
 }),
   "secret": zod.string().regex(createApiTokenResponseSecretRegExp).describe('The token itself, returned here only, once: `cw_pat_`, 30 base62 characters and 6 of\nCRC32 check. A secret: never logged, never stored in clear.\n')
 })
@@ -93,7 +93,7 @@ export const CreateApiTokenResponse = zod.object({
 
 /**
  * Lists the tokens of the caller in the current organization that are neither revoked nor
- * expired ("Aucun jeton actif" when there is none), the most recently created first. A token
+ * expired ("No active token" when there is none), the most recently created first. A token
  * is never listed with its secret. Session only.
  * @summary List the personal API tokens
  */
@@ -127,16 +127,16 @@ export const ListApiTokensResponse = zod.object({
   "scopes": zod.array(zod.string()).describe('Scopes of the token. Later versions add scopes (`x-extensible-enum`); a client shows an\nunknown one as is.\n'),
   "organizationId": zod.uuid().describe('Organization the token acts in, the current one of the session that created it.'),
   "createdAt": zod.iso.datetime({"offset":true}),
-  "expiresAt": zod.iso.datetime({"offset":true}).nullable().describe('When the token stops working; `null` for `never` ("Sans expiration").'),
-  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last request made with it, to the minute; `null` before the first ("Jamais").')
+  "expiresAt": zod.iso.datetime({"offset":true}).nullable().describe('When the token stops working; `null` for `never` ("No expiration").'),
+  "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last request made with it, to the minute; `null` before the first ("Never").')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
- * Revokes a token of the caller in the current organization ("Révoquer", "{nom} ne peut plus
- * appeler l’API."): the next request with it answers `401 auth.api-token-invalid`, since the
+ * Revokes a token of the caller in the current organization ("Revoke", "{name} can no longer
+ * call the API."): the next request with it answers `401 auth.api-token-invalid`, since the
  * gateway checks every token with identity-service, without a cache. Revoking it again answers
  * `204`; a token of another user or organization, or an unknown id, answers
  * `404 api-token.not-found`. Session only.

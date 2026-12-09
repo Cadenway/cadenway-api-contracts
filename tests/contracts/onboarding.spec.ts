@@ -76,7 +76,7 @@ describe.each([
       const resume: OnboardingDraftPatch = {
         step: 'team',
         preset: 'mkt',
-        name: 'Produit',
+        name: 'Product',
         prefix: 'CAD',
       };
       expect(draft.parse(resume)).toEqual(resume);
@@ -101,7 +101,7 @@ describe.each([
     });
 
     it('requires the usual space prefix and an existing preset to finish', () => {
-      const blank: OnboardingFinish = { name: 'Produit', prefix: 'CAD', preset: 'blank' };
+      const blank: OnboardingFinish = { name: 'Product', prefix: 'CAD', preset: 'blank' };
       expect(finish.parse(blank)).toEqual(blank);
       expect(finish.safeParse({ name: blank.name, preset: blank.preset }).success).toBe(false);
       expect(finish.safeParse({ ...blank, prefix: 'FRANCE' }).success).toBe(false);
@@ -110,7 +110,7 @@ describe.each([
 
     it('takes the optional language of the preset content without adding one', () => {
       const english: OnboardingFinish = {
-        name: 'Produit',
+        name: 'Product',
         prefix: 'CAD',
         preset: 'dev',
         language: 'en',
@@ -121,7 +121,7 @@ describe.each([
         ...english,
         language: 'FR-ca',
       });
-      const withoutLanguage: OnboardingFinish = { name: 'Produit', prefix: 'CAD', preset: 'dev' };
+      const withoutLanguage: OnboardingFinish = { name: 'Product', prefix: 'CAD', preset: 'dev' };
       expect(finish.parse(withoutLanguage)).toEqual(withoutLanguage);
     });
 
@@ -132,7 +132,7 @@ describe.each([
         checklist.safeParse({ invitationSent: true, email: 'invite@example.com' }).success,
       ).toBe(false);
       expect(
-        finish.safeParse({ name: 'Produit', prefix: 'CAD', preset: 'blank', spaceId: 'untrusted' })
+        finish.safeParse({ name: 'Product', prefix: 'CAD', preset: 'blank', spaceId: 'untrusted' })
           .success,
       ).toBe(false);
     });
@@ -141,7 +141,7 @@ describe.each([
       const provisioned: OnboardingState = {
         ...initial,
         version: 2,
-        wizard: { ...initial.wizard, status: 'finished', name: 'Produit', prefix: 'CAD' },
+        wizard: { ...initial.wizard, status: 'finished', name: 'Product', prefix: 'CAD' },
         provisioning: {
           spaceId: '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01',
           firstListId: '019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12',

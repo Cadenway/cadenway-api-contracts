@@ -7,8 +7,8 @@ info:
   version: 1.0.0
   description: |
     How a signed-in person creates the personal API tokens their scripts and integrations call the
-    API with ("Jetons d'API", "Jetons personnels pour l'API REST et les webhooks. Ils agissent avec
-    vos droits."), lists them and revokes them. The API gateway serves these routes and answers
+    API with ("API tokens", "Personal tokens for the REST API and webhooks. They act with
+    your rights."), lists them and revokes them. The API gateway serves these routes and answers
     them through identity-service.
 
     **A token.** A token belongs to its user and to the current organization of the session that
@@ -22,9 +22,9 @@ info:
     token that does not work answers `401 auth.api-token-invalid`. Its last use is recorded at
     most once a minute.
 
-    **Scopes.** `tasks:read` ("Lire les tâches, listes et espaces"), `tasks:write` ("Créer et
-    modifier des tâches"), `members:read` ("Lire les membres de l’organisation") and
-    `webhooks:manage` ("Créer et supprimer des webhooks"). Each public operation lists, in its
+    **Scopes.** `tasks:read` ("Read tasks, lists and spaces"), `tasks:write` ("Create and
+    edit tasks"), `members:read` ("Read the organization's members") and
+    `webhooks:manage` ("Create and delete webhooks"). Each public operation lists, in its
     `security`, the scope a token needs (`apiToken: [members:read]`); an operation that lists the
     session alone refuses every token (`403 auth.api-token-not-accepted`), and a token without the
     scope gets `403 auth.scope-missing`. A session holds every scope.
@@ -57,13 +57,13 @@ info:
     request before the route runs (`403 auth.csrf-rejected`).
 
     **Rate limit.** 600 requests per minute per session or personal token, counted by the gateway;
-    beyond, `429 rate-limit.exceeded` with `Retry-After` ("600 requêtes par minute et par jeton").
+    beyond, `429 rate-limit.exceeded` with `Retry-After` ("600 requests per minute per token").
 
-    **Errors.** As in `openapi/public/auth.yaml`: a stable `code`, a French `title` for the codes
+    **Errors.** As in `openapi/public/auth.yaml`: a stable `code`, an English `title` for the codes
     the web application shows to the person, the English reason phrase otherwise.
 
-    **API call counts.** The calls of the organization this calendar month in UTC ("Appels d'API
-    d'Atelier Nord ce mois") are `apiCalls` of `getBillingUsage`
+    **API call counts.** The calls of the organization this calendar month in UTC ("API calls
+    of Atelier Nord this month") are `apiCalls` of `getBillingUsage`
     (`openapi/public/billing.yaml`): every request authenticated by a personal token that passes
     authentication and the rate limit counts, whatever the answer; session requests do not.
 
@@ -91,7 +91,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml, and checks the scopes of every public operation.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (account "Jetons d'API").
+      uses: Calls every route through @cadenway/api-client (account "API tokens").
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -108,9 +108,9 @@ paths:
       operationId: createApiToken
       summary: Create a personal API token
       description: |
-        Creates a token of the caller in the current organization of the session ("Créer un
-        jeton", "Accordez seulement les portées nécessaires."). The answer carries the secret, the
-        only time it is ever returned ("Copiez-le maintenant : il ne sera plus affiché."): neither
+        Creates a token of the caller in the current organization of the session ("Create a
+        token", "Grant only the scopes you need."). The answer carries the secret, the
+        only time it is ever returned ("Copy it now: it will not be shown again."): neither
         the gateway nor identity-service log it, and no route gives it again.
 
         Requires a recent authentication of the session (see "Recent authentication" above):
@@ -132,7 +132,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ApiTokenCreation'
             example:
-              name: Synchronisation GitLab
+              name: GitLab sync
               scopes: [tasks:read]
               expiration: 30-days
       responses:
@@ -150,7 +150,7 @@ paths:
               example:
                 apiToken:
                   id: 019a6c30-7a8b-7c9d-8e0f-1a2b3c4d5e90
-                  name: Synchronisation GitLab
+                  name: GitLab sync
                   prefix: cw_pat_Exam
                   scopes: [tasks:read]
                   organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
@@ -175,7 +175,7 @@ paths:
       summary: List the personal API tokens
       description: |
         Lists the tokens of the caller in the current organization that are neither revoked nor
-        expired ("Aucun jeton actif" when there is none), the most recently created first. A token
+        expired ("No active token" when there is none), the most recently created first. A token
         is never listed with its secret. Session only.
       tags: [api-tokens]
       security:
@@ -193,7 +193,7 @@ paths:
               example:
                 items:
                   - id: 019a6c30-7a8b-7c9d-8e0f-1a2b3c4d5e90
-                    name: Synchronisation GitLab
+                    name: GitLab sync
                     prefix: cw_pat_Exam
                     scopes: [tasks:read]
                     organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
@@ -220,8 +220,8 @@ paths:
       operationId: revokeApiToken
       summary: Revoke a personal API token
       description: |
-        Revokes a token of the caller in the current organization ("Révoquer", "{nom} ne peut plus
-        appeler l’API."): the next request with it answers `401 auth.api-token-invalid`, since the
+        Revokes a token of the caller in the current organization ("Revoke", "{name} can no longer
+        call the API."): the next request with it answers `401 auth.api-token-invalid`, since the
         gateway checks every token with identity-service, without a cache. Revoking it again answers
         `204`; a token of another user or organization, or an unknown id, answers
         `404 api-token.not-found`. Session only.
@@ -274,21 +274,21 @@ components:
       summary: Personal API token on a session-only route
       value:
         type: about:blank
-        title: Cette requête n’accepte pas de jeton d’API.
+        title: This request does not accept an API token.
         status: 403
         code: auth.api-token-not-accepted
     OrganizationNotSelected:
       summary: No current organization
       value:
         type: about:blank
-        title: Choisissez une organisation pour continuer.
+        title: Choose an organization to continue.
         status: 403
         code: organization.not-selected
     OrganizationMfaRequired:
       summary: Two-step verification required by the organization
       value:
         type: about:blank
-        title: 'Cette organisation exige la vérification en deux étapes : configurez-la depuis votre compte.'
+        title: 'This organization requires two-step verification: set it up from your account.'
         status: 403
         code: organization.mfa-required
         details:
@@ -297,7 +297,7 @@ components:
       summary: No recent authentication
       value:
         type: about:blank
-        title: Confirmez votre identité pour continuer.
+        title: Confirm your identity to continue.
         status: 403
         code: auth.reauthentication-required
         details:
@@ -306,7 +306,7 @@ components:
       summary: Gateway limit reached
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
   responses:
@@ -344,21 +344,21 @@ components:
               summary: No credential
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             sessionExpired:
               summary: Session ended
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             apiTokenInvalid:
               summary: Personal API token no longer valid
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     TokenReadForbidden:
@@ -446,7 +446,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Jeton introuvable.
+            title: Token not found.
             status: 404
             code: api-token.not-found
     RateLimited:
@@ -481,9 +481,9 @@ components:
     ApiTokenScope:
       type: string
       description: |
-        What a token may do: `tasks:read` ("Lire les tâches, listes et espaces"), `tasks:write`
-        ("Créer et modifier des tâches"), `members:read` ("Lire les membres de l’organisation") or
-        `webhooks:manage` ("Créer et supprimer des webhooks"). Later versions add scopes; this set
+        What a token may do: `tasks:read` ("Read tasks, lists and spaces"), `tasks:write`
+        ("Create and edit tasks"), `members:read` ("Read the organization's members") or
+        `webhooks:manage` ("Create and delete webhooks"). Later versions add scopes; this set
         is also the one `cadenway/security-scopes` accepts in a security requirement.
       enum: [tasks:read, tasks:write, members:read, webhooks:manage]
     ApiTokenCreation:
@@ -495,22 +495,22 @@ components:
           minLength: 1
           maxLength: 100
           description: |
-            Name of the token ("Nom"), as typed; surrounding spaces are removed, and a name made
+            Name of the token ("Name"), as typed; surrounding spaces are removed, and a name made
             only of spaces is refused with `400 request.invalid`.
-          examples: [Synchronisation GitLab]
+          examples: [GitLab sync]
         scopes:
           type: array
           minItems: 1
           maxItems: 4
-          description: Scopes of the token ("Portées"), at least one; the same scope twice counts once.
+          description: Scopes of the token ("Scopes"), at least one; the same scope twice counts once.
           items:
             $ref: '#/components/schemas/ApiTokenScope'
         expiration:
           type: string
           default: 30-days
           description: |
-            "Expiration": `30-days` ("30 jours", by default), `90-days` ("90 jours"), `1-year`
-            ("1 an") or `never` ("Sans expiration"), counted from the creation.
+            "Expiration": `30-days` ("30 days", by default), `90-days` ("90 days"), `1-year`
+            ("1 year") or `never` ("No expiration"), counted from the creation.
           enum: [30-days, 90-days, 1-year, never]
     ApiToken:
       type: object
@@ -521,7 +521,7 @@ components:
           format: uuid
         name:
           type: string
-          examples: [Synchronisation GitLab]
+          examples: [GitLab sync]
         prefix:
           type: string
           minLength: 11
@@ -546,11 +546,11 @@ components:
         expiresAt:
           type: [string, 'null']
           format: date-time
-          description: When the token stops working; `null` for `never` ("Sans expiration").
+          description: When the token stops working; `null` for `never` ("No expiration").
         lastUsedAt:
           type: [string, 'null']
           format: date-time
-          description: Last request made with it, to the minute; `null` before the first ("Jamais").
+          description: Last request made with it, to the minute; `null` before the first ("Never").
     ApiTokenCreated:
       type: object
       required: [apiToken, secret]

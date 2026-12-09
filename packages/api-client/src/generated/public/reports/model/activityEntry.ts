@@ -10,12 +10,12 @@ import type { Actor } from './actor';
 import type { TaskRef } from './taskRef';
 
 /**
- * One entry of the activity log of a task ("Activité"); every entry names a task, and an entry
+ * One entry of the activity log of a task ("Activity"); every entry names a task, and an entry
  * about a list or a space would come on a route of its own. The member that names the change
  * is the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has
  * none. Comment creation records its ID and an excerpt of the current body; deleting the comment
  * removes the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind
- * as "a modifié la tâche".
+ * as "changed the task".
  */
 export interface ActivityEntry {
   /** Comment associated with a comment activity entry. */

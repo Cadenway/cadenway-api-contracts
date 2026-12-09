@@ -8,12 +8,12 @@
  * unchanged by a patch and `null` at a creation.
  */
 export interface SprintInput {
-  /** "Début". */
+  /** "Start". */
   startDate: string;
-  /** "Fin", on or after `startDate` ("La fin doit suivre le début."). */
+  /** "End", on or after `startDate` ("The end must follow the start."). */
   endDate: string;
   /**
-     * "Objectif du sprint", trimmed; `null` or an empty text for none.
+     * "Sprint goal", trimmed; `null` or an empty text for none.
      * @maxLength 300
      * @nullable
      */

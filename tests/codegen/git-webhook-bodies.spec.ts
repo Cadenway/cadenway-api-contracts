@@ -16,7 +16,7 @@ describe('generated Git webhook body validators', () => {
     ReceiveGitHubWebhookInternalBody,
     ReceiveGitLabWebhookInternalBody,
   ])('preserves an Express Buffer and accepts the generated browser type', (schema) => {
-    const json: string = '{ "action" : "opened", "title" : "Révision" }\n';
+    const json: string = '{ "action" : "opened", "title" : "Revision" }\n';
     const buffer: Buffer = Buffer.from(json);
     const blob: Blob = new Blob([json], { type: 'application/json' });
 

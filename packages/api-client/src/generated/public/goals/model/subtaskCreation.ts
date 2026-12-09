@@ -11,13 +11,13 @@ import type { TaskDescription } from './taskDescription';
 import type { TaskName } from './taskName';
 
 /**
- * A subtask created under a task ("Nouvelle sous-tâche"). It takes the list of its parent;
+ * A subtask created under a task ("New subtask"). It takes the list of its parent;
  * without `assigneeIds`, it takes the first assignee of its parent.
  */
 export interface SubtaskCreation {
   name: TaskName;
   description?: TaskDescription | null;
-  /** "Statut", one of `StatusKey`; `todo` ("À faire") by default. */
+  /** "Status", one of `StatusKey`; `todo` ("To do") by default. */
   status?: SubtaskCreationStatus;
   cancelReason?: CancelReasonInput;
   /**
@@ -26,7 +26,7 @@ export interface SubtaskCreation {
      * @nullable
      */
   cancelNote?: string | null;
-  /** "Priorité", one of `PriorityKey`; `moyenne` by default. */
+  /** "Priority", one of `PriorityKey`; `moyenne` by default. */
   priority?: SubtaskCreationPriority;
   /**
      * Accounts to assign; absent, the first assignee of the parent, if any.
