@@ -4,9 +4,9 @@
  */
 
 /**
- * "Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`
+ * "Date format" of the account, as the mockup shows the 8 November 2026: `numeric`
  * ("08/11/2026", the default: two-digit day, two-digit month and year, separated by
- * slashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of
+ * slashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of
  * the interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add
  * formats; a client shows a format it does not know as `numeric`.
  */

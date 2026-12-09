@@ -153,13 +153,13 @@ function filterParams(
 export class MyTasksService {
   private readonly http = inject(HttpClient);
 /**
- * Lists the tasks assigned to the caller in every space they see, subtasks included ("Mes
- * tâches", "Toutes les tâches qui vous sont assignées, tous espaces confondus."): with
- * `state=open`, the default, those that are not closed ("À faire"); with `state=closed`, those
- * of the keys `done` and `cancelled` ("Terminées", "Terminées et annulées"). They come by due
+ * Lists the tasks assigned to the caller in every space they see, subtasks included ("My
+ * tasks", "All the tasks assigned to you, across every space."): with
+ * `state=open`, the default, those that are not closed ("To do"); with `state=closed`, those
+ * of the keys `done` and `cancelled` ("Done", "Done and cancelled"). They come by due
  * date, the tasks without a due date last, then in the order of their creation; the web
- * application groups the open ones by due date ("En retard", "Aujourd’hui", "Sept prochains
- * jours", "Plus tard", "Sans échéance"). `counts` counts both tabs, on every page. Archived
+ * application groups the open ones by due date ("Late", "Today", "Next seven
+ * days", "Later", "No due date"). `counts` counts both tabs, on every page. Archived
  * tasks and the trash are left out; the tasks of an archived list stay.
  *
  * Scope `tasks:read` for a personal API token.
@@ -198,26 +198,26 @@ export class MyTasksService {
     );
   }
 /**
- * Returns what "Accueil" shows of the tasks of the caller, in the spaces they see:
+ * Returns what "Home" shows of the tasks of the caller, in the spaces they see:
  *
- * - `stats`: the tasks assigned to them that are not closed ("Assignées à moi", "tâches
- *   ouvertes"), those of them that are late ("En retard", "à replanifier") or due `today`
- *   ("Aujourd’hui", "échéances du jour"), and the tasks assigned to them of the key `done`
- *   ("Terminées"), subtasks included;
- * - `priorities` ("Mes priorités"): 7 of their tasks that are not closed, by due date, the
+ * - `stats`: the tasks assigned to them that are not closed ("Assigned to me", "open
+ *   tasks"), those of them that are late ("Late", "to reschedule") or due `today`
+ *   ("Today", "due today"), and the tasks assigned to them of the key `done`
+ *   ("Done"), subtasks included;
+ * - `priorities` ("My priorities"): 7 of their tasks that are not closed, by due date, the
  *   tasks without a due date last, then in the order of their creation;
  * - `sprints`: the sprints current on `today` (first day on or before it, last day on or
  *   after it), by last day then in the order of their creation, 10 at most, with the counts
- *   of their tasks ("Sprint 14", "3 – 17 nov.", "Avancement");
- * - `lists` ("Listes"): the first 6 lists, in the order of the sidebar (spaces then lists in
- *   the order of their creation), with the counts of their tasks ("14 ouvertes").
+ *   of their tasks ("Sprint 14", "Nov 3 – 17", "Progress");
+ * - `lists` ("Lists"): the first 6 lists, in the order of the sidebar (spaces then lists in
+ *   the order of their creation), with the counts of their tasks ("14 open").
  *
  * Archived tasks and the trash are left out of `stats` and `priorities`, the tasks of an
  * archived list stay; archived lists are left out of `sprints` and `lists`. `today` is the
  * date of the caller, in their time zone. A guest, never assigned, gets zeros, no priorities,
  * and the lists shared with them. The mentions and the activity of the inbox come from
  * another route in a later version. Scope `tasks:read` for a personal API token.
- * @summary Read the task part of "Accueil"
+ * @summary Read the task part of "Home"
  */
  getHome<TData = Home>(params: GetHomeParams, options?: HttpClientBodyOptions): Observable<TData>;
  getHome<TData = Home>(params: GetHomeParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -252,7 +252,7 @@ export class MyTasksService {
     );
   }
 /**
- * Returns the caller's own wizard and "Bien démarrer" checklist for the current organization,
+ * Returns the caller's own wizard and "Getting started" checklist for the current organization,
  * separately from `GET /v1/me/home`. Before the first write it returns the initial state at
  * version 1. The result is private to this caller and organization and cannot be cached.
  * The ETag is the version for a subsequent write. Conditional reads return the current
@@ -333,7 +333,7 @@ export class MyTasksService {
     );
   }
 /**
- * Updates "Bien démarrer" for the caller. Changing its presentation or recording an attempt
+ * Updates "Getting started" for the caller. Changing its presentation or recording an attempt
  * of the Board view requires a provisioned space. The caller can record an invitation
  * outcome during the wizard or afterwards. To invite anyone, call `POST /v1/invitations`
  * separately under its normal authorization. Record only the marker after a successful
@@ -400,17 +400,13 @@ export class MyTasksService {
  * | `agency` | Client projects, Requests | Kick off the Studio Pixel project; Approve the Lumen quote; Send the meeting notes |
  * | `blank` | First list | None |
  *
- * In French, the mockup's names, word for word:
+ * The table gives the English names, the default. In French, the lists and example tasks take
+ * the French translation of these names, which lives in task-service's own catalog; this
+ * contract carries no French text.
  *
- * | Preset | Lists in creation order | Example task names |
- * | --- | --- | --- |
- * | `dev` | Backlog, Sprint 1, Bugs | Définir le périmètre du premier sprint; Configurer l’intégration continue; Corriger le bug de connexion |
- * | `mkt` | Calendrier éditorial, Campagnes | Planifier les articles de décembre; Préparer la campagne de rentrée; Mettre à jour la page tarifs |
- * | `agency` | Projets clients, Demandes | Lancer le projet Studio Pixel; Valider le devis Lumen; Envoyer le compte rendu de réunion |
- * | `blank` | Première liste | None |
  *
- * The tables give the complete list set. For `blank`, reuse the ordinary first list of
- * `POST /v1/spaces` in the same language ("First list", "Première liste"). `Sprint 1` is a
+ * The table gives the complete list set. For `blank`, reuse the ordinary first list of
+ * `POST /v1/spaces` in the same language ("First list" in English). `Sprint 1` is a
  * standard list name in the `dev` preset. The first two examples go in the first list. The
  * third goes in Bugs for `dev` and in the first list for the other nonblank presets. The
  * first example uses `progress` and the other examples use `todo`. Example tasks leave the

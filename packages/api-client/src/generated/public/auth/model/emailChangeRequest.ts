@@ -5,6 +5,6 @@
 import type { Email } from './email';
 
 export interface EmailChangeRequest {
-  /** "Nouvelle adresse e-mail", where the code goes. */
+  /** "New email address", where the code goes. */
   email: Email;
 }

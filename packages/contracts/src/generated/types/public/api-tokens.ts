@@ -3,9 +3,9 @@
  * Do not edit: change the spec and run `pnpm generate`.
  */
 /**
- * What a token may do: `tasks:read` ("Lire les tâches, listes et espaces"), `tasks:write`
- * ("Créer et modifier des tâches"), `members:read` ("Lire les membres de l’organisation") or
- * `webhooks:manage` ("Créer et supprimer des webhooks"). Later versions add scopes; this set
+ * What a token may do: `tasks:read` ("Read tasks, lists and spaces"), `tasks:write`
+ * ("Create and edit tasks"), `members:read` ("Read the organization's members") or
+ * `webhooks:manage` ("Create and delete webhooks"). Later versions add scopes; this set
  * is also the one `cadenway/security-scopes` accepts in a security requirement.
  */
 export type ApiTokenScope = typeof ApiTokenScope[keyof typeof ApiTokenScope];
@@ -19,8 +19,8 @@ export const ApiTokenScope = {
 } as const;
 
 /**
- * "Expiration": `30-days` ("30 jours", by default), `90-days` ("90 jours"), `1-year`
- * ("1 an") or `never` ("Sans expiration"), counted from the creation.
+ * "Expiration": `30-days` ("30 days", by default), `90-days` ("90 days"), `1-year`
+ * ("1 year") or `never` ("No expiration"), counted from the creation.
  */
 export type ApiTokenCreationExpiration = typeof ApiTokenCreationExpiration[keyof typeof ApiTokenCreationExpiration];
 
@@ -34,21 +34,21 @@ export const ApiTokenCreationExpiration = {
 
 export interface ApiTokenCreation {
   /**
-     * Name of the token ("Nom"), as typed; surrounding spaces are removed, and a name made
+     * Name of the token ("Name"), as typed; surrounding spaces are removed, and a name made
      * only of spaces is refused with `400 request.invalid`.
      * @minLength 1
      * @maxLength 100
      */
   name: string;
   /**
-     * Scopes of the token ("Portées"), at least one; the same scope twice counts once.
+     * Scopes of the token ("Scopes"), at least one; the same scope twice counts once.
      * @minItems 1
      * @maxItems 4
      */
   scopes: ApiTokenScope[];
   /**
-     * "Expiration": `30-days` ("30 jours", by default), `90-days` ("90 jours"), `1-year`
-     * ("1 an") or `never` ("Sans expiration"), counted from the creation.
+     * "Expiration": `30-days` ("30 days", by default), `90-days` ("90 days"), `1-year`
+     * ("1 year") or `never` ("No expiration"), counted from the creation.
      */
   expiration?: ApiTokenCreationExpiration;
 }
@@ -71,12 +71,12 @@ export interface ApiToken {
   organizationId: string;
   createdAt: string;
   /**
-     * When the token stops working; `null` for `never` ("Sans expiration").
+     * When the token stops working; `null` for `never` ("No expiration").
      * @nullable
      */
   expiresAt: string | null;
   /**
-     * Last request made with it, to the minute; `null` before the first ("Jamais").
+     * Last request made with it, to the minute; `null` before the first ("Never").
      * @nullable
      */
   lastUsedAt: string | null;

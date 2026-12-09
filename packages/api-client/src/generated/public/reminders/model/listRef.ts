@@ -10,7 +10,7 @@ import type { ListStateValue } from './listStateValue';
 export interface ListRef {
   id: string;
   spaceId: string;
-  /** "Nom", 80 characters at most. */
+  /** "Name", 80 characters at most. */
   name: string;
   state: ListStateValue;
 }

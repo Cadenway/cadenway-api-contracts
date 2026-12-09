@@ -10,8 +10,8 @@ export interface SignedIn {
   session: Session;
   /**
      * `true` when this sign-in cancelled the scheduled deletion of the account
-     * (`POST /v1/me/deletion`): the web application tells the person (new copy: "La
-     * suppression de votre compte est annulée."). Absent or `false` otherwise.
+     * (`POST /v1/me/deletion`): the web application tells the person (new copy: "The
+     * deletion of your account is cancelled."). Absent or `false` otherwise.
      */
   deletionCancelled?: boolean;
 }

@@ -26,7 +26,7 @@ export interface BillingSubscriptionDetails {
   version: number;
   seats: BillingSeatAllocation;
   /**
-     * Price per seat of the paid subscription ("Annuel" when `interval` is `year`);
+     * Price per seat of the paid subscription ("Annual" when `interval` is `year`);
      * `null` without a paid subscription or when listed in `partial`.
      */
   price: BillingPrice | null;

@@ -26,8 +26,8 @@ export interface Organization {
   /** BCP 47 tag; `fr`, `en` or `de` today, more later (`x-extensible-enum`). */
   defaultLanguage: string;
   /**
-     * Plan of the organization: `free` ("Gratuit"), `team` ("Équipe") or `enterprise`
-     * ("Entreprise"). Read-only. This is the latest Billing entitlement applied by
+     * Plan of the organization: `free` ("Free"), `team` ("Team") or `enterprise`
+     * ("Enterprise"). Read-only. This is the latest Billing entitlement applied by
      * Organization, or `free` before the first entitlement. A recent change may take
      * time to reach this view.
      */

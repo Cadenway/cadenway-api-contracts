@@ -4,10 +4,10 @@
  */
 
 /**
- * What the deletion of the current organization removes, for the row "Supprimer
- * l'organisation" ("6 espaces, 1 284 tâches et 1,2 Go de fichiers supprimés après 30
- * jours.") and the dialog ("16 membres et 2 invités perdront l’accès à 6 espaces et 1 284
- * tâches. Restauration possible pendant 30 jours, puis suppression définitive."). The
+ * What the deletion of the current organization removes, for the row "Delete
+ * organization" ("6 spaces, 1,284 tasks and 1.2 GB of files deleted after 30
+ * days.") and the dialog ("16 members and 2 guests will lose access to 6 spaces and 1,284
+ * tasks. Restoration possible for 30 days, then permanent deletion."). The
  * gateway composes it: `members` and `guests` from organization-service, `spaces` and
  * `tasks` from task-service, `storageBytes` from billing-service. A part it could not read
  * is `null` and named in `partial`.

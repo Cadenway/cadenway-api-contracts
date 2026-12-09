@@ -36,7 +36,7 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 
 /**
  * Summarizes the same time entries as task detail for currently visible live tasks in a
- * readable list ("Feuille de temps"). The window begins on `weekStart` and includes
+ * readable list ("Timesheet"). The window begins on `weekStart` and includes
  * Monday through Sunday, according to each entry's stored work date.
  * Entries follow their task across a move and are omitted while the task is archived
  * or trashed. Removing an entry removes its minutes from the next read.
@@ -104,7 +104,7 @@ export const GetListTimesheetResponse = zod.object({
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n').describe('Stable account reference, including former members with the usual display fallback.'),
   "taskKey": zod.string().regex(getListTimesheetResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "estimateMinutes": zod.int().min(getListTimesheetResponseItemsItemEstimateMinutesMin).nullish().describe('Current estimate for the task, repeated on each author\'s row. Count it once per task\nwhen totaling estimates. Null means the task has no estimate. Older servers may omit it.\n'),
   "minutesByDay": zod.array(zod.int().min(getListTimesheetResponseItemsItemMinutesByDayItemMin)).min(getListTimesheetResponseItemsItemMinutesByDayMin).max(getListTimesheetResponseItemsItemMinutesByDayMax).describe('Whole minutes aligned with the seven dates of the timesheet.'),
   "totalMinutes": zod.int().min(getListTimesheetResponseItemsItemTotalMinutesMin).describe('Sum of the author\'s recorded minutes for this task in the week.')
@@ -320,7 +320,7 @@ export const getTaskTimeSummaryResponseEstimateMinutesMax = 60000;
 
 export const GetTaskTimeSummaryResponse = zod.object({
   "totalMinutes": zod.int().min(getTaskTimeSummaryResponseTotalMinutesMin).describe('Sum over all entries on the task. Subtasks are counted separately.'),
-  "estimateMinutes": zod.int().min(1).max(getTaskTimeSummaryResponseEstimateMinutesMax).nullable().describe('"Estimation", in whole minutes ("8 h" is `480`); `null` for none.')
+  "estimateMinutes": zod.int().min(1).max(getTaskTimeSummaryResponseEstimateMinutesMax).nullable().describe('"Estimate", in whole minutes ("8 h" is `480`); `null` for none.')
 })
 
 
@@ -357,7 +357,7 @@ export const GetTaskStatusDurationsResponse = zod.object({
   "coverageStartedAt": zod.iso.datetime({"offset":true}).describe('Earliest reliable boundary of the covered suffix, or observedAt with no earlier boundary.'),
   "complete": zod.boolean().describe('True when the initial status and all transitions are known since task creation.'),
   "durations": zod.array(zod.object({
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "durationMilliseconds": zod.int().min(getTaskStatusDurationsResponseSummaryOneDurationsItemDurationMillisecondsMin).describe('Sum of elapsed milliseconds across the covered visits to this status.'),
   "active": zod.boolean().describe('True only for the current status when its category is open or active.')
 })).describe('One row per covered status, in order of first appearance in the covered suffix.\nThe observed current status has a row even when its measured duration is zero.\n')

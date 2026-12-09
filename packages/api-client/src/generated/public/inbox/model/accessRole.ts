@@ -4,9 +4,9 @@
  */
 
 /**
- * A role given by a grant ("Droit d’accès"): `edit` ("Peut modifier"), `comment` ("Peut
- * commenter", which reads like `view` until comments exist) or `view` ("Lecture seule"),
- * from the most to the least. The owner of a space ("Propriétaire") holds no grant: they
+ * A role given by a grant ("Access right"): `edit` ("Can edit"), `comment` ("Can
+ * comment", which reads like `view` until comments exist) or `view` ("Read only"),
+ * from the most to the least. The owner of a space ("Owner") holds no grant: they
  * always have `edit` on it and on its lists.
  */
 export type AccessRole = typeof AccessRole[keyof typeof AccessRole];

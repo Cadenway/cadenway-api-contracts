@@ -155,12 +155,12 @@ function filterParams(
 export class InvitationsService {
   private readonly http = inject(HttpClient);
 /**
- * Invites one or more addresses with one role ("Inviter des membres"). The batch is not
+ * Invites one or more addresses with one role ("Invite members"). The batch is not
  * refused as a whole because of one address: each distinct address gets its outcome, in the
  * order given (the same address twice counts once). An address of a member answers
  * `already-member`, an address with a pending invitation `already-invited`; nothing is sent
  * for either. The web application counts the `invited` outcomes ("{n} invitations
- * envoyées"). Owner and admins only. Sending an invitation does not consume a seat.
+ * sent"). Owner and admins only. Sending an invitation does not consume a seat.
  *
  * **Daily allowances.** An organization and a sender each have an allowance of
  * 100 invitation emails in any rolling 24-hour window. The sender allowance applies
@@ -263,7 +263,7 @@ export class InvitationsService {
   }
 /**
  * Lists the invitations of the current organization that were neither accepted, refused nor
- * revoked, the expired ones included ("Invitations en attente {count}"), the most recently
+ * revoked, the expired ones included ("Pending invitations {count}"), the most recently
  * sent first. `total` counts them all. Owner and admins only. Session only.
  * @summary List the pending invitations
  */
@@ -335,7 +335,7 @@ export class InvitationsService {
     );
   }
 /**
- * Revokes a pending invitation, expired or not ("Annuler", "Invitation annulée"): it leaves
+ * Revokes a pending invitation, expired or not ("Cancel", "Invitation cancelled"): it leaves
  * the pending list and its link stops working (`409 invitation.revoked` for the invitee).
  * Revoking it again answers `204`; an invitation already accepted or refused answers
  * `409 invitation.answered`. Owner and admins only. Emits nothing. Session only.
@@ -373,15 +373,15 @@ export class InvitationsService {
   }
 /**
  * Sends the email of a pending invitation again, expired or not, and starts its 7 days again
- * ("Renvoyer", "Invitation renvoyée"). A revoked invitation answers `409 invitation.revoked`,
+ * ("Resend", "Invitation resent"). A revoked invitation answers `409 invitation.revoked`,
  * an accepted or refused one `409 invitation.answered`. Owner and admins only.
  *
  * **Limits.** Once the invitation is found and pending, two limits apply, in this order:
  *
  * 1. The email of an invitation goes out at most once an hour: a resend less than an hour
  *    after its last sending, `sentAt` (the invitation itself or the previous resend),
- *    answers `429 invitation.resend-throttled` ("Cette invitation vient d’être renvoyée :
- *    réessayez dans une heure."). `details.resendAvailableAt` is `sentAt` plus one hour,
+ *    answers `429 invitation.resend-throttled` ("This invitation was just resent:
+ *    try again in an hour."). `details.resendAvailableAt` is `sentAt` plus one hour,
  *    and `Retry-After` the seconds until then.
  * 2. A resend takes one email from the organization and sender allowances
  *    (see `POST /v1/invitations`). When either is empty, it answers
@@ -433,7 +433,7 @@ export class InvitationsService {
   }
 /**
  * Lists the pending invitations, not expired, addressed to the verified address of the
- * caller, from every organization ("Invitation en attente"), the most recently sent first.
+ * caller, from every organization ("Pending invitation"), the most recently sent first.
  * The list uses the current verified address. Works without a current organization. Session only.
  * @summary List the invitations addressed to the caller
  */
@@ -471,7 +471,7 @@ export class InvitationsService {
   }
 /**
  * Makes the caller a member of the organization of the invitation, with its role
- * ("Accepter"). The session does not move to it: the web application then calls
+ * ("Accept"). The session does not move to it: the web application then calls
  * `PUT /v1/session/organization`, retrying for a few seconds.
  *
  * The checks run in this order:
@@ -528,8 +528,8 @@ export class InvitationsService {
     );
   }
 /**
- * Refuses an invitation addressed to the caller ("Refuser"): it leaves both lists, and the
- * person who invited can send a new one ("Inès Robert pourra vous en envoyer une nouvelle.").
+ * Refuses an invitation addressed to the caller ("Decline"): it leaves both lists, and the
+ * person who invited can send a new one ("Inès Robert can send you a new one.").
  * Checks that the invitation exists, is addressed to the caller's current verified address and is
  * still pending. Emits nothing. Session only.
  * @summary Refuse an invitation

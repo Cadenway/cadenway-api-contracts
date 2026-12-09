@@ -685,7 +685,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
   }
 /**
  * Checks an address and its password. On success a session is opened and the gateway sets the
- * session cookie; `rememberMe` ("Rester connecté pendant 30 jours") makes the cookie
+ * session cookie; `rememberMe` ("Stay signed in for 30 days") makes the cookie
  * persistent.
  *
  * - A wrong address or password answers `422 auth.invalid-credentials` with
@@ -698,9 +698,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   deletion: the answer says so with `deletionCancelled: true`, and
  *   `user.deletion-cancelled.v1` is emitted. Signing in is the only way to cancel it.
  * - A sign-in from a device the account did not use in the last 90 days (see
- *   `session.opened-on-new-device.v1`) sends the email "Nouvelle connexion".
+ *   `session.opened-on-new-device.v1`) sends the email "New sign-in".
  * - The right password of an account with two-step verification answers `202` with a
- *   two-step challenge and no cookie ("Vérification en deux étapes"), unless the request
+ *   two-step challenge and no cookie ("Two-step verification"), unless the request
  *   carries the cookie `__Host-cw_trusted_device` of a device this account trusts (see
  *   "Trusted devices"). The web application then shows the challenge and answers it with one
  *   of `/v1/auth/sign-in/challenge/authenticator-app`, `/backup-code` or `/security-key`;
@@ -795,7 +795,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *
  * As with `POST /v1/auth/sign-in`, the sign-in cancels a scheduled deletion of the account
  * (`deletionCancelled: true`, `user.deletion-cancelled.v1`) and, from a device the account did
- * not use in the last 90 days, sends "Nouvelle connexion". The right code of an account with
+ * not use in the last 90 days, sends "New sign-in". The right code of an account with
  * two-step verification answers `202` with a two-step challenge and no cookie, unless the
  * browser is a trusted device of the account, as `POST /v1/auth/sign-in` says: the email code
  * proves the address, not the second step. Only a `200` means signed in. No session needed.
@@ -880,8 +880,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Checks the 6 digits the authenticator app shows ("Code de l'application", "Le code change
- * toutes les 30 secondes."). On success the session is opened, as a `200` sign-in does, and
+ * Checks the 6 digits the authenticator app shows ("App code", "The code changes
+ * every 30 seconds."). On success the session is opened, as a `200` sign-in does, and
  * the gateway sets the session cookie, and the device cookie with `trustDevice`.
  *
  * - A wrong code, or one the account already used, answers `422 auth.two-step-code-invalid`
@@ -892,7 +892,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   checked first, so it counts no attempt.
  * - The success uses the challenge up, cancels a scheduled deletion of the account
  *   (`deletionCancelled: true`, `user.deletion-cancelled.v1`), counts the device for
- *   "Nouvelle connexion" (`session.opened-on-new-device.v1`) and ends the count of wrong
+ *   "New sign-in" (`session.opened-on-new-device.v1`) and ends the count of wrong
  *   answers.
  *
  * No session needed. Scopes: none.
@@ -932,9 +932,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Checks a backup code ("Code de secours", `XXXX-XXXX`), which works once: the success uses
- * it up, and `backupCodesRemaining` of the next challenges counts one less ("Il vous reste 7
- * codes inutilisés. Pensez à en générer de nouveaux depuis votre profil."). The code is read
+ * Checks a backup code ("Backup code", `XXXX-XXXX`), which works once: the success uses
+ * it up, and `backupCodesRemaining` of the next challenges counts one less ("You have 7 unused
+ * codes left. Remember to generate new ones from your profile."). The code is read
  * without regard to case, with or without its dash. Otherwise as
  * `POST /v1/auth/sign-in/challenge/authenticator-app`: the same refusals
  * (`422 auth.two-step-code-invalid` for a wrong or used code, `422 auth.challenge-expired`,
@@ -977,7 +977,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
   }
 /**
  * Returns the options the browser needs to ask a security key or the biometrics of the device
- * ("Utiliser ma clé de sécurité", "Touchez votre clé ou validez avec la biométrie…"): a new
+ * ("Use my security key", "Touch your key or confirm with biometrics…"): a new
  * WebAuthn challenge, valid 5 minutes, for the keys of the account only. The web application
  * passes `options` to `navigator.credentials.get` (through
  * `PublicKeyCredential.parseRequestOptionsFromJSON` or an equivalent), then sends the answer
@@ -1026,7 +1026,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
   }
 /**
  * Checks the answer of a security key to the options of
- * `POST /v1/auth/sign-in/challenge/security-key/options` ("Clé reconnue : YubiKey 5C NFC").
+ * `POST /v1/auth/sign-in/challenge/security-key/options` ("Key recognized: YubiKey 5C NFC").
  * The web application sends `credential` as the browser gave it, serialized as JSON
  * (`PublicKeyCredential.toJSON()` or an equivalent).
  *
@@ -1117,17 +1117,17 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Sends a link to choose a new password ("Mot de passe oublié") to the address when a
+ * Sends a link to choose a new password ("Forgot password") to the address when a
  * verified account uses it. Always answers `202` the same way, whether or not an account uses
- * the address ("Si un compte existe pour <email>, un lien de réinitialisation vient de
- * partir.").
+ * the address ("If an account exists for <email>, a reset link has just
+ * been sent.").
  *
  * - The link opens `<web application>/reset#token=<token>`: the token sits in the fragment,
  *   which no server receives or logs. It works once, for 30 minutes (`expiresAt`), from any
  *   browser: it is not bound to the browser that asked for it, so that the email can be
  *   opened on another device.
- * - A new request makes the previous link stop working ("Un nouveau lien vient de partir ;
- *   le précédent ne fonctionne plus."). Asking again is how the link is resent.
+ * - A new request makes the previous link stop working ("A new link has just been sent;
+ *   the previous one no longer works."). Asking again is how the link is resent.
  *   Changing the password while signed in also invalidates any open reset link.
  * - Throttled per address, account or not, apart from the codes: a request is refused less
  *   than 45 seconds after the last accepted one, and once 5 were accepted in the current
@@ -1137,7 +1137,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   verifies it (`POST /v1/auth/sign-up/code`).
  *
  * Emits the restricted `password-reset-link.issued.v1`, from which notification-service sends
- * the email "Réinitialisez votre mot de passe Cadenway". No session needed. Scopes: none.
+ * the email "Reset your Cadenway password". No session needed. Scopes: none.
  * @summary Request a password reset link
  */
  requestPasswordReset<TData = PasswordResetLinkSent>(passwordResetRequest: PasswordResetRequest, options?: HttpClientBodyOptions): Observable<TData>;
@@ -1174,16 +1174,16 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Tells the reset screen ("Choisir un nouveau mot de passe") which account a link is for
- * ("Pour le compte <email>.") and how many sessions the reset would close ("3 appareils
- * connectés seront déconnectés"). The web application reads the token from the fragment of
+ * Tells the reset screen ("Choose a new password") which account a link is for
+ * ("For the account <email>.") and how many sessions the reset would close ("3 signed-in
+ * devices will be signed out"). The web application reads the token from the fragment of
  * the link and sends it in the body, never in a URL of the API. Reading a link does not use
  * it.
  *
  * `sessionCount` counts every open session of the account: the reset runs without a session,
- * so none of them is "this device" (the mockup's "sauf celui-ci" does not apply). A link that
+ * so none of them is "this device" (the mockup's "except this one" does not apply). A link that
  * expired, was used, was replaced, was invalidated by a password or address change, or is
- * unknown answers `422 auth.reset-link-expired` ("Ce lien a expiré"): the web application offers to ask for a
+ * unknown answers `422 auth.reset-link-expired` ("This link has expired"): the web application offers to ask for a
  * new one. No session needed. Scopes: none.
  * @summary Read the account of a password reset link
  */
@@ -1222,12 +1222,12 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
   }
 /**
  * Sets the new password of the account of the link and uses the link up. Never signs in:
- * the web application then offers "Se connecter".
+ * the web application then offers "Sign in".
  *
- * - `closeOtherSessions` ("Fermer mes autres sessions", ticked by default) closes every open
+ * - `closeOtherSessions` ("Close my other sessions", ticked by default) closes every open
  *   session of the account; unticked, they stay open. `closedSessionCount` says how many
- *   closed ("Vos 3 autres sessions ont été fermées." or "Vos autres sessions restent
- *   ouvertes.").
+ *   closed ("Your 3 other sessions were closed." or "Your other sessions stay
+ *   open.").
  * - The new password follows the rules of the sign-up: 12 characters at least, no
  *   composition rule (the four rules of the mockup's reset screen do not apply), not in the
  *   list of compromised passwords (`422 auth.password-too-short`,
@@ -1243,8 +1243,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   as before the reset.
  *
  * Emits `user.password-changed.v1` (`method: reset`), from which notification-service sends
- * "Votre mot de passe a été modifié" to the address of the account ("Un e-mail de
- * confirmation vient de partir vers <email>."), and `session.revoked.v1` for each closed
+ * "Your password was changed" to the address of the account ("A confirmation email has
+ * just been sent to <email>."), and `session.revoked.v1` for each closed
  * session. No session needed. Scopes: none.
  * @summary Choose a new password with a reset link
  */
@@ -1522,8 +1522,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Returns the account of the session, its profile ("Profil") and its preferences
- * ("Préférences": date format, week start, list density, reduced motion and single-key
+ * Returns the account of the session, its profile ("Profile") and its preferences
+ * ("Preferences": date format, week start, list density, reduced motion and single-key
  * shortcuts), which follow the account on every device. The theme is not one of them: it
  * stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
  * `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
@@ -1569,12 +1569,12 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Applies a JSON Merge Patch (RFC 7396) to the profile of the account ("Informations
- * personnelles" and "Langue"): a member left out is unchanged, `null` clears `displayName` or
- * `jobTitle`. Colleagues see the change at once ("Vos collègues verront les changements tout
- * de suite.").
+ * Applies a JSON Merge Patch (RFC 7396) to the profile of the account ("Personal
+ * information" and "Language"): a member left out is unchanged, `null` clears `displayName` or
+ * `jobTitle`. Colleagues see the change at once ("Your colleagues will see the changes right
+ * away.").
  *
- * The same patch changes the preferences of Compte › Préférences, each saved alone as the
+ * The same patch changes the preferences of Account › Preferences, each saved alone as the
  * person picks it: `dateFormat`, `weekStart`, `listDensity`, `reducedMotion` and
  * `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
  * list answers `400 request.invalid`. A change of a preference makes the version of the
@@ -1634,9 +1634,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Returns the personal status message of the account ("Message de statut"), which the user
- * menu shows in its header with a clear button and Compte › Profil in its "Message de
- * statut" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
+ * Returns the personal status message of the account ("Status message"), which the user
+ * menu shows in its header with a clear button and Account › Profile in its "Status
+ * message" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
  * has passed: the expiry is computed when the message is read, not run by a job, so from
  * `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
  * instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
@@ -1686,9 +1686,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
- * Replaces the whole status message of the account with the one of the dialog "Message de
- * statut" ("Enregistrer"): its pictogram, its text and when it is cleared ("Effacer
- * après", `clearAfter`). identity-service removes the surrounding white space of the text,
+ * Replaces the whole status message of the account with the one of the dialog "Status
+ * message" ("Save"): its pictogram, its text and when it is cleared ("Clear
+ * after", `clearAfter`). identity-service removes the surrounding white space of the text,
  * computes `clearsAt` from `clearAfter` with its own clock and the time zone of the account,
  * so that a wrong clock in the browser changes nothing, and returns the stored message.
  *
@@ -1707,8 +1707,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  *   again after a lost response means that the first one may have been applied: it reads
  *   the message and compares it with the one it saved before it tells the person anything.
  * - A save whose `icon`, trimmed `text`, `clearAfter` and computed `clearsAt` equal the
- *   current message answers `200` and emits nothing: saving "Aujourd’hui" again the same
- *   day or "Jamais" again changes nothing, while saving "1 h" again restarts the hour. A save
+ *   current message answers `200` and emits nothing: saving "Today" again the same
+ *   day or "Never" again changes nothing, while saving "1 h" again restarts the hour. A save
  *   that changes the current message, or that replaces an expired one, emits
  *   `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
  * - A save with an empty text clears the message: the web application sends
@@ -1754,7 +1754,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
   }
 /**
  * Removes the status message of the account: the clear button of the header of the user
- * menu, and "Effacer" of Compte › Profil. Answers `204` also when there is none, or when it
+ * menu, and "Clear" of Account › Profile. Answers `204` also when there is none, or when it
  * has expired. Removing a current message moves the `version` of the status message and
  * emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
  * nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer

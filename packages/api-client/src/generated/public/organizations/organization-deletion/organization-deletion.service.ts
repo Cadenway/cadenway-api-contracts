@@ -151,7 +151,7 @@ function filterParams(
 export class OrganizationDeletionService {
   private readonly http = inject(HttpClient);
 /**
- * Returns the numbers of the row "Supprimer l'organisation" and of its dialog: the members
+ * Returns the numbers of the row "Delete organization" and of its dialog: the members
  * and guests who lose access, the spaces and tasks, and the bytes of files that the deletion
  * removes. Owner only (`403 organization.role-forbidden`); a caller who is not a member of
  * the current organization answers `404 organization.not-found`.
@@ -198,8 +198,8 @@ export class OrganizationDeletionService {
     );
   }
 /**
- * Schedules the deletion of the current organization in 30 days ("Supprimer
- * l'organisation"), with the effects of "Deletion of an organization" above: at once,
+ * Schedules the deletion of the current organization in 30 days ("Delete
+ * organization"), with the effects of "Deletion of an organization" above: at once,
  * nobody keeps the organization, and the owner alone can cancel the deletion until
  * `deleteAt`, from `/v1/me/organization-deletions`.
  *
@@ -342,7 +342,7 @@ export class OrganizationDeletionService {
     );
   }
 /**
- * Cancels a pending deletion ("Annuler la suppression") and gives the organization back to
+ * Cancels a pending deletion ("Cancel deletion") and gives the organization back to
  * its members and guests at once, from the commit: organization-service's membership proof
  * accepts it again, and it is in their list again. Nothing is restored in the sessions: a
  * person selects it again (`PUT /v1/session/organization`) only if their session context was

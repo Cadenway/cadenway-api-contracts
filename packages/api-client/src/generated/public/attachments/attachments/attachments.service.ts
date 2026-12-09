@@ -154,8 +154,8 @@ export class AttachmentsService {
   private readonly http = inject(HttpClient);
 /**
  * Lists the ready task attachments of the current organization from the largest to the
- * smallest, in descending `(sizeBytes,id)` order, for the "Fichiers les plus volumineux"
- * dialog of Organization › Quotas ("Voir les fichiers"). Pending and deleted attachments are
+ * smallest, in descending `(sizeBytes,id)` order, for the "Largest files"
+ * dialog of Organization › Quotas ("See files"). Pending and deleted attachments are
  * excluded. Documents and exports are not attachments and are not listed.
  *
  * Only a current owner or admin of the organization reads it

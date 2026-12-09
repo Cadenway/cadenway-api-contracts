@@ -5,9 +5,9 @@
 import type { Email } from './email';
 
 export interface EmailChangeCodeSent {
-  /** The new address the code was sent to ("Code envoyé à <email>"). */
+  /** The new address the code was sent to ("Code sent to <email>"). */
   email: Email;
-  /** When the code stops working, 15 minutes later ("Le code est valable 15 minutes."). */
+  /** When the code stops working, 15 minutes later ("The code is valid for 15 minutes."). */
   expiresAt: string;
   /**
      * When another code can be asked for the new address: 30 seconds later, or the end of the

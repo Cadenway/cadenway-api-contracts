@@ -6,8 +6,8 @@ import type { ReceivedOwnershipTransferOrganization } from './receivedOwnershipT
 import type { ReceivedOwnershipTransferRequestedBy } from './receivedOwnershipTransferRequestedBy';
 
 /**
- * A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
- * propriétaire d’Atelier Nord").
+ * A pending transfer proposed to the caller ("Camille Martin offers you to become the
+ * owner of Atelier Nord").
  */
 export interface ReceivedOwnershipTransfer {
   id: string;

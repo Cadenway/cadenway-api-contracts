@@ -35,16 +35,17 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 }
 
 /**
- * Creates a space whose owner is the caller ("Créer l’espace"), with a first list, in one
- * transaction ("Espace créé", "Ressources humaines · une première liste est prête."). The
+ * Creates a space whose owner is the caller ("Create the space"), with a first list, in one
+ * transaction ("Space created", "Human resources · a first list is ready."). The
  * answer carries both, so that the web application opens the list. Every status of a new
  * space keeps its default label and is used.
  *
- * - The first list is named in the optional `language` of the request: "Première liste"
+ * - The first list is named in the optional `language` of the request: the French translation of "First list"
  *   when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts
  *   with `fr-` (`FR-ca` included), "First list" otherwise, and "First list"
  *   when the request has no `language`. A client that predates the field, which sends
- *   none, now gets English. The web application sends the locale of its build.
+ *   none, now gets English. The web application sends the locale of its build. The French
+ *   name lives in task-service's own catalog; this contract carries no French text.
  *
  * - `prefix` is required: the form derives one from the name (its first three letters
  *   without accents, completed with `X`), the API does not. A prefix another space of the
@@ -75,13 +76,13 @@ export const createSpaceBodyColorDefault = `gris`;
 export const createSpaceBodyVisibilityDefault = `organization`;
 
 export const CreateSpaceBody = zod.object({
-  "name": zod.string().min(1).max(createSpaceBodyNameMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
-  "prefix": zod.string().regex(createSpaceBodyPrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
-  "description": zod.string().max(createSpaceBodyDescriptionMax).nullish().describe('"Description" ("Facultatif"), trimmed; `null` or an empty text for none.'),
+  "name": zod.string().min(1).max(createSpaceBodyNameMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "prefix": zod.string().regex(createSpaceBodyPrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
+  "description": zod.string().max(createSpaceBodyDescriptionMax).nullish().describe('"Description" ("Optional"), trimmed; `null` or an empty text for none.'),
   "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().default(createSpaceBodyIconDefault).describe('One of the icons of `LookIcon`; `null`, the default, for the initial.'),
   "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).default(createSpaceBodyColorDefault).describe('One of the colors of `LookColor`; `gris` by default.'),
-  "visibility": zod.enum(['organization', 'private']).default(createSpaceBodyVisibilityDefault).describe('`organization` ("Tout Atelier Nord", the default) or `private` ("Privé").'),
-  "language": zod.string().optional().describe('BCP 47 tag of the language of the name of the first list the space is created with:\n"Première liste" when the tag, compared without regard to case as BCP 47 requires, is\n`fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), "First list" otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nOptional: without it the first list is "First list", so a client that predates the\nfield, which sends none, now gets English. Status labels do not depend on it: the\nstatuses of the new space keep their default labels (`name: null`), which each client\nshows in its own language.\n')
+  "visibility": zod.enum(['organization', 'private']).default(createSpaceBodyVisibilityDefault).describe('`organization` ("All of Atelier Nord", the default) or `private` ("Private").'),
+  "language": zod.string().optional().describe('BCP 47 tag of the language of the name of the first list the space is created with:\nthe French translation of "First list" when the tag, compared without regard to case as BCP 47 requires, is\n`fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), "First list" otherwise.\nThe web application sends the locale of its build (`en`, or `fr` under `/fr/`).\nThe French name lives in task-service\'s own catalog.\nOptional: without it the first list is "First list", so a client that predates the\nfield, which sends none, now gets English. Status labels do not depend on it: the\nstatuses of the new space keep their default labels (`name: null`), which each client\nshows in its own language.\n')
 }).describe('A new space. The members with a default declare their values themselves, the values of\n`LookIcon`, `LookColor` and `Visibility`.\n')
 
 export const createSpaceResponseSpacePrefixRegExp = new RegExp('^[A-Z]{2,5}$');
@@ -94,100 +95,100 @@ export const createSpaceResponseSpaceNextKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-
 export const CreateSpaceResponse = zod.object({
   "space": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('"Nom de l’espace", 80 characters at most.'),
-  "prefix": zod.string().regex(createSpaceResponseSpacePrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
+  "name": zod.string().describe('"Space name", 80 characters at most.'),
+  "prefix": zod.string().regex(createSpaceResponseSpacePrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
   "description": zod.string().nullable().describe('"Description", 500 characters at most; `null` when there is none.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
-  "visibility": zod.string().describe('`organization` ("Tout Atelier Nord") or `private` ("Privé", the lock "Espace privé"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
+  "visibility": zod.string().describe('`organization` ("All of Atelier Nord") or `private` ("Private", the lock "Private space"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
   "owner": zod.object({
   "userId": zod.uuid()
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),
   "statuses": zod.object({
   "triage": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "backlog": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "todo": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "progress": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "review": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "testing": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "waiting": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "blocked": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "done": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "cancelled": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").')
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").')
 }).describe('The ten statuses as the space shows them, by key.'),
   "nextKey": zod.string().regex(createSpaceResponseSpaceNextKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the space, also sent as `ETag`; a change of its grants adds one too.\n'),
   "callerRole": zod.union([zod.string().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n'),zod.null()]).optional().describe('The role of the caller on the space itself (see "Access" in\n`openapi/public/spaces.yaml`): the highest of the rule of the organization, the owner\nof the space and a grant of the space. `null` when the caller sees the space only\nthrough the grants of some of its lists, as a guest does: they see those lists only,\nand create no list in the space. Absent, it reads as `edit`, the rule before grants\nexisted.\n'),
   "callerCanManage": zod.boolean().optional().describe('Whether the caller manages the space: changes its visibility, shares it and deletes it;\nits settings and statuses need `edit` only. `true` for the owner of the space, and for\nthe owner and the admins of the organization when the space is `organization`. Absent,\nthe web application offers the actions and handles their `403`.\n')
-}).describe('A space ("Espace"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Les tâches seront numérotées CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n'),
+}).describe('A space ("Space"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Tasks will be numbered CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n'),
   "firstList": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
   "provider": zod.string().optional().describe('Verified provider for Git activity. Other actors and earlier Git activity omit it.')
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),zod.null()]).optional().describe('Who archived the list; `null` for a list that is not archived. Absent, it reads as `null`.'),
   "callerRole": zod.string().optional().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n')
-}).describe('The first list created with the space ("First list", or "Première liste" in French),\nwhich the web application opens.\n')
+}).describe('The first list created with the space ("First list", or its French translation in French),\nwhich the web application opens.\n')
 })
 
 
 /**
- * Lists the spaces the caller sees ("Espaces"), in the order of their creation, the order of
+ * Lists the spaces the caller sees ("Spaces"), in the order of their creation, the order of
  * the sidebar; a space restored from the trash comes at the end. A guest gets the spaces of
  * the lists shared with them. The lists of each space and their counts are read with
  * `GET /v1/spaces/{spaceId}/overview`.
@@ -220,80 +221,80 @@ export const listSpacesResponseItemsItemNextKeyRegExp = new RegExp('^[A-Z]{2,5}-
 export const ListSpacesResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('"Nom de l’espace", 80 characters at most.'),
-  "prefix": zod.string().regex(listSpacesResponseItemsItemPrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
+  "name": zod.string().describe('"Space name", 80 characters at most.'),
+  "prefix": zod.string().regex(listSpacesResponseItemsItemPrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
   "description": zod.string().nullable().describe('"Description", 500 characters at most; `null` when there is none.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
-  "visibility": zod.string().describe('`organization` ("Tout Atelier Nord") or `private` ("Privé", the lock "Espace privé"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
+  "visibility": zod.string().describe('`organization` ("All of Atelier Nord") or `private` ("Private", the lock "Private space"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
   "owner": zod.object({
   "userId": zod.uuid()
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),
   "statuses": zod.object({
   "triage": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "backlog": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "todo": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "progress": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "review": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "testing": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "waiting": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "blocked": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "done": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "cancelled": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").')
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").')
 }).describe('The ten statuses as the space shows them, by key.'),
   "nextKey": zod.string().regex(listSpacesResponseItemsItemNextKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the space, also sent as `ETag`; a change of its grants adds one too.\n'),
   "callerRole": zod.union([zod.string().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n'),zod.null()]).optional().describe('The role of the caller on the space itself (see "Access" in\n`openapi/public/spaces.yaml`): the highest of the rule of the organization, the owner\nof the space and a grant of the space. `null` when the caller sees the space only\nthrough the grants of some of its lists, as a guest does: they see those lists only,\nand create no list in the space. Absent, it reads as `edit`, the rule before grants\nexisted.\n'),
   "callerCanManage": zod.boolean().optional().describe('Whether the caller manages the space: changes its visibility, shares it and deletes it;\nits settings and statuses need `edit` only. `true` for the owner of the space, and for\nthe owner and the admins of the organization when the space is `organization`. Absent,\nthe web application offers the actions and handles their `403`.\n')
-}).describe('A space ("Espace"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Les tâches seront numérotées CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n')),
+}).describe('A space ("Space"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Tasks will be numbered CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
  * Returns a space the caller sees, with its statuses and the key its next task would take
- * ("Les tâches seront numérotées CAD-1, CAD-2…"). A space the caller does not see answers
+ * ("Tasks will be numbered CAD-1, CAD-2…"). A space the caller does not see answers
  * `404 space.not-found`.
  *
  * `If-Organization-Match` optionally pins the read to the caller's expected organization.
@@ -318,77 +319,77 @@ export const getSpaceResponseNextKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-9]{
 
 export const GetSpaceResponse = zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('"Nom de l’espace", 80 characters at most.'),
-  "prefix": zod.string().regex(getSpaceResponsePrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
+  "name": zod.string().describe('"Space name", 80 characters at most.'),
+  "prefix": zod.string().regex(getSpaceResponsePrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
   "description": zod.string().nullable().describe('"Description", 500 characters at most; `null` when there is none.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
-  "visibility": zod.string().describe('`organization` ("Tout Atelier Nord") or `private` ("Privé", the lock "Espace privé"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
+  "visibility": zod.string().describe('`organization` ("All of Atelier Nord") or `private` ("Private", the lock "Private space"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
   "owner": zod.object({
   "userId": zod.uuid()
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),
   "statuses": zod.object({
   "triage": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "backlog": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "todo": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "progress": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "review": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "testing": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "waiting": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "blocked": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "done": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "cancelled": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").')
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").')
 }).describe('The ten statuses as the space shows them, by key.'),
   "nextKey": zod.string().regex(getSpaceResponseNextKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the space, also sent as `ETag`; a change of its grants adds one too.\n'),
   "callerRole": zod.union([zod.string().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n'),zod.null()]).optional().describe('The role of the caller on the space itself (see "Access" in\n`openapi/public/spaces.yaml`): the highest of the rule of the organization, the owner\nof the space and a grant of the space. `null` when the caller sees the space only\nthrough the grants of some of its lists, as a guest does: they see those lists only,\nand create no list in the space. Absent, it reads as `edit`, the rule before grants\nexisted.\n'),
   "callerCanManage": zod.boolean().optional().describe('Whether the caller manages the space: changes its visibility, shares it and deletes it;\nits settings and statuses need `edit` only. `true` for the owner of the space, and for\nthe owner and the admins of the organization when the space is `organization`. Absent,\nthe web application offers the actions and handles their `403`.\n')
-}).describe('A space ("Espace"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Les tâches seront numérotées CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n')
+}).describe('A space ("Space"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Tasks will be numbered CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n')
 
 
 /**
- * Applies a JSON Merge Patch to a space ("Modifier l’espace", "Espace modifié"): a member
+ * Applies a JSON Merge Patch to a space ("Edit the space", "Space updated"): a member
  * left out is unchanged, `null` clears `description` or `icon`. It needs `edit` on the space
  * (`403 access.role-insufficient` for a caller who sees it without, a `view` grant or the
  * grants of some of its lists only); `visibility` needs more, see below.
@@ -396,9 +397,9 @@ export const GetSpaceResponse = zod.object({
  * - `prefix`: a prefix another space uses or used answers `409 space.prefix-taken`. The new
  *   tasks are numbered after the new prefix, from the next number never given under it; the
  *   existing tasks keep their key.
- * - `statuses` ("Statuts de « Produit »"): by key, a new `name` (`null` for the default
+ * - `statuses` ("Statuses of “Product”"): by key, a new `name` (`null` for the default
  *   label) or `hidden`; `null` for a key puts back its default, `null` for `statuses` puts
- *   back every default ("Rétablir par défaut"). Hiding `todo` or `done` answers
+ *   back every default ("Reset to defaults"). Hiding `todo` or `done` answers
  *   `422 space.status-required`.
  * - `visibility`: only the people who manage the space (`callerCanManage`: its owner, and for
  *   a space `organization` the owner and the admins of the organization) change it
@@ -453,12 +454,12 @@ export const updateSpaceBodyStatusesCancelledNameMax = 24;
 
 
 export const UpdateSpaceBody = zod.object({
-  "name": zod.string().min(1).max(updateSpaceBodyNameMax).optional().describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
-  "prefix": zod.string().regex(updateSpaceBodyPrefixRegExp).optional().describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
-  "description": zod.string().max(updateSpaceBodyDescriptionMax).nullish().describe('"Description" ("Facultatif"), trimmed; `null` or an empty text for none.'),
-  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icône"). The mockup choices include `rocket`\n("Fusée"), `paint` ("Pinceau"), `megaphone`\n("Mégaphone"), `gear` ("Engrenage"), `code` ("Code"), `bug` ("Bogue"), `lightning`\n("Éclair"), `target` ("Cible"), `flag` ("Drapeau"), `briefcase` ("Mallette"), `chart`\n("Courbe"), `users` ("Équipe"), `book` ("Livre"), `cube` ("Cube"), `headset` ("Casque"),\n`globe` ("Globe") and `star` ("Étoile"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
-  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
-  "visibility": zod.enum(['organization', 'private']).optional().describe('Who sees a space ("Confidentialité"): `organization` ("Tout Atelier Nord": every member of\nthe organization but the guests) or `private` ("Privé": its owner and the people it is\nshared with).\n'),
+  "name": zod.string().min(1).max(updateSpaceBodyNameMax).optional().describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "prefix": zod.string().regex(updateSpaceBodyPrefixRegExp).optional().describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
+  "description": zod.string().max(updateSpaceBodyDescriptionMax).nullish().describe('"Description" ("Optional"), trimmed; `null` or an empty text for none.'),
+  "icon": zod.union([zod.literal('rocket'),zod.literal('paint'),zod.literal('megaphone'),zod.literal('gear'),zod.literal('code'),zod.literal('bug'),zod.literal('lightning'),zod.literal('target'),zod.literal('flag'),zod.literal('briefcase'),zod.literal('chart'),zod.literal('users'),zod.literal('book'),zod.literal('cube'),zod.literal('headset'),zod.literal('globe'),zod.literal('star'),zod.literal('buildings'),zod.literal('calendar'),zod.literal('bar-chart'),zod.literal('check-square'),zod.literal('clipboard'),zod.literal('credit-card'),zod.literal('document'),zod.literal('gauge'),zod.literal('house'),zod.literal('kanban'),zod.literal('key'),zod.literal('lifebuoy'),zod.literal('lock'),zod.literal('plug'),zod.literal('pulse'),zod.literal('shield'),zod.literal('table'),zod.literal('user-circle'),zod.literal(null)]).nullish().describe('Icon of a space, list or saved view ("Icon"). The mockup choices include `rocket`\n("Rocket"), `paint` ("Brush"), `megaphone`\n("Megaphone"), `gear` ("Gear"), `code` ("Code"), `bug` ("Bug"), `lightning`\n("Lightning"), `target` ("Target"), `flag` ("Flag"), `briefcase` ("Briefcase"), `chart`\n("Chart"), `users` ("Team"), `book` ("Book"), `cube` ("Cube"), `headset` ("Headset"),\n`globe` ("Globe") and `star` ("Star"). The catalog also includes icons for documents,\nplanning, administration and support. Use `null` for the default icon of the resource:\nthe initial of a space, the list or sprint icon, or the layout icon of a saved view.\n'),
+  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Color"): `gris` ("Gray", the default), `violet` ("Amethyst"),\n`indigo` ("Indigo"), `azur` ("Azure"), `lagon` ("Lagoon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Beacon"), `orange` ("Carnelian"), `rouge` ("Garnet"), `rose` ("Pink"), `fuchsia`\n("Fuchsia") or `ardoise` ("Slate"). The keys of `LOOK_COLORS` of the mockup.\n'),
+  "visibility": zod.enum(['organization', 'private']).optional().describe('Who sees a space ("Privacy"): `organization` ("All of Atelier Nord": every member of\nthe organization but the guests) or `private` ("Private": its owner and the people it is\nshared with).\n'),
   "statuses": zod.object({
   "triage": zod.object({
   "name": zod.string().min(1).max(updateSpaceBodyStatusesTriageNameMax).nullish().describe('New name, trimmed; a name made only of spaces is refused with `400 request.invalid`;\n`null` puts back the default label.\n'),
@@ -500,7 +501,7 @@ export const UpdateSpaceBody = zod.object({
   "name": zod.string().min(1).max(updateSpaceBodyStatusesCancelledNameMax).nullish().describe('New name, trimmed; a name made only of spaces is refused with `400 request.invalid`;\n`null` puts back the default label.\n'),
   "hidden": zod.boolean().optional().describe('`true` to stop using the status; `todo` and `done` cannot be hidden.')
 }).nullish().describe('Change of one status: a member left out is unchanged; `null` for the whole status puts back\nits default label and uses it again.\n')
-}).nullish().describe('Change of the statuses by key ("Statuts de « Produit »"); `null` puts back every default\n("Rétablir par défaut").\n')
+}).nullish().describe('Change of the statuses by key ("Statuses of “Product”"); `null` puts back every default\n("Reset to defaults").\n')
 }).describe('JSON Merge Patch of a space; an empty object changes nothing.')
 
 export const updateSpaceResponsePrefixRegExp = new RegExp('^[A-Z]{2,5}$');
@@ -510,80 +511,80 @@ export const updateSpaceResponseNextKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9][0-
 
 export const UpdateSpaceResponse = zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('"Nom de l’espace", 80 characters at most.'),
-  "prefix": zod.string().regex(updateSpaceResponsePrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
+  "name": zod.string().describe('"Space name", 80 characters at most.'),
+  "prefix": zod.string().regex(updateSpaceResponsePrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
   "description": zod.string().nullable().describe('"Description", 500 characters at most; `null` when there is none.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
-  "visibility": zod.string().describe('`organization` ("Tout Atelier Nord") or `private` ("Privé", the lock "Espace privé"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
+  "visibility": zod.string().describe('`organization` ("All of Atelier Nord") or `private` ("Private", the lock "Private space"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
   "owner": zod.object({
   "userId": zod.uuid()
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),
   "statuses": zod.object({
   "triage": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "backlog": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "todo": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "progress": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "review": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "testing": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "waiting": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "blocked": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "done": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "cancelled": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").')
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").')
 }).describe('The ten statuses as the space shows them, by key.'),
   "nextKey": zod.string().regex(updateSpaceResponseNextKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the space, also sent as `ETag`; a change of its grants adds one too.\n'),
   "callerRole": zod.union([zod.string().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n'),zod.null()]).optional().describe('The role of the caller on the space itself (see "Access" in\n`openapi/public/spaces.yaml`): the highest of the rule of the organization, the owner\nof the space and a grant of the space. `null` when the caller sees the space only\nthrough the grants of some of its lists, as a guest does: they see those lists only,\nand create no list in the space. Absent, it reads as `edit`, the rule before grants\nexisted.\n'),
   "callerCanManage": zod.boolean().optional().describe('Whether the caller manages the space: changes its visibility, shares it and deletes it;\nits settings and statuses need `edit` only. `true` for the owner of the space, and for\nthe owner and the admins of the organization when the space is `organization`. Absent,\nthe web application offers the actions and handles their `403`.\n')
-}).describe('A space ("Espace"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Les tâches seront numérotées CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n')
+}).describe('A space ("Space"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Tasks will be numbered CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n')
 
 
 /**
- * Deletes a space ("Supprimer l’espace", "Espace « Marketing » supprimé"), which only the
+ * Deletes a space ("Delete the space", "Space “Marketing” deleted"), which only the
  * people who manage it do (`403 space.manage-forbidden`): its owner, and for a space
  * `organization` the owner and the admins of the organization. The web application asks
- * first for the name of the space ("Pour confirmer, saisissez Marketing").
+ * first for the name of the space ("To confirm, type Marketing").
  *
  * The space, its lists, archived ones included, and their tasks disappear at once for
  * everyone: they answer `404` and leave every collection and count. A job then moves the tasks
@@ -664,24 +665,24 @@ export const ListSpaceMilestonesResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listSpaceMilestonesResponseItemsItemOneKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listSpaceMilestonesResponseItemsItemOneParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listSpaceMilestonesResponseItemsItemOneParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listSpaceMilestonesResponseItemsItemOneSubtaskCountsTotalMin),
   "closed": zod.int().min(listSpaceMilestonesResponseItemsItemOneSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listSpaceMilestonesResponseItemsItemOneChecklistCountsTotalMin),
   "done": zod.int().min(listSpaceMilestonesResponseItemsItemOneChecklistCountsDoneMin)
@@ -689,7 +690,7 @@ export const ListSpaceMilestonesResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n').and(zod.object({
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n').and(zod.object({
   "milestone": zod.literal(true)
 }))).describe('Task summaries whose milestone flag is true.'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
@@ -699,9 +700,9 @@ export const ListSpaceMilestonesResponse = zod.object({
 
 /**
  * Returns the lists of a space with the counts of their tasks, in the order of the sidebar
- * (their creation, a restored list at the end): the space overview ("Vue d’ensemble": "4
- * listes · 108 tâches", and on each list card "32 tâches", "12 / 32 terminées", "38 %", "14
- * ouvertes", "3 en retard") and the sidebar (the count of each list, the total of the space).
+ * (their creation, a restored list at the end): the space overview ("Overview": "4
+ * lists · 108 tasks", and on each list card "32 tasks", "12 / 32 done", "38%", "14
+ * open", "3 late") and the sidebar (the count of each list, the total of the space).
  * The counts are those of the top-level tasks, subtasks left out; `listCount` and `taskCount`
  * count the whole space, on every page. Only the lists the caller sees count, and neither the
  * archived lists nor the archived tasks do.
@@ -754,24 +755,24 @@ export const getSpaceOverviewResponseItemsItemCountsLateMin = 0;
 
 export const GetSpaceOverviewResponse = zod.object({
   "spaceId": zod.uuid(),
-  "listCount": zod.int().min(getSpaceOverviewResponseListCountMin).describe('Lists of the space, on every page ("4 listes").'),
-  "taskCount": zod.int().min(getSpaceOverviewResponseTaskCountMin).describe('Top-level tasks of the space, on every page ("108 tâches").'),
+  "listCount": zod.int().min(getSpaceOverviewResponseListCountMin).describe('Lists of the space, on every page ("4 lists").'),
+  "taskCount": zod.int().min(getSpaceOverviewResponseTaskCountMin).describe('Top-level tasks of the space, on every page ("108 tasks").'),
   "items": zod.array(zod.object({
   "list": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -780,12 +781,12 @@ export const GetSpaceOverviewResponse = zod.object({
   "callerRole": zod.string().optional().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n')
 }).describe('A list of tasks of a space; with `sprint`, a sprint ("Sprint 14"). Lists keep the order of\ntheir creation.\n'),
   "counts": zod.object({
-  "total": zod.int().min(getSpaceOverviewResponseItemsItemCountsTotalMin).describe('Every top-level task of the list ("32 tâches").'),
-  "open": zod.int().min(getSpaceOverviewResponseItemsItemCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 ouvertes").'),
-  "done": zod.int().min(getSpaceOverviewResponseItemsItemCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 terminées").'),
+  "total": zod.int().min(getSpaceOverviewResponseItemsItemCountsTotalMin).describe('Every top-level task of the list ("32 tasks").'),
+  "open": zod.int().min(getSpaceOverviewResponseItemsItemCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 open").'),
+  "done": zod.int().min(getSpaceOverviewResponseItemsItemCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 done").'),
   "cancelled": zod.int().min(getSpaceOverviewResponseItemsItemCountsCancelledMin).describe('The tasks of the key `cancelled`, left out of the progress.'),
-  "late": zod.int().min(getSpaceOverviewResponseItemsItemCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 en retard").\n')
-}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 terminées", "38 %")\nis `done` out of `total` minus `cancelled`.\n')
+  "late": zod.int().min(getSpaceOverviewResponseItemsItemCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 late").\n')
+}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 done", "38%")\nis `done` out of `total` minus `cancelled`.\n')
 }).describe('A list with the counts of its tasks.')).describe('The lists of this page, in the order of their creation, with their counts.'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
@@ -830,7 +831,7 @@ export const ListTaskTemplatesResponse = zod.object({
   "name": zod.string().describe('Library name, at most 80 characters.'),
   "title": zod.string().describe('Source task title for a new task, at most 300 characters.'),
   "description": zod.string().nullable().describe('Markdown source at most 50000 characters or null.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "labels": zod.array(zod.string()),
   "checklist": zod.array(zod.string()).describe('Up to 100 checklist texts, each subject to ChecklistItemCreation rules when submitted.'),
   "subtasks": zod.array(zod.string()).describe('Up to 25 direct child names, each subject to SubtaskName rules when submitted.'),
@@ -895,7 +896,7 @@ export const CreateTaskTemplateResponse = zod.object({
   "name": zod.string().describe('Library name, at most 80 characters.'),
   "title": zod.string().describe('Source task title for a new task, at most 300 characters.'),
   "description": zod.string().nullable().describe('Markdown source at most 50000 characters or null.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "labels": zod.array(zod.string()),
   "checklist": zod.array(zod.string()).describe('Up to 100 checklist texts, each subject to ChecklistItemCreation rules when submitted.'),
   "subtasks": zod.array(zod.string()).describe('Up to 25 direct child names, each subject to SubtaskName rules when submitted.'),
@@ -933,7 +934,7 @@ export const GetTaskTemplateResponse = zod.object({
   "name": zod.string().describe('Library name, at most 80 characters.'),
   "title": zod.string().describe('Source task title for a new task, at most 300 characters.'),
   "description": zod.string().nullable().describe('Markdown source at most 50000 characters or null.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "labels": zod.array(zod.string()),
   "checklist": zod.array(zod.string()).describe('Up to 100 checklist texts, each subject to ChecklistItemCreation rules when submitted.'),
   "subtasks": zod.array(zod.string()).describe('Up to 25 direct child names, each subject to SubtaskName rules when submitted.'),

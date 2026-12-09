@@ -4,16 +4,16 @@
  */
 
 /**
- * What makes a list a sprint ("Une période datée, avec un objectif et un suivi
- * d’avancement."). Its state follows from its dates: there is no start or completion.
+ * What makes a list a sprint ("A dated period, with a goal and progress
+ * tracking."). Its state follows from its dates: there is no start or completion.
  */
 export interface Sprint {
-  /** "Début", the first day of the sprint. */
+  /** "Start", the first day of the sprint. */
   startDate: string;
-  /** "Fin", the last day of the sprint, on or after `startDate`. */
+  /** "End", the last day of the sprint, on or after `startDate`. */
   endDate: string;
   /**
-     * "Objectif du sprint", 300 characters at most; `null` when there is none.
+     * "Sprint goal", 300 characters at most; `null` when there is none.
      * @nullable
      */
   goal: string | null;

@@ -46,7 +46,7 @@ components:
       examples:
         - email: camille@example.com
           subject: login
-          message: Je souhaite récupérer l’accès à mon compte.
+          message: I want to recover access to my account.
     NewsletterSubscription:
       type: object
       additionalProperties: false

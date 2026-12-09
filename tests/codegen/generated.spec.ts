@@ -101,7 +101,7 @@ const userSignedUp: UserSignedUpV1 = {
  *
  * @type {Task}
  */
-const task: Task = { id: 'CAD-482', title: 'Refondre l’écran de connexion SSO', version: 7 };
+const task: Task = { id: 'CAD-482', title: 'Redesign the SSO sign-in screen', version: 7 };
 
 describe('code generated from a fixture event', () => {
   it('names the event and maps the name to its validator', () => {

@@ -4,7 +4,7 @@
  */
 
 /**
- * "Format de date", as `CurrentUser.dateFormat` describes it.
+ * "Date format", as `CurrentUser.dateFormat` describes it.
  */
 export type ProfilePatchDateFormat = typeof ProfilePatchDateFormat[keyof typeof ProfilePatchDateFormat];
 

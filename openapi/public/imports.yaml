@@ -8,9 +8,9 @@ info:
   version: 1.0.0
   description: |
     Imports bring the work of another tool into a space of the current organization: the
-    "Import" step of the first-launch wizard ("Importez vos projets existants", "Vos tâches,
-    commentaires et pièces jointes arrivent dans le nouvel espace.") offers `Trello`, `Jira` and
-    `Fichier CSV`. The person exports a file from the tool and uploads it: no account of the other
+    "Import" step of the first-launch wizard ("Import your existing projects", "Your tasks,
+    comments and attachments arrive in the new space.") offers `Trello`, `Jira` and
+    `CSV file`. The person exports a file from the tool and uploads it: no account of the other
     tool is connected and nothing is fetched from it. Task-service owns imports; Storage keeps
     the uploaded file until the import no longer needs it.
 
@@ -94,8 +94,8 @@ info:
     empty line and the source text, cut to 5,000 characters. A source `@name` stays text and
     mentions no one.
 
-    **Trello (`trello`).** The JSON export of one board ("Menu", "Imprimer, exporter et
-    partager", "Exporter au format JSON").
+    **Trello (`trello`).** The JSON export of one board ("Menu", "Print, export and
+    share", "Export as JSON").
 
     | Trello | Cadenway |
     | --- | --- |
@@ -116,8 +116,8 @@ info:
     A Trello export holds at most the board's latest 1,000 actions, so older comments are absent
     from the file and cannot be imported. Cards carry no priority: every task is `moyenne`.
 
-    **Jira (`jira`).** The CSV export of a filter or a board ("Exporter", "Exporter Excel CSV
-    (tous les champs)"), with English headers. Every column is recognized by header as a field
+    **Jira (`jira`).** The CSV export of a filter or a board ("Export", "Export Excel CSV
+    (all fields)"), with English headers. Every column is recognized by header as a field
     of `ImportField`, the Jira-only ones included, and shown in `analysis.columns`; repeated
     `Labels` and `Comment` columns all carry their field. `POST /v1/imports/{importId}/columns`
     replaces the whole set, so a remapping that sends back the other columns unchanged keeps
@@ -235,7 +235,7 @@ paths:
             example:
               {
                 source: trello,
-                fileName: produit.json,
+                fileName: product.json,
                 contentType: application/json,
                 sizeBytes: 2457600,
               }
@@ -328,7 +328,7 @@ paths:
               example:
                 id: 019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60
                 source: trello
-                fileName: produit.json
+                fileName: product.json
                 sizeBytes: 2457600
                 spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
                 status: analyzing
@@ -534,9 +534,9 @@ paths:
               $ref: '../../components/imports.yaml#/components/schemas/ImportStart'
             example:
               statusMapping:
-                - { value: À faire, status: todo }
-                - { value: En cours, status: progress }
-                - { value: Terminé, status: done }
+                - { value: To do, status: todo }
+                - { value: In progress, status: progress }
+                - { value: Done, status: done }
               memberMapping:
                 - { value: camillemartin, userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
       responses:
@@ -661,8 +661,8 @@ paths:
         - sessionCookie: []
       x-cadenway-cell-encoding-examples:
         - {
-            input: '=HYPERLINK("https://example.com","clic")',
-            output: '"''=HYPERLINK(""https://example.com"",""clic"")"',
+            input: '=HYPERLINK("https://example.com","click")',
+            output: '"''=HYPERLINK(""https://example.com"",""click"")"',
           }
         - { input: '+33 6 12 34 56 78', output: '"''+33 6 12 34 56 78"' }
         - { input: '-2+3', output: '"''-2+3"' }
@@ -693,7 +693,7 @@ paths:
                   value: "﻿sourceRef;line;outcome;code;taskKey\n\"Abc12345\";;created;;PRO-4\n\"KdP0qL2x\";;adjusted;member-unmatched;PRO-5\n\"Zx81mN0a\";;skipped;archived;\n"
                 adversarial:
                   summary: A CSV import whose sourceId cells try to inject formulas
-                  value: "﻿sourceRef;line;outcome;code;taskKey\n\"'=HYPERLINK(\"\"https://example.com\"\",\"\"clic\"\")\";2;created;;PRO-6\n\"'+33 6 12 34 56 78\";3;created;;PRO-7\n\"'-2+3\";4;created;;PRO-8\n\"'@SUM(A1:A9)\";5;created;;PRO-9\n\"'=1+1\";6;created;;PRO-10\n\"'=1+1\";7;skipped;duplicate-source-id;\n\"'=cmd|' /C calc'!A0\";8;created;;PRO-11\n\"CAD-12;xy\";9;skipped;name-missing;\n"
+                  value: "﻿sourceRef;line;outcome;code;taskKey\n\"'=HYPERLINK(\"\"https://example.com\"\",\"\"click\"\")\";2;created;;PRO-6\n\"'+33 6 12 34 56 78\";3;created;;PRO-7\n\"'-2+3\";4;created;;PRO-8\n\"'@SUM(A1:A9)\";5;created;;PRO-9\n\"'=1+1\";6;created;;PRO-10\n\"'=1+1\";7;skipped;duplicate-source-id;\n\"'=cmd|' /C calc'!A0\";8;created;;PRO-11\n\"CAD-12;xy\";9;skipped;name-missing;\n"
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -791,7 +791,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Vous n’avez pas les droits nécessaires.
+            title: You do not have the required rights.
             status: 403
             code: access.role-insufficient
     OrganizationNotFound:
@@ -811,7 +811,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Import introuvable.
+            title: Import not found.
             status: 404
             code: import.not-found
     CreationTargetNotFound:
@@ -840,7 +840,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Ce fichier dépasse 20 Mo.
+            title: This file exceeds 20 MB.
             status: 422
             code: import.file-too-large
     CreationConflict:
@@ -854,7 +854,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Un import est déjà en cours.
+            title: An import is already in progress.
             status: 409
             code: import.already-active
             details:
@@ -878,7 +878,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: L’import ne peut plus être annulé.
+            title: The import can no longer be cancelled.
             status: 409
             code: import.not-cancellable
             details:

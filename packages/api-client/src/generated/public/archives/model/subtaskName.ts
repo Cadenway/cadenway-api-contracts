@@ -5,7 +5,7 @@
 import type { TaskName } from './taskName';
 
 /**
- * A subtask to create with its parent ("Ajouter une sous-tâche (Entrée pour valider)").
+ * A subtask to create with its parent ("Add a subtask (Enter to confirm)").
  */
 export interface SubtaskName {
   name: TaskName;

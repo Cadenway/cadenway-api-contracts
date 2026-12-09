@@ -124,7 +124,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Connectez-vous pour continuer.'
+            title: 'Sign in to continue.'
             status: 401
             code: auth.session-required
     IssuanceForbidden:
@@ -140,7 +140,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Choisissez une organisation pour continuer.'
+            title: 'Choose an organization to continue.'
             status: 403
             code: organization.not-selected
     OrganizationNotFound:
@@ -151,7 +151,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Organisation introuvable.'
+            title: 'Organization not found.'
             status: 404
             code: organization.not-found
     RateLimited:
@@ -168,7 +168,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Trop de requêtes : réessayez dans un instant.'
+            title: 'Too many requests: try again in a moment.'
             status: 429
             code: rate-limit.exceeded
     Unavailable:

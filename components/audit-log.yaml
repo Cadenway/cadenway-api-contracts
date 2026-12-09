@@ -99,7 +99,7 @@ components:
       type: object
       required: [type, id, name]
       description: |
-        Who did it (column "Auteur"). An action made with a personal API token is recorded as its
+        Who did it (column "Author"). An action made with a personal API token is recorded as its
         user.
       properties:
         type:
@@ -239,7 +239,7 @@ components:
     AuditEntry:
       type: object
       required: [id, occurredAt, category, action, actor, target, ipAddress, details]
-      description: One line of the "Journal d'audit". Entries never change once recorded.
+      description: One line of the "Audit log". Entries never change once recorded.
       properties:
         id:
           type: string
@@ -264,7 +264,7 @@ components:
           type: [string, 'null']
           maxLength: 45
           description: |
-            IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway
+            IPv4 or IPv6 address of the browser or API client (column "IP address"), as the gateway
             forwarded it to the recording service; `null` ("—") when none was recorded: always for
             `system`, and for the facts of other services, whose events carry no address.
           examples: [192.0.2.14]
@@ -284,7 +284,7 @@ components:
           type: integer
           minimum: 1
           description: |
-            How many days the log keeps an entry of this organization: `90` ("Actions sensibles
-            des 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2
-            ans"). Later plans may keep another duration (`x-extensible-enum`).
+            How many days the log keeps an entry of this organization: `90` ("Sensitive actions
+            of the last 90 days"), or `730` on the plan `enterprise` ("Audit log over 2
+            years"). Later plans may keep another duration (`x-extensible-enum`).
           x-extensible-enum: [90, 730]

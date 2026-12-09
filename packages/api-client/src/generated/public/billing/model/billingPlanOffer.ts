@@ -20,7 +20,7 @@ export interface BillingPlanOffer {
   features: BillingPlanFeature[];
   /**
      * Recurring prices per seat Billing accepts for the plan, one per interval. Empty for
-     * the Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no
+     * the Free plan, for a plan sold on quotation ("on quote"), and while Billing has no
      * active Stripe Price configured for the plan.
      * @maxItems 10
      */

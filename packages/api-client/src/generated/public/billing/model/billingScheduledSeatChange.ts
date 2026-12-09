@@ -4,8 +4,8 @@
  */
 
 /**
- * A seat decrease Billing has scheduled for the renewal ("retirés au prochain
- * renouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat
+ * A seat decrease Billing has scheduled for the renewal ("removed at the next
+ * renewal"). Until `effectiveAt` the organization keeps its billed quantity and seat
  * limit; nothing is refunded or credited.
  */
 export interface BillingScheduledSeatChange {

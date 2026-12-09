@@ -27,7 +27,7 @@ export interface Task {
   nextOccurrenceKey?: TaskKey;
   customFieldValues?: TaskCustomFieldValues;
   key: TaskKey;
-  /** "Nom de la tâche", 300 characters at most. */
+  /** "Task name", 300 characters at most. */
   name: string;
   /**
      * "Description", Markdown, 50,000 characters at most; `null` when there is none.
@@ -38,16 +38,16 @@ export interface Task {
   /** Why the task was cancelled; `null` unless its status is `cancelled`. */
   cancelReason: CancelReason | null;
   /**
-     * "Précision" of the cancellation, 500 characters at most; `null` when there is none or
+     * "Details" of the cancellation, 500 characters at most; `null` when there is none or
      * the task is not cancelled.
      * @nullable
      */
   cancelNote: string | null;
   priority: PriorityKey;
-  /** "Assignés", 20 at most, in the order they were assigned. */
+  /** "Assignees", 20 at most, in the order they were assigned. */
   assignees: UserRef[];
   /**
-     * "Échéance"; `null` when there is none.
+     * "Due date"; `null` when there is none.
      * @nullable
      */
   dueDate: string | null;
@@ -57,12 +57,12 @@ export interface Task {
      */
   startDate: string | null;
   /**
-     * "Estimation", in whole minutes, 60,000 at most; `null` when there is none.
+     * "Estimate", in whole minutes, 60,000 at most; `null` when there is none.
      * @minimum 1
      * @nullable
      */
   estimateMinutes: number | null;
-  /** "Étiquettes", 20 at most, in the order they were added. */
+  /** "Labels", 20 at most, in the order they were added. */
   labels: string[];
   /** The parent of a subtask; `null` for a top-level task. */
   parentKey: TaskKey | null;
@@ -88,8 +88,8 @@ export interface Task {
      */
   version: number;
   /**
-     * When the task was archived, with the subtree it heads or belongs to ("archivée le 5
-     * nov."); `null` for a task that is not. An archived task is left out of every
+     * When the task was archived, with the subtree it heads or belongs to ("archived on
+     * Nov 5"); `null` for a task that is not. An archived task is left out of every
      * collection and count, reads by its key and refuses changes (`409 task.archived`) until
      * it is restored. Absent, it reads as `null`.
      * @nullable

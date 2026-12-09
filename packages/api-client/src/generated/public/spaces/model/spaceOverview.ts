@@ -8,12 +8,12 @@ import type { NextCursor } from './nextCursor';
 export interface SpaceOverview {
   spaceId: string;
   /**
-     * Lists of the space, on every page ("4 listes").
+     * Lists of the space, on every page ("4 lists").
      * @minimum 0
      */
   listCount: number;
   /**
-     * Top-level tasks of the space, on every page ("108 tâches").
+     * Top-level tasks of the space, on every page ("108 tasks").
      * @minimum 0
      */
   taskCount: number;

@@ -4,10 +4,10 @@
  */
 
 /**
- * "Usage principal": `product-engineering` ("Produit et ingénierie"),
- * `agency-client-projects` ("Agence et projets clients"), `marketing-content`
- * ("Marketing et contenus"), `operations-support` ("Opérations et support") or `other`
- * ("Autre"). Kept with the organization; no route returns it in this version.
+ * "Main use": `product-engineering` ("Product and engineering"),
+ * `agency-client-projects` ("Agency and client projects"), `marketing-content`
+ * ("Marketing and content"), `operations-support` ("Operations and support") or `other`
+ * ("Other"). Kept with the organization; no route returns it in this version.
  */
 export type OrganizationCreationPrimaryUse = typeof OrganizationCreationPrimaryUse[keyof typeof OrganizationCreationPrimaryUse];
 

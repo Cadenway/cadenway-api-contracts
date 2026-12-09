@@ -22,8 +22,8 @@ info:
     invitations addressed to the caller, and those under `/v1/invitation-links` on the organization
     of the link they are sent, whatever the current organization.
 
-    **Roles.** `owner` ("Propriétaire"), `admin` ("Administrateur"), `member` ("Membre"), `guest`
-    ("Invité"). The owner, the creator of the organization or the person its ownership was
+    **Roles.** `owner` ("Owner"), `admin` ("Administrator"), `member` ("Member"), `guest`
+    ("Guest"). The owner, the creator of the organization or the person its ownership was
     transferred to, is the only one; nobody changes the role of the owner or removes them, and
     nobody becomes owner by a change of role: only the transfer of ownership of
     `openapi/public/organizations.yaml` moves the role `owner`, which the previous owner leaves
@@ -35,11 +35,11 @@ info:
 
     **Isolation.** A member or an invitation of another organization answers `404`, never `403`.
 
-    **Invitations.** An invitation is valid 7 days ("Elles expirent dans 7 jours."); a resend
+    **Invitations.** An invitation is valid 7 days ("They expire in 7 days."); a resend
     sends the email again and starts the 7 days again. The email links to
     `<web application>/invite/<invitationId>`. The id is not a secret: only a session whose
     verified address is the invited address can accept it (`403 invitation.email-mismatch`
-    otherwise). An expired invitation stays in the pending list ("Expirée le {date}") until it is
+    otherwise). An expired invitation stays in the pending list ("Expired on {date}") until it is
     resent or revoked. The personal message of the invitation email has no field in this version.
 
     **Invitation emails.** The email of an invitation goes out at most once an hour
@@ -75,19 +75,19 @@ info:
     `429 rate-limit.exceeded` with `Retry-After`. The invitation emails have their own limits (see
     "Invitation emails").
 
-    **Errors.** As in `openapi/public/auth.yaml`: a stable `code`, a French `title` for the codes
+    **Errors.** As in `openapi/public/auth.yaml`: a stable `code`, an English `title` for the codes
     the web application shows to the person, the English reason phrase otherwise.
 
     **Two-step column.** The member list tells the owner and the admins whether each member has
-    two-step verification ("Deux étapes": "Configurée" / "Non configurée"), in
+    two-step verification ("Two-step": "Set up" / "Not set up"), in
     `twoStepVerificationEnabled`. organization-service learns it from
     `user.two-step-verification-changed.v1` of identity-service (`asyncapi/identity-service.yaml`)
     for its directory, within seconds of the change. A member, a guest or a personal API token of
     one does not see it: `twoStepVerificationEnabled` is absent from their answers.
 
     **Last activity.** The member list also tells the owner and the admins when each member last
-    used Cadenway in this organization (column "Activité": "Il y a 5 min", "Hier", "Il y a 3
-    semaines"), in `lastActiveAt`: the start of the last five-minute UTC window in which the
+    used Cadenway in this organization (column "Activity": "5 min ago", "Yesterday", "3 weeks
+    ago"), in `lastActiveAt`: the start of the last five-minute UTC window in which the
     person made a member activity request, a request with a session to a route of this
     organization, reads included. The gateway marks those requests when it has the session
     introspected, and identity-service records the window, at most once per member every 5
@@ -108,11 +108,11 @@ info:
     `lastActiveAt` is `null` when no activity of the membership has been recorded: the person
     has not acted on the organization since they joined, or since the gateway, identity-service
     and organization-service run this version (nothing earlier is recovered). The web
-    application shows `null` as "Jamais", a window that started less than 5 minutes ago and the
-    reader's own row as "Maintenant", and older windows relative to now.
+    application shows `null` as "Never", a window that started less than 5 minutes ago and the
+    reader's own row as "Now", and older windows relative to now.
 
     Privacy, by default and with no setting in this version (the mockup has none): only the
-    owner and the admins see `lastActiveAt`, as they see "Deux étapes"; a member, a guest or a
+    owner and the admins see `lastActiveAt`, as they see "Two-step"; a member, a guest or a
     personal API token of one does not, and the field is absent from their answers. A person
     cannot hide their own activity, and the presence "Invisible" hides the live presence only,
     not this column. Only the latest window of each membership is kept: no history, session,
@@ -120,10 +120,10 @@ info:
     (the mockup has none). Recording an activity moves neither the `version` nor the `ETag` of
     the member and sends no realtime notice: an open list shows a newer value at its next read.
 
-    **Status messages.** The status message of each member's account ("Message de statut",
-    "Visible à côté de votre nom dans l'organisation") is shown next to the member's name in the
-    places that show members with their presence: the member list of Organisation › Membres and
-    "Personnes ayant accès" of the share dialog, which labels its grants with these routes.
+    **Status messages.** The status message of each member's account ("Status message",
+    "Visible next to your name in the organization") is shown next to the member's name in the
+    places that show members with their presence: the member list of Organization › Members and
+    "People with access" of the share dialog, which labels its grants with these routes.
     `GET /v1/members`, `QUERY /v1/members` and `GET /v1/members/{memberId}` carry it in
     `statusMessage`, with its version in `statusMessageVersion`. The gateway reads them from
     identity-service (`POST /internal/v1/status-messages/lookup`) after organization-service
@@ -141,11 +141,11 @@ info:
     The realtime notice `member.status-message-changed.v1` (`asyncapi/realtime-gateway.yaml`)
     tells the open pages of the organization which member to read again.
 
-    **Invitation link.** An organization has at most one reusable invitation link ("Lien
-    d'invitation"), which its owner and admins turn on (`POST /v1/organization/invitation-link`),
+    **Invitation link.** An organization has at most one reusable invitation link ("Invitation
+    link"), which its owner and admins turn on (`POST /v1/organization/invitation-link`),
     copy, regenerate and turn off. It grants `member`, works for 1, 7 or 30 days after its
-    creation or regeneration, and may be kept to one address domain ("Réservé aux adresses
-    @ateliernord.fr, rôle Membre, valable 7 jours."). The link is
+    creation or regeneration, and may be kept to one address domain ("Restricted to
+    @ateliernord.fr addresses, Member role, valid for 7 days."). The link is
     `<web application>/invite/link#token=<token>`: the token is a secret, in the fragment so that
     it reaches no server log, and the API takes it in a body only. The path cannot collide with an
     organization address, since `invite` is reserved (the `Slug` of
@@ -201,7 +201,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/organization-service.yaml.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (settings "Membres" with its columns "Deux étapes" and "Activité", the members' status messages and the "Lien d'invitation" section, invite dialog, pending invitations, picker "Invitation en attente", the join page of an invitation link, the people of the share dialog).
+      uses: Calls every route through @cadenway/api-client (settings "Members" with its columns "Two-step" and "Activity", the members' status messages and the "Invitation link" section, invite dialog, pending invitations, picker "Pending invitation", the join page of an invitation link, the people of the share dialog).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -224,13 +224,13 @@ paths:
       description: |
         Lists the members of the current organization, sorted by name without regard to case or
         accents, then by id. `search` matches the name and the address the same way
-        ("Rechercher un membre"); `role` keeps the given roles (the tab "Administrateurs" is
-        `role=owner,admin`). `total` counts the members that match, for "{a}–{b} sur {n}
-        personnes"; `counts` counts every member by role, whatever the filters, for the tabs and
+        ("Search for a member"); `role` keeps the given roles (the tab "Administrators" is
+        `role=owner,admin`). `total` counts the members that match, for "{a}–{b} of {n}
+        people"; `counts` counts every member by role, whatever the filters, for the tabs and
         the summary. Owner, admins and members only: a guest gets
         `403 organization.role-forbidden`. For the owner and the admins, each member carries
-        `twoStepVerificationEnabled` (column "Deux étapes") and `lastActiveAt` (column
-        "Activité", see "Last activity"); the order stays by name. Each member carries its status
+        `twoStepVerificationEnabled` (column "Two-step") and `lastActiveAt` (column
+        "Activity", see "Last activity"); the order stays by name. Each member carries its status
         message and its version (see "Status messages").
 
         Scope `members:read` for a personal API token.
@@ -286,7 +286,7 @@ paths:
                     lastActiveAt: '2026-11-24T09:10:00Z'
                     statusMessage:
                       icon: users
-                      text: En réunion
+                      text: In a meeting
                       clearAfter: 1-hour
                       clearsAt: '2026-11-24T10:00:00Z'
                     statusMessageVersion: 4
@@ -301,7 +301,7 @@ paths:
                     lastActiveAt: '2026-11-24T09:05:00Z'
                     statusMessage:
                       icon: headphones
-                      text: Concentration
+                      text: Focusing
                       clearAfter: never
                       clearsAt: null
                     statusMessageVersion: 2
@@ -428,7 +428,7 @@ paths:
       operationId: changeMemberRole
       summary: Change the role of a member
       description: |
-        Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
+        Gives a member another role ("Role changed", "{name} is now {role}.").
         Owner and admins only. The role of the owner never changes here and
         nobody becomes owner here: `422 member.owner-protected` for the owner,
         `400 request.invalid` for `role: owner`; the transfer of ownership
@@ -488,7 +488,7 @@ paths:
       operationId: removeMember
       summary: Remove a member
       description: |
-        Removes a member from the current organization ("Retirer le membre"): they lose access to
+        Removes a member from the current organization ("Remove the member"): they lose access to
         every space of it, their tasks stay assigned and a seat is freed. Owner and admins only; the
         owner cannot be removed (`422 member.owner-protected`). Once identity-service has applied
         `member.removed.v1`, within seconds, their sessions stop acting on this organization and
@@ -527,12 +527,12 @@ paths:
       operationId: inviteMembers
       summary: Invite people
       description: |
-        Invites one or more addresses with one role ("Inviter des membres"). The batch is not
+        Invites one or more addresses with one role ("Invite members"). The batch is not
         refused as a whole because of one address: each distinct address gets its outcome, in the
         order given (the same address twice counts once). An address of a member answers
         `already-member`, an address with a pending invitation `already-invited`; nothing is sent
         for either. The web application counts the `invited` outcomes ("{n} invitations
-        envoyées"). Owner and admins only. Sending an invitation does not consume a seat.
+        sent"). Owner and admins only. Sending an invitation does not consume a seat.
 
         **Daily allowances.** An organization and a sender each have an allowance of
         100 invitation emails in any rolling 24-hour window. The sender allowance applies
@@ -612,7 +612,7 @@ paths:
             example:
               emails:
                 - marc.roux@ateliernord.fr
-                - lucie@exemple.fr
+                - lucie@example.com
                 - ines.robert@ateliernord.fr
               role: member
       responses:
@@ -627,7 +627,7 @@ paths:
                   - email: marc.roux@ateliernord.fr
                     outcome: invited
                     invitationId: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a70
-                  - email: lucie@exemple.fr
+                  - email: lucie@example.com
                     outcome: invited
                     invitationId: 019a6b10-3c4d-7e5f-8a6b-7c8d9e0f1a75
                   - email: ines.robert@ateliernord.fr
@@ -656,7 +656,7 @@ paths:
       summary: List the pending invitations
       description: |
         Lists the invitations of the current organization that were neither accepted, refused nor
-        revoked, the expired ones included ("Invitations en attente {count}"), the most recently
+        revoked, the expired ones included ("Pending invitations {count}"), the most recently
         sent first. `total` counts them all. Owner and admins only. Session only.
       tags: [invitations]
       security:
@@ -770,7 +770,7 @@ paths:
       operationId: revokeInvitation
       summary: Revoke an invitation
       description: |
-        Revokes a pending invitation, expired or not ("Annuler", "Invitation annulée"): it leaves
+        Revokes a pending invitation, expired or not ("Cancel", "Invitation cancelled"): it leaves
         the pending list and its link stops working (`409 invitation.revoked` for the invitee).
         Revoking it again answers `204`; an invitation already accepted or refused answers
         `409 invitation.answered`. Owner and admins only. Emits nothing. Session only.
@@ -805,15 +805,15 @@ paths:
       summary: Send an invitation again
       description: |
         Sends the email of a pending invitation again, expired or not, and starts its 7 days again
-        ("Renvoyer", "Invitation renvoyée"). A revoked invitation answers `409 invitation.revoked`,
+        ("Resend", "Invitation resent"). A revoked invitation answers `409 invitation.revoked`,
         an accepted or refused one `409 invitation.answered`. Owner and admins only.
 
         **Limits.** Once the invitation is found and pending, two limits apply, in this order:
 
         1. The email of an invitation goes out at most once an hour: a resend less than an hour
            after its last sending, `sentAt` (the invitation itself or the previous resend),
-           answers `429 invitation.resend-throttled` ("Cette invitation vient d’être renvoyée :
-           réessayez dans une heure."). `details.resendAvailableAt` is `sentAt` plus one hour,
+           answers `429 invitation.resend-throttled` ("This invitation was just resent:
+           try again in an hour."). `details.resendAvailableAt` is `sentAt` plus one hour,
            and `Retry-After` the seconds until then.
         2. A resend takes one email from the organization and sender allowances
            (see `POST /v1/invitations`). When either is empty, it answers
@@ -877,7 +877,7 @@ paths:
       summary: List the invitations addressed to the caller
       description: |
         Lists the pending invitations, not expired, addressed to the verified address of the
-        caller, from every organization ("Invitation en attente"), the most recently sent first.
+        caller, from every organization ("Pending invitation"), the most recently sent first.
         The list uses the current verified address. Works without a current organization. Session only.
       tags: [invitations]
       security:
@@ -925,7 +925,7 @@ paths:
       summary: Accept an invitation
       description: |
         Makes the caller a member of the organization of the invitation, with its role
-        ("Accepter"). The session does not move to it: the web application then calls
+        ("Accept"). The session does not move to it: the web application then calls
         `PUT /v1/session/organization`, retrying for a few seconds.
 
         The checks run in this order:
@@ -988,8 +988,8 @@ paths:
       operationId: refuseInvitation
       summary: Refuse an invitation
       description: |
-        Refuses an invitation addressed to the caller ("Refuser"): it leaves both lists, and the
-        person who invited can send a new one ("Inès Robert pourra vous en envoyer une nouvelle.").
+        Refuses an invitation addressed to the caller ("Decline"): it leaves both lists, and the
+        person who invited can send a new one ("Inès Robert can send you a new one.").
         Checks that the invitation exists, is addressed to the caller's current verified address and is
         still pending. Emits nothing. Session only.
       tags: [invitations]
@@ -1026,9 +1026,9 @@ paths:
       operationId: getInvitationLink
       summary: Read the invitation link of the current organization
       description: |
-        Returns the reusable invitation link of the current organization ("Lien d'invitation"),
+        Returns the reusable invitation link of the current organization ("Invitation link"),
         expired or not, with its token, so that the web application shows and copies
-        `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
+        `<web application>/invite/link#token=<token>` ("Copy", "Link copied"). Without a link, never
         created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
         only. Session only. The answer carries `Cache-Control: private, no-store`.
       tags: [invitation-link]
@@ -1065,9 +1065,9 @@ paths:
       operationId: createInvitationLink
       summary: Create the invitation link of the current organization
       description: |
-        Turns the invitation link on (the switch "Lien d'invitation") with a new token, the role it
-        grants, how many days it works and the address domain it is kept to ("Réservé aux adresses
-        @ateliernord.fr, rôle Membre, valable 7 jours."). An organization has at most one link: an
+        Turns the invitation link on (the switch "Invitation link") with a new token, the role it
+        grants, how many days it works and the address domain it is kept to ("Restricted to
+        @ateliernord.fr addresses, Member role, valid for 7 days."). An organization has at most one link: an
         existing one, expired or not, is replaced, and its token stops working at once. The link
         works for `validityDays` from now; afterwards it answers `409 invitation-link.expired`
         until it is created again or regenerated. Creating it sends nothing and takes nothing from
@@ -1135,7 +1135,7 @@ paths:
       operationId: disableInvitationLink
       summary: Disable the invitation link of the current organization
       description: |
-        Turns the invitation link off (the switch "Lien d'invitation"): its token stops working at
+        Turns the invitation link off (the switch "Invitation link"): its token stops working at
         once (`404 invitation-link.not-found` for whoever opens it). Disabling it again answers
         `204`. People who already joined with it stay members. Owner and admins only. Session
         only. Emits nothing: organization-service records it in the audit log
@@ -1167,8 +1167,8 @@ paths:
       operationId: regenerateInvitationLink
       summary: Give the invitation link a new token
       description: |
-        Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
-        lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
+        Replaces the token of the invitation link ("Regenerate", "New link generated", "The old
+        link no longer works."), expired or not, keeping its role, its domain and its number of
         days, which start again from now. The previous token stops working at once. Without a
         link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
         `Idempotency-Key`; a retry with the same key replays the original answer and its token
@@ -1264,7 +1264,7 @@ paths:
                   id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
                   name: Atelier Nord
                   slug: atelier-nord
-                  description: Studio de conception de mobilier et d’aménagement, 18 personnes entre Lille et Lyon.
+                  description: Furniture and interior design studio, 18 people between Lille and Lyon.
                   memberCount: 18
                 role: member
                 allowedEmailDomain: ateliernord.fr
@@ -1287,7 +1287,7 @@ paths:
       summary: Join an organization with its invitation link
       description: |
         Makes the caller a member of the organization of the link, with the role of the link
-        ("Rejoindre"). The session does not move to it: the web application then calls
+        ("Join"). The session does not move to it: the web application then calls
         `PUT /v1/session/organization`, retrying for a few seconds, as after the acceptance of an
         invitation. The token travels in the body, never in a URL of the API.
 
@@ -1434,14 +1434,14 @@ components:
       summary: No working link with this token, or no link at all
       value:
         type: about:blank
-        title: 'Ce lien d’invitation ne fonctionne plus : demandez-en un nouveau.'
+        title: 'This invitation link no longer works: ask for a new one.'
         status: 404
         code: invitation-link.not-found
     InvitationLinkExpired:
       summary: Link expired
       value:
         type: about:blank
-        title: 'Ce lien d’invitation a expiré : demandez-en un nouveau à un administrateur de l’organisation.'
+        title: 'This invitation link has expired: ask an administrator of the organization for a new one.'
         status: 409
         code: invitation-link.expired
         details:
@@ -1450,7 +1450,7 @@ components:
       summary: No seat available under the organization's plan
       value:
         type: about:blank
-        title: La limite de sièges du forfait est atteinte.
+        title: The seat limit of the plan has been reached.
         status: 409
         code: organization.seat-quota-exceeded
     InesRobert:
@@ -1479,7 +1479,7 @@ components:
         lastActiveAt: '2026-11-24T08:10:00Z'
         statusMessage:
           icon: users
-          text: En réunion
+          text: In a meeting
           clearAfter: 1-hour
           clearsAt: '2026-11-24T10:00:00Z'
         statusMessageVersion: 3
@@ -1494,14 +1494,14 @@ components:
       summary: Personal API token on a session-only route
       value:
         type: about:blank
-        title: Cette requête n’accepte pas de jeton d’API.
+        title: This request does not accept an API token.
         status: 403
         code: auth.api-token-not-accepted
     ScopeMissing:
       summary: Personal API token without the scope
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -1510,14 +1510,14 @@ components:
       summary: No current organization
       value:
         type: about:blank
-        title: Choisissez une organisation pour continuer.
+        title: Choose an organization to continue.
         status: 403
         code: organization.not-selected
     OrganizationMfaRequired:
       summary: Two-step verification required by the organization
       value:
         type: about:blank
-        title: 'Cette organisation exige la vérification en deux étapes : configurez-la depuis votre compte.'
+        title: 'This organization requires two-step verification: set it up from your account.'
         status: 403
         code: organization.mfa-required
         details:
@@ -1526,21 +1526,21 @@ components:
       summary: Role not allowed
       value:
         type: about:blank
-        title: Votre rôle ne permet pas cette action.
+        title: Your role does not allow this action.
         status: 403
         code: organization.role-forbidden
     InvitationRevoked:
       summary: Invitation revoked
       value:
         type: about:blank
-        title: Cette invitation a été annulée.
+        title: This invitation was cancelled.
         status: 409
         code: invitation.revoked
     InvitationAnswered:
       summary: Invitation accepted or refused already
       value:
         type: about:blank
-        title: Vous avez déjà répondu à cette invitation.
+        title: You have already answered this invitation.
         status: 409
         code: invitation.answered
         details:
@@ -1549,7 +1549,7 @@ components:
       summary: Invitation expired
       value:
         type: about:blank
-        title: 'Cette invitation a expiré : demandez-en une nouvelle à un administrateur de l’organisation.'
+        title: 'This invitation has expired: ask an administrator of the organization for a new one.'
         status: 409
         code: invitation.expired
         details:
@@ -1558,14 +1558,14 @@ components:
       summary: Gateway limit reached
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
     InvitationLinkWritesLimited:
       summary: Atelier Nord created or regenerated its invitation link 60 times in the last hour
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
         details:
@@ -1574,7 +1574,7 @@ components:
       summary: Invitation email sent less than an hour ago
       value:
         type: about:blank
-        title: 'Cette invitation vient d’être renvoyée : réessayez dans une heure.'
+        title: 'This invitation was just resent: try again in an hour.'
         status: 429
         code: invitation.resend-throttled
         details:
@@ -1583,7 +1583,7 @@ components:
       summary: Daily allowance of invitation emails used up
       value:
         type: about:blank
-        title: 'Limite d’invitations atteinte pour aujourd’hui : réessayez plus tard.'
+        title: 'Invitation limit reached for today: try again later.'
         status: 429
         code: invitation.daily-limit-reached
         details:
@@ -1621,7 +1621,7 @@ components:
                 lastActiveAt: '2026-11-24T09:10:00Z'
                 statusMessage:
                   icon: users
-                  text: En réunion
+                  text: In a meeting
                   clearAfter: 1-hour
                   clearsAt: '2026-11-24T10:00:00Z'
                 statusMessageVersion: 4
@@ -1674,7 +1674,7 @@ components:
         - `auth.session-required`: the request carries neither a session cookie nor a bearer token;
         - `auth.session-expired`: the cookie names a session that ended;
         - `auth.api-token-invalid`: the bearer token is unknown, revoked or expired, or its user
-          no longer belongs to its organization ("recevront une erreur 401 immédiatement").
+          no longer belongs to its organization ("will receive a 401 error immediately").
       content:
         application/problem+json:
           schema:
@@ -1684,21 +1684,21 @@ components:
               summary: No credential
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             sessionExpired:
               summary: Session ended
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             apiTokenInvalid:
               summary: Personal API token no longer valid
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     MembersReadForbidden:
@@ -1793,7 +1793,7 @@ components:
               summary: Invitation sent to another address
               value:
                 type: about:blank
-                title: Cette invitation a été envoyée à une autre adresse e-mail.
+                title: This invitation was sent to another email address.
                 status: 403
                 code: invitation.email-mismatch
             crossSiteRefused:
@@ -1808,7 +1808,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Organisation introuvable.
+            title: Organization not found.
             status: 404
             code: organization.not-found
     MemberNotFound:
@@ -1819,7 +1819,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Membre introuvable.
+            title: Member not found.
             status: 404
             code: member.not-found
     InvitationNotFound:
@@ -1833,7 +1833,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Invitation introuvable.
+            title: Invitation not found.
             status: 404
             code: invitation.not-found
     InvitationAnswered:
@@ -1900,7 +1900,7 @@ components:
               summary: The answered link was replaced since
               value:
                 type: about:blank
-                title: 'Ce lien d’invitation a été remplacé entre-temps : rechargez la page.'
+                title: 'This invitation link was replaced in the meantime: reload the page.'
                 status: 409
                 code: invitation-link.replay-superseded
                 details:
@@ -1928,7 +1928,7 @@ components:
               summary: Account not known yet
               value:
                 type: about:blank
-                title: 'Votre compte est en cours de préparation : réessayez dans un instant.'
+                title: 'Your account is being prepared: try again in a moment.'
                 status: 404
                 code: user.not-synchronized
     InvitationLinkExpired:
@@ -1968,7 +1968,7 @@ components:
               summary: Verified address at another domain
               value:
                 type: about:blank
-                title: Ce lien est réservé aux adresses @ateliernord.fr.
+                title: This link is restricted to @ateliernord.fr addresses.
                 status: 403
                 code: invitation-link.email-domain-mismatch
                 details:
@@ -2024,7 +2024,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Le propriétaire de l’organisation ne peut être ni retiré ni changé de rôle.
+            title: The owner of the organization can neither be removed nor change role.
             status: 422
             code: member.owner-protected
     VersionMismatch:
@@ -2041,7 +2041,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -2151,7 +2151,7 @@ components:
               summary: No invitation email left today
               value:
                 type: about:blank
-                title: 'Limite d’invitations atteinte pour aujourd’hui : réessayez plus tard.'
+                title: 'Invitation limit reached for today: try again later.'
                 status: 429
                 code: invitation.daily-limit-reached
                 details:
@@ -2263,9 +2263,9 @@ components:
     AssignableRole:
       type: string
       description: |
-        A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`
-        ("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,
-        gratuit"). Never `owner`.
+        A role that can be given: `admin` ("Administrator — manages members and settings"), `member`
+        ("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,
+        free"). Never `owner`.
       enum: [admin, member, guest]
     EmptyRequest:
       type: object
@@ -2282,7 +2282,7 @@ components:
         userId:
           type: string
           format: uuid
-          description: Id of the account; the web application marks its own row "(vous)" with it.
+          description: Id of the account; the web application marks its own row "(you)" with it.
         avatarId:
           type: [string, 'null']
           format: uuid
@@ -2307,8 +2307,8 @@ components:
         twoStepVerificationEnabled:
           type: boolean
           description: |
-            Whether the account of the member has two-step verification ("Deux étapes":
-            "Configurée" / "Non configurée"), as organization-service last learnt it from
+            Whether the account of the member has two-step verification ("Two-step":
+            "Set up" / "Not set up"), as organization-service last learnt it from
             `user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for
             the owner and the admins only, absent for a member or a personal API token of a member,
             so that nobody else learns which accounts have none. Present for them once the gateway
@@ -2318,7 +2318,7 @@ components:
             - $ref: '../../components/status-message.yaml#/components/schemas/StatusMessage'
             - type: 'null'
           description: |
-            The status message of the account of the member ("Message de statut"), shown next to
+            The status message of the account of the member ("Status message"), shown next to
             the member's name; `null` when the person has none or when its `clearsAt` has passed,
             an expiry identity-service applies at the read. The same for every organization of the
             account. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,
@@ -2341,9 +2341,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: |
-            When the person last used Cadenway in this organization ("Activité"): the start of
+            When the person last used Cadenway in this organization ("Activity"): the start of
             the last five-minute UTC window, a multiple of 5 minutes, in which they made a member
-            activity request to it (see "Last activity"); `null` ("Jamais") while no activity of the
+            activity request to it (see "Last activity"); `null` ("Never") while no activity of the
             membership has been recorded. Updated at most once every 5 minutes per member, within
             seconds. Present for the owner and the admins only, absent for a member, a guest or a
             personal API token of one, so that only those who manage the seats learn when each
@@ -2399,14 +2399,14 @@ components:
           minItems: 1
           maxItems: 50
           description: |
-            Addresses to invite ("Adresses e-mail"); the web application splits what is typed on
+            Addresses to invite ("Email addresses"); the web application splits what is typed on
             spaces, commas and semicolons. The same address twice counts once.
           items:
             $ref: '#/components/schemas/Email'
         role:
           $ref: '#/components/schemas/AssignableRole'
           default: member
-          description: Role of every address of the batch ("Rôle"); `member` by default.
+          description: Role of every address of the batch ("Role"); `member` by default.
     InvitationResult:
       type: object
       required: [email, outcome, invitationId]
@@ -2439,7 +2439,7 @@ components:
     Inviter:
       type: object
       required: [userId, name]
-      description: Who sent the invitation ("Invité par {nom}").
+      description: Who sent the invitation ("Invited by {name}").
       properties:
         userId:
           type: string
@@ -2463,7 +2463,7 @@ components:
         status:
           type: string
           description: |
-            `pending` ("Expire dans {n} jours") or `expired` ("Expirée le {date}"); the list holds
+            `pending` ("Expires in {n} days") or `expired` ("Expired on {date}"); the list holds
             no other. Later versions may add statuses (`x-extensible-enum`).
           x-extensible-enum: [pending, expired]
         sentAt:
@@ -2547,7 +2547,7 @@ components:
           examples: [lumen]
         description:
           type: [string, 'null']
-          description: The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+          description: The description of the organization ("Shown on the invitation page."), `null` when there is none.
         memberCount:
           type: integer
           minimum: 1
@@ -2555,7 +2555,7 @@ components:
     ReceivedInvitation:
       type: object
       required: [id, organization, role, invitedBy, expiresAt]
-      description: An invitation addressed to the caller ("Inès Robert vous invite comme Membre · expire le 15 nov.").
+      description: An invitation addressed to the caller ("Inès Robert invites you as Member · expires on 15 Nov").
       properties:
         id:
           type: string
@@ -2592,7 +2592,7 @@ components:
       required: [id, name, slug, role, memberCount, plan, joinedAt]
       description: |
         The organization just joined, with the members of `MyOrganization` of
-        `openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").
+        `openapi/public/organizations.yaml`, so that the picker adds it ("New").
       properties:
         id:
           type: string

@@ -447,13 +447,13 @@ components:
     Role:
       type: string
       description: |
-        Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-        ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+        Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+        ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
       enum: [owner, admin, member, guest]
     AssignableRole:
       type: string
       description: |
-        Role an invitation proposes ("Rôle proposé"): `admin`, `member` or `guest`, never `owner`.
+        Role an invitation proposes ("Proposed role"): `admin`, `member` or `guest`, never `owner`.
       enum: [admin, member, guest]
   messages:
     organizationCreatedV1:
@@ -531,14 +531,14 @@ components:
           teamSize:
             type: string
             description: |
-              "Taille de l'équipe" of the creation form: `1-5`, `6-20`, `21-100` or `over-100`
+              "Team size" of the creation form: `1-5`, `6-20`, `21-100` or `over-100`
               today. The form may gain an option without a new event version: a consumer treats an
               unknown value as unknown.
             examples: [6-20]
           primaryUse:
             type: string
             description: |
-              "Usage principal" of the creation form: `product-engineering`,
+              "Main use" of the creation form: `product-engineering`,
               `agency-client-projects`, `marketing-content`, `operations-support` or `other`
               today. The form may gain an option without a new event version: a consumer treats an
               unknown value as unknown.
@@ -1219,8 +1219,8 @@ components:
       description: |
         Emitted when an invitation is created, by `POST /v1/invitations` or with the creation of an
         organization, and again, with the next `version`, at each resend. Each event is one email:
-        "{inviter.name} vous invite à rejoindre l’organisation {organization.name} sur Cadenway,
-        avec le rôle {role}.", with the button to `<web application>/invite/<invitationId>` and the
+        "{inviter.name} invites you to join the organization {organization.name} on Cadenway,
+        with the role {role}.", with the button to `<web application>/invite/<invitationId>` and the
         expiry. A consumer sends nothing once `expiresAt` has passed, and sends an email only for
         the latest `version` of an invitation it knows. `actor` is the owner or the admin who sent
         it, also `inviter`.
@@ -1306,7 +1306,7 @@ components:
               memberCount:
                 type: integer
                 minimum: 1
-                description: Members that take a seat when the invitation was sent ("18 membres").
+                description: Members that take a seat when the invitation was sent ("18 members").
           expiresAt:
             type: string
             format: date-time

@@ -6,9 +6,9 @@ import type { AccessRoleValue } from './accessRoleValue';
 import type { Actor } from './actor';
 
 /**
- * The access of one person to a space or a list ("Personnes ayant accès"), given by someone
+ * The access of one person to a space or a list ("People with access"), given by someone
  * who manages it. A space or a list holds 200 grants at most. The owner of the space holds
- * none: they always have `edit` ("Propriétaire").
+ * none: they always have `edit` ("Owner").
  */
 export interface Grant {
   /** Account of the person, a current member or guest of the organization. */

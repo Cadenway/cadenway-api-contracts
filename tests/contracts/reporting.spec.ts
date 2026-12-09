@@ -11,14 +11,13 @@ import { GetTeamDashboardQueryParams } from '../../packages/contracts/src/genera
 
 describe('list CSV representation', () => {
   it('validates public CSV text and the separate internal projection', () => {
-    const header: string =
-      '"Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes"';
+    const header: string = '"ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels"';
     const projection: ListTaskExport = {
       filename: 'sprint-14.csv',
       header,
       rows: [
         {
-          beforeAssignees: ['"CAD-482"', '"Compte"', '"En cours"', '"Haute"'],
+          beforeAssignees: ['"CAD-482"', '"Account"', '"In progress"', '"High"'],
           assigneeIds: ['019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30'],
           afterAssignees: ['""', '""'],
         },

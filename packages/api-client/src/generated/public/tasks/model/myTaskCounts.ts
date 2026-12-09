@@ -4,16 +4,16 @@
  */
 
 /**
- * The tasks of the two tabs of "Mes tâches", on every page.
+ * The tasks of the two tabs of "My tasks", on every page.
  */
 export interface MyTaskCounts {
   /**
-     * Not closed ("À faire 14").
+     * Not closed ("To do 14").
      * @minimum 0
      */
   open: number;
   /**
-     * Of the keys `done` and `cancelled` ("Terminées 9").
+     * Of the keys `done` and `cancelled` ("Done 9").
      * @minimum 0
      */
   closed: number;

@@ -27,7 +27,7 @@ export interface ImportResult {
   /** @minimum 0 */
   checklistItemsCreated: number;
   /**
-     * Source items for which no task was created ("ligne ignorée").
+     * Source items for which no task was created ("row skipped").
      * @minimum 0
      */
   skippedCount: number;

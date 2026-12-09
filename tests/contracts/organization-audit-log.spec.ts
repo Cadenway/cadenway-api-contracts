@@ -17,7 +17,7 @@ import {
  * Constant ROLE_CHANGE_ENTRY
  *
  * @description
- * The entry of the mockup "Camille Martin a changé le rôle de Inès Robert, Membre → Administratrice".
+ * The entry of the mockup "Camille Martin changed the role of Inès Robert, Member → Administrator".
  *
  * @type {Record<string, unknown>}
  */
@@ -52,7 +52,7 @@ describe('audit log of an organization', () => {
       category: 'security',
       action: 'api-token.created',
       actor: { type: 'api-client', id: 'integration', name: null },
-      target: { type: 'api-token', id: null, label: 'Intégration continue GitLab' },
+      target: { type: 'api-token', id: null, label: 'GitLab continuous integration' },
       details: { scopes: ['tasks:read'] },
     };
     const page: Record<string, unknown> = {

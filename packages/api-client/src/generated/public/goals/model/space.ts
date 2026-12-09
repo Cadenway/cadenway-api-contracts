@@ -12,14 +12,14 @@ import type { UserRef } from './userRef';
 import type { VisibilityValue } from './visibilityValue';
 
 /**
- * A space ("Espace"): the lists and sprints of a team or a domain, the prefix of their task
+ * A space ("Space"): the lists and sprints of a team or a domain, the prefix of their task
  * keys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the
- * next task created in the space would take now ("Les tâches seront numérotées CAD-1,
+ * next task created in the space would take now ("Tasks will be numbered CAD-1,
  * CAD-2…"), a preview that reserves nothing: another creation may take it first.
  */
 export interface Space {
   id: string;
-  /** "Nom de l’espace", 80 characters at most. */
+  /** "Space name", 80 characters at most. */
   name: string;
   prefix: SpacePrefix;
   /**

@@ -5,7 +5,7 @@
 import type { TaskKey } from './taskKey';
 
 /**
- * A request for access ("Demander l’accès"): exactly one of `spaceId`, `listId` and
+ * A request for access ("Request access"): exactly one of `spaceId`, `listId` and
  * `taskKey`, as the link the caller followed names the target; none or several answer
  * `400 request.invalid`.
  */
@@ -16,7 +16,7 @@ export interface AccessRequestCreation {
   listId?: string;
   taskKey?: TaskKey;
   /**
-     * "Message pour Léa (facultatif)", trimmed; `null` or an empty text for none.
+     * "Message for Léa (optional)", trimmed; `null` or an empty text for none.
      * @maxLength 500
      * @nullable
      */

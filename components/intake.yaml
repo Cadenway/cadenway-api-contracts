@@ -17,7 +17,7 @@ components:
       minLength: 1
       maxLength: 300
       description: Form heading supplied by a list editor. The service trims surrounding whitespace.
-      examples: [Déposer une demande]
+      examples: [Submit a request]
     IntakeFormDescription:
       type: [string, 'null']
       maxLength: 500
@@ -87,8 +87,8 @@ components:
           minimum: 1
           description: Configuration version used for conditional changes.
       examples:
-        - title: Déposer une demande
-          description: Décrivez votre demande pour notre équipe.
+        - title: Submit a request
+          description: Describe your request for our team.
           fields:
             { description: optional, priority: optional, dueDate: optional, contactEmail: required }
           defaultStatus: triage
@@ -123,8 +123,8 @@ components:
         fields:
           $ref: '#/components/schemas/IntakeFormFields'
       examples:
-        - title: Déposer une demande
-          description: Décrivez votre demande pour notre équipe.
+        - title: Submit a request
+          description: Describe your request for our team.
           fields:
             { description: optional, priority: optional, dueDate: optional, contactEmail: required }
     IntakeContactEmail:
@@ -164,9 +164,9 @@ components:
           items:
             $ref: './attachments.yaml#/components/schemas/AttachmentId'
       examples:
-        - title: Refondre l’écran de connexion SSO
-          description: Clarifier les étapes de connexion.
-          contactEmail: demandeur@example.test
+        - title: Redesign the SSO sign-in screen
+          description: Clarify the sign-in steps.
+          contactEmail: requester@example.test
     IntakeReceipt:
       type: object
       additionalProperties: false

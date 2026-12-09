@@ -10,7 +10,7 @@ export interface ActivityPage {
   items: ActivityEntry[];
   nextCursor: NextCursor | null;
   /**
-     * Entries that match the filters, on every page ("18 événements").
+     * Entries that match the filters, on every page ("18 events").
      * @minimum 0
      */
   total: number;

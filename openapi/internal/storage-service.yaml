@@ -674,7 +674,7 @@ paths:
               $ref: '../../components/imports.yaml#/components/schemas/SignImportSourceTransfer'
             example:
               expiresAt: '2026-11-08T10:15:00Z'
-              fileName: produit.json
+              fileName: product.json
               contentType: application/json
               sizeBytes: 2457600
       responses:

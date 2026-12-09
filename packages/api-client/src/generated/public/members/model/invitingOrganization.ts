@@ -11,7 +11,7 @@ export interface InvitingOrganization {
   name: string;
   slug: string;
   /**
-     * The description of the organization ("Affichée sur la page d'invitation."), `null` when there is none.
+     * The description of the organization ("Shown on the invitation page."), `null` when there is none.
      * @nullable
      */
   description: string | null;

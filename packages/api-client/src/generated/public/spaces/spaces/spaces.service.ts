@@ -168,16 +168,17 @@ function filterParams(
 export class SpacesService {
   private readonly http = inject(HttpClient);
 /**
- * Creates a space whose owner is the caller ("Créer l’espace"), with a first list, in one
- * transaction ("Espace créé", "Ressources humaines · une première liste est prête."). The
+ * Creates a space whose owner is the caller ("Create the space"), with a first list, in one
+ * transaction ("Space created", "Human resources · a first list is ready."). The
  * answer carries both, so that the web application opens the list. Every status of a new
  * space keeps its default label and is used.
  *
- * - The first list is named in the optional `language` of the request: "Première liste"
+ * - The first list is named in the optional `language` of the request: the French translation of "First list"
  *   when the tag, compared without regard to case as BCP 47 requires, is `fr` or starts
  *   with `fr-` (`FR-ca` included), "First list" otherwise, and "First list"
  *   when the request has no `language`. A client that predates the field, which sends
- *   none, now gets English. The web application sends the locale of its build.
+ *   none, now gets English. The web application sends the locale of its build. The French
+ *   name lives in task-service's own catalog; this contract carries no French text.
  *
  * - `prefix` is required: the form derives one from the name (its first three letters
  *   without accents, completed with `X`), the API does not. A prefix another space of the
@@ -222,7 +223,7 @@ export class SpacesService {
     );
   }
 /**
- * Lists the spaces the caller sees ("Espaces"), in the order of their creation, the order of
+ * Lists the spaces the caller sees ("Spaces"), in the order of their creation, the order of
  * the sidebar; a space restored from the trash comes at the end. A guest gets the spaces of
  * the lists shared with them. The lists of each space and their counts are read with
  * `GET /v1/spaces/{spaceId}/overview`.
@@ -264,7 +265,7 @@ export class SpacesService {
   }
 /**
  * Returns a space the caller sees, with its statuses and the key its next task would take
- * ("Les tâches seront numérotées CAD-1, CAD-2…"). A space the caller does not see answers
+ * ("Tasks will be numbered CAD-1, CAD-2…"). A space the caller does not see answers
  * `404 space.not-found`.
  *
  * `If-Organization-Match` optionally pins the read to the caller's expected organization.
@@ -302,7 +303,7 @@ export class SpacesService {
     );
   }
 /**
- * Applies a JSON Merge Patch to a space ("Modifier l’espace", "Espace modifié"): a member
+ * Applies a JSON Merge Patch to a space ("Edit the space", "Space updated"): a member
  * left out is unchanged, `null` clears `description` or `icon`. It needs `edit` on the space
  * (`403 access.role-insufficient` for a caller who sees it without, a `view` grant or the
  * grants of some of its lists only); `visibility` needs more, see below.
@@ -310,9 +311,9 @@ export class SpacesService {
  * - `prefix`: a prefix another space uses or used answers `409 space.prefix-taken`. The new
  *   tasks are numbered after the new prefix, from the next number never given under it; the
  *   existing tasks keep their key.
- * - `statuses` ("Statuts de « Produit »"): by key, a new `name` (`null` for the default
+ * - `statuses` ("Statuses of “Product”"): by key, a new `name` (`null` for the default
  *   label) or `hidden`; `null` for a key puts back its default, `null` for `statuses` puts
- *   back every default ("Rétablir par défaut"). Hiding `todo` or `done` answers
+ *   back every default ("Reset to defaults"). Hiding `todo` or `done` answers
  *   `422 space.status-required`.
  * - `visibility`: only the people who manage the space (`callerCanManage`: its owner, and for
  *   a space `organization` the owner and the admins of the organization) change it
@@ -365,10 +366,10 @@ export class SpacesService {
     );
   }
 /**
- * Deletes a space ("Supprimer l’espace", "Espace « Marketing » supprimé"), which only the
+ * Deletes a space ("Delete the space", "Space “Marketing” deleted"), which only the
  * people who manage it do (`403 space.manage-forbidden`): its owner, and for a space
  * `organization` the owner and the admins of the organization. The web application asks
- * first for the name of the space ("Pour confirmer, saisissez Marketing").
+ * first for the name of the space ("To confirm, type Marketing").
  *
  * The space, its lists, archived ones included, and their tasks disappear at once for
  * everyone: they answer `404` and leave every collection and count. A job then moves the tasks
@@ -459,9 +460,9 @@ export class SpacesService {
   }
 /**
  * Returns the lists of a space with the counts of their tasks, in the order of the sidebar
- * (their creation, a restored list at the end): the space overview ("Vue d’ensemble": "4
- * listes · 108 tâches", and on each list card "32 tâches", "12 / 32 terminées", "38 %", "14
- * ouvertes", "3 en retard") and the sidebar (the count of each list, the total of the space).
+ * (their creation, a restored list at the end): the space overview ("Overview": "4
+ * lists · 108 tasks", and on each list card "32 tasks", "12 / 32 done", "38%", "14
+ * open", "3 late") and the sidebar (the count of each list, the total of the space).
  * The counts are those of the top-level tasks, subtasks left out; `listCount` and `taskCount`
  * count the whole space, on every page. Only the lists the caller sees count, and neither the
  * archived lists nor the archived tasks do.

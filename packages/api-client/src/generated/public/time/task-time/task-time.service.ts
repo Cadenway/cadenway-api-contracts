@@ -155,7 +155,7 @@ export class TaskTimeService {
   private readonly http = inject(HttpClient);
 /**
  * Summarizes the same time entries as task detail for currently visible live tasks in a
- * readable list ("Feuille de temps"). The window begins on `weekStart` and includes
+ * readable list ("Timesheet"). The window begins on `weekStart` and includes
  * Monday through Sunday, according to each entry's stored work date.
  * Entries follow their task across a move and are omitted while the task is archived
  * or trashed. Removing an entry removes its minutes from the next read.

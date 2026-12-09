@@ -5,12 +5,12 @@
 import type { TaskList } from './taskList';
 
 /**
- * A list of the archives ("Archives", tab "Listes").
+ * A list of the archives ("Archives", tab "Lists").
  */
 export interface ArchivedList {
   list: TaskList;
   /**
-     * Its top-level tasks, subtasks left out ("14 tâches").
+     * Its top-level tasks, subtasks left out ("14 tasks").
      * @minimum 0
      */
   taskCount: number;

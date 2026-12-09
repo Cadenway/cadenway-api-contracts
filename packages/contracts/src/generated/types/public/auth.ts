@@ -61,7 +61,7 @@ export interface SignUpRequest {
   /**
      * Locale of the web application build the person signs up from (`en`, or `fr` under
      * `/fr/`). It becomes the language of the account, of the email that carries the
-     * sign-up code and of the later emails, until the person changes it ("Langue").
+     * sign-up code and of the later emails, until the person changes it ("Language").
      * Optional: without it the account is in `en`, so an older client that sends no
      * language gets English.
      */
@@ -97,7 +97,7 @@ export interface SignUpVerification {
      * @pattern ^[0-9]{6}$
      */
   code: string;
-  /** Keep the session for 30 days ("Rester connecté pendant 30 jours"). */
+  /** Keep the session for 30 days ("Stay signed in for 30 days"). */
   rememberMe?: boolean;
   /**
      * The password typed in the sign-up form; the web application always sends it. Once the
@@ -116,7 +116,7 @@ export interface CodeVerification {
      * @pattern ^[0-9]{6}$
      */
   code: string;
-  /** Keep the session for 30 days ("Rester connecté pendant 30 jours"). */
+  /** Keep the session for 30 days ("Stay signed in for 30 days"). */
   rememberMe?: boolean;
 }
 
@@ -128,7 +128,7 @@ export interface PasswordSignIn {
      * @maxLength 256
      */
   password: string;
-  /** Keep the session for 30 days ("Rester connecté pendant 30 jours"). */
+  /** Keep the session for 30 days ("Stay signed in for 30 days"). */
   rememberMe?: boolean;
 }
 
@@ -138,7 +138,7 @@ export interface PasswordSignIn {
 export interface SignOutRequest { [key: string]: never }
 
 /**
- * IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person
+ * IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person
  * chooses another.
  * @minLength 1
  * @maxLength 64
@@ -146,25 +146,25 @@ export interface SignOutRequest { [key: string]: never }
 export type TimeZone = string;
 
 /**
- * "Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`
+ * "Date format" of the account, as the mockup shows the 8 November 2026: `numeric`
  * ("08/11/2026", the default: two-digit day, two-digit month and year, separated by
- * slashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of
+ * slashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of
  * the interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add
  * formats; a client shows a format it does not know as `numeric`.
  */
 export type DateFormat = string;
 
 /**
- * "Début de semaine": the first day of the weeks of calendars, date pickers and week
- * groupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`
- * ("Samedi"). Later versions may add days; a client takes a day it does not know as
+ * "Week start": the first day of the weeks of calendars, date pickers and week
+ * groupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`
+ * ("Saturday"). Later versions may add days; a client takes a day it does not know as
  * `monday`.
  */
 export type WeekStart = string;
 
 /**
- * "Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`
- * ("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").
+ * "List density" ("Row height of the List view and of the cards."): `compact`
+ * ("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").
  * Later versions may add densities; a client shows one it does not know as `standard`.
  */
 export type ListDensity = string;
@@ -179,17 +179,17 @@ export type ListDensity = string;
  */
 export interface CurrentUser {
   id: string;
-  /** Full name ("Nom complet"); the web application derives the initials from it. */
+  /** Full name ("Full name" field); the web application derives the initials from it. */
   name: string;
   email: Email;
   language: Language;
   /**
-     * "Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.
+     * "Display name", used for the mentions (`@camille`); `null` until the person chooses one.
      * @nullable
      */
   displayName: string | null;
   /**
-     * "Poste (facultatif)"; `null` when there is none.
+     * "Job title (optional)"; `null` when there is none.
      * @nullable
      */
   jobTitle: string | null;
@@ -201,7 +201,7 @@ export interface CurrentUser {
   timeZone: TimeZone;
   /**
      * When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.
-     * The "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the
+     * The "Password" row shows it ("Changed on 12 August 2026."). Always present once the
      * gateway and identity-service run this version of the contracts.
      */
   passwordChangedAt?: string;
@@ -209,14 +209,14 @@ export interface CurrentUser {
   weekStart?: WeekStart;
   listDensity?: ListDensity;
   /**
-     * "Réduire les animations": `true` turns off the ripples, fades and slides in every
-     * client of the account, whatever the setting of the system ("quel que soit le réglage du
-     * système"); `false`, the default, follows the setting of the device.
+     * "Reduce motion": `true` turns off the ripples, fades and slides in every
+     * client of the account, whatever the setting of the system ("whatever the setting of the
+     * system"); `false`, the default, follows the setting of the device.
      */
   reducedMotion?: boolean;
   /**
-     * "Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de
-     * réception."): `true`, the default, turns them on; `false` leaves only the shortcuts
+     * "Single-key shortcuts" ("C to create a task, G then I for the
+     * inbox."): `true`, the default, turns them on; `false` leaves only the shortcuts
      * with a modifier key.
      */
   singleKeyShortcuts?: boolean;
@@ -245,14 +245,14 @@ export interface SignedIn {
   session: Session;
   /**
      * `true` when this sign-in cancelled the scheduled deletion of the account
-     * (`POST /v1/me/deletion`): the web application tells the person (new copy: "La
-     * suppression de votre compte est annulée."). Absent or `false` otherwise.
+     * (`POST /v1/me/deletion`): the web application tells the person (new copy: "The
+     * deletion of your account is cancelled."). Absent or `false` otherwise.
      */
   deletionCancelled?: boolean;
 }
 
 /**
- * Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),
+ * Language of the account and of its emails ("Language"), a BCP 47 tag: `fr` (Français),
  * `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
  */
 export type ProfilePatchLanguage = typeof ProfilePatchLanguage[keyof typeof ProfilePatchLanguage];
@@ -266,7 +266,7 @@ export const ProfilePatchLanguage = {
 } as const;
 
 /**
- * "Format de date", as `CurrentUser.dateFormat` describes it.
+ * "Date format", as `CurrentUser.dateFormat` describes it.
  */
 export type ProfilePatchDateFormat = typeof ProfilePatchDateFormat[keyof typeof ProfilePatchDateFormat];
 
@@ -278,7 +278,7 @@ export const ProfilePatchDateFormat = {
 } as const;
 
 /**
- * "Début de semaine", as `CurrentUser.weekStart` describes it.
+ * "Week start", as `CurrentUser.weekStart` describes it.
  */
 export type ProfilePatchWeekStart = typeof ProfilePatchWeekStart[keyof typeof ProfilePatchWeekStart];
 
@@ -290,7 +290,7 @@ export const ProfilePatchWeekStart = {
 } as const;
 
 /**
- * "Densité des listes", as `CurrentUser.listDensity` describes it.
+ * "List density", as `CurrentUser.listDensity` describes it.
  */
 export type ProfilePatchListDensity = typeof ProfilePatchListDensity[keyof typeof ProfilePatchListDensity];
 
@@ -306,21 +306,21 @@ export const ProfilePatchListDensity = {
  */
 export interface ProfilePatch {
   /**
-     * Full name ("Nom complet"), as typed; surrounding spaces are removed, and a name made only
+     * Full name ("Full name" field), as typed; surrounding spaces are removed, and a name made only
      * of spaces is refused with `400 request.invalid`.
      * @minLength 1
      * @maxLength 120
      */
   name?: string;
   /**
-     * "Nom affiché", as typed and trimmed; `null` clears it.
+     * "Display name", as typed and trimmed; `null` clears it.
      * @minLength 1
      * @maxLength 60
      * @nullable
      */
   displayName?: string | null;
   /**
-     * "Poste (facultatif)", as typed and trimmed; `null` clears it.
+     * "Job title (optional)", as typed and trimmed; `null` clears it.
      * @minLength 1
      * @maxLength 120
      * @nullable
@@ -328,19 +328,19 @@ export interface ProfilePatch {
   jobTitle?: string | null;
   timeZone?: TimeZone;
   /**
-     * Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),
+     * Language of the account and of its emails ("Language"), a BCP 47 tag: `fr` (Français),
      * `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
      */
   language?: ProfilePatchLanguage;
-  /** "Format de date", as `CurrentUser.dateFormat` describes it. */
+  /** "Date format", as `CurrentUser.dateFormat` describes it. */
   dateFormat?: ProfilePatchDateFormat;
-  /** "Début de semaine", as `CurrentUser.weekStart` describes it. */
+  /** "Week start", as `CurrentUser.weekStart` describes it. */
   weekStart?: ProfilePatchWeekStart;
-  /** "Densité des listes", as `CurrentUser.listDensity` describes it. */
+  /** "List density", as `CurrentUser.listDensity` describes it. */
   listDensity?: ProfilePatchListDensity;
-  /** "Réduire les animations". */
+  /** "Reduce motion". */
   reducedMotion?: boolean;
-  /** "Raccourcis à une touche". */
+  /** "Single-key shortcuts". */
   singleKeyShortcuts?: boolean;
 }
 
@@ -358,10 +358,10 @@ export interface PasswordResetRequest {
  */
 export interface PasswordResetLinkSent {
   email: Email;
-  /** When a link sent now stops working, 30 minutes later ("Il reste valable 30 minutes."). */
+  /** When a link sent now stops working, 30 minutes later ("It stays valid for 30 minutes."). */
   expiresAt: string;
   /**
-     * When another link can be asked for ("Renvoyer l'e-mail dans 0:45"): 45 seconds later,
+     * When another link can be asked for ("Resend the email in 0:45"): 45 seconds later,
      * or the end of the hour once 5 links were asked for the address in it (see
      * `ResetThrottled`).
      */
@@ -382,13 +382,13 @@ export interface PasswordResetToken {
 }
 
 export interface PasswordResetLink {
-  /** Address of the account of the link ("Pour le compte <email>."). */
+  /** Address of the account of the link ("For the account <email>."). */
   email: Email;
   /** When the link stops working. */
   expiresAt: string;
   /**
      * Open sessions of the account, every one of which the reset closes unless the person
-     * unticks "Fermer mes autres sessions" ("3 appareils connectés seront déconnectés").
+     * unticks "Close my other sessions" ("3 signed-in devices will be signed out").
      * @minimum 0
      */
   sessionCount: number;
@@ -398,7 +398,7 @@ export interface PasswordResetConfirmation {
   token: ResetToken;
   newPassword: Password;
   /**
-     * "Fermer mes autres sessions", ticked by default: closes every open session of the
+     * "Close my other sessions", ticked by default: closes every open session of the
      * account. `false` leaves them open.
      */
   closeOtherSessions?: boolean;
@@ -478,7 +478,7 @@ export interface RecentAuthentication {
 
 export interface PasswordChange {
   /**
-     * "Mot de passe actuel". Never logged.
+     * "Current password". Never logged.
      * @minLength 1
      * @maxLength 256
      */
@@ -487,14 +487,14 @@ export interface PasswordChange {
 }
 
 export interface EmailChangeRequest {
-  /** "Nouvelle adresse e-mail", where the code goes. */
+  /** "New email address", where the code goes. */
   email: Email;
 }
 
 export interface EmailChangeCodeSent {
-  /** The new address the code was sent to ("Code envoyé à <email>"). */
+  /** The new address the code was sent to ("Code sent to <email>"). */
   email: Email;
-  /** When the code stops working, 15 minutes later ("Le code est valable 15 minutes."). */
+  /** When the code stops working, 15 minutes later ("The code is valid for 15 minutes."). */
   expiresAt: string;
   /**
      * When another code can be asked for the new address: 30 seconds later, or the end of the
@@ -551,7 +551,7 @@ export interface Device {
 
 export interface OpenSession {
   id: string;
-  /** `true` for the session of the request ("Cet appareil"). */
+  /** `true` for the session of the request ("This device"). */
   current: boolean;
   device: Device;
   /**
@@ -562,16 +562,16 @@ export interface OpenSession {
   /** When the sign-in opened the session. */
   signedInAt: string;
   /**
-     * Last request of the session, recorded at most once a minute ("Actif maintenant", "Il y
-     * a 2 h").
+     * Last request of the session, recorded at most once a minute ("Active now", "2 h
+     * ago").
      */
   lastActiveAt: string;
   /** When the session ends at the latest, whatever its activity. */
   expiresAt: string;
   /**
      * Minutes of inactivity after which the session closes: the policy of its current
-     * organization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("Une
-     * session inactive pendant 12 heures est fermée automatiquement."). Always present once
+     * organization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("A
+     * session inactive for 12 hours is closed automatically."). Always present once
      * the gateway and identity-service run this version of the contracts.
      * @minimum 1
      */
@@ -591,7 +591,7 @@ export interface OpenSessionPage {
 
 export interface RevokedSessions {
   /**
-     * Sessions closed by the request ("2 sessions fermées").
+     * Sessions closed by the request ("2 sessions closed").
      * @minimum 0
      */
   revokedCount: number;
@@ -611,8 +611,8 @@ export interface ChallengeTokenRequest {
 }
 
 /**
- * A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the
- * app), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").
+ * A way to answer a two-step challenge: `authenticator-app` ("App", a code of the
+ * app), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").
  * Later versions may add methods; a client ignores one it does not know.
  */
 export type TwoStepMethod = string;
@@ -622,7 +622,7 @@ export type SignInChallengeSecurityKeysItem = {
 };
 
 /**
- * A two-step challenge, the second step of a sign-in ("Vérification en deux étapes"). It
+ * A two-step challenge, the second step of a sign-in ("Two-step verification"). It
  * holds what the screen shows: the account above it, the tabs of `methods` in their order,
  * the one that opens first, the names of the keys and the backup codes left.
  */
@@ -651,13 +651,13 @@ export interface SignInChallenge {
      */
   methods: TwoStepMethod[];
   /**
-     * The keys of the account, by name ("2 clés enregistrées : YubiKey 5C NFC, Touch ID
+     * The keys of the account, by name ("2 registered keys: YubiKey 5C NFC, Touch ID
      * (MacBook Air).").
      * @maxItems 10
      */
   securityKeys: SignInChallengeSecurityKeysItem[];
   /**
-     * Backup codes not used yet ("Il vous reste 7 codes inutilisés.").
+     * Backup codes not used yet ("You have 7 unused codes left.").
      * @minimum 0
      * @maximum 10
      */
@@ -671,7 +671,7 @@ export interface SignInChallenge {
 }
 
 /**
- * "Faire confiance à cet appareil pendant 30 jours": the gateway sets the device cookie, and
+ * "Trust this device for 30 days": the gateway sets the device cookie, and
  * the sign-ins of this account from this browser skip the challenge for 30 days.
  */
 export type TrustDevice = boolean;
@@ -866,21 +866,21 @@ export interface SecurityKeyAssertionOptions {
 }
 
 /**
- * The authenticator app ("Application d'authentification"), `null` while off.
+ * The authenticator app ("Authenticator app"), `null` while off.
  * @nullable
  */
 export type TwoStepVerificationAuthenticatorApp = {
-  /** When the current app was confirmed ("Configurée le 3 mars 2026"). */
+  /** When the current app was confirmed ("Configured on 3 March 2026"). */
   configuredAt: string;
 } | null;
 
 /**
- * The backup codes ("Codes de secours"), `null` while off.
+ * The backup codes ("Backup codes"), `null` while off.
  * @nullable
  */
 export type TwoStepVerificationBackupCodes = {
   /**
-     * Codes not used yet ("7 codes inutilisés sur 10").
+     * Codes not used yet ("7 unused codes out of 10").
      * @minimum 0
      * @maximum 10
      */
@@ -919,10 +919,10 @@ export interface TwoStepRequirement {
  * The two-step verification of the account, without any secret.
  */
 export interface TwoStepVerification {
-  /** "Activée" or "Désactivée": on while the account has an authenticator app. */
+  /** "Enabled" or "Disabled": on while the account has an authenticator app. */
   enabled: boolean;
   /**
-     * The method a challenge opens on ("méthode principale"), `authenticator-app` today;
+     * The method a challenge opens on ("primary method"), `authenticator-app` today;
      * `null` while two-step verification is off.
      */
   primaryMethod: TwoStepMethod | null;
@@ -933,24 +933,24 @@ export interface TwoStepVerification {
      */
   methods: TwoStepMethod[];
   /**
-     * The authenticator app ("Application d'authentification"), `null` while off.
+     * The authenticator app ("Authenticator app"), `null` while off.
      * @nullable
      */
   authenticatorApp: TwoStepVerificationAuthenticatorApp;
   /**
-     * The security keys ("Clés de sécurité et biométrie"), the oldest first.
+     * The security keys ("Security keys and biometrics"), the oldest first.
      * @maxItems 10
      */
   securityKeys: SecurityKey[];
   /**
-     * The backup codes ("Codes de secours"), `null` while off.
+     * The backup codes ("Backup codes"), `null` while off.
      * @nullable
      */
   backupCodes: TwoStepVerificationBackupCodes;
   /**
      * The organizations whose authentication policy requires two-step verification of the
-     * person, for the role they have in each ("Exigée par Atelier Nord pour les propriétaires
-     * et administrateurs."): while one is listed, it cannot be turned off.
+     * person, for the role they have in each ("Required by Atelier Nord for owners
+     * and administrators."): while one is listed, it cannot be turned off.
      */
   requiredBy: TwoStepRequirement[];
 }
@@ -958,7 +958,7 @@ export interface TwoStepVerification {
 export interface AuthenticatorAppSetup {
   /**
      * The TOTP secret of the new app, 160 random bits in base32 without padding, returned
-     * here once ("saisissez la clé"). A secret: never logged, never kept by the web
+     * here once ("enter the key"). A secret: never logged, never kept by the web
      * application or the gateway; identity-service keeps it encrypted.
      * @pattern ^[A-Z2-7]{32}$
      */
@@ -1011,7 +1011,7 @@ export interface SecurityKeyRegistration {
 
 export interface SecurityKeyAddition {
   /**
-     * Name of the key, as typed and trimmed (new field, new copy: "Nom de la clé", for
+     * Name of the key, as typed and trimmed (new field, new copy: "Key name", for
      * example "YubiKey 5C NFC" or "Touch ID (MacBook Air)"). A name made only of spaces
      * answers `400 request.invalid`.
      * @minLength 1
@@ -1121,7 +1121,7 @@ export interface SignInProviderLinkStart {
 export interface LinkedSignInProvider {
   provider: OAuthSignInProvider;
   /**
-     * How the row names the provider account ("Associé · <accountLabel>"): its address for
+     * How the row names the provider account ("Linked · <accountLabel>"): its address for
      * Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
      * from the verified provider response at the link and refreshed by each sign-in
      * through it; `null` when the provider gave none. Display only: never an identifier,
@@ -1147,7 +1147,7 @@ export interface LinkedSignInProvider {
 }
 
 /**
- * The card "Fournisseurs de connexion" of an account.
+ * The card "Sign-in providers" of an account.
  */
 export interface LinkedSignInProviders {
   /**
@@ -1158,7 +1158,7 @@ export interface LinkedSignInProviders {
   items: LinkedSignInProvider[];
   /**
      * Whether the account has a password, the method the card keeps besides the links
-     * ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+     * ("Keep at least one method: password or linked provider.").
      */
   hasPassword: boolean;
 }
@@ -1189,12 +1189,12 @@ export interface Problem {
 }
 
 /**
- * Pictogram of a status message ("Icône du message"). The mockup choices include `chat`
- * ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
- * ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
- * `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
- * ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
- * ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The
+ * Pictogram of a status message ("Message icon"). The mockup choices include `chat`
+ * ("Message"), `users` ("Meeting"), `airplane` ("Travel"), `car`
+ * ("Commute"), `train` ("Train"), `house` ("Remote work"), `headphones` ("Focus"),
+ * `code` ("Development"), `pencil` ("Writing"), `lightbulb` ("Idea"), `calendar`
+ * ("Calendar"), `coffee` ("Break"), `fork-knife` ("Meal"), `barbell` ("Sport"), `book`
+ * ("Training"), `thermometer` ("Sick"), `sun-horizon` ("Time off") and `moon` ("Rest"). The
  * catalog also includes pictograms for the office, appointments, availability and
  * celebrations. The web application sends `chat` when the person picked none.
  */
@@ -1241,7 +1241,7 @@ export const StatusMessageIcon = {
 export type StatusMessageIconValue = string;
 
 /**
- * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+ * Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
  * (the counter "n / 80" of the dialog counts them, as the input of the web application
  * does). That is the authoritative limit: identity-service and the generated request
  * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
@@ -1264,10 +1264,10 @@ export type StatusMessageIconValue = string;
 export type StatusMessageText = string;
 
 /**
- * When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`
- * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")
+ * When the message is cleared, as the dialog offers it ("Clear after"): `30-minutes`
+ * ("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Today")
  * at the end of the current day in the time zone of the account (`timeZone` of the profile:
- * the start of the next calendar day there), or `never` ("Jamais"). identity-service
+ * the start of the next calendar day there), or `never` ("Never"). identity-service
  * computes `clearsAt` from it with its own clock when it handles the save.
  */
 export type StatusMessageClearAfter = typeof StatusMessageClearAfter[keyof typeof StatusMessageClearAfter];
@@ -1283,13 +1283,13 @@ export const StatusMessageClearAfter = {
 
 /**
  * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
- * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+ * selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
  * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
  */
 export type StatusMessageClearAfterValue = string;
 
 /**
- * The whole status message, as the dialog saves it ("Enregistrer"). Every member is
+ * The whole status message, as the dialog saves it ("Save"). Every member is
  * required: a save replaces the current message.
  */
 export interface StatusMessageInput {
@@ -1415,7 +1415,7 @@ export type SignedInResponse = SignedIn;
 /**
  * The address and its password, or its email code, are right, and the account has two-step
  * verification: no session is opened and no cookie is set. The body is the challenge to
- * answer ("Vérification en deux étapes"); its `token` is a secret the web application keeps
+ * answer ("Two-step verification"); its `token` is a secret the web application keeps
  * for the life of the challenge, sends in bodies only, and never puts in a URL.
  */
 export type ChallengeIssuedResponse = SignInChallenge;
@@ -1663,7 +1663,7 @@ export type EmailChangeCodeRefusedResponse = Problem;
  * `account.organization-owner`: the person owns at least one organization, which must first
  * have another owner. `details.organizationIds` lists them, as identity-service's copy of
  * the memberships knows them; the web application names them from `GET /v1/organizations`
- * ("Atelier Nord doit d’abord avoir un autre propriétaire."). An organization whose deletion
+ * ("Atelier Nord must first have another owner."). An organization whose deletion
  * is pending is listed too, until its final deletion; the web application names it from
  * `GET /v1/me/organization-deletions`.
  */
@@ -1717,7 +1717,7 @@ export type TwoStepLockedResponse = Problem;
  * requires two-step verification for the role they have in it (see
  * `openapi/public/organizations.yaml`), so it cannot be turned off. `details.organizationIds`
  * lists those organizations; the web application names them from `GET /v1/organizations`
- * ("Exigée par Atelier Nord pour les propriétaires et administrateurs.").
+ * ("Required by Atelier Nord for owners and administrators.").
  */
 export type MfaRequiredByOrganizationResponse = Problem;
 
@@ -1788,7 +1788,7 @@ export type SignInProviderLinkConflictResponse = Problem;
  *
  * - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
  *   belongs to another session or account, or comes from a sign-in or re-authentication
- *   flow. The person starts again from "Associer";
+ *   flow. The person starts again from "Link";
  * - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
  * - `auth.provider-link-failed`: the provider response could not be verified, or the
  *   provider could not be reached during the callback.

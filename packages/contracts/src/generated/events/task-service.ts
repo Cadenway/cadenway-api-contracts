@@ -358,7 +358,7 @@ export const intakeAttachmentReleasedV1Schema = zod.strictObject({
   attachmentId: zod.uuid().regex(new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$')),
 }) satisfies zod.ZodType<IntakeAttachmentReleasedV1>;
 
-/** Name of the event `list.access-changed.v1`. The grants or the switch "Accès de l’organisation" of a list changed. */
+/** Name of the event `list.access-changed.v1`. The grants or the switch "Organization access" of a list changed. */
 export const LIST_ACCESS_CHANGED_V1 = 'list.access-changed.v1';
 
 /** Payload of the event `list.access-changed.v1`. */
@@ -380,7 +380,7 @@ export interface ListAccessChangedV1 {
   listId: string;
   spaceId: string;
   /**
-   * The switch "Accès de l’organisation": on, every owner, admin and member of the
+   * The switch "Organization access": on, every owner, admin and member of the
    * organization has `edit` on the list when its space is `organization`.
    */
   organizationAccess: boolean;
@@ -392,8 +392,8 @@ export interface ListAccessChangedV1 {
     /** Account of the person given access. */
     userId: string;
     /**
-     * A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-     * ("Lecture seule") today, from the most to the least. The set may grow without a new event
+     * A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+     * ("Read only") today, from the most to the least. The set may grow without a new event
      * version: a consumer treats an unknown role as `view`.
      */
     role: string;
@@ -565,7 +565,7 @@ export interface ListArchivedV1 {
     endDate: string;
     goal: string | null;
   } | null;
-  /** The switch "Accès de l’organisation". */
+  /** The switch "Organization access". */
   organizationAccess: boolean;
 }
 
@@ -631,7 +631,7 @@ export interface ListCreatedV1 {
     endDate: string;
     goal: string | null;
   } | null;
-  /** The switch "Accès de l’organisation" of the new list; absent, it reads as `true`. */
+  /** The switch "Organization access" of the new list; absent, it reads as `true`. */
   organizationAccess?: boolean;
   /**
    * Import that created the list (`openapi/public/imports.yaml`); absent for every other
@@ -740,7 +740,7 @@ export interface ListRestoredV1 {
     endDate: string;
     goal: string | null;
   } | null;
-  /** The switch "Accès de l’organisation". */
+  /** The switch "Organization access". */
   organizationAccess: boolean;
 }
 
@@ -852,7 +852,7 @@ export interface ListUnarchivedV1 {
     endDate: string;
     goal: string | null;
   } | null;
-  /** The switch "Accès de l’organisation". */
+  /** The switch "Organization access". */
   organizationAccess: boolean;
 }
 
@@ -1028,8 +1028,8 @@ export interface SpaceAccessChangedV1 {
     /** Account of the person given access. */
     userId: string;
     /**
-     * A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-     * ("Lecture seule") today, from the most to the least. The set may grow without a new event
+     * A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+     * ("Read only") today, from the most to the least. The set may grow without a new event
      * version: a consumer treats an unknown role as `view`.
      */
     role: string;
@@ -1084,8 +1084,8 @@ export interface SpaceAccessRepublishedV1 {
     /** Account of the person given access. */
     userId: string;
     /**
-     * A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-     * ("Lecture seule") today, from the most to the least. The set may grow without a new event
+     * A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+     * ("Read only") today, from the most to the least. The set may grow without a new event
      * version: a consumer treats an unknown role as `view`.
      */
     role: string;
@@ -1184,7 +1184,7 @@ export interface SpaceAccessRequestedV1 {
   requesterUserId: string;
   /** Account of the owner of the space. */
   spaceOwnerUserId: string;
-  /** "Message pour Léa (facultatif)"; `null` when there is none. */
+  /** "Message for Léa (optional)"; `null` when there is none. */
   message: string | null;
 }
 
@@ -2578,7 +2578,7 @@ export interface TaskStatusChangedV1 {
    * status is `cancelled`. Another value would take new event versions.
    */
   cancelReason: 'duplicate' | 'wontdo' | 'scope' | 'obsolete' | null;
-  /** "Précision" of the cancellation; `null` when there is none or the task is not cancelled. */
+  /** "Details" of the cancellation; `null` when there is none or the task is not cancelled. */
   cancelNote: string | null;
   /** Priority, `PRIORITY_KEYS` of `@cadenway/contracts`; another value would take new event versions. */
   priority: 'urgente' | 'haute' | 'moyenne' | 'basse';

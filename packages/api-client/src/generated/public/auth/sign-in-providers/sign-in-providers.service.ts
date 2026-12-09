@@ -83,7 +83,7 @@ export class SignInProvidersService {
 /**
  * Returns the social providers whose OAuth client identity-service has configured, in the
  * order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
- * a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
+ * a button for these providers only, and "Sign-in providers" offers "Link" for
  * these only. The sign-up screen reads `GET /v1/auth/sign-up/providers` separately. A
  * provider left out is not configured: its button is hidden,
  * `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
@@ -125,11 +125,11 @@ export class SignInProvidersService {
     );
   }
 /**
- * Returns the card "Fournisseurs de connexion" of the account: the social provider accounts
- * linked to it ("Associé · camille.martin@ateliernord.fr", "Associé · @cmartin"), at most
- * one per provider, and whether the account has a password ("Gardez au moins une méthode :
- * mot de passe ou fournisseur associé."). The web application shows one row per provider
- * of `GET /v1/auth/sign-in-providers` ("Associer" when it is not linked, "Dissocier" when it
+ * Returns the card "Sign-in providers" of the account: the social provider accounts
+ * linked to it ("Linked · camille.martin@ateliernord.fr", "Linked · @cmartin"), at most
+ * one per provider, and whether the account has a password ("Keep at least one method:
+ * password or linked provider."). The web application shows one row per provider
+ * of `GET /v1/auth/sign-in-providers` ("Link" when it is not linked, "Unlink" when it
  * is), plus a row for each link whose provider is no longer configured.
  *
  * - A link keeps working when the address of the provider account differs from the address
@@ -176,7 +176,7 @@ export class SignInProvidersService {
   }
 /**
  * Starts the federated flow of `provider` with the intent of linking it to the account of
- * the session ("Associer"), and returns the authorization URL the browser navigates to. The
+ * the session ("Link"), and returns the authorization URL the browser navigates to. The
  * flow is the one of the federated sign-in (state, PKCE, nonce, browser binding, at most 10
  * minutes), bound to this session and its account. The provider returns to the same
  * callback, `GET /v1/auth/sign-in/federated/providers/{provider}/callback`, which redirects
@@ -237,8 +237,8 @@ export class SignInProvidersService {
  * started the flow: another session, another account, a receipt of a sign-in or
  * re-authentication flow or no receipt answers `422 auth.provider-link-expired`.
  *
- * On success the provider account is linked to the account ("<Fournisseur> associé", "Vous
- * pouvez maintenant vous connecter avec <Fournisseur>."): from then on it signs in through
+ * On success the provider account is linked to the account ("<Provider> linked", "You
+ * can now sign in with <Provider>."): from then on it signs in through
  * `POST /v1/auth/sign-in/federated/start`, with the two-step challenge of the account as
  * any sign-in. Its address may differ from the address of the account: the link is the
  * verified provider subject, never the address. Emits `user.sign-in-provider-linked.v1`,
@@ -294,8 +294,8 @@ export class SignInProvidersService {
     );
   }
 /**
- * Removes the link of `provider` ("Dissocier"; "<Fournisseur> dissocié", "Vous ne pourrez
- * plus vous connecter avec ce fournisseur."): the provider account no longer signs in to
+ * Removes the link of `provider` ("Unlink"; "<Provider> unlinked", "You will no longer be
+ * able to sign in with this provider."): the provider account no longer signs in to
  * this account, and a two-step challenge pending for a sign-in through it stops working.
  * The open sessions stay open, including one that this link opened, and so do the trusted
  * devices; `POST /v1/sessions/revoke-others` closes them. The provider account is free
@@ -305,8 +305,8 @@ export class SignInProvidersService {
  *
  * 1. The account has a link of `provider`: otherwise `404 sign-in-provider.not-found`.
  * 2. Recent authentication of this session (`403 auth.reauthentication-required`).
- * 3. The account keeps a sign-in method without this link ("Gardez au moins une méthode :
- *    mot de passe ou fournisseur associé."): a password, another link whose provider is
+ * 3. The account keeps a sign-in method without this link ("Keep at least one method:
+ *    password or linked provider."): a password, another link whose provider is
  *    configured, or the company SSO of one of its organizations. Otherwise
  *    `409 auth.last-sign-in-method`. A link whose provider is no longer configured signs
  *    nobody in, so it never counts, and removing it is never refused. The sign-in by email

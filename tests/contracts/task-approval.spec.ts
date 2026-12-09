@@ -79,9 +79,9 @@ describe.each([
 
   it('accepts reasons only for change requests and counts Unicode code points', () => {
     expect(contract.vote.parse({ decision: 'approved' })).toEqual({ decision: 'approved' });
-    expect(contract.vote.safeParse({ decision: 'approved', reason: 'Déjà prêt.' }).success).toBe(
-      false,
-    );
+    expect(
+      contract.vote.safeParse({ decision: 'approved', reason: 'Ready already.' }).success,
+    ).toBe(false);
     expect(contract.vote.safeParse({ decision: 'changes-requested' }).success).toBe(false);
     expect(
       contract.vote.safeParse({ decision: 'changes-requested', reason: ' \n\t' }).success,

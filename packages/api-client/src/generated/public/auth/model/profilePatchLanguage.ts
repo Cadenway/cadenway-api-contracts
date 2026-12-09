@@ -4,7 +4,7 @@
  */
 
 /**
- * Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),
+ * Language of the account and of its emails ("Language"), a BCP 47 tag: `fr` (Français),
  * `en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.
  */
 export type ProfilePatchLanguage = typeof ProfilePatchLanguage[keyof typeof ProfilePatchLanguage];

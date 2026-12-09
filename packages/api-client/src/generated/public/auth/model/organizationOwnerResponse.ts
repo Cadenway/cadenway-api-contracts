@@ -8,7 +8,7 @@ import type { Problem } from './problem';
  * `account.organization-owner`: the person owns at least one organization, which must first
  * have another owner. `details.organizationIds` lists them, as identity-service's copy of
  * the memberships knows them; the web application names them from `GET /v1/organizations`
- * ("Atelier Nord doit d’abord avoir un autre propriétaire."). An organization whose deletion
+ * ("Atelier Nord must first have another owner."). An organization whose deletion
  * is pending is listed too, until its final deletion; the web application names it from
  * `GET /v1/me/organization-deletions`.
  */

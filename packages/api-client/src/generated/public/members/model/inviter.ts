@@ -4,7 +4,7 @@
  */
 
 /**
- * Who sent the invitation ("Invité par {nom}").
+ * Who sent the invitation ("Invited by {name}").
  */
 export interface Inviter {
   userId: string;

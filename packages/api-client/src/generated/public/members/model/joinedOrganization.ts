@@ -6,7 +6,7 @@ import type { Role } from './role';
 
 /**
  * The organization just joined, with the members of `MyOrganization` of
- * `openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").
+ * `openapi/public/organizations.yaml`, so that the picker adds it ("New").
  */
 export interface JoinedOrganization {
   id: string;

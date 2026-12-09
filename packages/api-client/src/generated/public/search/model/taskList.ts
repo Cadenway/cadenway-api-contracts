@@ -15,7 +15,7 @@ import type { Sprint } from './sprint';
 export interface TaskList {
   id: string;
   spaceId: string;
-  /** "Nom", 80 characters at most. */
+  /** "Name", 80 characters at most. */
   name: string;
   icon: LookIconValue | null;
   color: LookColorValue;
@@ -29,17 +29,17 @@ export interface TaskList {
      */
   version: number;
   /**
-     * The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir
-     * cette liste"), on by default. In a space of the whole organization, on, every owner,
+     * The switch "Organization access" ("All members of Atelier Nord can see
+     * this list"), on by default. In a space of the whole organization, on, every owner,
      * admin and member of the organization has `edit` on the list; off, only the owner of
      * the space and the people the space or the list is shared with see it. In a private
      * space it changes nothing. Absent, it reads as `true`.
      */
   organizationAccess?: boolean;
   /**
-     * When the list was archived ("archivée le 3 nov."); `null` for a list that is not.
+     * When the list was archived ("archived on Nov 3"); `null` for a list that is not.
      * An archived list is left out of the lists of its space, of the overview and of
-     * "Accueil", and reads by its id. Absent, it reads as `null`.
+     * "Home", and reads by its id. Absent, it reads as `null`.
      * @nullable
      */
   archivedAt?: string | null;

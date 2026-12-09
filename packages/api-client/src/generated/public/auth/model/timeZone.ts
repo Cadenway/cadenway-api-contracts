@@ -4,7 +4,7 @@
  */
 
 /**
- * IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person
+ * IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person
  * chooses another.
  * @minLength 1
  * @maxLength 64

@@ -5,7 +5,7 @@
 import type { BillingSalesRequestSubmissionPlan } from './billingSalesRequestSubmissionPlan';
 
 /**
- * Organisation › Facturation sends the request in one click, with an empty body; the
+ * Organization › Billing sends the request in one click, with an empty body; the
  * members let a later form add what the sales team needs. Every member is optional.
  */
 export interface BillingSalesRequestSubmission {

@@ -10,7 +10,7 @@ export interface BillingTaxId {
      */
   type: string;
   /**
-     * The tax ID as the owner entered it ("N° de TVA").
+     * The tax ID as the owner entered it ("VAT number").
      * @maxLength 100
      */
   value: string;

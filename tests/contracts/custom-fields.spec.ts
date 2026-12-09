@@ -242,7 +242,7 @@ describe.each([
     ).toBe(true);
     expect(
       validators.updateSavedView.safeParse({
-        configuration: { presentation: { hiddenCustomFieldIds: ['autre-colonne'] } },
+        configuration: { presentation: { hiddenCustomFieldIds: ['other-column'] } },
       }).success,
     ).toBe(false);
   });

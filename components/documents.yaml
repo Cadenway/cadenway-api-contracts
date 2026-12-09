@@ -72,7 +72,7 @@ components:
       maxLength: 200
       pattern: '\S'
       description: Display title. Leading and trailing whitespace is trimmed.
-      examples: [Notes de version 3.1]
+      examples: [Release notes 3.1]
     DocumentMarkdown:
       type: string
       maxLength: 100000
@@ -154,13 +154,13 @@ components:
       value:
         id: 019a7005-4b2c-7d4e-8f5a-6b7c8d9e0f17
         spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-        title: Notes de version 3.1
+        title: Release notes 3.1
         authorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
         createdAt: '2026-11-07T08:00:00Z'
         updatedAt: '2026-11-09T17:20:00Z'
         version: 3
         body: |-
-          # Nouveautés
-          La version 3.1 apporte les limites de tâches en cours sur le tableau et l’export CSV filtré.
-          - Vue Tableau : limite configurable par colonne
-          - Export CSV qui respecte les filtres et le tri
+          # What is new
+          Version 3.1 brings work-in-progress limits on the board and the filtered CSV export.
+          - Board view: configurable limit per column
+          - CSV export that follows the filters and the sort

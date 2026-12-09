@@ -10,7 +10,7 @@ import type { Problem } from './problem';
  *
  * - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
  *   belongs to another session or account, or comes from a sign-in or re-authentication
- *   flow. The person starts again from "Associer";
+ *   flow. The person starts again from "Link";
  * - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
  * - `auth.provider-link-failed`: the provider response could not be verified, or the
  *   provider could not be reached during the callback.

@@ -7,6 +7,6 @@
  * JSON Merge Patch of a checklist item; ticking or unticking it is the one change of this version.
  */
 export interface ChecklistItemPatch {
-  /** `true` ticks the item ("Terminer"), `false` unticks it ("Rouvrir"). */
+  /** `true` ticks the item ("Complete"), `false` unticks it ("Reopen"). */
   done: boolean;
 }

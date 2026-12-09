@@ -4,7 +4,7 @@
  */
 
 /**
- * "Priorité", one of `PriorityKey`; `moyenne` by default.
+ * "Priority", one of `PriorityKey`; `moyenne` by default.
  */
 export type SubtaskCreationPriority = typeof SubtaskCreationPriority[keyof typeof SubtaskCreationPriority];
 

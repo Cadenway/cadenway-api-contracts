@@ -4,8 +4,8 @@
  */
 
 /**
- * "Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`
- * ("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").
+ * "List density" ("Row height of the List view and of the cards."): `compact`
+ * ("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").
  * Later versions may add densities; a client shows one it does not know as `standard`.
  */
 export type ListDensity = string;

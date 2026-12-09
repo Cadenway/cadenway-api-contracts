@@ -191,12 +191,12 @@ function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: read
 export class ListsService {
   private readonly http = inject(HttpClient);
 /**
- * Creates a list in a space the caller has `edit` on, after its other lists ("Créer la
- * liste", "Liste créée"); with `sprint`, a sprint ("Créer le sprint", "Sprint créé"). An end
- * before the start answers `422 list.sprint-dates-invalid` ("La fin doit suivre le début.").
+ * Creates a list in a space the caller has `edit` on, after its other lists ("Create the
+ * list", "List created"); with `sprint`, a sprint ("Create the sprint", "Sprint created"). An end
+ * before the start answers `422 list.sprint-dates-invalid` ("The end must follow the start.").
  * The web application proposes the name, the dates and the appearance of a new sprint
  * ("Sprint 15", the day after the end of the last sprint, 14 days, the lightning and
- * "Améthyste"); the API takes what it is sent. `organizationAccess` is on unless the body
+ * "Amethyst"); the API takes what it is sent. `organizationAccess` is on unless the body
  * turns it off. A caller who sees the space without `edit` on it, through the grants of some
  * of its lists for example, gets `403 access.role-insufficient`.
  *
@@ -324,16 +324,16 @@ export class ListsService {
     );
   }
 /**
- * Applies a JSON Merge Patch to a list ("Modifier la liste", "Modifier le sprint", "Liste
- * modifiée", "Sprint modifié"): a member left out is unchanged, `icon: null` puts back the
+ * Applies a JSON Merge Patch to a list ("Edit the list", "Edit the sprint", "List
+ * updated", "Sprint updated"): a member left out is unchanged, `icon: null` puts back the
  * default icon.
  *
  * - `sprint` with its two dates makes a list a sprint or changes the dates of a sprint; an
- *   end before the start answers `422 list.sprint-dates-invalid` ("La fin doit suivre le
- *   début."). `sprint: null` makes a sprint a list again, without dates or goal; its tasks
+ *   end before the start answers `422 list.sprint-dates-invalid` ("The end must follow the
+ *   start."). `sprint: null` makes a sprint a list again, without dates or goal; its tasks
  *   stay in it.
- * - `organizationAccess` turns the switch "Accès de l’organisation" of the dialog
- *   "Partager" ("Tous les membres de Atelier Nord peuvent voir cette liste"). Off, in a space
+ * - `organizationAccess` turns the switch "Organization access" of the dialog
+ *   "Share" ("All members of Atelier Nord can see this list"). Off, in a space
  *   `organization`, the members of the organization who hold no grant stop seeing the list
  *   and its tasks at once; in a private space it changes nothing.
  * - `If-Match` is optional (`412 request.version-mismatch`).
@@ -383,15 +383,15 @@ export class ListsService {
     );
   }
 /**
- * Deletes a list ("Supprimer la liste", "Liste « Bugs » supprimée"), archived or not, which
+ * Deletes a list ("Delete the list", "List “Bugs” deleted"), archived or not, which
  * needs `edit` on it (`403 access.role-insufficient`). The web application asks first for
- * the name of the list ("Pour confirmer, saisissez Bugs") and offers to archive it instead
- * ("Pour la garder de côté, archivez-la plutôt.").
+ * the name of the list ("To confirm, type Bugs") and offers to archive it instead
+ * ("To keep it aside, archive it instead.").
  *
  * The list and its tasks disappear at once for everyone: they answer `404` and leave every
  * collection and count. A job then moves the tasks to the trash in bounded batches, one entry
  * per top-level task with its subtasks (`openapi/public/trash.yaml`), within minutes ("N
- * tâches dans la corbeille, restaurables pendant 30 jours."); archived tasks go too and leave
+ * tasks in the trash, restorable for 30 days."); archived tasks go too and leave
  * the archives. Restoring one of them brings the list back, at the end of its space, without
  * its other tasks. The pending access requests of the list and its tasks are dropped.
  * `If-Match` is optional (`412 request.version-mismatch`).
@@ -431,8 +431,10 @@ export class ListsService {
     );
   }
 /**
- * Creates an ordinary live list in the same space, with ` (copie)` appended to the name
- * after truncating the source portion to fit the name limit. Requires edit on both the source
+ * Creates an ordinary live list in the same space, with ` (copy)` appended to the name
+ * after truncating the source portion to fit the name limit. The suffix is in the language of
+ * the account of the person who duplicates, as for the list CSV export: ` (copy)` by default,
+ * its French translation from task-service's own catalog in French. Requires edit on both the source
  * list and destination space; an archived source list is allowed. It copies the complete live
  * task forest, regardless of filters, remapping parents and allocating fresh keys using the
  * current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -484,7 +486,7 @@ export class ListsService {
     );
   }
 /**
- * Reads a sprint the caller can see ("Rapport du Sprint 14"). Each contribution requires
+ * Reads a sprint the caller can see ("Sprint 14 report"). Each contribution requires
  * current task visibility as well as access to the sprint. Only ordinary root tasks that
  * were in the sprint and eligible at the evaluated instant contribute. Milestones and
  * cancelled, archived or trashed tasks are excluded at that instant. A purged task leaves
@@ -548,7 +550,7 @@ export class ListsService {
     );
   }
 /**
- * Reads the filtered live tasks the caller can see in a readable list ("Charge"). Tasks
+ * Reads the filtered live tasks the caller can see in a readable list ("Workload"). Tasks
  * require a due date and a positive estimate. Cancelled, archived and trashed tasks are
  * excluded. With no start date the interval begins on the due date. Allocate each estimate
  * across all Monday–Friday dates in its inclusive interval, then across its assignees for
@@ -644,9 +646,9 @@ export class ListsService {
     );
   }
 /**
- * Exports the filtered rows the caller can see in the list ("Exporter CSV"). It uses the
+ * Exports the filtered rows the caller can see in the list ("Export as CSV"). It uses the
  * same filters, stable order and root or subtask selection as `GET /v1/lists/{listId}/tasks`.
- * It includes the entire logical result across API pages. An optional Feuille sort
+ * It includes the entire logical result across API pages. An optional Sheet sort
  * chooses a published presentation column or an active custom field ID in this list's
  * space. Its direction defaults to ascending and the ordinary task sort breaks ties.
  * A direction without a column or a custom field unavailable in this space yields
@@ -660,10 +662,14 @@ export class ListsService {
  * custom field explicitly.
  *
  * The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled.
- * The headers are "Identifiant", "Nom", "Statut", "Priorité", "Assignés", "Échéance"
- * and "Étiquettes", followed by active custom field names in definition order.
- * The "Assignés" cell lists known directory names in assignment order, separated by a comma
- * and a space. Status and priority use their French labels. Formula-like untrusted text, including
+ * The headers are "ID", "Name", "Status", "Priority", "Assignees", "Due date"
+ * and "Labels", followed by active custom field names in definition order.
+ * The "Assignees" cell lists known directory names in assignment order, separated by a comma
+ * and a space. Status and priority use their default labels. The headers and those labels are
+ * in the language of the account of the person who exports: English by default, French when
+ * its tag, compared without regard to case as BCP 47 requires, is `fr` or starts with `fr-`;
+ * user-defined names (custom fields, a renamed status) stay as written. This contract gives the
+ * English strings; the French ones live in task-service's own catalog. Formula-like untrusted text, including
  * custom header names, is rendered literally when opened in a spreadsheet. The producer
  * checks the 10,000-row limit before sending any export data. The gateway serves the file
  * with the producer's safe filename. An unavailable assignee directory yields `503`
@@ -755,8 +761,8 @@ export class ListsService {
     ) as Observable<TData>;
   }
 /**
- * Returns a list with the counts of its top-level tasks, for its header ("Sprint du 3 – 17
- * nov. · 98 tâches · 25 % terminé") and the progress of a sprint. `today` is the date of the
+ * Returns a list with the counts of its top-level tasks, for its header ("Sprint of Nov 3 – 17
+ * · 98 tasks · 25% done") and the progress of a sprint. `today` is the date of the
  * caller, for the late tasks.
  *
  * Scope `tasks:read` for a personal API token.
@@ -848,10 +854,10 @@ export class ListsService {
   }
 /**
  * Lists the entries of the activity log of the tasks of a list, recorded while they were in
- * it, the most recent first (view "Activité": "Aujourd’hui", "Hier", "Samedi 7 novembre").
- * `kind` keeps the given kinds (the chips "Statuts", "Assignations", "Créations",
- * "Priorités", "Échéances"), `actorId` the given actors ("Tout le monde" when absent);
- * `total` counts what matches ("18 événements"). An entry shows the task with its name and
+ * it, the most recent first (view "Activity": "Today", "Yesterday", "Saturday, November 7").
+ * `kind` keeps the given kinds (the chips "Statuses", "Assignments", "Creations",
+ * "Priorities", "Due dates"), `actorId` the given actors ("Everyone" when absent);
+ * `total` counts what matches ("18 events"). An entry shows the task with its name and
  * status as they are now; the entries of a task the caller no longer sees, or that is
  * archived or in the trash, are left out of `items` and `total`.
  *
@@ -990,7 +996,7 @@ export class ListsService {
  * belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
  * Stores the explicit configuration; `422 saved-view.limit-reached` means the list is full.
  * Search, milestone, subtask display, collapsed groups, zoom and standard tabs stay local;
- * Feuille-only sort is client presentation and is never sent as a server task sort.
+ * Sheet-only sort is client presentation and is never sent as a server task sort.
  * An optional Idempotency-Key replays the original response and Location for 24 hours;
  * a changed request answers `422 idempotency.key-reused` and an in-flight replay answers
  * `409 idempotency.request-in-progress`.
@@ -1186,7 +1192,8 @@ export class ListsService {
  * permanently removes its views; restoring a list does not recreate them. Up to 50 views
  * belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
  * Creates a new view with a fresh ID and version immediately after the source, appending
- * ` (copie)` to its name after truncating the source portion to the 80-character ceiling.
+ * ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
+ * suffix follows the language of the account, as for duplicating a list.
  * If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
  * is full. The duplicate emits the same creation fact as an ordinary new view.
  * An optional Idempotency-Key replays the original response and Location for 24 hours;

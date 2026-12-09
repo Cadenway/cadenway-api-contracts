@@ -4,7 +4,7 @@
  */
 
 /**
- * Role the link grants ("rôle Membre"): `member` only in this version. A link never grants
+ * Role the link grants ("Member role"): `member` only in this version. A link never grants
  * `owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to
  * chosen lists that a link cannot name. Later versions may accept more values.
  */

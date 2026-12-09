@@ -9,9 +9,9 @@ export interface AuditEntryPage {
   items: AuditEntry[];
   nextCursor: NextCursor | null;
   /**
-     * How many days the log keeps an entry of this organization: `90` ("Actions sensibles
-     * des 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2
-     * ans"). Later plans may keep another duration (`x-extensible-enum`).
+     * How many days the log keeps an entry of this organization: `90` ("Sensitive actions
+     * of the last 90 days"), or `730` on the plan `enterprise` ("Audit log over 2
+     * years"). Later plans may keep another duration (`x-extensible-enum`).
      * @minimum 1
      */
   retentionDays: number;

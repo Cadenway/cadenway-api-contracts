@@ -13,13 +13,13 @@ export interface OrganizationPatch {
   name?: OrganizationName;
   slug?: Slug;
   /**
-     * "Description (facultatif)", shown on the invitation page; `null` clears it.
+     * "Description (optional)", shown on the invitation page; `null` clears it.
      * @maxLength 280
      * @nullable
      */
   description?: string | null;
   /**
-     * "Site web", an absolute URL; `null` clears it. Only the schemes `https` and `http` are
+     * "Website", an absolute URL; `null` clears it. Only the schemes `https` and `http` are
      * accepted: any other (`javascript:`, `data:`, `mailto:`, `ftp:`) answers
      * `400 request.invalid` with an issue on `website`.
      * @maxLength 2048

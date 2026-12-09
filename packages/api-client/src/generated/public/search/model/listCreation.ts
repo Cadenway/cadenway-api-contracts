@@ -26,7 +26,7 @@ export interface ListCreation {
      */
   sprint?: SprintInput | null;
   /**
-     * The switch "Accès de l’organisation" of the new list; absent, it is on (`true`), as
+     * The switch "Organization access" of the new list; absent, it is on (`true`), as
      * for every list created before the switch existed.
      */
   organizationAccess?: boolean;

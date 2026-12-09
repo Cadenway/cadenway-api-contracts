@@ -6,21 +6,21 @@ info:
   title: Cadenway archives
   version: 1.0.0
   description: |
-    The archives of the current organization ("Archives": "Rien n’est effacé : tout se restaure en
-    un clic."): lists and tasks put aside, without a time limit, unlike the trash. The API gateway
+    The archives of the current organization ("Archives": "Nothing is erased: everything can be restored in
+    one click."): lists and tasks put aside, without a time limit, unlike the trash. The API gateway
     serves these routes and answers them through task-service. This file holds the page
     "Archives" and the actions that fill and empty it, for lists and tasks alike; lists are in
     `openapi/public/lists.yaml`, tasks in `openapi/public/tasks.yaml`.
 
     **Lists.** An archived list leaves the sidebar, the lists of its space, the overview and the
-    lists and sprints of "Accueil" ("Sprint 13 n’apparaît plus dans la barre latérale."), and
+    lists and sprints of "Home" ("Sprint 13 no longer shows in the sidebar."), and
     reads by its id with `archivedAt` and `archivedBy`. Its tasks are not archived: they read and
-    change by their key, stay in "Mes tâches" and the priorities and counters of "Accueil", and
+    change by their key, stay in "My tasks" and the priorities and counters of "Home", and
     the list still takes new tasks. Restoring a list puts it back at the end of its space.
 
     **Tasks.** Archiving a task archives its subtree, its subtasks at every level, whatever their
     status; a subtask archived before keeps its own archive. An archived task is left out of every
-    collection and count, "Mes tâches" and "Accueil" included, reads by its key, and refuses every
+    collection and count, "My tasks" and "Home" included, reads by its key, and refuses every
     change with `409 task.archived`. Restoring any task of an archive restores the whole archive,
     from its root, to its list, which is restored too when it is archived. A parent that is no
     longer live, or can no longer take it (25 subtasks, 3 levels), detaches the restored root,
@@ -35,7 +35,7 @@ info:
     **Current organization, members, versions, credentials, cross-site requests, rate limit and
     errors.** As in `openapi/public/spaces.yaml`: the current organization of the session or of the
     personal API token, task-service's own copy of the members, `ETag` and `If-Match`, the scopes
-    `tasks:read` and `tasks:write`, 600 requests per minute, French titles for the codes the web
+    `tasks:read` and `tasks:write`, 600 requests per minute, English titles for the codes the web
     application shows.
   contact:
     name: Cadenway
@@ -47,7 +47,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/task-service.yaml, and checks the scopes of every operation.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client ("Archiver la liste", "Archiver" in the task detail, page "Archives" with its tabs "Listes" and "Tâches", "Restaurer", the count of the sidebar).
+      uses: Calls every route through @cadenway/api-client ("Archive the list", "Archive" in the task detail, page "Archives" with its tabs "Lists" and "Tasks", "Restore", the count of the sidebar).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -65,8 +65,8 @@ paths:
       operationId: archiveList
       summary: Archive a list or a sprint
       description: |
-        Archives a list ("Archiver la liste", "Liste archivée", "Sprint archivé", "… n’apparaît plus
-        dans la barre latérale."). Its tasks stay as they are. A list archived already answers
+        Archives a list ("Archive the list", "List archived", "Sprint archived", "… no longer shows
+        in the sidebar."). Its tasks stay as they are. A list archived already answers
         `200` with the same version. `If-Match` is optional (`412 request.version-mismatch`).
 
         An action: answers `200` with the list, `archivedAt` set. Emits `list.archived.v1`. Scope
@@ -119,8 +119,8 @@ paths:
       operationId: unarchiveList
       summary: Restore an archived list
       description: |
-        Restores an archived list at the end of its space ("Restaurer la liste Sprint 13", "Sprint
-        restauré", "Sprint 13 est de retour dans Produit."). A list that is not archived answers
+        Restores an archived list at the end of its space ("Restore the list Sprint 13", "Sprint
+        restored", "Sprint 13 is back in Product."). A list that is not archived answers
         `200` with the same version. `If-Match` is optional (`412 request.version-mismatch`).
 
         An action: answers `200` with the list, `archivedAt` back to `null`. Emits
@@ -157,7 +157,7 @@ paths:
                 sprint:
                   startDate: '2026-10-20'
                   endDate: '2026-11-02'
-                  goal: Livrer les invitations par lien.
+                  goal: Ship invitations by link.
                 createdAt: '2026-10-16T10:00:00Z'
                 version: 5
                 organizationAccess: true
@@ -186,8 +186,8 @@ paths:
       operationId: archiveTask
       summary: Archive a task with its subtasks
       description: |
-        Archives a task and its subtasks at every level, whatever their status ("Archiver",
-        "CAD-430 archivée", "Retrouvez-la dans les Archives, en bas de la barre latérale."). The
+        Archives a task and its subtasks at every level, whatever their status ("Archive",
+        "CAD-430 archived", "Find it in the Archives, at the bottom of the sidebar."). The
         subtasks archived before keep their own archive. A task archived already answers `200`
         with the same version; a task in the trash answers `404 task.trashed`. `If-Match` is
         optional (`412 request.version-mismatch`), with the version of the task.
@@ -243,8 +243,8 @@ paths:
       summary: Restore an archived task with its subtasks
       description: |
         Restores the archive a task belongs to, from its root: the root and the subtasks archived
-        with it go back to their list ("Restaurer CAD-430", "CAD-430 restaurée", "De retour dans sa
-        liste."), which is restored too, at the end of its space, when it is archived. A parent
+        with it go back to their list ("Restore CAD-430", "CAD-430 restored", "Back in its
+        list."), which is restored too, at the end of its space, when it is archived. A parent
         that is no longer live, or can no longer take it, detaches the root. A task that is not
         archived answers `200` with the same version. `If-Match` is optional
         (`412 request.version-mismatch`), with the version of the task of the path.
@@ -277,8 +277,8 @@ paths:
                 $ref: '#/components/schemas/Task'
               example:
                 key: CAD-430
-                name: Ancienne page des tarifs
-                description: Remplacée par la nouvelle page des quotas.
+                name: Old pricing page
+                description: Replaced by the new quotas page.
                 status: done
                 cancelReason: null
                 cancelNote: null
@@ -325,10 +325,10 @@ paths:
       operationId: listArchivedLists
       summary: List the archived lists
       description: |
-        Lists the archived lists and sprints the caller sees ("Archives", tab "Listes"), the most
-        recently archived first, with the count of their top-level tasks ("Produit · 14 tâches ·
-        archivée le 3 nov. par Camille Martin"); `total` counts them, on every page, for the tab
-        and the count of the sidebar ("2 listes et 1 tâche archivée.").
+        Lists the archived lists and sprints the caller sees ("Archives", tab "Lists"), the most
+        recently archived first, with the count of their top-level tasks ("Product · 14 tasks ·
+        archived on Nov 3 by Camille Martin"); `total` counts them, on every page, for the tab
+        and the count of the sidebar ("2 lists and 1 archived task.").
 
         Scope `tasks:read` for a personal API token.
       tags: [archives]
@@ -359,7 +359,7 @@ paths:
                       sprint:
                         startDate: '2026-10-20'
                         endDate: '2026-11-02'
-                        goal: Livrer les invitations par lien.
+                        goal: Ship invitations by link.
                       createdAt: '2026-10-16T10:00:00Z'
                       version: 4
                       organizationAccess: true
@@ -392,9 +392,9 @@ paths:
       operationId: listArchivedTasks
       summary: List the archived tasks
       description: |
-        Lists the roots of the archived subtrees the caller sees ("Archives", tab "Tâches"), the
-        most recently archived first, with their list ("Sprint 14 · archivée le 5 nov. par Hugo
-        Dubois", "Liste archivée" when the list is archived too); `total` counts them, on every
+        Lists the roots of the archived subtrees the caller sees ("Archives", tab "Tasks"), the
+        most recently archived first, with their list ("Sprint 14 · archived on Nov 5 by Hugo
+        Dubois", "Archived list" when the list is archived too); `total` counts them, on every
         page.
 
         Scope `tasks:read` for a personal API token.
@@ -419,7 +419,7 @@ paths:
                 items:
                   - task:
                       key: CAD-430
-                      name: Ancienne page des tarifs
+                      name: Old pricing page
                       status: done
                       cancelReason: null
                       priority: basse
@@ -528,7 +528,7 @@ components:
         minimum: 1
   examples:
     Sprint13:
-      summary: Sprint 13 of "Produit", archived
+      summary: Sprint 13 of "Product", archived
       value:
         id: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f10
         spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -538,7 +538,7 @@ components:
         sprint:
           startDate: '2026-10-20'
           endDate: '2026-11-02'
-          goal: Livrer les invitations par lien.
+          goal: Ship invitations by link.
         createdAt: '2026-10-16T10:00:00Z'
         version: 4
         organizationAccess: true
@@ -551,8 +551,8 @@ components:
       summary: CAD-430, archived
       value:
         key: CAD-430
-        name: Ancienne page des tarifs
-        description: Remplacée par la nouvelle page des quotas.
+        name: Old pricing page
+        description: Replaced by the new quotas page.
         status: done
         cancelReason: null
         cancelNote: null
@@ -591,7 +591,7 @@ components:
       summary: Personal API token without `tasks:read`
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -600,7 +600,7 @@ components:
       summary: Personal API token without `tasks:write`
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -609,23 +609,23 @@ components:
       summary: No current organization
       value:
         type: about:blank
-        title: Choisissez une organisation pour continuer.
+        title: Choose an organization to continue.
         status: 403
         code: organization.not-selected
     OrganizationMfaRequired:
       summary: Two-step verification required by the organization
       value:
         type: about:blank
-        title: 'Cette organisation exige la vérification en deux étapes : configurez-la depuis votre compte.'
+        title: 'This organization requires two-step verification: set it up from your account.'
         status: 403
         code: organization.mfa-required
         details:
           organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
     RoleInsufficient:
-      summary: A person with "Lecture seule" archives the list
+      summary: A person with "View only" archives the list
       value:
         type: about:blank
-        title: Il faut le droit « Peut modifier » pour cette action.
+        title: This action requires the “Can edit” right.
         status: 403
         code: access.role-insufficient
         details:
@@ -635,12 +635,12 @@ components:
       summary: CAD-452 in the trash, for someone who could change Sprint 14
       value:
         type: about:blank
-        title: Cette tâche a été supprimée
+        title: This task has been deleted
         status: 404
         code: task.trashed
         details:
           key: CAD-452
-          name: Ancien écran de connexion
+          name: Old sign-in screen
           entryId: 019a7006-7a8b-7c9d-8e0f-1a2b3c4d5e01
           rootKey: CAD-452
           trashedAt: '2026-11-06T16:20:00Z'
@@ -652,7 +652,7 @@ components:
       summary: Gateway limit reached
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
   responses:
@@ -690,21 +690,21 @@ components:
               summary: No credential
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             sessionExpired:
               summary: Session ended
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             apiTokenInvalid:
               summary: Personal API token no longer valid
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     TasksReadForbidden:
@@ -758,7 +758,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Organisation introuvable.
+            title: Organization not found.
             status: 404
             code: organization.not-found
     ListNotFound:
@@ -771,7 +771,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Liste introuvable.
+            title: List not found.
             status: 404
             code: list.not-found
     TaskNotFound:
@@ -787,7 +787,7 @@ components:
               summary: No task the caller sees
               value:
                 type: about:blank
-                title: Tâche introuvable.
+                title: Task not found.
                 status: 404
                 code: task.not-found
             taskTrashed:
@@ -800,7 +800,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+            title: 'This information changed in the meantime: reload the page.'
             status: 412
             code: request.version-mismatch
             details:
@@ -821,7 +821,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -891,7 +891,7 @@ components:
         total:
           type: integer
           minimum: 0
-          description: Archived lists the caller sees, on every page ("2 listes").
+          description: Archived lists the caller sees, on every page ("2 lists").
     ArchivedTaskPage:
       type: object
       required: [items, nextCursor, total]
@@ -906,4 +906,4 @@ components:
         total:
           type: integer
           minimum: 0
-          description: Archived roots the caller sees, on every page ("1 tâche archivée").
+          description: Archived roots the caller sees, on every page ("1 archived task").

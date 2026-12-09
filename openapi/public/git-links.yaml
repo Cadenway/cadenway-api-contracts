@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     The branches and pull or merge requests linked to the tasks of the verified organization, as
-    the Development panel of the task detail shows them ("Développement"). Integration-service
+    the Development panel of the task detail shows them ("Development"). Integration-service
     records a link when a verified GitHub or GitLab delivery from a mapped repository cites the
     task key in a branch name, a request title or description, or a commit message.
 
@@ -139,7 +139,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Tâche introuvable.
+            title: Task not found.
             status: 404
             code: task.not-found
     RateLimited:

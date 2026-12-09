@@ -6,7 +6,7 @@ import type { SavedViewPresentationSheetSortDirection } from './savedViewPresent
 import type { SavedViewSheetColumn } from './savedViewSheetColumn';
 
 /**
- * Feuille-only sort applied to the fully loaded result by the client.
+ * Sheet-only sort applied to the fully loaded result by the client.
  */
 export type SavedViewPresentationSheetSort = {
   column: SavedViewSheetColumn;

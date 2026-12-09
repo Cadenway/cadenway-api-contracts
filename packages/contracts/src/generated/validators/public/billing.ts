@@ -162,8 +162,8 @@ export const GetBillingUsageResponse = zod.object({
 
 
 /**
- * Feeds the plan card of Organisation › Facturation ("Visible par la propriétaire
- * uniquement"). The gateway takes the organization from the browser session and verifies an
+ * Feeds the plan card of Organization › Billing ("Visible to the owner
+ * only"). The gateway takes the organization from the browser session and verifies an
  * active owner membership with Organization on every request.
  *
  * Billing returns its committed plan, seat limit, seat quantity, scheduled seat decrease,
@@ -252,10 +252,10 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
   "price": zod.union([zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
   "unitAmountMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponsePriceOneUnitAmountMinorUnitsMin).max(getBillingSubscriptionDetailsResponsePriceOneUnitAmountMinorUnitsMax).describe('Amount charged per seat for one interval, in the currency\'s smallest unit.'),
-  "monthlyUnitAmountMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMin).max(getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMax).describe('Amount per seat and per month, in the currency\'s smallest unit, for display ("par\nsiège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly\nprice, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.\n'),
+  "monthlyUnitAmountMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMin).max(getBillingSubscriptionDetailsResponsePriceOneMonthlyUnitAmountMinorUnitsMax).describe('Amount per seat and per month, in the currency\'s smallest unit, for display ("per\nseat per month"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly\nprice, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.\n'),
   "currency": zod.string().regex(getBillingSubscriptionDetailsResponsePriceOneCurrencyRegExp).describe('ISO 4217 currency code.'),
   "taxBehavior": zod.string().describe('Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),\n`inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle\nlater values.\n')
-}).describe('A recurring price per seat, read from the active Stripe Price Billing configured.'),zod.null()]).describe('Price per seat of the paid subscription ("Annuel" when `interval` is `year`);\n`null` without a paid subscription or when listed in `partial`.\n'),
+}).describe('A recurring price per seat, read from the active Stripe Price Billing configured.'),zod.null()]).describe('Price per seat of the paid subscription ("Annual" when `interval` is `year`);\n`null` without a paid subscription or when listed in `partial`.\n'),
   "billingPeriod": zod.union([zod.object({
   "start": zod.iso.datetime({"offset":true}),
   "end": zod.iso.datetime({"offset":true})
@@ -264,7 +264,7 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
   "requestedQuantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
   "quantity": zod.int().min(1).max(getBillingSubscriptionDetailsResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the current seats in use. It follows the seats in use up and\ndown, never below `requestedQuantity`, and the renewal uses the active seats at that\nmoment, not an earlier value. The web application shows it when it differs from\n`requestedQuantity`.\n'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('The renewal, the end of the current billing period.')
-}).describe('A seat decrease Billing has scheduled for the renewal ("retirés au prochain\nrenouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease scheduled for the renewal, `null` when none is.'),
+}).describe('A seat decrease Billing has scheduled for the renewal ("removed at the next\nrenewal"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease scheduled for the renewal, `null` when none is.'),
   "scheduledPlanChange": zod.union([zod.object({
   "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('When the change takes effect, the end of the current billing period.')
@@ -273,8 +273,8 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
   "totalMinorUnits": zod.int().min(getBillingSubscriptionDetailsResponseUpcomingInvoiceOneTotalMinorUnitsMin).max(getBillingSubscriptionDetailsResponseUpcomingInvoiceOneTotalMinorUnitsMax).describe('Expected total in the currency\'s smallest unit, including taxes, discounts and prorations.'),
   "currency": zod.string().regex(getBillingSubscriptionDetailsResponseUpcomingInvoiceOneCurrencyRegExp).describe('ISO 4217 currency code.'),
   "issuesAt": zod.iso.datetime({"offset":true}).describe('When Stripe will issue the invoice.'),
-  "reason": zod.string().describe('`renewal` for the invoice of the next billing period, `seat-adjustment` for the\nprorated seats added during the period ("sièges ajoutés en cours d\'année").\nConsumers must handle later values.\n')
-}).describe('The next invoice Stripe will issue for the subscription ("Prochaine facture").'),zod.null()]).describe('Next invoice; `null` when Stripe has none to issue or when listed in `partial`.'),
+  "reason": zod.string().describe('`renewal` for the invoice of the next billing period, `seat-adjustment` for the\nprorated seats added during the period ("seats added during the year").\nConsumers must handle later values.\n')
+}).describe('The next invoice Stripe will issue for the subscription ("Next invoice").'),zod.null()]).describe('Next invoice; `null` when Stripe has none to issue or when listed in `partial`.'),
   "paymentMethod": zod.union([zod.object({
   "type": zod.string().describe('`card`, `sepa-debit` or `other`. Consumers must handle later values.'),
   "brand": zod.string().max(getBillingSubscriptionDetailsResponsePaymentMethodOneBrandMax).nullable().describe('Card network as Stripe names it (`visa`, `mastercard`, `amex`…); `null` for other methods.'),
@@ -284,7 +284,7 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
 }).describe('The default payment method of the Stripe customer, as a summary. Cadenway never sees nor\nstores card numbers: the owner changes the method in the Stripe Billing Portal.\n'),zod.null()]).describe('Default payment method of the Stripe customer; `null` without a customer, without a\ndefault method or when listed in `partial`.\n'),
   "billingContact": zod.union([zod.object({
   "name": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneNameMax).nullable(),
-  "email": zod.email().max(getBillingSubscriptionDetailsResponseBillingContactOneEmailMax).nullable().describe('Address invoices are sent to ("Envoi des factures").'),
+  "email": zod.email().max(getBillingSubscriptionDetailsResponseBillingContactOneEmailMax).nullable().describe('Address invoices are sent to ("Invoice delivery").'),
   "address": zod.union([zod.object({
   "line1": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneLine1Max).nullable(),
   "line2": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneLine2Max).nullable(),
@@ -292,10 +292,10 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
   "city": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneCityMax).nullable(),
   "state": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneStateMax).nullable(),
   "country": zod.string().regex(getBillingSubscriptionDetailsResponseBillingContactOneAddressOneCountryRegExp).nullable().describe('ISO 3166-1 alpha-2 country code.')
-}),zod.null()]).describe('Billing address ("Adresse de facturation").'),
+}),zod.null()]).describe('Billing address ("Billing address").'),
   "taxIds": zod.array(zod.object({
   "type": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemTypeMax).describe('Stripe tax ID type, for example `eu_vat`.'),
-  "value": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemValueMax).describe('The tax ID as the owner entered it ("N° de TVA").')
+  "value": zod.string().max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsItemValueMax).describe('The tax ID as the owner entered it ("VAT number").')
 })).max(getBillingSubscriptionDetailsResponseBillingContactOneTaxIdsMax)
 }).describe('Billing details of the Stripe customer, edited in the Stripe Billing Portal.'),zod.null()]).describe('Billing details; `null` without a Stripe customer or when listed in `partial`.'),
   "partial": zod.array(zod.string().describe('A part of the subscription details read from Stripe that Billing could not read in\ntime; its member is `null`. Consumers must handle later values.\n')).max(getBillingSubscriptionDetailsResponsePartialMax).describe('Parts Billing could not read from Stripe in time; empty when the details are complete.')
@@ -303,7 +303,7 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
 
 
 /**
- * "Gérer les sièges" of Organisation › Facturation. The gateway verifies an active owner
+ * "Manage seats" of Organization › Billing. The gateway verifies an active owner
  * membership with Organization on every request, including retries. Only a paid
  * self-service subscription (Team) that is `active` or `trialing` has seats to change:
  * otherwise `409 billing.seats-not-adjustable`.
@@ -317,10 +317,10 @@ export const GetBillingSubscriptionDetailsResponse = zod.object({
  *   the Stripe quantity, commits the new seat limit and publishes `subscription.changed.v1`
  *   with a new entitlement version; Organization applies it to seat admission when it
  *   receives the event. Stripe prorates the added seats from the change to the end of the
- *   current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged at
+ *   current billing period ("billed pro rata from today"). Nothing is charged at
  *   once: the prorated amount goes on the next seat-adjustment invoice, issued monthly for
  *   an annual price, or on the renewal invoice for a monthly price.
- * - **Fewer seats** are scheduled for the renewal ("retirés au prochain renouvellement")
+ * - **Fewer seats** are scheduled for the renewal ("removed at the next renewal")
  *   and replace any scheduled decrease. The organization keeps its billed quantity and seat
  *   limit until then; nothing is refunded or credited. At the renewal Billing reads the
  *   active seats from Organization and applies the greater of the requested quantity and
@@ -394,7 +394,7 @@ export const UpdateBillingSeatsResponse = zod.object({
   "requestedQuantity": zod.int().min(1).max(updateBillingSeatsResponseScheduledSeatChangeOneRequestedQuantityMax).describe('The quantity the owner asked for.'),
   "quantity": zod.int().min(1).max(updateBillingSeatsResponseScheduledSeatChangeOneQuantityMax).describe('The quantity that will apply at the renewal as Billing knows it now: the greater of\n`requestedQuantity` and the current seats in use. It follows the seats in use up and\ndown, never below `requestedQuantity`, and the renewal uses the active seats at that\nmoment, not an earlier value. The web application shows it when it differs from\n`requestedQuantity`.\n'),
   "effectiveAt": zod.iso.datetime({"offset":true}).describe('The renewal, the end of the current billing period.')
-}).describe('A seat decrease Billing has scheduled for the renewal ("retirés au prochain\nrenouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease now scheduled for the renewal, `null` when none is.')
+}).describe('A seat decrease Billing has scheduled for the renewal ("removed at the next\nrenewal"). Until `effectiveAt` the organization keeps its billed quantity and seat\nlimit; nothing is refunded or credited.\n'),zod.null()]).describe('The seat decrease now scheduled for the renewal, `null` when none is.')
 }).describe('The seats after the change, committed by Billing.')
 
 
@@ -432,19 +432,19 @@ export const CancelBillingSeatChangeResponse = zod.void()
 
 
 /**
- * "Passer au plan Gratuit ?" then "Rétrograder" in Organisation › Facturation. The gateway
+ * "Switch to the Free plan?" then "Downgrade" in Organization › Billing. The gateway
  * verifies an active owner membership with Organization on every request, including
  * retries.
  *
- * The change is scheduled for the end of the current billing period ("Il prendra effet au
- * renouvellement"): the organization keeps the Team plan, its seats and its limits until
+ * The change is scheduled for the end of the current billing period ("It takes effect at the
+ * renewal"): the organization keeps the Team plan, its seats and its limits until
  * then, and nothing is refunded. Billing marks the Stripe subscription to cancel at the end
  * of the period and drops any scheduled seat decrease; `subscription.changed.v1` is
  * published only when the Free plan takes effect, with the Free limits.
  *
  * Billing refuses the change while the organization uses more than the Free plan allows,
  * reading the seats in use from Organization and the attachment bytes from its usage
- * measurement (`409 billing.usage-exceeds-plan`, the disabled "Rétrograder" of the
+ * measurement (`409 billing.usage-exceeds-plan`, the disabled "Downgrade" of the
  * mockup). Usage can grow again before the renewal: the Free plan then still takes effect,
  * Organization and Storage keep the existing members and attachments, and refuse new ones
  * while the organization is above the Free limits.
@@ -474,7 +474,7 @@ export const ScheduleBillingPlanChangeHeader = caseInsensitiveHeaders(zod.object
 }))
 
 export const ScheduleBillingPlanChangeBody = zod.strictObject({
-  "plan": zod.enum(['free']).describe('Plan to move to at the end of the current billing period. The return to Free\n("Rétrograder") is the self-service downgrade; an upgrade from Free goes through\n`startBillingCheckout` and the Enterprise plan through the sales team.\n')
+  "plan": zod.enum(['free']).describe('Plan to move to at the end of the current billing period. The return to Free\n("Downgrade") is the self-service downgrade; an upgrade from Free goes through\n`startBillingCheckout` and the Enterprise plan through the sales team.\n')
 })
 
 export const scheduleBillingPlanChangeResponseVersionMin = 0;
@@ -492,7 +492,7 @@ export const ScheduleBillingPlanChangeResponse = zod.object({
 
 
 /**
- * "Garder Équipe" after a scheduled downgrade: the subscription renews on its current plan
+ * "Keep Team" after a scheduled downgrade: the subscription renews on its current plan
  * and seats. The gateway verifies an active owner membership with Organization on every
  * request. Billing removes the scheduled cancellation of the Stripe subscription before the
  * end of the period.
@@ -525,7 +525,7 @@ export const CancelBillingPlanChangeResponse = zod.void()
 
 
 /**
- * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
+ * "Change on the secure page": the owner changes the payment method, the billing
  * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
  * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
  * membership with Organization on every request.
@@ -555,8 +555,8 @@ export const openBillingPortalBodyReturnPathRegExp = new RegExp('^/(?!/)[A-Za-z0
 
 
 export const OpenBillingPortalBody = zod.strictObject({
-  "flow": zod.enum(['overview', 'payment-method-update']).default(openBillingPortalBodyFlowDefault).describe('`payment-method-update` opens the portal on the change of payment method ("Modifier\nle moyen de paiement"); `overview` opens its home page.\n'),
-  "returnPath": zod.string().min(1).max(openBillingPortalBodyReturnPathMax).regex(openBillingPortalBodyReturnPathRegExp).optional().describe('Path of the web application the portal returns to, with an optional query, for\nexample the localized Facturation page. Billing appends it to the web application\norigin of its configuration, so the portal never returns elsewhere. When absent,\nBilling uses the Facturation page of its configuration.\n')
+  "flow": zod.enum(['overview', 'payment-method-update']).default(openBillingPortalBodyFlowDefault).describe('`payment-method-update` opens the portal on the change of payment method ("Change\nthe payment method"); `overview` opens its home page.\n'),
+  "returnPath": zod.string().min(1).max(openBillingPortalBodyReturnPathMax).regex(openBillingPortalBodyReturnPathRegExp).optional().describe('Path of the web application the portal returns to, with an optional query, for\nexample the localized Billing page. Billing appends it to the web application\norigin of its configuration, so the portal never returns elsewhere. When absent,\nBilling uses the Billing page of its configuration.\n')
 })
 
 export const openBillingPortalResponseUrlMax = 2048;
@@ -571,7 +571,7 @@ export const OpenBillingPortalResponse = zod.object({
 
 
 /**
- * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
+ * Returns the plan catalog of Organization › Billing ("Change plan"): Free, Team and
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
  * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
@@ -611,32 +611,32 @@ export const listBillingPlansResponsePlansMax = 20;
 export const ListBillingPlansResponse = zod.object({
   "plans": zod.array(zod.object({
   "plan": zod.string().describe('The organization\'s plan identifier. Consumers must handle later plan identifiers.'),
-  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`\n("Contacter l’équipe commerciale", the Enterprise plan, through\n`submitBillingSalesRequest`). Consumers must handle later values.\n'),
+  "availability": zod.string().describe('How an organization gets the plan: `included` (the Free plan, without payment),\n`self-service` (hosted Checkout from Organization › Billing) or `contact-sales`\n("Contact the sales team", the Enterprise plan, through\n`submitBillingSalesRequest`). Consumers must handle later values.\n'),
   "limits": zod.object({
-  "seatLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10\nmembres").\n'),
-  "storageByteLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 Go de stockage").\n'),
+  "seatLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsSeatLimitMax).nullable().describe('Seats for active owners, administrators and members: ten on Free ("Up to 10\nmembers").\n'),
+  "storageByteLimit": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsStorageByteLimitMax).nullable().describe('Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on\nFree ("5 GB of storage").\n'),
   "apiCallsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsApiCallsPerMonthMax).nullable().describe('Public API calls included per UTC calendar month: 10,000 on Free and 500,000 on Team.\n`null` on Enterprise means the contract sets the allowance (`contract`).\n'),
   "automationRunsPerMonth": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAutomationRunsPerMonthMax).nullable().describe('Automation runs included per UTC calendar month: 10,000 on Team. `null` on Free means\nno limit (`unlimited`); `null` on Enterprise means the contract sets the allowance\n(`contract`).\n'),
   "auditLogRetentionDays": zod.int().min(1).max(listBillingPlansResponsePlansItemLimitsAuditLogRetentionDaysMax).nullable().describe('Days the organization\'s audit log keeps an entry.')
-}).describe('Published allowances of the plan. Where Organisation › Facturation and the Tarifs\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card. `getBillingUsage` measures the current month against the\nmonthly allowances and states each one explicitly (`BillingAllowance`); a `limited`\nmonthly allowance is enforced at 100% (`BillingMonthlyUsage`).\n'),
-  "features": zod.array(zod.string().describe('A capability the plan card lists, the union of Organisation › Facturation and the\nTarifs section of the public site. The web application turns each key into its copy:\n\n- Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),\n  `all-views-and-documents` ("Les huit vues et les documents").\n- Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres\n  illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en\n  deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`\n  ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").\n- Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),\n  `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),\n  `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`\n  ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").\n\nA plan includes the features of the smaller plans; each plan lists only its own.\nConsumers must ignore keys they do not know.\n')).max(listBillingPlansResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
+}).describe('Published allowances of the plan. Where Organization › Billing and the Pricing\nsection of the public site differ, the catalog keeps the value more favorable to the\norganization. `null` means the plan publishes no number: Team seats are bought on demand\n(`unlimited-members`), Enterprise allowances are set by contract, and an unlimited\nallowance is named by a feature key (`unlimited-audit-log`). Billing enforces seats and\nstorage through the entitlement it publishes; the other values are the published\nallowances of the plan card. `getBillingUsage` measures the current month against the\nmonthly allowances and states each one explicitly (`BillingAllowance`); a `limited`\nmonthly allowance is enforced at 100% (`BillingMonthlyUsage`).\n'),
+  "features": zod.array(zod.string().describe('A capability the plan card lists, the union of Organization › Billing and the\nPricing section of the public site. The web application turns each key into its copy:\n\n- Free: `social-sign-in` ("Google, GitHub, GitLab and email sign-in"),\n  `all-views-and-documents` ("All eight views and documents").\n- Team: `on-demand-seats` ("Seats on demand"), `unlimited-members` ("Unlimited\n  members, free guests"), `enforceable-two-step-verification` ("Enforceable two-step\n  verification"), `oidc-sso` ("OpenID Connect and Entra ID SSO"), `space-roles`\n  ("Roles per space, guests"), `email-support` ("Email support within 48 hours").\n- Enterprise: `saml-sso` and `scim-provisioning` ("SAML SSO and SCIM provisioning"),\n  `unlimited-audit-log` and `siem-export` ("Unlimited audit log and SIEM export"),\n  `uptime-sla` ("99.9% uptime commitment"), `migration-assistance`\n  ("Migration assistance"), `priority-support` ("Priority support").\n\nA plan includes the features of the smaller plans; each plan lists only its own.\nConsumers must ignore keys they do not know.\n')).max(listBillingPlansResponsePlansItemFeaturesMax).describe('Capabilities of the plan, in the order the plan card lists them.'),
   "prices": zod.array(zod.object({
   "interval": zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),
   "unitAmountMinorUnits": zod.int().min(listBillingPlansResponsePlansItemPricesItemUnitAmountMinorUnitsMin).max(listBillingPlansResponsePlansItemPricesItemUnitAmountMinorUnitsMax).describe('Amount charged per seat for one interval, in the currency\'s smallest unit.'),
-  "monthlyUnitAmountMinorUnits": zod.int().min(listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMin).max(listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMax).describe('Amount per seat and per month, in the currency\'s smallest unit, for display ("par\nsiège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly\nprice, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.\n'),
+  "monthlyUnitAmountMinorUnits": zod.int().min(listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMin).max(listBillingPlansResponsePlansItemPricesItemMonthlyUnitAmountMinorUnitsMax).describe('Amount per seat and per month, in the currency\'s smallest unit, for display ("per\nseat per month"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly\nprice, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.\n'),
   "currency": zod.string().regex(listBillingPlansResponsePlansItemPricesItemCurrencyRegExp).describe('ISO 4217 currency code.'),
   "taxBehavior": zod.string().describe('Whether the amounts include taxes: `exclusive` (taxes are added on the invoice),\n`inclusive`, or `unspecified` when the Stripe Price does not say. Consumers must handle\nlater values.\n')
-}).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
+}).describe('A recurring price per seat, read from the active Stripe Price Billing configured.')).max(listBillingPlansResponsePlansItemPricesMax).describe('Recurring prices per seat Billing accepts for the plan, one per interval. Empty for\nthe Free plan, for a plan sold on quotation ("on quote"), and while Billing has no\nactive Stripe Price configured for the plan.\n'),
   "defaultCheckoutInterval": zod.union([zod.string().describe('Recurrence of a price: `month` or `year`. Consumers must handle later intervals.\n'),zod.null()]).describe('Interval `startBillingCheckout` uses when the request names none, the interval of\nBilling\'s configured Checkout price and one of `prices`; `null` when the plan is not\navailable through Checkout. Checkout accepts the `interval` of any listed price.\n')
-})).max(listBillingPlansResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organisation › Facturation lists them.')
+})).max(listBillingPlansResponsePlansMax).describe('Every plan, from the smallest to the largest, as Organization › Billing lists them.')
 })
 
 
 /**
- * "Contacter l’équipe commerciale" on the Enterprise card of Organisation › Facturation,
- * then "Demande envoyée — L’équipe commerciale vous répond sous un jour ouvré". The gateway
+ * "Contact the sales team" on the Enterprise card of Organization › Billing,
+ * then "Request sent — The sales team answers you within one business day". The gateway
  * verifies an active owner membership with Organization on every request: the plan list is
- * on the owner's Facturation page. The mockup sends the request in one click, so the body
+ * on the owner's Billing page. The mockup sends the request in one click, so the body
  * may be empty (`{}`).
  *
  * Billing records the request and publishes the restricted event
@@ -681,7 +681,7 @@ export const SubmitBillingSalesRequestBody = zod.strictObject({
   "teamSize": zod.int().min(1).max(submitBillingSalesRequestBodyTeamSizeMax).optional().describe('Expected number of members, when the requester gives it.'),
   "message": zod.string().min(1).max(submitBillingSalesRequestBodyMessageMax).optional().describe('Free text for the sales team, when the requester writes one. It goes into the e-mail\nonly. Billing keeps it until its event is published and 30 days more;\nnotification-service keeps it until the e-mail is delivered or definitively fails and\n30 days more.\n'),
   "contactEmail": zod.email().max(submitBillingSalesRequestBodyContactEmailMax).optional().describe('Address the sales team answers. When absent, the sales team answers the current\nverified address of the requester\'s account, which Billing reads from identity-service.\n')
-}).describe('Organisation › Facturation sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
+}).describe('Organization › Billing sends the request in one click, with an empty body; the\nmembers let a later form add what the sales team needs. Every member is optional.\n')
 
 export const SubmitBillingSalesRequestResponse = zod.object({
   "id": zod.uuid().describe('Id of the sales request, a UUID v7.'),
@@ -726,7 +726,7 @@ export const StartBillingCheckoutHeader = caseInsensitiveHeaders(zod.object({
 
 export const StartBillingCheckoutBody = zod.strictObject({
   "plan": zod.enum(['team']).describe('The Team plan is available through self-service checkout.'),
-  "interval": zod.enum(['month', 'year']).optional().describe('Billing interval the owner picks, monthly ("Mensuel") or annual ("Annuel"), one of the\n`prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan\'s\n`defaultCheckoutInterval`, the interval of its configured Checkout price.\n')
+  "interval": zod.enum(['month', 'year']).optional().describe('Billing interval the owner picks, monthly ("Monthly") or annual ("Annual"), one of the\n`prices` of the plan in `listBillingPlans`. When absent, Billing uses the plan\'s\n`defaultCheckoutInterval`, the interval of its configured Checkout price.\n')
 })
 
 export const startBillingCheckoutResponseUrlRegExp = new RegExp('^https:[/][/]');

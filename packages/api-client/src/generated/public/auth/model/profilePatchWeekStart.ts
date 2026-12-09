@@ -4,7 +4,7 @@
  */
 
 /**
- * "Début de semaine", as `CurrentUser.weekStart` describes it.
+ * "Week start", as `CurrentUser.weekStart` describes it.
  */
 export type ProfilePatchWeekStart = typeof ProfilePatchWeekStart[keyof typeof ProfilePatchWeekStart];
 

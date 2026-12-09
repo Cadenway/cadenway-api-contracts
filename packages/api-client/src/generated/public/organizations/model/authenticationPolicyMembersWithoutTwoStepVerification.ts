@@ -5,8 +5,8 @@
 
 /**
  * Members whose account has no two-step verification, for the hints of the switches ("7
- * personnes ne l’ont pas configurée : elles devront le faire à leur prochaine
- * connexion.").
+ * people have not set it up: they will have to at their next
+ * sign-in.").
  */
 export type AuthenticationPolicyMembersWithoutTwoStepVerification = {
   /**

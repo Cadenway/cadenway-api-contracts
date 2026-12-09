@@ -61,13 +61,13 @@ export const SearchInternalResponse = zod.object({
   "items": zod.array(zod.union([zod.object({
   "kind": zod.enum(['task']),
   "taskKey": zod.string().regex(searchInternalResponseItemsItemOneTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().min(1).max(searchInternalResponseItemsItemOneNameMax).describe('"Nom de la tâche", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "name": zod.string().min(1).max(searchInternalResponseItemsItemOneNameMax).describe('"Task name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }),zod.object({
   "kind": zod.enum(['list']),
   "listId": zod.uuid().regex(searchInternalResponseItemsItemTwoListIdRegExp),
-  "name": zod.string().min(1).max(searchInternalResponseItemsItemTwoNameMax).describe('"Nom", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
-  "spaceName": zod.string().min(1).max(searchInternalResponseItemsItemTwoSpaceNameMax).optional().describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n')
+  "name": zod.string().min(1).max(searchInternalResponseItemsItemTwoNameMax).describe('"Name", as typed; surrounding spaces are removed, and a name made only of spaces is refused\nwith `400 request.invalid`.\n'),
+  "spaceName": zod.string().min(1).max(searchInternalResponseItemsItemTwoSpaceNameMax).optional().describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n')
 })])).max(searchInternalResponseItemsMax),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.').and(zod.string().min(1).max(searchInternalResponseNextCursorTwoMax).nullable()).nullable().describe('Cursor of the next visible page. The final page uses a null value.')
 })

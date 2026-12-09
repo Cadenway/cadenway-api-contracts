@@ -1,5 +1,5 @@
 # Public routes of lists and sprints: create, list, read, change and delete the lists of a space
-# (name, appearance, sprint dates and goal, the switch "Accès de l’organisation"), read a list's
+# (name, appearance, sprint dates and goal, the switch "Organization access"), read a list's
 # counts, activity log and reports, and export its tasks. The API gateway calls
 # openapi/internal/task-service.yaml for these operations.
 openapi: 3.2.0
@@ -7,30 +7,30 @@ info:
   title: Cadenway lists and sprints
   version: 1.0.0
   description: |
-    The lists of a space, and the sprints, lists with dates and a goal ("Une période datée, avec un
-    objectif et un suivi d’avancement."). The API gateway serves these routes and answers them
+    The lists of a space, and the sprints, lists with dates and a goal ("A dated period, with a
+    goal and progress tracking."). The API gateway serves these routes and answers them
     through task-service. Spaces are in `openapi/public/spaces.yaml`, tasks in
     `openapi/public/tasks.yaml`.
 
     **Who sees a list.** A list is seen by whoever has a role on it (see "Access" in
-    `openapi/public/spaces.yaml`): the rule of the organization while its switch "Accès de
-    l’organisation" is on (`organizationAccess`), the owner of the space, the grants of the space
+    `openapi/public/spaces.yaml`): the rule of the organization while its switch "Organization
+    access" is on (`organizationAccess`), the owner of the space, the grants of the space
     and of the list (`openapi/public/access.yaml`). A list the caller does not see answers
     `404 list.not-found`, as an unknown or deleted one does. Who has `edit` on a space creates
     lists in it; who has `edit` on a list changes it, turns its switch, shares it, archives it
     and deletes it; anyone else who sees it gets `403 access.role-insufficient`.
 
     **Archives.** An archived list (`archivedAt`) leaves the sidebar, the lists of its space, the
-    overview and the lists and sprints of "Accueil", and reads by its id, its tasks with it; its
-    tasks still read and change by their key, and stay in "Mes tâches" and the priorities and
-    counters of "Accueil". The archive routes are in `openapi/public/archives.yaml`.
+    overview and the lists and sprints of "Home", and reads by its id, its tasks with it; its
+    tasks still read and change by their key, and stay in "My tasks" and the priorities and
+    counters of "Home". The archive routes are in `openapi/public/archives.yaml`.
 
     **Deletion.** A deleted list disappears at once for everyone with its tasks, which a job then
     moves to the trash (`openapi/public/trash.yaml`), one entry per top-level task. Restoring one
     of them brings the list back, at the end of its space, without its other tasks.
 
-    **Sprints.** A sprint is a list with a first day, a last day on or after it ("La fin doit suivre
-    le début."), and an optional goal. Its state follows from its dates, with no start or
+    **Sprints.** A sprint is a list with a first day, a last day on or after it ("The end must follow
+    the start."), and an optional goal. Its state follows from its dates, with no start or
     completion: it is current while the date of the caller is between them. Its tasks are the tasks
     of the list: a task joins a sprint by being created in it, moved to it, or attached to a task of
     it. Its progress is the count of its tasks of the key `done` out of its tasks that are not
@@ -51,7 +51,7 @@ info:
     limit and errors.** As in `openapi/public/spaces.yaml`: the current organization of the session
     or of the personal API token, task-service's own copy of the members, `ETag` and `If-Match`, an
     optional `Idempotency-Key` on a creation, the scopes `tasks:read` and `tasks:write`, 600
-    requests per minute, French titles for the codes the web application shows.
+    requests per minute, English titles for the codes the web application shows.
 
     **Custom fields.** Every list uses the active definitions of its space, including a newly
     created list. Its creation does not alter the definitions or assign values to tasks.
@@ -89,12 +89,12 @@ paths:
       operationId: createList
       summary: Create a list or a sprint
       description: |
-        Creates a list in a space the caller has `edit` on, after its other lists ("Créer la
-        liste", "Liste créée"); with `sprint`, a sprint ("Créer le sprint", "Sprint créé"). An end
-        before the start answers `422 list.sprint-dates-invalid` ("La fin doit suivre le début.").
+        Creates a list in a space the caller has `edit` on, after its other lists ("Create the
+        list", "List created"); with `sprint`, a sprint ("Create the sprint", "Sprint created"). An end
+        before the start answers `422 list.sprint-dates-invalid` ("The end must follow the start.").
         The web application proposes the name, the dates and the appearance of a new sprint
         ("Sprint 15", the day after the end of the last sprint, 14 days, the lightning and
-        "Améthyste"); the API takes what it is sent. `organizationAccess` is on unless the body
+        "Amethyst"); the API takes what it is sent. `organizationAccess` is on unless the body
         turns it off. A caller who sees the space without `edit` on it, through the grants of some
         of its lists for example, gets `403 access.role-insufficient`.
 
@@ -113,7 +113,7 @@ paths:
               $ref: '#/components/schemas/ListCreation'
             examples:
               sprint:
-                summary: The next sprint of "Produit"
+                summary: The next sprint of "Product"
                 value:
                   name: Sprint 15
                   icon: lightning
@@ -121,7 +121,7 @@ paths:
                   sprint:
                     startDate: '2026-11-18'
                     endDate: '2026-12-01'
-                    goal: Ouvrir la facturation par siège.
+                    goal: Open per-seat billing.
               list:
                 summary: A list
                 value:
@@ -149,7 +149,7 @@ paths:
                 sprint:
                   startDate: '2026-11-18'
                   endDate: '2026-12-01'
-                  goal: Ouvrir la facturation par siège.
+                  goal: Open per-seat billing.
                 createdAt: '2026-11-08T11:20:00Z'
                 version: 1
                 organizationAccess: true
@@ -217,7 +217,7 @@ paths:
                     sprint:
                       startDate: '2026-11-03'
                       endDate: '2026-11-17'
-                      goal: Livrer la connexion SSO et la page des quotas d’organisation.
+                      goal: Ship SSO sign-in and the organization quotas page.
                     createdAt: '2026-10-30T16:00:00Z'
                     version: 2
                   - id: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f13
@@ -290,16 +290,16 @@ paths:
       operationId: updateList
       summary: Change a list or a sprint
       description: |
-        Applies a JSON Merge Patch to a list ("Modifier la liste", "Modifier le sprint", "Liste
-        modifiée", "Sprint modifié"): a member left out is unchanged, `icon: null` puts back the
+        Applies a JSON Merge Patch to a list ("Edit the list", "Edit the sprint", "List
+        updated", "Sprint updated"): a member left out is unchanged, `icon: null` puts back the
         default icon.
 
         - `sprint` with its two dates makes a list a sprint or changes the dates of a sprint; an
-          end before the start answers `422 list.sprint-dates-invalid` ("La fin doit suivre le
-          début."). `sprint: null` makes a sprint a list again, without dates or goal; its tasks
+          end before the start answers `422 list.sprint-dates-invalid` ("The end must follow the
+          start."). `sprint: null` makes a sprint a list again, without dates or goal; its tasks
           stay in it.
-        - `organizationAccess` turns the switch "Accès de l’organisation" of the dialog
-          "Partager" ("Tous les membres de Atelier Nord peuvent voir cette liste"). Off, in a space
+        - `organizationAccess` turns the switch "Organization access" of the dialog
+          "Share" ("All members of Atelier Nord can see this list"). Off, in a space
           `organization`, the members of the organization who hold no grant stop seeing the list
           and its tasks at once; in a private space it changes nothing.
         - `If-Match` is optional (`412 request.version-mismatch`).
@@ -333,7 +333,7 @@ paths:
                 value:
                   sprint: null
               organizationAccess:
-                summary: Turn off "Tous les membres de Atelier Nord peuvent voir cette liste"
+                summary: Turn off "All members of Atelier Nord can see this list"
                 value:
                   organizationAccess: false
       responses:
@@ -369,15 +369,15 @@ paths:
       operationId: deleteList
       summary: Delete a list or a sprint
       description: |
-        Deletes a list ("Supprimer la liste", "Liste « Bugs » supprimée"), archived or not, which
+        Deletes a list ("Delete the list", "List “Bugs” deleted"), archived or not, which
         needs `edit` on it (`403 access.role-insufficient`). The web application asks first for
-        the name of the list ("Pour confirmer, saisissez Bugs") and offers to archive it instead
-        ("Pour la garder de côté, archivez-la plutôt.").
+        the name of the list ("To confirm, type Bugs") and offers to archive it instead
+        ("To keep it aside, archive it instead.").
 
         The list and its tasks disappear at once for everyone: they answer `404` and leave every
         collection and count. A job then moves the tasks to the trash in bounded batches, one entry
         per top-level task with its subtasks (`openapi/public/trash.yaml`), within minutes ("N
-        tâches dans la corbeille, restaurables pendant 30 jours."); archived tasks go too and leave
+        tasks in the trash, restorable for 30 days."); archived tasks go too and leave
         the archives. Restoring one of them brings the list back, at the end of its space, without
         its other tasks. The pending access requests of the list and its tasks are dropped.
         `If-Match` is optional (`412 request.version-mismatch`).
@@ -416,8 +416,10 @@ paths:
       x-cadenway-strict-empty: true
       summary: Duplicate a list
       description: |
-        Creates an ordinary live list in the same space, with ` (copie)` appended to the name
-        after truncating the source portion to fit the name limit. Requires edit on both the source
+        Creates an ordinary live list in the same space, with ` (copy)` appended to the name
+        after truncating the source portion to fit the name limit. The suffix is in the language of
+        the account of the person who duplicates, as for the list CSV export: ` (copy)` by default,
+        its French translation from task-service's own catalog in French. Requires edit on both the source
         list and destination space; an archived source list is allowed. It copies the complete live
         task forest, regardless of filters, remapping parents and allocating fresh keys using the
         current destination prefix; a live task whose parent is outside the forest becomes a root.
@@ -486,7 +488,7 @@ paths:
       operationId: getSprintReport
       summary: Read the points, burndown and velocity of a sprint
       description: |
-        Reads a sprint the caller can see ("Rapport du Sprint 14"). Each contribution requires
+        Reads a sprint the caller can see ("Sprint 14 report"). Each contribution requires
         current task visibility as well as access to the sprint. Only ordinary root tasks that
         were in the sprint and eligible at the evaluated instant contribute. Milestones and
         cancelled, archived or trashed tasks are excluded at that instant. A purged task leaves
@@ -538,15 +540,7 @@ paths:
                 delivered:
                   points: 13
                   taskCount: 8
-                  items:
-                    [
-                      {
-                        taskKey: CAD-481,
-                        name: Corriger le libellé du formulaire,
-                        points: 0,
-                        status: done,
-                      },
-                    ]
+                  items: [{ taskKey: CAD-481, name: Fix the form label, points: 0, status: done }]
                 remaining:
                   points: 29
                   taskCount: 12
@@ -554,7 +548,7 @@ paths:
                     [
                       {
                         taskKey: CAD-482,
-                        name: Refondre l’écran de connexion SSO,
+                        name: Redesign the SSO sign-in screen,
                         points: 5,
                         status: progress,
                       },
@@ -599,7 +593,7 @@ paths:
       operationId: getListWorkload
       summary: Read scheduled work for two calendar weeks
       description: |
-        Reads the filtered live tasks the caller can see in a readable list ("Charge"). Tasks
+        Reads the filtered live tasks the caller can see in a readable list ("Workload"). Tasks
         require a due date and a positive estimate. Cancelled, archived and trashed tasks are
         excluded. With no start date the interval begins on the due date. Allocate each estimate
         across all Monday–Friday dates in its inclusive interval, then across its assignees for
@@ -660,13 +654,13 @@ paths:
                 items:
                   - assignee: { userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
                     taskKey: CAD-482
-                    name: Refondre l’écran de connexion SSO
+                    name: Redesign the SSO sign-in screen
                     status: progress
                     minutesByDay: [0, 0, 0, 0, 48, 0, 0, 48, 48, 48, 48, 0, 0, 0]
                     totalMinutes: 240
                   - assignee: { userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b31 }
                     taskKey: CAD-482
-                    name: Refondre l’écran de connexion SSO
+                    name: Redesign the SSO sign-in screen
                     status: progress
                     minutesByDay: [0, 0, 0, 0, 48, 0, 0, 48, 48, 48, 48, 0, 0, 0]
                     totalMinutes: 240
@@ -730,9 +724,9 @@ paths:
       operationId: exportListTasks
       summary: Download the visible list tasks as CSV
       description: |
-        Exports the filtered rows the caller can see in the list ("Exporter CSV"). It uses the
+        Exports the filtered rows the caller can see in the list ("Export as CSV"). It uses the
         same filters, stable order and root or subtask selection as `GET /v1/lists/{listId}/tasks`.
-        It includes the entire logical result across API pages. An optional Feuille sort
+        It includes the entire logical result across API pages. An optional Sheet sort
         chooses a published presentation column or an active custom field ID in this list's
         space. Its direction defaults to ascending and the ordinary task sort breaks ties.
         A direction without a column or a custom field unavailable in this space yields
@@ -746,10 +740,14 @@ paths:
         custom field explicitly.
 
         The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled.
-        The headers are "Identifiant", "Nom", "Statut", "Priorité", "Assignés", "Échéance"
-        and "Étiquettes", followed by active custom field names in definition order.
-        The "Assignés" cell lists known directory names in assignment order, separated by a comma
-        and a space. Status and priority use their French labels. Formula-like untrusted text, including
+        The headers are "ID", "Name", "Status", "Priority", "Assignees", "Due date"
+        and "Labels", followed by active custom field names in definition order.
+        The "Assignees" cell lists known directory names in assignment order, separated by a comma
+        and a space. Status and priority use their default labels. The headers and those labels are
+        in the language of the account of the person who exports: English by default, French when
+        its tag, compared without regard to case as BCP 47 requires, is `fr` or starts with `fr-`;
+        user-defined names (custom fields, a renamed status) stay as written. This contract gives the
+        English strings; the French ones live in task-service's own catalog. Formula-like untrusted text, including
         custom header names, is rendered literally when opened in a spreadsheet. The producer
         checks the 10,000-row limit before sending any export data. The gateway serves the file
         with the producer's safe filename. An unavailable assignee directory yields `503`
@@ -786,8 +784,8 @@ paths:
               schema:
                 type: string
               example: |
-                "Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes";"Points";"Client"
-                "CAD-482";"Refondre l’écran de connexion SSO";"En cours";"Haute";"Camille Martin, Inès Robert";"2026-11-12";"Auth, Front";"5";"Coopérative Lumen"
+                "ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels";"Points";"Client"
+                "CAD-482";"Redesign the SSO sign-in screen";"In progress";"High";"Camille Martin, Inès Robert";"2026-11-12";"Auth, Front";"5";"Coopérative Lumen"
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -852,8 +850,8 @@ paths:
       operationId: getListCounts
       summary: Read the counts of a list
       description: |
-        Returns a list with the counts of its top-level tasks, for its header ("Sprint du 3 – 17
-        nov. · 98 tâches · 25 % terminé") and the progress of a sprint. `today` is the date of the
+        Returns a list with the counts of its top-level tasks, for its header ("Sprint of Nov 3 – 17
+        · 98 tasks · 25% done") and the progress of a sprint. `today` is the date of the
         caller, for the late tasks.
 
         Scope `tasks:read` for a personal API token.
@@ -880,7 +878,7 @@ paths:
                   sprint:
                     startDate: '2026-11-03'
                     endDate: '2026-11-17'
-                    goal: Livrer la connexion SSO et la page des quotas d’organisation.
+                    goal: Ship SSO sign-in and the organization quotas page.
                   createdAt: '2026-10-30T16:00:00Z'
                   version: 2
                 counts:
@@ -966,10 +964,10 @@ paths:
       summary: Read the activity log of a list
       description: |
         Lists the entries of the activity log of the tasks of a list, recorded while they were in
-        it, the most recent first (view "Activité": "Aujourd’hui", "Hier", "Samedi 7 novembre").
-        `kind` keeps the given kinds (the chips "Statuts", "Assignations", "Créations",
-        "Priorités", "Échéances"), `actorId` the given actors ("Tout le monde" when absent);
-        `total` counts what matches ("18 événements"). An entry shows the task with its name and
+        it, the most recent first (view "Activity": "Today", "Yesterday", "Saturday, November 7").
+        `kind` keeps the given kinds (the chips "Statuses", "Assignments", "Creations",
+        "Priorities", "Due dates"), `actorId` the given actors ("Everyone" when absent);
+        `total` counts what matches ("18 events"). An entry shows the task with its name and
         status as they are now; the entries of a task the caller no longer sees, or that is
         archived or in the trash, are left out of `items` and `total`.
 
@@ -1000,7 +998,7 @@ paths:
                       id: 019a5f3c-a0b1-7c2d-9e3f-5a6b7c8d9e32
                     task:
                       key: CAD-479
-                      name: Corriger la redirection après connexion
+                      name: Fix the redirect after sign-in
                       status: progress
                     listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                     status:
@@ -1014,7 +1012,7 @@ paths:
                       id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                     task:
                       key: CAD-490
-                      name: Journaliser les connexions SSO
+                      name: Log SSO sign-ins
                       status: todo
                     listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                     assignee:
@@ -1028,7 +1026,7 @@ paths:
                       id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                     task:
                       key: CAD-488
-                      name: Page des quotas d’organisation
+                      name: Organization quotas page
                       status: todo
                     listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                     dueDate:
@@ -1120,7 +1118,7 @@ paths:
                 items:
                   - id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                     listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                    name: Bugs critiques
+                    name: Critical bugs
                     icon: bug
                     configuration:
                       layout: list
@@ -1159,7 +1157,7 @@ paths:
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Stores the explicit configuration; `422 saved-view.limit-reached` means the list is full.
         Search, milestone, subtask display, collapsed groups, zoom and standard tabs stay local;
-        Feuille-only sort is client presentation and is never sent as a server task sort.
+        Sheet-only sort is client presentation and is never sent as a server task sort.
         An optional Idempotency-Key replays the original response and Location for 24 hours;
         a changed request answers `422 idempotency.key-reused` and an in-flight replay answers
         `409 idempotency.request-in-progress`.
@@ -1178,7 +1176,7 @@ paths:
             schema:
               $ref: '#/components/schemas/SavedViewCreation'
             example:
-              name: Bugs critiques
+              name: Critical bugs
               icon: bug
               configuration:
                 layout: list
@@ -1204,7 +1202,7 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                name: Bugs critiques
+                name: Critical bugs
                 icon: bug
                 configuration:
                   layout: list
@@ -1267,7 +1265,7 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f01
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                name: Bugs critiques
+                name: Critical bugs
                 icon: bug
                 configuration:
                   layout: list
@@ -1402,7 +1400,8 @@ paths:
         permanently removes its views; restoring a list does not recreate them. Up to 50 views
         belong to a list. Applying `me` uses the current reader, and null groupBy skips task-groups.
         Creates a new view with a fresh ID and version immediately after the source, appending
-        ` (copie)` to its name after truncating the source portion to the 80-character ceiling.
+        ` (copy)` to its name after truncating the source portion to the 80-character ceiling; the
+        suffix follows the language of the account, as for duplicating a list.
         If-Match is optional and checks the source view version. `422 saved-view.limit-reached` means the list
         is full. The duplicate emits the same creation fact as an ordinary new view.
         An optional Idempotency-Key replays the original response and Location for 24 hours;
@@ -1443,7 +1442,7 @@ paths:
               example:
                 id: 019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f03
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-                name: Bugs critiques (copie)
+                name: Critical bugs (copy)
                 icon: bug
                 configuration:
                   layout: list
@@ -1548,7 +1547,7 @@ components:
       name: sheetSortColumn
       in: query
       required: false
-      description: Feuille column key or an active custom field ID for this list's space.
+      description: Sheet column key or an active custom field ID for this list's space.
       schema:
         $ref: '../../components/reporting.yaml#/components/schemas/SheetExportColumn'
     SheetExportDirection:
@@ -1627,7 +1626,7 @@ components:
         minimum: 1
   examples:
     Sprint14:
-      summary: Sprint 14 of the space "Produit"
+      summary: Sprint 14 of the space "Product"
       value:
         id: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
         spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
@@ -1637,7 +1636,7 @@ components:
         sprint:
           startDate: '2026-11-03'
           endDate: '2026-11-17'
-          goal: Livrer la connexion SSO et la page des quotas d’organisation.
+          goal: Ship SSO sign-in and the organization quotas page.
         createdAt: '2026-10-30T16:00:00Z'
         version: 2
         organizationAccess: true
@@ -1645,10 +1644,10 @@ components:
         archivedBy: null
         callerRole: edit
     RoleInsufficient:
-      summary: A person with "Lecture seule" changes the list
+      summary: A person with "View only" changes the list
       value:
         type: about:blank
-        title: Il faut le droit « Peut modifier » pour cette action.
+        title: This action requires the “Can edit” right.
         status: 403
         code: access.role-insufficient
         details:
@@ -1665,7 +1664,7 @@ components:
       summary: Personal API token without `tasks:read`
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -1674,7 +1673,7 @@ components:
       summary: Personal API token without `tasks:write`
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -1683,14 +1682,14 @@ components:
       summary: No current organization
       value:
         type: about:blank
-        title: Choisissez une organisation pour continuer.
+        title: Choose an organization to continue.
         status: 403
         code: organization.not-selected
     OrganizationMfaRequired:
       summary: Two-step verification required by the organization
       value:
         type: about:blank
-        title: 'Cette organisation exige la vérification en deux étapes : configurez-la depuis votre compte.'
+        title: 'This organization requires two-step verification: set it up from your account.'
         status: 403
         code: organization.mfa-required
         details:
@@ -1699,7 +1698,7 @@ components:
       summary: End before the start
       value:
         type: about:blank
-        title: La fin doit suivre le début.
+        title: The end must follow the start.
         status: 422
         code: list.sprint-dates-invalid
     IdempotencyKeyReused:
@@ -1713,7 +1712,7 @@ components:
       summary: Gateway limit reached
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
   responses:
@@ -1745,13 +1744,13 @@ components:
             items:
               - assignee: { userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30 }
                 taskKey: CAD-482
-                name: Refondre l’écran de connexion SSO
+                name: Redesign the SSO sign-in screen
                 status: progress
                 minutesByDay: [0, 0, 0, 0, 48, 0, 0, 48, 48, 48, 48, 0, 0, 0]
                 totalMinutes: 240
               - assignee: { userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b31 }
                 taskKey: CAD-482
-                name: Refondre l’écran de connexion SSO
+                name: Redesign the SSO sign-in screen
                 status: progress
                 minutesByDay: [0, 0, 0, 0, 48, 0, 0, 48, 48, 48, 48, 0, 0, 0]
                 totalMinutes: 240
@@ -1770,8 +1769,8 @@ components:
           schema:
             type: string
           example: |
-            "Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes";"Points";"Client"
-            "CAD-482";"Refondre l’écran de connexion SSO";"En cours";"Haute";"Camille Martin, Inès Robert";"2026-11-12";"Auth, Front";"5";"Coopérative Lumen"
+            "ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels";"Points";"Client"
+            "CAD-482";"Redesign the SSO sign-in screen";"In progress";"High";"Camille Martin, Inès Robert";"2026-11-12";"Auth, Front";"5";"Coopérative Lumen"
     ListActivitySuccess:
       description: One page of entries.
       content:
@@ -1788,7 +1787,7 @@ components:
                   id: 019a5f3c-a0b1-7c2d-9e3f-5a6b7c8d9e32
                 task:
                   key: CAD-479
-                  name: Corriger la redirection après connexion
+                  name: Fix the redirect after sign-in
                   status: progress
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                 status:
@@ -1802,7 +1801,7 @@ components:
                   id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                 task:
                   key: CAD-490
-                  name: Journaliser les connexions SSO
+                  name: Log SSO sign-ins
                   status: todo
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                 assignee:
@@ -1816,7 +1815,7 @@ components:
                   id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
                 task:
                   key: CAD-488
-                  name: Page des quotas d’organisation
+                  name: Organization quotas page
                   status: todo
                 listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
                 dueDate:
@@ -1834,7 +1833,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Liste introuvable.
+            title: List not found.
             status: 404
             code: list.not-found
     ExportRowLimitReached:
@@ -1847,7 +1846,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: La liste dépasse la limite d’export.
+            title: The list exceeds the export limit.
             status: 422
             code: list.export-row-limit-reached
             details: { maxRows: 10000 }
@@ -1861,19 +1860,19 @@ components:
             problem1:
               value:
                 type: about:blank
-                title: Vue introuvable.
+                title: View not found.
                 status: 404
                 code: saved-view.not-found
             problem2:
               value:
                 type: about:blank
-                title: Liste introuvable.
+                title: List not found.
                 status: 404
                 code: list.not-found
             problem3:
               value:
                 type: about:blank
-                title: Organisation introuvable.
+                title: Organization not found.
                 status: 404
                 code: organization.not-found
     SavedViewCreateConflict:
@@ -1886,7 +1885,7 @@ components:
             problem1:
               value:
                 type: about:blank
-                title: Cette liste est archivée.
+                title: This list is archived.
                 status: 409
                 code: saved-view.list-archived
             problem2:
@@ -1905,7 +1904,7 @@ components:
             problem1:
               value:
                 type: about:blank
-                title: Cette liste est archivée.
+                title: This list is archived.
                 status: 409
                 code: saved-view.list-archived
     SavedViewCreateRefused:
@@ -1918,7 +1917,7 @@ components:
             problem1:
               value:
                 type: about:blank
-                title: La limite de vues est atteinte.
+                title: The view limit has been reached.
                 status: 422
                 code: saved-view.limit-reached
             problem2:
@@ -1949,7 +1948,7 @@ components:
             problem1:
               value:
                 type: about:blank
-                title: Cette liste contient trop de tâches à dupliquer.
+                title: This list holds too many tasks to duplicate.
                 status: 422
                 code: list.duplicate-limit-reached
             problem2:
@@ -1992,21 +1991,21 @@ components:
               summary: No credential
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             sessionExpired:
               summary: Session ended
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             apiTokenInvalid:
               summary: Personal API token no longer valid
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     TasksReadForbidden:
@@ -2062,7 +2061,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Espace introuvable.
+            title: Space not found.
             status: 404
             code: space.not-found
     ListNotFound:
@@ -2075,7 +2074,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Liste introuvable.
+            title: List not found.
             status: 404
             code: list.not-found
     RequestInProgress:
@@ -2125,7 +2124,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -2290,4 +2289,4 @@ components:
         total:
           type: integer
           minimum: 0
-          description: Entries that match the filters, on every page ("18 événements").
+          description: Entries that match the filters, on every page ("18 events").

@@ -6,7 +6,7 @@ import type { OrganizationDeletionState } from './organizationDeletionState';
 import type { Role } from './role';
 
 /**
- * An organization of the caller, as the picker shows it ("{rôle} · {n} membres · plan {plan}").
+ * An organization of the caller, as the picker shows it ("{role} · {n} members · {plan} plan").
  */
 export interface MyOrganization {
   id: string;
@@ -24,13 +24,13 @@ export interface MyOrganization {
      * entitlement. A recent change may take time to reach this view.
      */
   plan: string;
-  /** When the caller joined it; the web application marks a recent one "Nouveau". */
+  /** When the caller joined it; the web application marks a recent one "New". */
   joinedAt: string;
   /**
      * The pending deletion of the organization, present on the owner's entry only, since
      * nobody else sees an organization whose deletion is scheduled; `null` when none is
      * pending. Choosing such an organization answers `404 organization.not-found`: the
-     * picker offers "Annuler la suppression" instead
+     * picker offers "Cancel deletion" instead
      * (`POST /v1/me/organization-deletions/{deletionId}/cancellation`). A release of
      * organization-service from before the deletion leaves the member out; a client reads
      * it as `null`.

@@ -4,7 +4,7 @@
  */
 
 /**
- * "Statut", one of `StatusKey`; `todo` ("À faire") by default.
+ * "Status", one of `StatusKey`; `todo` ("To do") by default.
  */
 export type SubtaskCreationStatus = typeof SubtaskCreationStatus[keyof typeof SubtaskCreationStatus];
 

@@ -147,7 +147,7 @@ const profileUpdated: UserProfileUpdatedV1 = {
   userId: CAMILLE_ID,
   name: 'Camille Martin',
   displayName: 'camille',
-  jobTitle: 'Responsable produit',
+  jobTitle: 'Product manager',
   timeZone: 'Europe/Paris',
   language: 'fr',
   changed: ['displayName', 'jobTitle'],
@@ -294,7 +294,7 @@ describe('routes of organizations and members', () => {
     expect(ListMembersQueryParams.safeParse({ role: ['viewer'] }).success).toBe(false);
   });
 
-  it('shows the column "Deux étapes" to the owner and the admins, and nothing to the others', () => {
+  it('shows the column "Two-step" to the owner and the admins, and nothing to the others', () => {
     const member: Record<string, unknown> = {
       id: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41',
       userId: '019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31',
@@ -310,7 +310,7 @@ describe('routes of organizations and members', () => {
     ).toEqual({ ...member, twoStepVerificationEnabled: true });
     expect(GetMemberResponse.parse(member)).toEqual(member);
     expect(
-      GetMemberResponse.safeParse({ ...member, twoStepVerificationEnabled: 'Configurée' }).success,
+      GetMemberResponse.safeParse({ ...member, twoStepVerificationEnabled: 'Set up' }).success,
     ).toBe(false);
   });
 });
@@ -346,26 +346,21 @@ describe('page size read from a query string', () => {
 
 describe('personal API tokens', () => {
   it('accepts every scope of the set, expires in 30 days by default, and refuses another scope', () => {
-    expect(
-      CreateApiTokenBody.parse({ name: 'Synchronisation GitLab', scopes: [...SCOPES] }),
-    ).toEqual({
-      name: 'Synchronisation GitLab',
+    expect(CreateApiTokenBody.parse({ name: 'GitLab sync', scopes: [...SCOPES] })).toEqual({
+      name: 'GitLab sync',
       scopes: SCOPES,
       expiration: '30-days',
     });
     expect(
-      CreateApiTokenBody.safeParse({ name: 'Synchronisation GitLab', scopes: ['tasks:delete'] })
-        .success,
+      CreateApiTokenBody.safeParse({ name: 'GitLab sync', scopes: ['tasks:delete'] }).success,
     ).toBe(false);
-    expect(
-      CreateApiTokenBody.safeParse({ name: 'Synchronisation GitLab', scopes: [] }).success,
-    ).toBe(false);
+    expect(CreateApiTokenBody.safeParse({ name: 'GitLab sync', scopes: [] }).success).toBe(false);
   });
 
   it('returns a secret of the cw_pat_ format once, beside the token', () => {
     const apiToken: Record<string, unknown> = {
       id: '019a6c30-7a8b-7c9d-8e0f-1a2b3c4d5e90',
-      name: 'Synchronisation GitLab',
+      name: 'GitLab sync',
       prefix: 'cw_pat_Exam',
       scopes: ['tasks:read'],
       organizationId: ORGANIZATION_ID,

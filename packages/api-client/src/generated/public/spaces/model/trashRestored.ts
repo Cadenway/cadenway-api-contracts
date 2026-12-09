@@ -6,7 +6,7 @@ import type { Task } from './task';
 import type { TaskList } from './taskList';
 
 /**
- * What a restoration brought back ("CAD-452 restaurée", "Avec 2 sous-tâches, de retour dans
+ * What a restoration brought back ("CAD-452 restored", "With 2 subtasks, back in
  * Sprint 14.").
  */
 export interface TrashRestored {
@@ -19,7 +19,7 @@ export interface TrashRestored {
   subtaskCount: number;
   /**
      * Whether the root left its parent, which is no longer live or can no longer take it
-     * (", détachée de son parent supprimé"); it is then a top-level task.
+     * (", detached from its deleted parent"); it is then a top-level task.
      */
   detached: boolean;
   /** Whether its list, deleted, came back with it, at the end of its space. */

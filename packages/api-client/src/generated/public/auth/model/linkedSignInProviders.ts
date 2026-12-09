@@ -5,7 +5,7 @@
 import type { LinkedSignInProvider } from './linkedSignInProvider';
 
 /**
- * The card "Fournisseurs de connexion" of an account.
+ * The card "Sign-in providers" of an account.
  */
 export interface LinkedSignInProviders {
   /**
@@ -16,7 +16,7 @@ export interface LinkedSignInProviders {
   items: LinkedSignInProvider[];
   /**
      * Whether the account has a password, the method the card keeps besides the links
-     * ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+     * ("Keep at least one method: password or linked provider.").
      */
   hasPassword: boolean;
 }

@@ -4,7 +4,7 @@
  */
 
 /**
- * `organization` ("Tout Atelier Nord") or `private` ("Privé", the lock "Espace privé"), as a
+ * `organization` ("All of Atelier Nord") or `private` ("Private", the lock "Private space"), as a
  * space carries it. Later versions may add values (`x-extensible-enum`): a client treats an
  * unknown one as `private`.
  */

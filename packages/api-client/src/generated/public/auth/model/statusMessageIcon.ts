@@ -4,12 +4,12 @@
  */
 
 /**
- * Pictogram of a status message ("Icône du message"). The mockup choices include `chat`
- * ("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`
- * ("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),
- * `code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`
- * ("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`
- * ("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The
+ * Pictogram of a status message ("Message icon"). The mockup choices include `chat`
+ * ("Message"), `users` ("Meeting"), `airplane` ("Travel"), `car`
+ * ("Commute"), `train` ("Train"), `house` ("Remote work"), `headphones` ("Focus"),
+ * `code` ("Development"), `pencil` ("Writing"), `lightbulb` ("Idea"), `calendar`
+ * ("Calendar"), `coffee` ("Break"), `fork-knife` ("Meal"), `barbell` ("Sport"), `book`
+ * ("Training"), `thermometer` ("Sick"), `sun-horizon` ("Time off") and `moon` ("Rest"). The
  * catalog also includes pictograms for the office, appointments, availability and
  * celebrations. The web application sends `chat` when the person picked none.
  */

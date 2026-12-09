@@ -9,6 +9,6 @@ import type { Problem } from './problem';
  * requires two-step verification for the role they have in it (see
  * `openapi/public/organizations.yaml`), so it cannot be turned off. `details.organizationIds`
  * lists those organizations; the web application names them from `GET /v1/organizations`
- * ("Exigée par Atelier Nord pour les propriétaires et administrateurs.").
+ * ("Required by Atelier Nord for owners and administrators.").
  */
 export type MfaRequiredByOrganizationResponse = Problem;

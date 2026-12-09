@@ -31,7 +31,7 @@ info:
     copy reads `task.created.v1` and `task.updated.v1` and ignores a `version` of the aggregate it
     has already applied; one that reacts to a fact deduplicates it on `id` only, since two facts of
     one change share its `version`. Moving a task moves its subtasks: each emits its own
-    `task.updated.v1`. Turning the switch "Accès de l’organisation" of a list emits
+    `task.updated.v1`. Turning the switch "Organization access" of a list emits
     `list.access-changed.v1` with the version of the list, beside `list.updated.v1` and with the
     same `version` when the same patch changes its name, appearance or sprint: like a fact, it is
     not another version. A consumer that keeps both the content of a list and who reaches it keeps
@@ -304,7 +304,7 @@ channels:
   listAccessChangedV1:
     address: evt.list.access-changed.v1
     description: |
-      The grants or the switch "Accès de l’organisation" of a list changed. Emitted by
+      The grants or the switch "Organization access" of a list changed. Emitted by
       task-service. Consumers: none yet; planned, cadenway-search-service and
       cadenway-realtime-gateway.
     messages:
@@ -932,8 +932,8 @@ components:
     Role:
       type: string
       description: |
-        A role given by a grant: `edit` ("Peut modifier"), `comment` ("Peut commenter") or `view`
-        ("Lecture seule") today, from the most to the least. The set may grow without a new event
+        A role given by a grant: `edit` ("Can edit"), `comment` ("Can comment") or `view`
+        ("Read only") today, from the most to the least. The set may grow without a new event
         version: a consumer treats an unknown role as `view`.
       examples: [edit]
     Grants:
@@ -1879,7 +1879,7 @@ components:
             key: CAD-482
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
-            name: Refondre l’écran de connexion SSO
+            name: Redesign the SSO sign-in screen
             dueDate: null
             completedAt: '2026-11-08T10:40:00Z'
             watcherIds: [019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31]
@@ -2148,7 +2148,7 @@ components:
           name:
             type: string
             minLength: 1
-            examples: [Produit]
+            examples: [Product]
           prefix:
             type: string
             pattern: '^[A-Z]{2,5}$'
@@ -2172,8 +2172,8 @@ components:
           statuses:
             $ref: '#/components/schemas/SpaceStatuses'
       examples:
-        - name: produit
-          summary: The space "Produit" of Atelier Nord
+        - name: product
+          summary: The space "Product" of Atelier Nord
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d01
             occurredAt: '2026-03-02T09:30:00Z'
@@ -2183,9 +2183,9 @@ components:
               id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
             version: 1
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-            name: Produit
+            name: Product
             prefix: CAD
-            description: 'Développement de Cadenway : sprints, bugs et feuille de route.'
+            description: 'Cadenway development: sprints, bugs and roadmap.'
             icon: rocket
             color: violet
             visibility: organization
@@ -2281,7 +2281,7 @@ components:
             $ref: '#/components/schemas/Changed'
       examples:
         - name: statuses
-          summary: '"En revue" renamed "Relecture"'
+          summary: '"In review" renamed "Peer review"'
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d02
             occurredAt: '2026-11-08T10:05:00Z'
@@ -2291,9 +2291,9 @@ components:
               id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
             version: 5
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
-            name: Produit
+            name: Product
             prefix: CAD
-            description: 'Développement de Cadenway : sprints, bugs et feuille de route.'
+            description: 'Cadenway development: sprints, bugs and roadmap.'
             icon: rocket
             color: violet
             visibility: organization
@@ -2303,7 +2303,7 @@ components:
               backlog: { name: null, hidden: false }
               todo: { name: null, hidden: false }
               progress: { name: null, hidden: false }
-              review: { name: Relecture, hidden: false }
+              review: { name: Peer review, hidden: false }
               testing: { name: null, hidden: false }
               waiting: { name: null, hidden: false }
               blocked: { name: null, hidden: false }
@@ -2317,7 +2317,7 @@ components:
       description: |
         Emitted once per list, in the transaction that creates it, the first list of a new space
         included. `sprint` is `null` for a list that is not a sprint. `organizationAccess`, the
-        switch "Accès de l’organisation", is on unless the creation turned it off; an event that
+        switch "Organization access", is on unless the creation turned it off; an event that
         lacks it, from before the switch existed, reads as on. A new list has no grant. A list
         created by an import carries `importId`, as its tasks do in `task.created.v1`.
 
@@ -2376,7 +2376,7 @@ components:
             $ref: '#/components/schemas/Sprint'
           organizationAccess:
             type: boolean
-            description: The switch "Accès de l’organisation" of the new list; absent, it reads as `true`.
+            description: The switch "Organization access" of the new list; absent, it reads as `true`.
           importId:
             type: string
             format: uuid
@@ -2385,7 +2385,7 @@ components:
               creation. A consumer that keeps a copy applies it like any other creation.
       examples:
         - name: sprint14
-          summary: Sprint 14 of "Produit"
+          summary: Sprint 14 of "Product"
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d03
             occurredAt: '2026-10-30T16:00:00Z'
@@ -2402,9 +2402,9 @@ components:
             sprint:
               startDate: '2026-11-03'
               endDate: '2026-11-17'
-              goal: Livrer la connexion SSO et la page des quotas d’organisation.
+              goal: Ship SSO sign-in and the organization quotas page.
         - name: imported
-          summary: The list of a Trello board import into "Produit"
+          summary: The list of a Trello board import into "Product"
           payload:
             id: 019a7011-6f7a-7b8c-9d0e-1f2a3b4c5d05
             occurredAt: '2026-11-08T10:21:10Z'
@@ -2415,7 +2415,7 @@ components:
             version: 1
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
-            name: Campagnes
+            name: Campaigns
             icon: null
             color: gris
             sprint: null
@@ -2503,7 +2503,7 @@ components:
             sprint:
               startDate: '2026-11-03'
               endDate: '2026-11-19'
-              goal: Livrer la connexion SSO et la page des quotas d’organisation.
+              goal: Ship SSO sign-in and the organization quotas page.
             changed: [sprint]
     taskCreatedV1:
       name: task.created.v1
@@ -2636,7 +2636,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Refondre l’écran de connexion SSO
+            name: Redesign the SSO sign-in screen
             status: todo
             cancelReason: null
             priority: haute
@@ -2662,7 +2662,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e05
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f31
             parentKey: null
-            name: Préparer la campagne de rentrée
+            name: Prepare the back-to-school campaign
             status: progress
             cancelReason: null
             priority: moyenne
@@ -2670,7 +2670,7 @@ components:
             dueDate: '2026-11-20'
             startDate: null
             estimateMinutes: null
-            labels: [Campagnes]
+            labels: [Campaigns]
             completedAt: null
             milestone: false
             recurrence: none
@@ -2813,7 +2813,7 @@ components:
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f13
             previousListId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Refondre l’écran de connexion SSO
+            name: Redesign the SSO sign-in screen
             status: progress
             cancelReason: null
             priority: haute
@@ -2909,7 +2909,7 @@ components:
             $ref: '#/components/schemas/CancelReason'
           cancelNote:
             type: [string, 'null']
-            description: '"Précision" of the cancellation; `null` when there is none or the task is not cancelled.'
+            description: '"Details" of the cancellation; `null` when there is none or the task is not cancelled.'
           priority:
             $ref: '#/components/schemas/PriorityKey'
           assigneeIds:
@@ -2942,7 +2942,7 @@ components:
               format: uuid
       examples:
         - name: review
-          summary: CAD-482 passes from "En cours" to "En revue"
+          summary: CAD-482 passes from "In progress" to "In review"
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d07
             occurredAt: '2026-11-08T10:30:00Z'
@@ -2955,7 +2955,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Refondre l’écran de connexion SSO
+            name: Redesign the SSO sign-in screen
             status: review
             previousStatus: progress
             cancelReason: null
@@ -2977,7 +2977,7 @@ components:
         Emitted once per person added to the assignees of a task, at its creation or by a change,
         beside `task.created.v1` or `task.updated.v1` and with their `version`. `assigneeId` is the
         person added; `assigneeIds` all the assignees after the change. The actor assigned
-        themself when `actor.id` is `assigneeId` ("s’est assigné la tâche"). No event follows a
+        themself when `actor.id` is `assigneeId` ("assigned themselves the task"). No event follows a
         removal from the assignees but `task.updated.v1`. An import does not emit it for the
         assignees of the tasks it creates (see `importId` of `task.created.v1`).
 
@@ -3091,7 +3091,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Journaliser les connexions SSO
+            name: Log SSO sign-ins
             status: todo
             cancelReason: null
             priority: moyenne
@@ -3227,11 +3227,11 @@ components:
     listAccessChangedV1:
       name: list.access-changed.v1
       title: List access changed
-      summary: The grants or the switch "Accès de l’organisation" of a list changed.
+      summary: The grants or the switch "Organization access" of a list changed.
       description: |
         Emitted when a grant of a list is given, changed or removed, by a person who has `edit` on
         it, by the approval of a request, or when a member leaves the organization (`actor`
-        `{ type: 'system', id: 'task-service' }`), and when its switch "Accès de l’organisation"
+        `{ type: 'system', id: 'task-service' }`), and when its switch "Organization access"
         is turned, and republishes the snapshot on list restoration. Carries every grant of the list and the switch after the change, `changed`
         (`grants`, `organizationAccess` today), `changedUserIds` the people whose grant changed
         (empty when only the switch changed or access is republished on restore), and the version
@@ -3284,7 +3284,7 @@ components:
           organizationAccess:
             type: boolean
             description: |
-              The switch "Accès de l’organisation": on, every owner, admin and member of the
+              The switch "Organization access": on, every owner, admin and member of the
               organization has `edit` on the list when its space is `organization`.
           grants:
             $ref: '#/components/schemas/Grants'
@@ -3340,10 +3340,10 @@ components:
       title: Space access requested
       summary: Someone asked for access to a space.
       description: |
-        Emitted when a request for access to a space is stored ("Demander l’accès"): only for a
+        Emitted when a request for access to a space is stored ("Request access"): only for a
         space of the organization on which the requester has no role, once per requester while it
-        is pending. `actor` is the requester; `spaceOwnerUserId` is whom to tell ("Demande envoyée
-        à Léa Petit"), and the people who manage the space may answer it. `version` is that of the
+        is pending. `actor` is the requester; `spaceOwnerUserId` is whom to tell ("Request sent
+        to Léa Petit"), and the people who manage the space may answer it. `version` is that of the
         request, `1`. The names of the target let the notice name it
         without calling back.
 
@@ -3405,7 +3405,7 @@ components:
             description: Account of the owner of the space.
           message:
             type: [string, 'null']
-            description: '"Message pour Léa (facultatif)"; `null` when there is none.'
+            description: '"Message for Léa (optional)"; `null` when there is none.'
       examples:
         - name: direction
           summary: Camille Martin asks Léa Petit for the private space "Direction"
@@ -3422,7 +3422,7 @@ components:
             spaceName: Direction
             requesterUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
             spaceOwnerUserId: 019a5f3c-b2c3-7d4e-8f5a-6b7c8d9e0f33
-            message: Je dois chiffrer la part outillage du budget 2027.
+            message: I need to cost the tooling share of the 2027 budget.
     listAccessRequestedV1:
       name: list.access-requested.v1
       title: List access requested
@@ -3894,7 +3894,7 @@ components:
       title: Space deleted
       summary: A space was deleted, with its lists and their tasks.
       description: |
-        Emitted once per space, when a person who manages it deletes it ("Supprimer l’espace"):
+        Emitted once per space, when a person who manages it deletes it ("Delete the space"):
         the space, all its lists, archived ones included, and their tasks are gone at once, and a
         consumer drops them by `spaceId`, without a `list.deleted.v1` per list. The
         `task.trashed.v1` of its tasks follow within minutes, as a job moves them to the trash. Its
@@ -4048,7 +4048,7 @@ components:
       title: List archived
       summary: A list or a sprint was archived.
       description: |
-        Emitted when a list is archived ("Archiver la liste"): it leaves the sidebar, the lists of
+        Emitted when a list is archived ("Archive the list"): it leaves the sidebar, the lists of
         its space and the overview, and reads by its id; its tasks stay as they are and emit
         nothing. Carries the whole list.
 
@@ -4107,7 +4107,7 @@ components:
             $ref: '#/components/schemas/Sprint'
           organizationAccess:
             type: boolean
-            description: The switch "Accès de l’organisation".
+            description: The switch "Organization access".
       examples:
         - name: sprint13
           summary: Camille Martin archives Sprint 13
@@ -4127,14 +4127,14 @@ components:
             sprint:
               startDate: '2026-10-20'
               endDate: '2026-11-02'
-              goal: Livrer les invitations par lien.
+              goal: Ship invitations by link.
             organizationAccess: true
     listUnarchivedV1:
       name: list.unarchived.v1
       title: List unarchived
       summary: An archived list or sprint was restored.
       description: |
-        Emitted when an archived list is restored, at the end of its space ("Restaurer la liste"),
+        Emitted when an archived list is restored, at the end of its space ("Restore the list"),
         or with an archived task restored into it. Carries the whole list.
 
         Personal data: none beyond the ids.
@@ -4192,10 +4192,10 @@ components:
             $ref: '#/components/schemas/Sprint'
           organizationAccess:
             type: boolean
-            description: The switch "Accès de l’organisation".
+            description: The switch "Organization access".
       examples:
         - name: sprint13
-          summary: Sprint 13 is back in "Produit"
+          summary: Sprint 13 is back in "Product"
           payload:
             id: 019a7005-6f7a-7b8c-9d0e-1f2a3b4c5d21
             occurredAt: '2026-11-08T17:00:00Z'
@@ -4212,14 +4212,14 @@ components:
             sprint:
               startDate: '2026-10-20'
               endDate: '2026-11-02'
-              goal: Livrer les invitations par lien.
+              goal: Ship invitations by link.
             organizationAccess: true
     listDeletedV1:
       name: list.deleted.v1
       title: List deleted
       summary: A list or a sprint was deleted, with its tasks.
       description: |
-        Emitted once per list deleted by itself ("Supprimer la liste"): the list and its tasks are
+        Emitted once per list deleted by itself ("Delete the list"): the list and its tasks are
         gone at once, and the `task.trashed.v1` of its tasks follow within minutes, as a job moves
         them to the trash. A deleted space emits `space.deleted.v1` instead, for all its lists. A
         task restored from the trash brings the list back (`list.restored.v1`).
@@ -4333,7 +4333,7 @@ components:
             $ref: '#/components/schemas/Sprint'
           organizationAccess:
             type: boolean
-            description: The switch "Accès de l’organisation".
+            description: The switch "Organization access".
       examples:
         - name: bugs
           summary: The list "Bugs" comes back with CAD-475
@@ -4470,7 +4470,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Ancienne page des tarifs
+            name: Old pricing page
             status: done
             cancelReason: null
             priority: basse
@@ -4599,7 +4599,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Ancienne page des tarifs
+            name: Old pricing page
             status: done
             cancelReason: null
             priority: basse
@@ -4615,7 +4615,7 @@ components:
       summary: A task went to the trash, with the entry it belongs to.
       description: |
         Emitted once per task of a trash entry, the root first, then its subtasks at every level:
-        when a person deletes it ("Supprimer la tâche"), or when the job of a deleted list or space
+        when a person deletes it ("Delete the task"), or when the job of a deleted list or space
         moves it, with the actor of that deletion. The task leaves every collection and count;
         `entryId` names its entry, `rootKey` its root, `purgeAt` when it is erased unless
         restored. Carries the task as it was, as `task.updated.v1` does; an archived task that goes
@@ -4742,7 +4742,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Ancien écran de connexion
+            name: Old sign-in screen
             status: cancelled
             cancelReason: duplicate
             priority: basse
@@ -4888,7 +4888,7 @@ components:
             spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01
             listId: 019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12
             parentKey: null
-            name: Ancien écran de connexion
+            name: Old sign-in screen
             status: cancelled
             cancelReason: duplicate
             priority: basse
@@ -4906,8 +4906,8 @@ components:
       summary: A task of the trash was erased for good.
       description: |
         Emitted once per task erased for good, with its entry: 30 days after the deletion by the
-        daily purge (`actor` `{ type: 'system', id: 'task-service' }`), by "Supprimer
-        définitivement", or by the purge that follows "Vider la corbeille", with the actor who
+        daily purge (`actor` `{ type: 'system', id: 'task-service' }`), by "Delete
+        forever", or by the purge that follows "Empty the trash", with the actor who
         asked. The task, its checklist and its activity are gone; its attachments are for
         cadenway-storage-service to erase. Its key is never given again.
 

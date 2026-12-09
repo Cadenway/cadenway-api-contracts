@@ -17,8 +17,8 @@ export interface ListPatch {
   color?: LookColor;
   sprint?: SprintInput | null;
   /**
-     * Turns the switch "Accès de l’organisation" on or off ("Tous les membres de Atelier
-     * Nord peuvent voir cette liste").
+     * Turns the switch "Organization access" on or off ("All members of Atelier
+     * Nord can see this list").
      */
   organizationAccess?: boolean;
 }

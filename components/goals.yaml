@@ -23,14 +23,14 @@ components:
       maxLength: 300
       pattern: '\S'
       description: Name of the goal, with surrounding whitespace removed.
-      examples: [Lancer le SSO pour les entreprises]
+      examples: [Launch SSO for companies]
     GoalResultLabel:
       type: string
       minLength: 1
       maxLength: 300
       pattern: '\S'
       description: Label of the key result, with surrounding whitespace removed.
-      examples: [Organisations clientes connectées en SSO]
+      examples: [Client organizations signed in with SSO]
     GoalProgressPercent:
       type: number
       minimum: 0

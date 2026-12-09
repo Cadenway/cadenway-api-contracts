@@ -23,7 +23,7 @@ import {
  * Constant atelierNordTeamPrice
  *
  * @description
- * The annual Team price per seat of the Organisation › Facturation fixture.
+ * The annual Team price per seat of the Organization › Billing fixture.
  *
  * @type {Record<string, unknown>}
  */
@@ -313,7 +313,7 @@ describe('Billing plan catalog and subscription management', () => {
       SubmitBillingSalesRequestBody.safeParse({
         plan: 'enterprise',
         teamSize: 200,
-        message: 'Hébergement en France et SSO SAML.',
+        message: 'Hosting in France and SAML SSO.',
         contactEmail: 'compta@ateliernord.fr',
       }).success,
     ).toBe(true);

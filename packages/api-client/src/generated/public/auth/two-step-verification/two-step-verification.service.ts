@@ -83,12 +83,12 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class TwoStepVerificationService {
   private readonly http = inject(HttpClient);
 /**
- * Returns the state of the card "Vérification en deux étapes" of the account: whether it is
- * on ("Activée" / "Désactivée"), the authenticator app ("Configurée le 3 mars 2026 · méthode
- * principale"), the security keys ("2 clés : YubiKey 5C NFC, Touch ID (MacBook Air)"), the
- * backup codes left ("7 codes inutilisés sur 10"), and the organizations whose policy
- * requires it of the person ("Exigée par Atelier Nord pour les propriétaires et
- * administrateurs."), which the web application names from `GET /v1/organizations`. Never
+ * Returns the state of the card "Two-step verification" of the account: whether it is
+ * on ("Enabled" / "Disabled"), the authenticator app ("Configured on 3 March 2026 · primary
+ * method"), the security keys ("2 keys: YubiKey 5C NFC, Touch ID (MacBook Air)"), the
+ * backup codes left ("7 unused codes out of 10"), and the organizations whose policy
+ * requires it of the person ("Required by Atelier Nord for owners and
+ * administrators."), which the web application names from `GET /v1/organizations`. Never
  * returns a secret. Session only: a personal API token gets
  * `403 auth.api-token-not-accepted`.
  * @summary Read the two-step verification of the account
@@ -124,10 +124,10 @@ export class TwoStepVerificationService {
     );
   }
 /**
- * Turns the two-step verification of the account off ("Désactiver"): the authenticator app,
+ * Turns the two-step verification of the account off ("Turn off"): the authenticator app,
  * the security keys and the backup codes are deleted, and every trusted device is forgotten.
- * The next sign-ins open a session with the password or the email code alone ("Votre compte
- * n'est protégé que par un mot de passe."). Turning it off when it is off answers `204` and
+ * The next sign-ins open a session with the password or the email code alone ("Your account
+ * is protected only by a password."). Turning it off when it is off answers `204` and
  * emits nothing.
  *
  * The checks run in this order:
@@ -139,7 +139,7 @@ export class TwoStepVerificationService {
  *
  * Emits `user.two-step-verification-changed.v1` (`change: disabled`), from which
  * notification-service sends a security email and organization-service updates the column
- * "Deux étapes" of its members. Session only: a personal API token gets
+ * "Two-step" of its members. Session only: a personal API token gets
  * `403 auth.api-token-not-accepted`.
  * @summary Turn two-step verification off
  */
@@ -174,15 +174,15 @@ export class TwoStepVerificationService {
     );
   }
 /**
- * Starts the setup of an authenticator app ("Configurer l'application d'authentification",
- * step "Scanner"): returns a new secret, once, with the `otpauth://` URI the web application
- * draws as a QR code ("Scannez ce code avec votre application, ou saisissez la clé :"), in
+ * Starts the setup of an authenticator app ("Set up the authenticator app",
+ * step "Scan"): returns a new secret, once, with the `otpauth://` URI the web application
+ * draws as a QR code ("Scan this code with your app, or enter the key:"), in
  * the browser, never through a remote service or a URL. The secret is a secret: the web
  * application shows it grouped by 4 and copies it without spaces, and never keeps it. Nothing changes on the account until the confirmation with a
  * code of the app (`POST /v1/me/two-step-verification/authenticator-app/setup/confirmation`).
  *
  * - The same route turns two-step verification on, when it is off, and reconfigures the app
- *   ("Reconfigurer"), when it is on: the current app keeps working until the new one is
+ *   ("Reconfigure"), when it is on: the current app keeps working until the new one is
  *   confirmed.
  * - The pending setup belongs to this session and expires 15 minutes later; a new start
  *   replaces it and its secret.
@@ -228,17 +228,17 @@ export class TwoStepVerificationService {
     );
   }
 /**
- * Checks a code the new app shows ("Vérifier", "Code affiché par l'application") against the
+ * Checks a code the new app shows ("Verify", "Code shown by the app") against the
  * secret of the pending setup of this session, then makes it the authenticator app of the
  * account.
  *
  * - When two-step verification was off, it turns on, with 10 new backup codes returned here
- *   once ("Application configurée", "Conservez ces codes de secours hors ligne : chacun ne
- *   sert qu'une fois."; toast "Vérification en deux étapes activée", "Elle vous sera
- *   demandée à la prochaine connexion."). `change: enabled`.
+ *   once ("App configured", "Keep these backup codes offline: each one works
+ *   only once."; toast "Two-step verification enabled", "You will be asked for it
+ *   at your next sign-in."). `change: enabled`.
  * - When it was on, the new app replaces the previous one, whose codes stop working; the
  *   backup codes stay, and `backupCodes` is `null`: the web application skips the step
- *   "Codes de secours". `change: authenticator-app-replaced`.
+ *   "Backup codes". `change: authenticator-app-replaced`.
  * - A wrong code answers `422 auth.two-step-code-invalid`, without a count of attempts: the
  *   setup stays pending. A setup that expired, was replaced, or belongs to another session,
  *   or no setup: `422 auth.two-step-setup-expired`, and the person starts again.
@@ -247,7 +247,7 @@ export class TwoStepVerificationService {
  * as a recent two-step authentication of this session, and turning two-step verification on
  * ends the windows that the other sessions of the account opened with a password. Emits
  * `user.two-step-verification-changed.v1`, from which notification-service sends a security
- * email ("La vérification en deux étapes est activée") and organization-service updates its
+ * email ("Two-step verification is on") and organization-service updates its
  * directory. Session only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Confirm the authenticator app with one of its codes
  */
@@ -285,10 +285,10 @@ export class TwoStepVerificationService {
     );
   }
 /**
- * Replaces the backup codes of the account with 10 new ones, returned here once ("Nouveaux
- * codes de secours"); the previous ones stop working at once ("Les 7 codes précédents ne
- * fonctionnent plus."). The web application offers to copy them and to download
- * `cadenway-codes-de-secours.txt`. Two-step verification must be on
+ * Replaces the backup codes of the account with 10 new ones, returned here once ("New
+ * backup codes"); the previous ones stop working at once ("The 7 previous codes no
+ * longer work."). The web application offers to copy them and to download
+ * `cadenway-backup-codes.txt`. Two-step verification must be on
  * (`409 auth.two-step-not-enabled`), and recent authentication of this session is required
  * (`403 auth.reauthentication-required`). Emits `user.two-step-verification-changed.v1`
  * (`change: backup-codes-regenerated`), from which notification-service sends a security
@@ -330,8 +330,8 @@ export class TwoStepVerificationService {
     );
   }
 /**
- * Starts the registration of a security key or of the biometrics of the device ("Ajouter une
- * clé"): returns the options the web application passes to `navigator.credentials.create`
+ * Starts the registration of a security key or of the biometrics of the device ("Add a
+ * key"): returns the options the web application passes to `navigator.credentials.create`
  * (through `PublicKeyCredential.parseCreationOptionsFromJSON` or an equivalent), with a new
  * WebAuthn challenge and the keys the account already has, so that the browser refuses to
  * register one twice. The pending registration belongs to this session and expires 5 minutes
@@ -381,8 +381,8 @@ export class TwoStepVerificationService {
 /**
  * Checks the answer of the browser to the options of
  * `POST /v1/me/two-step-verification/security-keys/registration` and adds the key to the
- * account under `name` ("Clé de sécurité ajoutée", "Elle pourra servir dès la prochaine
- * connexion."). The web application sends `credential` as the browser gave it, serialized as
+ * account under `name` ("Security key added", "It can be used from your next
+ * sign-in."). The web application sends `credential` as the browser gave it, serialized as
  * JSON (`PublicKeyCredential.toJSON()` or an equivalent). The key then answers the two-step
  * challenges of the sign-ins.
  *

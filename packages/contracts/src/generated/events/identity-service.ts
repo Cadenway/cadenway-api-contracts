@@ -109,12 +109,12 @@ export interface PasswordResetLinkIssuedV1 {
   /** When the link stops working, 30 minutes after it was issued. */
   expiresAt: string;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -267,12 +267,12 @@ export interface SessionOpenedOnNewDeviceV1 {
   /** Account of the session. */
   userId: string;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -621,12 +621,12 @@ export interface UserDeletionCancelledV1 {
   /** The session the sign-in opened. */
   sessionId: string;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -777,12 +777,12 @@ export interface UserEmailChangedV1 {
   /** Full name of the account, for the greeting. */
   name: string;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -908,12 +908,12 @@ export interface UserPasswordChangedV1 {
   /** Sessions the change closed; always 0 for a `change`. */
   closedSessionCount: number;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -1073,12 +1073,12 @@ export interface UserSignInProviderLinkedV1 {
    */
   accountLabel: string | null;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -1180,12 +1180,12 @@ export interface UserSignInProviderUnlinkedV1 {
    */
   accountLabel: string | null;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {
@@ -1334,7 +1334,7 @@ export interface UserStatusMessageChangedV1 {
      */
     icon: string;
     /**
-     * Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most
+     * Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most
      * (the counter "n / 80" of the dialog counts them, as the input of the web application
      * does). That is the authoritative limit: identity-service and the generated request
      * validators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as
@@ -1354,7 +1354,7 @@ export interface UserStatusMessageChangedV1 {
     text: string;
     /**
      * A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog
-     * selects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add
+     * selects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add
      * choices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.
      */
     clearAfter: string;
@@ -1427,7 +1427,7 @@ export interface UserTwoStepVerificationChangedV1 {
    * not know; the list has no upper bound, so that a new method needs no new version.
    */
   methods: string[];
-  /** Backup codes not used yet after the change ("10 codes générés"); 0 when it is off. */
+  /** Backup codes not used yet after the change ("10 codes generated"); 0 when it is off. */
   backupCodesRemaining: number;
   /**
    * The key added or removed, for `security-key-added` and `security-key-removed`;
@@ -1438,12 +1438,12 @@ export interface UserTwoStepVerificationChangedV1 {
     name: string;
   } | null;
   /**
-   * The browser a request came from, shown in the rows "Appareil" and "Adresse IP" of the
-   * email. No place ("Lieu (approximatif)") is derived from the address.
+   * The browser a request came from, shown in the rows "Device" and "IP address" of the
+   * email. No place ("Location (approximate)") is derived from the address.
    */
   client: {
     /**
-     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox sur
+     * The device of a browser, as identity-service reads it from its `User-Agent` ("Firefox on
      * Windows"). A member it cannot read is `null`.
      */
     device: {

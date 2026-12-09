@@ -10,7 +10,7 @@ export interface TrashEntryPage {
   items: TrashEntry[];
   nextCursor: NextCursor | null;
   /**
-     * Entries the caller may restore, on every page ("2 éléments").
+     * Entries the caller may restore, on every page ("2 items").
      * @minimum 0
      */
   total: number;

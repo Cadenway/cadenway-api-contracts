@@ -4,7 +4,7 @@
  */
 
 /**
- * "Faire confiance à cet appareil pendant 30 jours": the gateway sets the device cookie, and
+ * "Trust this device for 30 days": the gateway sets the device cookie, and
  * the sign-ins of this account from this browser skip the challenge for 30 days.
  */
 export type TrustDevice = boolean;

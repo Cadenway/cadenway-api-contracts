@@ -261,8 +261,8 @@ export class BillingService {
     );
   }
 /**
- * Feeds the plan card of Organisation › Facturation ("Visible par la propriétaire
- * uniquement"). The gateway takes the organization from the browser session and verifies an
+ * Feeds the plan card of Organization › Billing ("Visible to the owner
+ * only"). The gateway takes the organization from the browser session and verifies an
  * active owner membership with Organization on every request.
  *
  * Billing returns its committed plan, seat limit, seat quantity, scheduled seat decrease,
@@ -305,7 +305,7 @@ export class BillingService {
     );
   }
 /**
- * "Gérer les sièges" of Organisation › Facturation. The gateway verifies an active owner
+ * "Manage seats" of Organization › Billing. The gateway verifies an active owner
  * membership with Organization on every request, including retries. Only a paid
  * self-service subscription (Team) that is `active` or `trialing` has seats to change:
  * otherwise `409 billing.seats-not-adjustable`.
@@ -319,10 +319,10 @@ export class BillingService {
  *   the Stripe quantity, commits the new seat limit and publishes `subscription.changed.v1`
  *   with a new entitlement version; Organization applies it to seat admission when it
  *   receives the event. Stripe prorates the added seats from the change to the end of the
- *   current billing period ("facturés au prorata dès aujourd'hui"). Nothing is charged at
+ *   current billing period ("billed pro rata from today"). Nothing is charged at
  *   once: the prorated amount goes on the next seat-adjustment invoice, issued monthly for
  *   an annual price, or on the renewal invoice for a monthly price.
- * - **Fewer seats** are scheduled for the renewal ("retirés au prochain renouvellement")
+ * - **Fewer seats** are scheduled for the renewal ("removed at the next renewal")
  *   and replace any scheduled decrease. The organization keeps its billed quantity and seat
  *   limit until then; nothing is refunded or credited. At the renewal Billing reads the
  *   active seats from Organization and applies the greater of the requested quantity and
@@ -419,19 +419,19 @@ export class BillingService {
     );
   }
 /**
- * "Passer au plan Gratuit ?" then "Rétrograder" in Organisation › Facturation. The gateway
+ * "Switch to the Free plan?" then "Downgrade" in Organization › Billing. The gateway
  * verifies an active owner membership with Organization on every request, including
  * retries.
  *
- * The change is scheduled for the end of the current billing period ("Il prendra effet au
- * renouvellement"): the organization keeps the Team plan, its seats and its limits until
+ * The change is scheduled for the end of the current billing period ("It takes effect at the
+ * renewal"): the organization keeps the Team plan, its seats and its limits until
  * then, and nothing is refunded. Billing marks the Stripe subscription to cancel at the end
  * of the period and drops any scheduled seat decrease; `subscription.changed.v1` is
  * published only when the Free plan takes effect, with the Free limits.
  *
  * Billing refuses the change while the organization uses more than the Free plan allows,
  * reading the seats in use from Organization and the attachment bytes from its usage
- * measurement (`409 billing.usage-exceeds-plan`, the disabled "Rétrograder" of the
+ * measurement (`409 billing.usage-exceeds-plan`, the disabled "Downgrade" of the
  * mockup). Usage can grow again before the renewal: the Free plan then still takes effect,
  * Organization and Storage keep the existing members and attachments, and refuse new ones
  * while the organization is above the Free limits.
@@ -476,7 +476,7 @@ export class BillingService {
     );
   }
 /**
- * "Garder Équipe" after a scheduled downgrade: the subscription renews on its current plan
+ * "Keep Team" after a scheduled downgrade: the subscription renews on its current plan
  * and seats. The gateway verifies an active owner membership with Organization on every
  * request. Billing removes the scheduled cancellation of the Stripe subscription before the
  * end of the period.
@@ -518,7 +518,7 @@ export class BillingService {
     );
   }
 /**
- * "Modifier sur la page sécurisée": the owner changes the payment method, the billing
+ * "Change on the secure page": the owner changes the payment method, the billing
  * details (invoice email, address, VAT number) and reads past invoices on Stripe's secured
  * page; Cadenway never sees nor stores card numbers. The gateway verifies an active owner
  * membership with Organization on every request.
@@ -567,7 +567,7 @@ export class BillingService {
     );
   }
 /**
- * Returns the plan catalog of Organisation › Facturation ("Changer de plan"): Free, Team and
+ * Returns the plan catalog of Organization › Billing ("Change plan"): Free, Team and
  * Enterprise, with their published allowances, feature keys and recurring prices per seat.
  * Prices come from the active Stripe Prices Billing has configured for each plan; Stripe
  * Price identifiers are never returned. The Free plan and a plan sold on quotation have no
@@ -610,10 +610,10 @@ export class BillingService {
     );
   }
 /**
- * "Contacter l’équipe commerciale" on the Enterprise card of Organisation › Facturation,
- * then "Demande envoyée — L’équipe commerciale vous répond sous un jour ouvré". The gateway
+ * "Contact the sales team" on the Enterprise card of Organization › Billing,
+ * then "Request sent — The sales team answers you within one business day". The gateway
  * verifies an active owner membership with Organization on every request: the plan list is
- * on the owner's Facturation page. The mockup sends the request in one click, so the body
+ * on the owner's Billing page. The mockup sends the request in one click, so the body
  * may be empty (`{}`).
  *
  * Billing records the request and publishes the restricted event

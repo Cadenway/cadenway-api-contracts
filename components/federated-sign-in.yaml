@@ -134,7 +134,7 @@ components:
       type: object
       additionalProperties: false
       required: [items, hasPassword]
-      description: The card "Fournisseurs de connexion" of an account.
+      description: The card "Sign-in providers" of an account.
       properties:
         items:
           type: array
@@ -148,7 +148,7 @@ components:
           type: boolean
           description: |
             Whether the account has a password, the method the card keeps besides the links
-            ("Gardez au moins une méthode : mot de passe ou fournisseur associé.").
+            ("Keep at least one method: password or linked provider.").
     LinkedSignInProvider:
       type: object
       additionalProperties: false
@@ -163,7 +163,7 @@ components:
           type: [string, 'null']
           maxLength: 254
           description: |
-            How the row names the provider account ("Associé · <accountLabel>"): its address for
+            How the row names the provider account ("Linked · <accountLabel>"): its address for
             Google and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken
             from the verified provider response at the link and refreshed by each sign-in
             through it; `null` when the provider gave none. Display only: never an identifier,

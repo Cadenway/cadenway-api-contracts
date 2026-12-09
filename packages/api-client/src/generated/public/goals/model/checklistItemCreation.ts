@@ -5,7 +5,7 @@
 
 export interface ChecklistItemCreation {
   /**
-     * "Élément de checklist", trimmed; a text made only of spaces is refused with
+     * "Checklist item", trimmed; a text made only of spaces is refused with
      * `400 request.invalid`.
      * @minLength 1
      * @maxLength 300

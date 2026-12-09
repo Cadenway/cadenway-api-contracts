@@ -42,7 +42,7 @@ components:
           type: string
           format: uuid
           description: |
-            The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+            The membership of the proposed owner ("New owner"), an admin or a member of
             the organization, never a guest nor the owner.
     OwnershipTransferParty:
       type: object
@@ -63,8 +63,8 @@ components:
       type: object
       required: [id, status, from, to, requestedAt, expiresAt, answeredAt]
       description: |
-        A request to transfer the ownership of an organization ("Demande de transfert envoyée",
-        "{name} doit l’accepter sous 7 jours.").
+        A request to transfer the ownership of an organization ("Transfer request sent",
+        "{name} must accept it within 7 days.").
       properties:
         id:
           type: string
@@ -99,8 +99,8 @@ components:
       type: object
       required: [id, organization, requestedBy, expiresAt]
       description: |
-        A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
-        propriétaire d’Atelier Nord").
+        A pending transfer proposed to the caller ("Camille Martin offers you to become the
+        owner of Atelier Nord").
       properties:
         id:
           type: string

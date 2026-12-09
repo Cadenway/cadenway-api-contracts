@@ -15,7 +15,7 @@ import {
 } from '../../packages/contracts/src/generated/validators/public/members';
 import { dereference } from '../../scripts/lib/dereference.mjs';
 
-// The column "Activité" of the member list: identity-service records a five-minute window of
+// The column "Activity" of the member list: identity-service records a five-minute window of
 // session activity per membership, organization-service keeps the latest one, and the member
 // reads answer it to the owner and the admins only. The field stays optional so that an older
 // gateway or organization-service still validates, and nullable for a member never seen.

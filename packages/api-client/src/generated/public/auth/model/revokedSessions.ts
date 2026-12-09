@@ -5,7 +5,7 @@
 
 export interface RevokedSessions {
   /**
-     * Sessions closed by the request ("2 sessions fermées").
+     * Sessions closed by the request ("2 sessions closed").
      * @minimum 0
      */
   revokedCount: number;

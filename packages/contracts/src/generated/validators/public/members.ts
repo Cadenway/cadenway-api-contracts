@@ -37,13 +37,13 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 /**
  * Lists the members of the current organization, sorted by name without regard to case or
  * accents, then by id. `search` matches the name and the address the same way
- * ("Rechercher un membre"); `role` keeps the given roles (the tab "Administrateurs" is
- * `role=owner,admin`). `total` counts the members that match, for "{a}–{b} sur {n}
- * personnes"; `counts` counts every member by role, whatever the filters, for the tabs and
+ * ("Search for a member"); `role` keeps the given roles (the tab "Administrators" is
+ * `role=owner,admin`). `total` counts the members that match, for "{a}–{b} of {n}
+ * people"; `counts` counts every member by role, whatever the filters, for the tabs and
  * the summary. Owner, admins and members only: a guest gets
  * `403 organization.role-forbidden`. For the owner and the admins, each member carries
- * `twoStepVerificationEnabled` (column "Deux étapes") and `lastActiveAt` (column
- * "Activité", see "Last activity"); the order stays by name. Each member carries its status
+ * `twoStepVerificationEnabled` (column "Two-step") and `lastActiveAt` (column
+ * "Activity", see "Last activity"); the order stays by name. Each member carries its status
  * message and its version (see "Status messages").
  *
  * Scope `members:read` for a personal API token.
@@ -62,7 +62,7 @@ export const ListMembersQueryParams = zod.object({
   "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
   "limit": zod.coerce.number().int().min(1).max(listMembersQueryLimitMax).default(listMembersQueryLimitDefault).describe('Page size.'),
   "search": zod.string().min(1).max(listMembersQuerySearchMax).optional().describe('Text to find in the name or the address, without regard to case or accents.'),
-  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n')).min(1).max(listMembersQueryRoleMax).optional().describe('Roles to keep, separated by commas; every role when absent.')
+  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n')).min(1).max(listMembersQueryRoleMax).optional().describe('Roles to keep, separated by commas; every role when absent.')
 })
 
 export const listMembersHeaderIfOrganizationMatchRegExp = new RegExp('^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-7[0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}$');
@@ -97,22 +97,22 @@ export const listMembersResponseCountsGuestMin = 0;
 export const ListMembersResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid().describe('Id of the membership, the `memberId` of the routes.'),
-  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(vous)" with it.'),
+  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(you)" with it.'),
   "avatarId": zod.uuid().nullish().describe('Last observed opaque avatar reference or null, for display only.\nGET /v1/members/{memberId}/avatar checks live access and resolves the current image.\n'),
   "name": zod.string().describe('Full name of the account; the web application derives the initials from it.'),
   "email": zod.email().max(listMembersResponseItemsItemEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the membership, also sent as `ETag`.'),
-  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Deux étapes":\n"Configurée" / "Non configurée"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
+  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Two-step":\n"Set up" / "Not set up"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(listMembersResponseItemsItemStatusMessageOneTextMax).regex(listMembersResponseItemsItemStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "text": zod.string().min(1).max(listMembersResponseItemsItemStatusMessageOneTextMax).regex(listMembersResponseItemsItemStatusMessageOneTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
-}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Message de statut"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
+}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Status message"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
   "statusMessageVersion": zod.int().min(listMembersResponseItemsItemStatusMessageVersionMin).max(listMembersResponseItemsItemStatusMessageVersionMax).optional().describe('Version of the status message of the account (`CurrentStatusMessage.version` of\n`components/status-message.yaml`), `0` before its first change; present exactly when\n`statusMessage` is. The realtime notice `member.status-message-changed.v1` carries\nthe version of a change: a client reads the member again only when that version is\ngreater than this one.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activité"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Jamais") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activity"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Never") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listMembersResponseTotalMin).describe('Members that match `search` and `role`, on every page.'),
@@ -162,27 +162,27 @@ export const getMemberResponseStatusMessageVersionMax = 9007199254740991;
 
 export const GetMemberResponse = zod.object({
   "id": zod.uuid().describe('Id of the membership, the `memberId` of the routes.'),
-  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(vous)" with it.'),
+  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(you)" with it.'),
   "avatarId": zod.uuid().nullish().describe('Last observed opaque avatar reference or null, for display only.\nGET /v1/members/{memberId}/avatar checks live access and resolves the current image.\n'),
   "name": zod.string().describe('Full name of the account; the web application derives the initials from it.'),
   "email": zod.email().max(getMemberResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the membership, also sent as `ETag`.'),
-  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Deux étapes":\n"Configurée" / "Non configurée"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
+  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Two-step":\n"Set up" / "Not set up"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(getMemberResponseStatusMessageOneTextMax).regex(getMemberResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "text": zod.string().min(1).max(getMemberResponseStatusMessageOneTextMax).regex(getMemberResponseStatusMessageOneTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
-}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Message de statut"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
+}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Status message"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
   "statusMessageVersion": zod.int().min(getMemberResponseStatusMessageVersionMin).max(getMemberResponseStatusMessageVersionMax).optional().describe('Version of the status message of the account (`CurrentStatusMessage.version` of\n`components/status-message.yaml`), `0` before its first change; present exactly when\n`statusMessage` is. The realtime notice `member.status-message-changed.v1` carries\nthe version of a change: a client reads the member again only when that version is\ngreater than this one.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activité"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Jamais") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activity"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Never") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
 })
 
 
 /**
- * Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
+ * Gives a member another role ("Role changed", "{name} is now {role}.").
  * Owner and admins only. The role of the owner never changes here and
  * nobody becomes owner here: `422 member.owner-protected` for the owner,
  * `400 request.invalid` for `role: owner`; the transfer of ownership
@@ -209,7 +209,7 @@ export const ChangeMemberRoleHeader = caseInsensitiveHeaders(zod.object({
 }))
 
 export const ChangeMemberRoleBody = zod.object({
-  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`\n("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,\ngratuit"). Never `owner`.\n')
+  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrator — manages members and settings"), `member`\n("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,\nfree"). Never `owner`.\n')
 }).describe('JSON Merge Patch of a member; the role is the one member that changes.')
 
 export const changeMemberRoleResponseEmailMax = 254;
@@ -226,27 +226,27 @@ export const changeMemberRoleResponseStatusMessageVersionMax = 9007199254740991;
 
 export const ChangeMemberRoleResponse = zod.object({
   "id": zod.uuid().describe('Id of the membership, the `memberId` of the routes.'),
-  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(vous)" with it.'),
+  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(you)" with it.'),
   "avatarId": zod.uuid().nullish().describe('Last observed opaque avatar reference or null, for display only.\nGET /v1/members/{memberId}/avatar checks live access and resolves the current image.\n'),
   "name": zod.string().describe('Full name of the account; the web application derives the initials from it.'),
   "email": zod.email().max(changeMemberRoleResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the membership, also sent as `ETag`.'),
-  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Deux étapes":\n"Configurée" / "Non configurée"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
+  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Two-step":\n"Set up" / "Not set up"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(changeMemberRoleResponseStatusMessageOneTextMax).regex(changeMemberRoleResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "text": zod.string().min(1).max(changeMemberRoleResponseStatusMessageOneTextMax).regex(changeMemberRoleResponseStatusMessageOneTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
-}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Message de statut"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
+}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Status message"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
   "statusMessageVersion": zod.int().min(changeMemberRoleResponseStatusMessageVersionMin).max(changeMemberRoleResponseStatusMessageVersionMax).optional().describe('Version of the status message of the account (`CurrentStatusMessage.version` of\n`components/status-message.yaml`), `0` before its first change; present exactly when\n`statusMessage` is. The realtime notice `member.status-message-changed.v1` carries\nthe version of a change: a client reads the member again only when that version is\ngreater than this one.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activité"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Jamais") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activity"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Never") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
 })
 
 
 /**
- * Removes a member from the current organization ("Retirer le membre"): they lose access to
+ * Removes a member from the current organization ("Remove the member"): they lose access to
  * every space of it, their tasks stay assigned and a seat is freed. Owner and admins only; the
  * owner cannot be removed (`422 member.owner-protected`). Once identity-service has applied
  * `member.removed.v1`, within seconds, their sessions stop acting on this organization and
@@ -273,12 +273,12 @@ export const RemoveMemberResponse = zod.void()
 
 
 /**
- * Invites one or more addresses with one role ("Inviter des membres"). The batch is not
+ * Invites one or more addresses with one role ("Invite members"). The batch is not
  * refused as a whole because of one address: each distinct address gets its outcome, in the
  * order given (the same address twice counts once). An address of a member answers
  * `already-member`, an address with a pending invitation `already-invited`; nothing is sent
  * for either. The web application counts the `invited` outcomes ("{n} invitations
- * envoyées"). Owner and admins only. Sending an invitation does not consume a seat.
+ * sent"). Owner and admins only. Sending an invitation does not consume a seat.
  *
  * **Daily allowances.** An organization and a sender each have an allowance of
  * 100 invitation emails in any rolling 24-hour window. The sender allowance applies
@@ -363,8 +363,8 @@ export const inviteMembersBodyEmailsMax = 50;
 export const inviteMembersBodyRoleDefault = `member`;
 
 export const InviteMembersBody = zod.object({
-  "emails": zod.array(zod.email().max(inviteMembersBodyEmailsItemMax).describe('Email address, compared without regard to case.')).min(1).max(inviteMembersBodyEmailsMax).describe('Addresses to invite ("Adresses e-mail"); the web application splits what is typed on\nspaces, commas and semicolons. The same address twice counts once.\n'),
-  "role": zod.enum(['admin', 'member', 'guest']).default(inviteMembersBodyRoleDefault).describe('Role of every address of the batch ("Rôle"); `member` by default.')
+  "emails": zod.array(zod.email().max(inviteMembersBodyEmailsItemMax).describe('Email address, compared without regard to case.')).min(1).max(inviteMembersBodyEmailsMax).describe('Addresses to invite ("Email addresses"); the web application splits what is typed on\nspaces, commas and semicolons. The same address twice counts once.\n'),
+  "role": zod.enum(['admin', 'member', 'guest']).default(inviteMembersBodyRoleDefault).describe('Role of every address of the batch ("Role"); `member` by default.')
 })
 
 export const inviteMembersResponseInvitationsItemEmailMax = 254;
@@ -382,7 +382,7 @@ export const InviteMembersResponse = zod.object({
 
 /**
  * Lists the invitations of the current organization that were neither accepted, refused nor
- * revoked, the expired ones included ("Invitations en attente {count}"), the most recently
+ * revoked, the expired ones included ("Pending invitations {count}"), the most recently
  * sent first. `total` counts them all. Owner and admins only. Session only.
  * @summary List the pending invitations
  */
@@ -414,12 +414,12 @@ export const ListInvitationsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
   "email": zod.email().max(listInvitationsResponseItemsItemEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`\n("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,\ngratuit"). Never `owner`.\n'),
+  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrator — manages members and settings"), `member`\n("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,\nfree"). Never `owner`.\n'),
   "invitedBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string()
-}).describe('Who sent the invitation ("Invité par {nom}").'),
-  "status": zod.string().describe('`pending` ("Expire dans {n} jours") or `expired` ("Expirée le {date}"); the list holds\nno other. Later versions may add statuses (`x-extensible-enum`).\n'),
+}).describe('Who sent the invitation ("Invited by {name}").'),
+  "status": zod.string().describe('`pending` ("Expires in {n} days") or `expired` ("Expired on {date}"); the list holds\nno other. Later versions may add statuses (`x-extensible-enum`).\n'),
   "sentAt": zod.iso.datetime({"offset":true}).describe('When the email was last sent; a resend moves it.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`sentAt` plus 7 days.'),
   "version": zod.int().min(1).describe('Version of the invitation; a resend adds one.')
@@ -453,11 +453,11 @@ export const getInvitationResponseEmailMax = 254;
 export const GetInvitationResponse = zod.object({
   "id": zod.uuid(),
   "email": zod.email().max(getInvitationResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`\n("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,\ngratuit"). Never `owner`.\n'),
+  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrator — manages members and settings"), `member`\n("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,\nfree"). Never `owner`.\n'),
   "invitedBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string()
-}).describe('Who sent the invitation ("Invité par {nom}").'),
+}).describe('Who sent the invitation ("Invited by {name}").'),
   "status": zod.string().describe('The current lifecycle state of the invitation.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When the invitation was accepted or refused; otherwise null.'),
   "revokedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the invitation was revoked; otherwise null.'),
@@ -468,7 +468,7 @@ export const GetInvitationResponse = zod.object({
 
 
 /**
- * Revokes a pending invitation, expired or not ("Annuler", "Invitation annulée"): it leaves
+ * Revokes a pending invitation, expired or not ("Cancel", "Invitation cancelled"): it leaves
  * the pending list and its link stops working (`409 invitation.revoked` for the invitee).
  * Revoking it again answers `204`; an invitation already accepted or refused answers
  * `409 invitation.answered`. Owner and admins only. Emits nothing. Session only.
@@ -490,15 +490,15 @@ export const RevokeInvitationResponse = zod.void()
 
 /**
  * Sends the email of a pending invitation again, expired or not, and starts its 7 days again
- * ("Renvoyer", "Invitation renvoyée"). A revoked invitation answers `409 invitation.revoked`,
+ * ("Resend", "Invitation resent"). A revoked invitation answers `409 invitation.revoked`,
  * an accepted or refused one `409 invitation.answered`. Owner and admins only.
  *
  * **Limits.** Once the invitation is found and pending, two limits apply, in this order:
  *
  * 1. The email of an invitation goes out at most once an hour: a resend less than an hour
  *    after its last sending, `sentAt` (the invitation itself or the previous resend),
- *    answers `429 invitation.resend-throttled` ("Cette invitation vient d’être renvoyée :
- *    réessayez dans une heure."). `details.resendAvailableAt` is `sentAt` plus one hour,
+ *    answers `429 invitation.resend-throttled` ("This invitation was just resent:
+ *    try again in an hour."). `details.resendAvailableAt` is `sentAt` plus one hour,
  *    and `Retry-After` the seconds until then.
  * 2. A resend takes one email from the organization and sender allowances
  *    (see `POST /v1/invitations`). When either is empty, it answers
@@ -534,12 +534,12 @@ export const resendInvitationResponseEmailMax = 254;
 export const ResendInvitationResponse = zod.object({
   "id": zod.uuid(),
   "email": zod.email().max(resendInvitationResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`\n("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,\ngratuit"). Never `owner`.\n'),
+  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrator — manages members and settings"), `member`\n("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,\nfree"). Never `owner`.\n'),
   "invitedBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string()
-}).describe('Who sent the invitation ("Invité par {nom}").'),
-  "status": zod.string().describe('`pending` ("Expire dans {n} jours") or `expired` ("Expirée le {date}"); the list holds\nno other. Later versions may add statuses (`x-extensible-enum`).\n'),
+}).describe('Who sent the invitation ("Invited by {name}").'),
+  "status": zod.string().describe('`pending` ("Expires in {n} days") or `expired` ("Expired on {date}"); the list holds\nno other. Later versions may add statuses (`x-extensible-enum`).\n'),
   "sentAt": zod.iso.datetime({"offset":true}).describe('When the email was last sent; a resend moves it.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`sentAt` plus 7 days.'),
   "version": zod.int().min(1).describe('Version of the invitation; a resend adds one.')
@@ -548,7 +548,7 @@ export const ResendInvitationResponse = zod.object({
 
 /**
  * Lists the pending invitations, not expired, addressed to the verified address of the
- * caller, from every organization ("Invitation en attente"), the most recently sent first.
+ * caller, from every organization ("Pending invitation"), the most recently sent first.
  * The list uses the current verified address. Works without a current organization. Session only.
  * @summary List the invitations addressed to the caller
  */
@@ -572,23 +572,23 @@ export const ListReceivedInvitationsResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "description": zod.string().nullable().describe('The description of the organization ("Affichée sur la page d\'invitation."), `null` when there is none.'),
+  "description": zod.string().nullable().describe('The description of the organization ("Shown on the invitation page."), `null` when there is none.'),
   "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.')
 }).describe('The organization of an invitation, as the invitee sees it before joining.'),
-  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrateur — gère membres et réglages"), `member`\n("Membre — accès aux espaces partagés") or `guest` ("Invité — accès à des listes précises,\ngratuit"). Never `owner`.\n'),
+  "role": zod.enum(['admin', 'member', 'guest']).describe('A role that can be given: `admin` ("Administrator — manages members and settings"), `member`\n("Member — access to the shared spaces") or `guest` ("Guest — access to specific lists,\nfree"). Never `owner`.\n'),
   "invitedBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string()
-}).describe('Who sent the invitation ("Invité par {nom}").'),
+}).describe('Who sent the invitation ("Invited by {name}").'),
   "expiresAt": zod.iso.datetime({"offset":true})
-}).describe('An invitation addressed to the caller ("Inès Robert vous invite comme Membre · expire le 15 nov.").')),
+}).describe('An invitation addressed to the caller ("Inès Robert invites you as Member · expires on 15 Nov").')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
  * Makes the caller a member of the organization of the invitation, with its role
- * ("Accepter"). The session does not move to it: the web application then calls
+ * ("Accept"). The session does not move to it: the web application then calls
  * `PUT /v1/session/organization`, retrying for a few seconds.
  *
  * The checks run in this order:
@@ -626,12 +626,12 @@ export const AcceptInvitationResponse = zod.object({
   "memberCount": zod.int().min(1).describe('Members that take a seat, the caller included unless a guest.'),
   "plan": zod.string().describe('`free`, `team` or `enterprise`; always `free` until billing exists.'),
   "joinedAt": zod.iso.datetime({"offset":true})
-}).describe('The organization just joined, with the members of `MyOrganization` of\n`openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").\n')
+}).describe('The organization just joined, with the members of `MyOrganization` of\n`openapi/public/organizations.yaml`, so that the picker adds it ("New").\n')
 
 
 /**
- * Refuses an invitation addressed to the caller ("Refuser"): it leaves both lists, and the
- * person who invited can send a new one ("Inès Robert pourra vous en envoyer une nouvelle.").
+ * Refuses an invitation addressed to the caller ("Decline"): it leaves both lists, and the
+ * person who invited can send a new one ("Inès Robert can send you a new one.").
  * Checks that the invitation exists, is addressed to the caller's current verified address and is
  * still pending. Emits nothing. Session only.
  * @summary Refuse an invitation
@@ -648,9 +648,9 @@ export const RefuseInvitationResponse = zod.void()
 
 
 /**
- * Returns the reusable invitation link of the current organization ("Lien d'invitation"),
+ * Returns the reusable invitation link of the current organization ("Invitation link"),
  * expired or not, with its token, so that the web application shows and copies
- * `<web application>/invite/link#token=<token>` ("Copier", "Lien copié"). Without a link, never
+ * `<web application>/invite/link#token=<token>` ("Copy", "Link copied"). Without a link, never
  * created or disabled, `404 invitation-link.not-found`: the switch is off. Owner and admins
  * only. Session only. The answer carries `Cache-Control: private, no-store`.
  * @summary Read the invitation link of the current organization
@@ -676,7 +676,7 @@ export const GetInvitationLinkResponse = zod.object({
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
-  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",\n"Regenerate" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
   "createdBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
@@ -687,9 +687,9 @@ export const GetInvitationLinkResponse = zod.object({
 
 
 /**
- * Turns the invitation link on (the switch "Lien d'invitation") with a new token, the role it
- * grants, how many days it works and the address domain it is kept to ("Réservé aux adresses
- * @ateliernord.fr, rôle Membre, valable 7 jours."). An organization has at most one link: an
+ * Turns the invitation link on (the switch "Invitation link") with a new token, the role it
+ * grants, how many days it works and the address domain it is kept to ("Restricted to
+ * @ateliernord.fr addresses, Member role, valid for 7 days."). An organization has at most one link: an
  * existing one, expired or not, is replaced, and its token stops working at once. The link
  * works for `validityDays` from now; afterwards it answers `409 invitation-link.expired`
  * until it is created again or regenerated. Creating it sends nothing and takes nothing from
@@ -725,9 +725,9 @@ export const createInvitationLinkBodyAllowedEmailDomainOneRegExp = new RegExp('^
 
 
 export const CreateInvitationLinkBody = zod.object({
-  "role": zod.enum(['member']).optional().describe('Role the link grants ("rôle Membre"): `member` only in this version. A link never grants\n`owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to\nchosen lists that a link cannot name. Later versions may accept more values.\n'),
-  "validityDays": zod.union([zod.literal(1),zod.literal(7),zod.literal(30)]).optional().describe('How many days the link works after its creation or its last regeneration: `1`, `7` (the\ndefault, "valable 7 jours") or `30`.\n'),
-  "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkBodyAllowedEmailDomainOneMin).max(createInvitationLinkBodyAllowedEmailDomainOneMax).regex(createInvitationLinkBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Réservé aux\nadresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
+  "role": zod.enum(['member']).optional().describe('Role the link grants ("Member role"): `member` only in this version. A link never grants\n`owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to\nchosen lists that a link cannot name. Later versions may accept more values.\n'),
+  "validityDays": zod.union([zod.literal(1),zod.literal(7),zod.literal(30)]).optional().describe('How many days the link works after its creation or its last regeneration: `1`, `7` (the\ndefault, "valid for 7 days") or `30`.\n'),
+  "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkBodyAllowedEmailDomainOneMin).max(createInvitationLinkBodyAllowedEmailDomainOneMax).regex(createInvitationLinkBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Restricted to\n@ateliernord.fr addresses"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
 }).describe('The settings of a new link. A member left out takes its default: `role` `member`,\n`validityDays` `7`, `allowedEmailDomain` `null`.\n')
 
 export const createInvitationLinkResponseTokenMin = 22;
@@ -744,7 +744,7 @@ export const CreateInvitationLinkResponse = zod.object({
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
-  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",\n"Regenerate" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
   "createdBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
@@ -755,7 +755,7 @@ export const CreateInvitationLinkResponse = zod.object({
 
 
 /**
- * Turns the invitation link off (the switch "Lien d'invitation"): its token stops working at
+ * Turns the invitation link off (the switch "Invitation link"): its token stops working at
  * once (`404 invitation-link.not-found` for whoever opens it). Disabling it again answers
  * `204`. People who already joined with it stay members. Owner and admins only. Session
  * only. Emits nothing: organization-service records it in the audit log
@@ -773,8 +773,8 @@ export const DisableInvitationLinkResponse = zod.void()
 
 
 /**
- * Replaces the token of the invitation link ("Régénérer", "Nouveau lien généré", "L’ancien
- * lien ne fonctionne plus."), expired or not, keeping its role, its domain and its number of
+ * Replaces the token of the invitation link ("Regenerate", "New link generated", "The old
+ * link no longer works."), expired or not, keeping its role, its domain and its number of
  * days, which start again from now. The previous token stops working at once. Without a
  * link, `404 invitation-link.not-found`. Owner and admins only. Session only. Requires
  * `Idempotency-Key`; a retry with the same key replays the original answer and its token
@@ -816,7 +816,7 @@ export const RegenerateInvitationLinkResponse = zod.object({
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
-  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",\n"Regenerate" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
   "createdBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
@@ -851,7 +851,7 @@ export const InspectInvitationLinkResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "description": zod.string().nullable().describe('The description of the organization ("Affichée sur la page d\'invitation."), `null` when there is none.'),
+  "description": zod.string().nullable().describe('The description of the organization ("Shown on the invitation page."), `null` when there is none.'),
   "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.')
 }).describe('The organization of a link, as the person sees it before joining.'),
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
@@ -862,7 +862,7 @@ export const InspectInvitationLinkResponse = zod.object({
 
 /**
  * Makes the caller a member of the organization of the link, with the role of the link
- * ("Rejoindre"). The session does not move to it: the web application then calls
+ * ("Join"). The session does not move to it: the web application then calls
  * `PUT /v1/session/organization`, retrying for a few seconds, as after the acceptance of an
  * invitation. The token travels in the body, never in a URL of the API.
  *
@@ -904,7 +904,7 @@ export const AcceptInvitationLinkResponse = zod.object({
   "memberCount": zod.int().min(1).describe('Members that take a seat, the caller included unless a guest.'),
   "plan": zod.string().describe('`free`, `team` or `enterprise`; always `free` until billing exists.'),
   "joinedAt": zod.iso.datetime({"offset":true})
-}).describe('The organization just joined, with the members of `MyOrganization` of\n`openapi/public/organizations.yaml`, so that the picker adds it ("Nouveau").\n')
+}).describe('The organization just joined, with the members of `MyOrganization` of\n`openapi/public/organizations.yaml`, so that the picker adds it ("New").\n')
 
 
 /**
@@ -930,7 +930,7 @@ export const queryListMembersBodyLimitMax = 100;
 
 export const QueryListMembersBody = zod.strictObject({
   "search": zod.string().min(1).max(queryListMembersBodySearchMax).optional().describe('Text to find in the name or address, without regard to case or accents.'),
-  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n')).min(1).max(queryListMembersBodyRoleMax).optional(),
+  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n')).min(1).max(queryListMembersBodyRoleMax).optional(),
   "cursor": zod.string().optional(),
   "limit": zod.int().min(1).max(queryListMembersBodyLimitMax).default(queryListMembersBodyLimitDefault)
 })
@@ -960,22 +960,22 @@ export const queryListMembersResponseCountsGuestMin = 0;
 export const QueryListMembersResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid().describe('Id of the membership, the `memberId` of the routes.'),
-  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(vous)" with it.'),
+  "userId": zod.uuid().describe('Id of the account; the web application marks its own row "(you)" with it.'),
   "avatarId": zod.uuid().nullish().describe('Last observed opaque avatar reference or null, for display only.\nGET /v1/members/{memberId}/avatar checks live access and resolves the current image.\n'),
   "name": zod.string().describe('Full name of the account; the web application derives the initials from it.'),
   "email": zod.email().max(queryListMembersResponseItemsItemEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the membership, also sent as `ETag`.'),
-  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Deux étapes":\n"Configurée" / "Non configurée"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
+  "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account of the member has two-step verification ("Two-step":\n"Set up" / "Not set up"), as organization-service last learnt it from\n`user.two-step-verification-changed.v1`; `false` until it learns otherwise. Present for\nthe owner and the admins only, absent for a member or a personal API token of a member,\nso that nobody else learns which accounts have none. Present for them once the gateway\nand organization-service run this version of the contracts.\n'),
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(queryListMembersResponseItemsItemStatusMessageOneTextMax).regex(queryListMembersResponseItemsItemStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "text": zod.string().min(1).max(queryListMembersResponseItemsItemStatusMessageOneTextMax).regex(queryListMembersResponseItemsItemStatusMessageOneTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
-}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Message de statut"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
+}).describe('The status message of an account, as identity-service stored it.'),zod.null()]).optional().describe('The status message of the account of the member ("Status message"), shown next to\nthe member\'s name; `null` when the person has none or when its `clearsAt` has passed,\nan expiry identity-service applies at the read. The same for every organization of the\naccount. Present, with `statusMessageVersion`, in the answers of `GET /v1/members`,\n`QUERY /v1/members` and `GET /v1/members/{memberId}`; absent from the answer of a role\nchange, and absent for a member whose account identity-service no longer knows, which\nthe web application shows without a message. Absent until the gateway runs this\nversion of the contracts. A\nclient that keeps it hides it at `clearsAt` without waiting for a notice.\n'),
   "statusMessageVersion": zod.int().min(queryListMembersResponseItemsItemStatusMessageVersionMin).max(queryListMembersResponseItemsItemStatusMessageVersionMax).optional().describe('Version of the status message of the account (`CurrentStatusMessage.version` of\n`components/status-message.yaml`), `0` before its first change; present exactly when\n`statusMessage` is. The realtime notice `member.status-message-changed.v1` carries\nthe version of a change: a client reads the member again only when that version is\ngreater than this one.\n'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activité"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Jamais") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
+  "lastActiveAt": zod.iso.datetime({"offset":true}).nullish().describe('When the person last used Cadenway in this organization ("Activity"): the start of\nthe last five-minute UTC window, a multiple of 5 minutes, in which they made a member\nactivity request to it (see "Last activity"); `null` ("Never") while no activity of the\nmembership has been recorded. Updated at most once every 5 minutes per member, within\nseconds. Present for the owner and the admins only, absent for a member, a guest or a\npersonal API token of one, so that only those who manage the seats learn when each\nperson was last there. Absent until the gateway and organization-service run this\nversion of the contracts.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(queryListMembersResponseTotalMin).describe('Members that match `search` and `role`, on every page.'),

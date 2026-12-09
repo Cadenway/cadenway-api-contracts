@@ -13,7 +13,7 @@ import type { TaskKey } from './taskKey';
 import type { UserRef } from './userRef';
 
 /**
- * A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the
+ * A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the
  * description, the note of the cancellation and the items of the checklist.
  */
 export interface TaskSummary {
@@ -22,16 +22,16 @@ export interface TaskSummary {
   recurrence?: Recurrence;
   customFieldValues?: TaskCustomFieldValues;
   key: TaskKey;
-  /** "Nom de la tâche", 300 characters at most. */
+  /** "Task name", 300 characters at most. */
   name: string;
   status: StatusKey;
-  /** Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`. */
+  /** Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`. */
   cancelReason: CancelReason | null;
   priority: PriorityKey;
-  /** "Assignés", 20 at most, in the order they were assigned; empty for "Non assignée". */
+  /** "Assignees", 20 at most, in the order they were assigned; empty for "Unassigned". */
   assignees: UserRef[];
   /**
-     * "Échéance", a calendar date; `null` when there is none.
+     * "Due date", a calendar date; `null` when there is none.
      * @nullable
      */
   dueDate: string | null;
@@ -42,14 +42,14 @@ export interface TaskSummary {
      */
   startDate: string | null;
   /**
-     * "Estimation", in whole minutes, 60,000 at most; `null` when there is none.
+     * "Estimate", in whole minutes, 60,000 at most; `null` when there is none.
      * @minimum 1
      * @nullable
      */
   estimateMinutes: number | null;
-  /** "Étiquettes", 20 at most, in the order they were added. */
+  /** "Labels", 20 at most, in the order they were added. */
   labels: string[];
-  /** The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task. */
+  /** The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task. */
   parentKey: TaskKey | null;
   /** The list of the task; a subtask is always in the list of its parent. */
   listId: string;

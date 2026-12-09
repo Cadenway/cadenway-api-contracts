@@ -4,7 +4,7 @@
  */
 
 /**
- * The next invoice Stripe will issue for the subscription ("Prochaine facture").
+ * The next invoice Stripe will issue for the subscription ("Next invoice").
  */
 export interface BillingUpcomingInvoice {
   /**
@@ -22,7 +22,7 @@ export interface BillingUpcomingInvoice {
   issuesAt: string;
   /**
      * `renewal` for the invoice of the next billing period, `seat-adjustment` for the
-     * prorated seats added during the period ("sièges ajoutés en cours d'année").
+     * prorated seats added during the period ("seats added during the year").
      * Consumers must handle later values.
      */
   reason: string;

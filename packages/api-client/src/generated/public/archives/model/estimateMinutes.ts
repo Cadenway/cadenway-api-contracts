@@ -4,7 +4,7 @@
  */
 
 /**
- * "Estimation", in whole minutes ("8 h" is `480`); `null` for none.
+ * "Estimate", in whole minutes ("8 h" is `480`); `null` for none.
  * @minimum 1
  * @maximum 60000
  * @nullable

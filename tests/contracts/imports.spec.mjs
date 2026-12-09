@@ -207,7 +207,7 @@ describe('import mapping bodies', () => {
     ['internal', StartImportInternalBody],
   ])('%s start refuses a column mapping', (_surface, body) => {
     expect(
-      body.safeParse({ statusMapping: [{ value: 'En cours', status: 'progress' }] }).success,
+      body.safeParse({ statusMapping: [{ value: 'In progress', status: 'progress' }] }).success,
     ).toBe(true);
     expect(body.safeParse({ columnMapping: [{ index: 0, field: 'name' }] }).success).toBe(false);
   });

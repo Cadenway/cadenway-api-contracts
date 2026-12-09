@@ -16,7 +16,7 @@ export interface SavedViewPresentationValue {
   hiddenSheetColumns?: SavedViewSheetColumnValue[];
   /** Stable IDs of hidden custom columns; clients ignore retired or unknown IDs. */
   hiddenCustomFieldIds?: CustomFieldId[];
-  /** Feuille-only sort applied to the fully loaded result by the client. */
+  /** Sheet-only sort applied to the fully loaded result by the client. */
   sheetSort?: SavedViewPresentationValueSheetSort;
   customFieldSort?: SavedViewCustomFieldSort;
 }

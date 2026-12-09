@@ -8,6 +8,6 @@ import type { Problem } from './problem';
  * - `auth.session-required`: the request carries neither a session cookie nor a bearer token;
  * - `auth.session-expired`: the cookie names a session that ended;
  * - `auth.api-token-invalid`: the bearer token is unknown, revoked or expired, or its user
- *   no longer belongs to its organization ("recevront une erreur 401 immédiatement").
+ *   no longer belongs to its organization ("will receive a 401 error immediately").
  */
 export type UnauthenticatedResponse = Problem;

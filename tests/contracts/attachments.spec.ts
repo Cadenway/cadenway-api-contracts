@@ -115,14 +115,14 @@ describe('internal attachment access mode', () => {
  *
  * @description
  * The largest attachment of Atelier Nord, of a task Camille Martin can read, named after the
- * mockup's "Fichiers les plus volumineux" dialog, its size within the 25 MiB attachment limit.
+ * mockup's "Largest files" dialog, its size within the 25 MiB attachment limit.
  *
  * @type {TaskAttachment}
  */
 const visibleItem: TaskAttachment = {
   id: '019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f21',
   taskKey: 'CAD-482',
-  fileName: 'Visite-chantier-Roubaix.mp4',
+  fileName: 'Site-visit-Roubaix.mp4',
   contentType: 'video/mp4',
   sizeBytes: 25165824,
   authorUserId: '019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31',
@@ -142,7 +142,7 @@ const visibleItem: TaskAttachment = {
 const hiddenItem: TaskAttachment = {
   id: '019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f23',
   taskKey: 'OPS-12',
-  fileName: 'Maquette-3D-banque-accueil.blend',
+  fileName: 'Reception-desk-3D-mockup.blend',
   contentType: 'application/octet-stream',
   sizeBytes: 23068672,
   authorUserId: '019a5f3c-a0b1-7c2d-9e3f-5a6b7c8d9e32',

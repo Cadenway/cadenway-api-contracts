@@ -546,7 +546,7 @@ components:
         the billing period. When the return
         to Free is enabled, Billing may emit a newer Free snapshot after an authenticated
         Stripe read confirms cancellation of the bound subscription. The Free limits are ten
-        seats and 5,000,000,000 bytes ("Jusqu’à 10 membres", "5 Go de stockage"). Billing also
+        seats and 5,000,000,000 bytes ("Up to 10 members", "5 GB of storage"). Billing also
         migrates every organization whose current entitlement is Free with the former five seats
         and 2,000,000,000 bytes, the version-zero baseline or a committed Free snapshot, by
         committing a Free snapshot with the current limits at the next entitlement version. A

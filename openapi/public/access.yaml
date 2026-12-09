@@ -1,6 +1,6 @@
-# Public routes of access: the grants of spaces and lists ("Partager", "Personnes ayant accès"),
-# and the access requests of the people who do not see a space, a list or a task ("Demander
-# l’accès"), read, approved or refused by those who manage it. Served by cadenway-api-gateway,
+# Public routes of access: the grants of spaces and lists ("Share", "People with access"),
+# and the access requests of the people who do not see a space, a list or a task ("Request
+# access"), read, approved or refused by those who manage it. Served by cadenway-api-gateway,
 # which calls openapi/internal/task-service.yaml for each of them.
 openapi: 3.1.0
 info:
@@ -10,21 +10,21 @@ info:
     Who sees and changes the spaces, lists and tasks of the current organization beyond the rule
     of the organization: the grants, and the requests for one. The API gateway serves these routes
     and answers them through task-service. The access rules, roles included, are "Access" in
-    `openapi/public/spaces.yaml`; the switch "Accès de l’organisation" of a list is a member of the
+    `openapi/public/spaces.yaml`; the switch "Organization access" of a list is a member of the
     list (`PATCH /v1/lists/{listId}`, `openapi/public/lists.yaml`). This file is its own domain,
     shared by spaces, lists and tasks, with its own resources, the grant and the access request.
 
-    **Grants.** A grant gives one person a role on a space or a list: `edit` ("Peut modifier"),
-    `comment` ("Peut commenter") or `view` ("Lecture seule"). Each is added or changed with `PUT`
+    **Grants.** A grant gives one person a role on a space or a list: `edit` ("Can edit"),
+    `comment` ("Can comment") or `view` ("View only"). Each is added or changed with `PUT`
     and removed with `DELETE`, one person at a time, so that two people who share at once never
     overwrite each other.
 
     - The person is a current member or guest of the organization, from task-service's copy of the
       members (`422 access.grantee-invalid`); someone from outside is first invited as a guest
       (`POST /v1/invitations`, `openapi/public/members.yaml`), then given a grant once they joined.
-    - A guest receives grants of lists only ("Elle ne verra que cette liste"):
+    - A guest receives grants of lists only ("They will only see this list"):
       `422 access.guest-space-forbidden` for a space.
-    - The owner of the space holds no grant and always has `edit` ("Propriétaire"):
+    - The owner of the space holds no grant and always has `edit` ("Owner"):
       `422 access.owner-unchangeable`.
     - A space or a list holds 200 grants at most (`422 access.grant-limit-reached`).
     - The grants of a space are managed by the people who manage the space (`callerCanManage`:
@@ -37,7 +37,7 @@ info:
 
     **Access requests.** The API answers `404` for anything the caller does not see, so that a
     link never tells whether a private space exists. A person who reaches one asks for access
-    ("Demander l’accès") by the id of a space or a list, or the key of a task, with a message:
+    ("Request access") by the id of a space or a list, or the key of a task, with a message:
 
     - The request always answers `202` with no body, whether the target exists or not.
     - It is stored only when the target exists in the organization, live or archived, and the
@@ -53,14 +53,14 @@ info:
     - The notice to the owner of the space and the answer to the requester belong to
       cadenway-notification-service, from the events: `space.access-requested.v1`,
       `list.access-requested.v1`, `task.access-requested.v1` and their `…access-request-decided.v1`.
-      The page "Accès refusé" names neither the space nor its owner in this version.
+      The page "Access denied" names neither the space nor its owner in this version.
 
     **Not recorded.** Sharing and access requests are not in the activity log of the tasks.
 
     **Current organization, members, credentials, cross-site requests, rate limit and errors.** As
     in `openapi/public/spaces.yaml`: the current organization of the session or of the personal API
     token, task-service's own copy of the members, the scopes `tasks:read` and `tasks:write`, 600
-    requests per minute, French titles for the codes the web application shows. A grant changes
+    requests per minute, English titles for the codes the web application shows. A grant changes
     who reads the content of the organization; a later version may give it a scope of its own for
     the personal API tokens, which in this version manage access with `tasks:write`.
   contact:
@@ -73,7 +73,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/task-service.yaml, and checks the scopes of every operation.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (dialog "Partager", "Personnes ayant accès", "Retirer l’accès", page "Accès refusé" and "Demander l’accès", the pending requests of the people who manage).
+      uses: Calls every route through @cadenway/api-client (dialog "Share", "People with access", "Remove access", page "Access denied" and "Request access", the pending requests of the people who manage).
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -98,7 +98,7 @@ paths:
         who holds no grant, is `owner` of the space (`openapi/public/spaces.yaml`). Whoever sees
         the space reads them, through some of its lists only included: a grant of the space opens
         every list of it, so these people are among those who have access to each list
-        ("Personnes ayant accès").
+        ("People with access").
 
         Scope `tasks:read` for a personal API token.
       tags: [access]
@@ -253,9 +253,9 @@ paths:
       operationId: listListGrants
       summary: List the grants of a list
       description: |
-        Lists the people a list is shared with and their roles ("Personnes ayant accès"), in the
+        Lists the people a list is shared with and their roles ("People with access"), in the
         order they were first given access; `total` counts them, on every page (200 at most). The
-        owner of the space ("Propriétaire") and the grants of the space are read from the space.
+        owner of the space ("Owner") and the grants of the space are read from the space.
         Any role on the list reads them.
 
         Scope `tasks:read` for a personal API token.
@@ -299,8 +299,8 @@ paths:
       operationId: setListGrant
       summary: Give or change a role on a list
       description: |
-        Gives a person a role on a list ("Inviter", "Invitation envoyée", "… peut maintenant
-        modifier la liste."), or changes the role they have there ("Accès de Léa Petit"). The person
+        Gives a person a role on a list ("Invite", "Invitation sent", "… can now edit the
+        list."), or changes the role they have there ("Access for Léa Petit"). The person
         is a current member or guest of the organization (`422 access.grantee-invalid`) and not the
         owner of the space (`422 access.owner-unchangeable`); a list holds 200 grants at most
         (`422 access.grant-limit-reached`). It needs `edit` on the list
@@ -360,8 +360,8 @@ paths:
       operationId: removeListGrant
       summary: Remove a role on a list
       description: |
-        Removes the grant of a person on a list ("Retirer l’accès de Léa Petit ?", "Léa Petit ne
-        verra plus cette liste ni ses tâches. Vous pourrez l’inviter à nouveau."): they keep what
+        Removes the grant of a person on a list ("Remove Léa Petit's access?", "Léa Petit will no
+        longer see this list or its tasks. You can invite them again."): they keep what
         the rule of the organization or a grant of the space gives them. A person without a grant
         answers `204` with the same version; the owner of the space answers
         `422 access.owner-unchangeable`. It needs `edit` on the list
@@ -405,8 +405,8 @@ paths:
       operationId: createAccessRequest
       summary: Ask for access
       description: |
-        Asks for access to a space, a list or a task the caller does not see ("Demander l’accès",
-        "Demande envoyée"), with an optional message ("Message pour Léa (facultatif)", 500
+        Asks for access to a space, a list or a task the caller does not see ("Request access",
+        "Request sent"), with an optional message ("Message for Léa (optional)", 500
         characters at most). The body names exactly one target: `spaceId`, `listId` or `taskKey`
         (`400 request.invalid` for none or several).
 
@@ -434,7 +434,7 @@ paths:
                 summary: Ask for the private space "Direction"
                 value:
                   spaceId: 019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e09
-                  message: Je dois chiffrer la part outillage du budget 2027.
+                  message: I need to cost the tooling share of the 2027 budget.
               task:
                 summary: Ask for DIR-12 from a mention
                 value:
@@ -492,7 +492,7 @@ paths:
                     task: null
                     requester:
                       userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
-                    message: Je dois chiffrer la part outillage du budget 2027.
+                    message: I need to cost the tooling share of the 2027 budget.
                     state: pending
                     role: null
                     createdAt: '2026-11-08T11:02:00Z'
@@ -561,7 +561,7 @@ paths:
                 task: null
                 requester:
                   userId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
-                message: Je dois chiffrer la part outillage du budget 2027.
+                message: I need to cost the tooling share of the 2027 budget.
                 state: approved
                 role: view
                 createdAt: '2026-11-08T11:02:00Z'
@@ -786,7 +786,7 @@ components:
       summary: Personal API token without `tasks:read`
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -795,7 +795,7 @@ components:
       summary: Personal API token without `tasks:write`
       value:
         type: about:blank
-        title: Ce jeton n’a pas la portée nécessaire pour cette requête.
+        title: This token does not have the scope this request needs.
         status: 403
         code: auth.scope-missing
         details:
@@ -804,23 +804,23 @@ components:
       summary: No current organization
       value:
         type: about:blank
-        title: Choisissez une organisation pour continuer.
+        title: Choose an organization to continue.
         status: 403
         code: organization.not-selected
     OrganizationMfaRequired:
       summary: Two-step verification required by the organization
       value:
         type: about:blank
-        title: 'Cette organisation exige la vérification en deux étapes : configurez-la depuis votre compte.'
+        title: 'This organization requires two-step verification: set it up from your account.'
         status: 403
         code: organization.mfa-required
         details:
           organizationId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f
     RoleInsufficient:
-      summary: A person with "Lecture seule" shares the list
+      summary: A person with "View only" shares the list
       value:
         type: about:blank
-        title: Il faut le droit « Peut modifier » pour cette action.
+        title: This action requires the “Can edit” right.
         status: 403
         code: access.role-insufficient
         details:
@@ -830,21 +830,21 @@ components:
       summary: A member who does not manage the space shares it
       value:
         type: about:blank
-        title: Seuls le propriétaire de l’espace et les administrateurs le partagent et le suppriment.
+        title: Only the space owner and the administrators share and delete it.
         status: 403
         code: space.manage-forbidden
     OwnerUnchangeable:
       summary: The owner of the space
       value:
         type: about:blank
-        title: L’accès du propriétaire de l’espace ne se modifie pas.
+        title: The access of the space owner cannot be changed.
         status: 422
         code: access.owner-unchangeable
     RateLimited:
       summary: Gateway limit reached
       value:
         type: about:blank
-        title: 'Trop de requêtes : réessayez dans un instant.'
+        title: 'Too many requests: try again in a moment.'
         status: 429
         code: rate-limit.exceeded
   responses:
@@ -883,21 +883,21 @@ components:
               summary: No credential
               value:
                 type: about:blank
-                title: Connectez-vous pour continuer.
+                title: Sign in to continue.
                 status: 401
                 code: auth.session-required
             sessionExpired:
               summary: Session ended
               value:
                 type: about:blank
-                title: Session expirée
+                title: Session expired
                 status: 401
                 code: auth.session-expired
             apiTokenInvalid:
               summary: Personal API token no longer valid
               value:
                 type: about:blank
-                title: Jeton d’API invalide, expiré ou révoqué.
+                title: Invalid, expired or revoked API token.
                 status: 401
                 code: auth.api-token-invalid
     TasksReadForbidden:
@@ -989,7 +989,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Organisation introuvable.
+            title: Organization not found.
             status: 404
             code: organization.not-found
     SpaceNotFound:
@@ -1002,7 +1002,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Espace introuvable.
+            title: Space not found.
             status: 404
             code: space.not-found
     ListNotFound:
@@ -1015,7 +1015,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Liste introuvable.
+            title: List not found.
             status: 404
             code: list.not-found
     AccessRequestNotFound:
@@ -1029,7 +1029,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Demande d’accès introuvable.
+            title: Access request not found.
             status: 404
             code: access-request.not-found
     AccessRequestDecided:
@@ -1040,7 +1040,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Cette demande d’accès a déjà reçu une réponse.
+            title: This access request has already been answered.
             status: 409
             code: access-request.already-decided
             details:
@@ -1061,7 +1061,7 @@ components:
               summary: Someone who is not in the organization
               value:
                 type: about:blank
-                title: 'Cette personne ne fait pas partie de l’organisation : invitez-la d’abord.'
+                title: 'This person is not part of the organization: invite them first.'
                 status: 422
                 code: access.grantee-invalid
                 details:
@@ -1070,7 +1070,7 @@ components:
               summary: A guest given a space
               value:
                 type: about:blank
-                title: Les invités n’ont accès qu’à des listes précises.
+                title: Guests only have access to specific lists.
                 status: 422
                 code: access.guest-space-forbidden
             ownerUnchangeable:
@@ -1079,7 +1079,7 @@ components:
               summary: 200 grants already
               value:
                 type: about:blank
-                title: 200 personnes au plus par espace ou par liste.
+                title: 200 people at most per space or per list.
                 status: 422
                 code: access.grant-limit-reached
     OwnerUnchangeable:
@@ -1105,7 +1105,7 @@ components:
             versionMismatch:
               value:
                 type: about:blank
-                title: 'Ces informations ont été modifiées entre-temps : rechargez la page.'
+                title: 'This information changed in the meantime: reload the page.'
                 status: 412
                 code: request.version-mismatch
                 details:
@@ -1152,7 +1152,7 @@ components:
               summary: Ten requests within the hour
               value:
                 type: about:blank
-                title: 'Trop de demandes d’accès : réessayez plus tard.'
+                title: 'Too many access requests: try again later.'
                 status: 429
                 code: access-request.limit-reached
                 details:

@@ -16,7 +16,7 @@ export interface SignUpVerification {
      * @pattern ^[0-9]{6}$
      */
   code: string;
-  /** Keep the session for 30 days ("Rester connecté pendant 30 jours"). */
+  /** Keep the session for 30 days ("Stay signed in for 30 days"). */
   rememberMe?: boolean;
   /**
      * The password typed in the sign-up form; the web application always sends it. Once the

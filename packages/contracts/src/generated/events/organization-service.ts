@@ -28,7 +28,7 @@ export interface InvitationIssuedV1 {
   invitationId: string;
   /** Invited address, where to send the email. */
   email: string;
-  /** Role an invitation proposes ("Rôle proposé"): `admin`, `member` or `guest`, never `owner`. */
+  /** Role an invitation proposes ("Proposed role"): `admin`, `member` or `guest`, never `owner`. */
   role: 'admin' | 'member' | 'guest';
   /** Who sent the invitation. */
   inviter: {
@@ -39,7 +39,7 @@ export interface InvitationIssuedV1 {
   /** What the header of the email shows of the organization. */
   organization: {
     name: string;
-    /** Members that take a seat when the invitation was sent ("18 membres"). */
+    /** Members that take a seat when the invitation was sent ("18 members"). */
     memberCount: number;
   };
   /** When the invitation stops working, 7 days after it was sent. */
@@ -97,8 +97,8 @@ export interface MemberJoinedV1 {
   /** Account of the member. */
   userId: string;
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   role: 'owner' | 'admin' | 'member' | 'guest';
   /** Invitation accepted; `null` for the owner at the creation and for a join by link. */
@@ -150,8 +150,8 @@ export interface MemberRemovedV1 {
   memberId: string;
   userId: string;
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   role: 'owner' | 'admin' | 'member' | 'guest';
 }
@@ -193,13 +193,13 @@ export interface MemberRoleChangedV1 {
   memberId: string;
   userId: string;
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   role: 'owner' | 'admin' | 'member' | 'guest';
   /**
-   * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-   * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+   * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+   * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
    */
   previousRole: 'owner' | 'admin' | 'member' | 'guest';
 }
@@ -250,13 +250,13 @@ export interface OrganizationCreatedV1 {
   /** Account of the owner, the creator. */
   ownerUserId: string;
   /**
-   * "Taille de l'équipe" of the creation form: `1-5`, `6-20`, `21-100` or `over-100`
+   * "Team size" of the creation form: `1-5`, `6-20`, `21-100` or `over-100`
    * today. The form may gain an option without a new event version: a consumer treats an
    * unknown value as unknown.
    */
   teamSize: string;
   /**
-   * "Usage principal" of the creation form: `product-engineering`,
+   * "Main use" of the creation form: `product-engineering`,
    * `agency-client-projects`, `marketing-content`, `operations-support` or `other`
    * today. The form may gain an option without a new event version: a consumer treats an
    * unknown value as unknown.
@@ -598,8 +598,8 @@ export interface OrganizationOwnershipTransferRequestedV1 {
     userId: string;
     memberId: string;
     /**
-     * Role in the organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
-     * ("Membre") or `guest` ("Invité"). Another role takes a new versioned event name.
+     * Role in the organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+     * ("Member") or `guest` ("Guest"). Another role takes a new versioned event name.
      */
     role: 'owner' | 'admin' | 'member' | 'guest';
   };

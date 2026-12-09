@@ -5,7 +5,7 @@
 
 export interface OwnershipTransferRequest {
   /**
-     * The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+     * The membership of the proposed owner ("New owner"), an admin or a member of
      * the organization, never a guest nor the owner.
      */
   memberId: string;

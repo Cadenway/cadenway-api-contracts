@@ -9,7 +9,7 @@ import type { AuditDetails } from './auditDetails';
 import type { AuditTarget } from './auditTarget';
 
 /**
- * One line of the "Journal d'audit". Entries never change once recorded.
+ * One line of the "Audit log". Entries never change once recorded.
  */
 export interface AuditEntry {
   /** Id of the entry, a UUID v7. */
@@ -22,7 +22,7 @@ export interface AuditEntry {
   /** What the action was on; `null` when it has no target. */
   target: AuditTarget | null;
   /**
-     * IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway
+     * IPv4 or IPv6 address of the browser or API client (column "IP address"), as the gateway
      * forwarded it to the recording service; `null` ("—") when none was recorded: always for
      * `system`, and for the facts of other services, whose events carry no address.
      * @maxLength 45

@@ -162,10 +162,10 @@ function joinFormArrays<T extends Record<string, unknown>>(params: T, keys: read
 export class AuditLogService {
   private readonly http = inject(HttpClient);
 /**
- * Lists the entries of the "Journal d'audit" of the current organization ("Actions sensibles
- * des 90 derniers jours"), the most recent first: `occurredAt` descending, then `id`
- * descending. Each entry says when (column "Date"), who (column "Auteur"), what and on what
- * (column "Action") and from which address (column "Adresse IP"); see "Audit log" above for
+ * Lists the entries of the "Audit log" of the current organization ("Sensitive actions
+ * of the last 90 days"), the most recent first: `occurredAt` descending, then `id`
+ * descending. Each entry says when (column "Date"), who (column "Author"), what and on what
+ * (column "Action") and from which address (column "IP address"); see "Audit log" above for
  * what is recorded and for how long. The filters are optional and combine: the mockup shows
  * none, so the web application sends none until it gains them. An unknown parameter answers
  * `400 request.invalid`, as does `occurredFrom` later than `occurredTo`. A cursor carries the
@@ -209,16 +209,22 @@ export class AuditLogService {
   }
 /**
  * Downloads the entries `GET /v1/organization/audit-log` would list with the same filters,
- * every page at once, in the same order ("Exporter (CSV)"). Without a filter, it is the whole
+ * every page at once, in the same order ("Export (CSV)"). Without a filter, it is the whole
  * log the retention keeps.
  *
  * The UTF-8 file has semicolon-delimited, quoted fields with embedded quotes doubled, and the
- * headers of the mockup: "Date", "Auteur", "Action", "Cible" and "Adresse IP". "Date" is the
- * UTC instant in ISO 8601 with `Z`; "Auteur" the recorded name of the actor, "Cadenway" for
- * `system`; "Action" the French label of the action ("a changé le rôle de Inès Robert");
- * "Cible" the label of the target ("Membre → Administratrice"); "Adresse IP" the address or
+ * headers of the mockup: "Date", "Author", "Action", "Target" and "IP address". "Date" is the
+ * UTC instant in ISO 8601 with `Z`; "Author" the recorded name of the actor, "Cadenway" for
+ * `system`; "Action" the label of the action ("changed the role of Inès Robert");
+ * "Target" the label of the target ("Member → Administrator"); "IP address" the address or
  * "—" when none was recorded. Formula-like text (a name, an address, a label starting with
  * `=`, `+`, `-` or `@`) is rendered literally when opened in a spreadsheet.
+ *
+ * The headers and the action and target labels are in the language of the account of the
+ * person who exports: English by default, French when its tag, compared without regard to
+ * case as BCP 47 requires, is `fr` or starts with `fr-`. Recorded names and addresses stay as
+ * recorded. This contract gives the English strings; the French ones live in
+ * organization-service's own catalog.
  *
  * organization-service checks the 10,000-row limit before sending any byte:
  * `422 audit-log.export-row-limit-reached` with `details.maxRows`; a narrower period or

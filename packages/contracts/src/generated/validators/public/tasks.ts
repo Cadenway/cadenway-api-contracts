@@ -35,8 +35,8 @@ function caseInsensitiveHeaders<TSchema extends zod.ZodObject>(schema: TSchema):
 }
 
 /**
- * Creates a task in a list the caller sees ("Créer la tâche", "Tâche CAD-495 créée", "Sprint
- * 14 · À faire · 2 sous-tâches."), with the next key of the space of the list, and, in the
+ * Creates a task in a list the caller sees ("Create the task", "Task CAD-495 created", "Sprint
+ * 14 · To do · 2 subtasks."), with the next key of the space of the list, and, in the
  * same transaction, the subtasks of `subtasks`, which take the keys that follow, the list and
  * the first assignee of the task, the status `todo` and the priority `moyenne`.
  * The caller's first creation through this route in their onboarding space also completes
@@ -118,22 +118,22 @@ export const CreateTaskBody = zod.object({
   "milestone": zod.boolean().optional().describe('A milestone permits only todo, blocked, done and cancelled. Dated milestones have\nequal start and due dates, undated milestones have both null; estimate is null.\nConversion normalizes inherited fields and maps an inherited disallowed status to todo.\nConflicting explicit dates or status answer `422 milestone.dates-invalid` or\n`422 milestone.status-invalid`. Removing the flag keeps normalized fields.\n'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "checklist": zod.array(zod.object({
-  "text": zod.string().min(1).max(createTaskBodyChecklistItemTextMax).describe('"Élément de checklist", trimmed; a text made only of spaces is refused with\n`400 request.invalid`.\n')
+  "text": zod.string().min(1).max(createTaskBodyChecklistItemTextMax).describe('"Checklist item", trimmed; a text made only of spaces is refused with\n`400 request.invalid`.\n')
 })).max(createTaskBodyChecklistMax).optional().describe('Checklist text in order; fresh IDs and unchecked items are created atomically.'),
-  "name": zod.string().min(1).max(createTaskBodyNameMax).describe('"Nom de la tâche", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(createTaskBodyNameMax).describe('"Task name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
   "description": zod.string().max(createTaskBodyDescriptionMax).nullish().describe('"Description", Markdown; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).default(createTaskBodyStatusDefault).describe('"Statut", one of `StatusKey`; `todo` ("À faire") by default.'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required with the status `cancelled`, refused with any other; `null` for none.'),
-  "cancelNote": zod.string().max(createTaskBodyCancelNoteMax).nullish().describe('"Précision (facultatif)" of a cancellation, trimmed; only with the status `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).default(createTaskBodyPriorityDefault).describe('"Priorité", one of `PriorityKey`; `moyenne` by default.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).default(createTaskBodyStatusDefault).describe('"Status", one of `StatusKey`; `todo` ("To do") by default.'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required with the status `cancelled`, refused with any other; `null` for none.'),
+  "cancelNote": zod.string().max(createTaskBodyCancelNoteMax).nullish().describe('"Details (optional)" of a cancellation, trimmed; only with the status `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).default(createTaskBodyPriorityDefault).describe('"Priority", one of `PriorityKey`; `moyenne` by default.'),
   "assigneeIds": zod.array(zod.uuid()).max(createTaskBodyAssigneeIdsMax).default(createTaskBodyAssigneeIdsDefault).describe('Accounts to assign, current members of the organization other than guests; the same\naccount twice counts once. The creation form sends the caller by default.\n'),
-  "dueDate": zod.iso.date().nullish().describe('"Échéance".'),
+  "dueDate": zod.iso.date().nullish().describe('"Due date".'),
   "startDate": zod.iso.date().nullish().describe('First day of the work; needs a due date, on or before it.'),
-  "estimateMinutes": zod.int().min(1).max(createTaskBodyEstimateMinutesMax).nullish().describe('"Estimation", in whole minutes ("8 h" is `480`); `null` for none.'),
-  "labels": zod.array(zod.string().min(1).max(createTaskBodyLabelsItemMax).describe('A label ("Étiquette"), trimmed; two labels that differ only by case are the same label.\n')).max(createTaskBodyLabelsMax).default(createTaskBodyLabelsDefault).describe('"Étiquettes"; trimmed, and a label that repeats another without regard to case is ignored.'),
+  "estimateMinutes": zod.int().min(1).max(createTaskBodyEstimateMinutesMax).nullish().describe('"Estimate", in whole minutes ("8 h" is `480`); `null` for none.'),
+  "labels": zod.array(zod.string().min(1).max(createTaskBodyLabelsItemMax).describe('A label ("Label"), trimmed; two labels that differ only by case are the same label.\n')).max(createTaskBodyLabelsMax).default(createTaskBodyLabelsDefault).describe('"Labels"; trimmed, and a label that repeats another without regard to case is ignored.'),
   "subtasks": zod.array(zod.object({
-  "name": zod.string().min(1).max(createTaskBodySubtasksItemNameMax).describe('"Nom de la tâche", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n')
-}).describe('A subtask to create with its parent ("Ajouter une sous-tâche (Entrée pour valider)").')).max(createTaskBodySubtasksMax).default(createTaskBodySubtasksDefault).describe('Subtasks to create with the task ("Sous-tâches"), in this order. Each takes the next key\nafter the task, its list and its first assignee, the status `todo` and the priority\n`moyenne`.\n')
+  "name": zod.string().min(1).max(createTaskBodySubtasksItemNameMax).describe('"Task name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n')
+}).describe('A subtask to create with its parent ("Add a subtask (Enter to confirm)").')).max(createTaskBodySubtasksMax).default(createTaskBodySubtasksDefault).describe('Subtasks to create with the task ("Subtasks"), in this order. Each takes the next key\nafter the task, its list and its first assignee, the status `todo` and the priority\n`moyenne`.\n')
 }).describe('A new task. `status` and `priority` declare their values themselves, those of `StatusKey`\nand `PriorityKey`, with their default.\n')
 
 export const createTaskResponseDescriptionMentionsItemStartMin = 0;
@@ -167,31 +167,31 @@ export const CreateTaskResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(createTaskResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(createTaskResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(createTaskResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(createTaskResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(createTaskResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(createTaskResponseChecklistCountsTotalMin),
   "done": zod.int().min(createTaskResponseChecklistCountsDoneMin)
@@ -205,7 +205,7 @@ export const CreateTaskResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -215,26 +215,26 @@ export const CreateTaskResponse = zod.object({
 
 
 /**
- * Lists the tasks of a list the caller sees, filtered and sorted (views "Liste", "Tableau",
+ * Lists the tasks of a list the caller sees, filtered and sorted (views "List", "Board",
  * "Gantt"); an archived list lists its tasks too. Values of one filter add up, filters narrow
- * each other ("Statut est l’un de …"). `total` counts the tasks that match the filters, on
- * every page ("12 sur 98 tâches"). Archived tasks and the tasks in the trash are left out.
+ * each other ("Status is one of …"). `total` counts the tasks that match the filters, on
+ * every page ("12 of 98 tasks"). Archived tasks and the tasks in the trash are left out.
  *
  * - `level`: `roots` (the default) keeps the top-level tasks, whose subtasks the web
  *   application reads under each of them with `GET /v1/tasks/{taskKey}/subtasks`
- *   ("Repliées sous leur parent", "Dépliées sous leur parent"); `all` keeps the subtasks too,
- *   as tasks ("À part, comme des tâches").
+ *   ("Folded under their parent", "Unfolded under their parent"); `all` keeps the subtasks too,
+ *   as tasks ("Apart, as tasks").
  * - `assignee`: account ids, `me` for the caller and `none` for the tasks nobody is assigned
- *   ("Non assigné").
- * - `search` ("Rechercher") finds the text in the name, the key and the labels, without regard
+ *   ("Unassigned").
+ * - `search` ("Search") finds the text in the name, the key and the labels, without regard
  *   to case or accents.
  * - `dueFrom` and `dueTo` keep the tasks due on or after, on or before these dates; a task
  *   without a due date is then left out.
- * - `sort`: `manual` ("Ordre manuel", the order of the list, which is the order of creation
- *   in this version), `dueDate` ("Échéance", the tasks without a due date always last),
- *   `priority` ("Priorité", from `urgente` to `basse`), `name` ("Nom", without regard to case
- *   or accents) or `createdAt` ("Date de création"); a leading `-` reverses the order
- *   ("Décroissant"). Ties follow the order of the list.
+ * - `sort`: `manual` ("Manual order", the order of the list, which is the order of creation
+ *   in this version), `dueDate` ("Due date", the tasks without a due date always last),
+ *   `priority` ("Priority", from `urgente` to `basse`), `name` ("Name", without regard to case
+ *   or accents) or `createdAt` ("Creation date"); a leading `-` reverses the order
+ *   ("Descending"). Ties follow the order of the list.
  *
  * Grouping is a filter: the web application reads the counts of the groups with
  * `GET /v1/lists/{listId}/task-groups`, then the tasks of each group it shows with the value of
@@ -272,8 +272,8 @@ export const listTasksQueryLimitMax = 100;
 
 export const ListTasksQueryParams = zod.object({
   "milestone": zod.preprocess((value) => value === 'true' ? true : value === 'false' ? false : value, zod.boolean()).optional().describe('Keep only milestones when true, or only ordinary tasks when false; absent leaves both.'),
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(listTasksQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(listTasksQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(listTasksQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(listTasksQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
   "assignee": zod.array(zod.string().regex(listTasksQueryAssigneeItemRegExp)).min(1).max(listTasksQueryAssigneeMax).optional().describe('Assignees to keep, separated by commas: account ids, `me` for the caller, `none` for the\ntasks nobody is assigned.\n'),
   "label": zod.array(zod.string().min(1).max(listTasksQueryLabelItemMax)).min(1).max(listTasksQueryLabelMax).optional().describe('Labels to keep, separated by commas, without regard to case.'),
   "search": zod.string().min(1).max(listTasksQuerySearchMax).optional().describe('Text to find, without regard to case or accents.'),
@@ -314,24 +314,24 @@ export const ListTasksResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listTasksResponseItemsItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listTasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listTasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listTasksResponseItemsItemSubtaskCountsTotalMin),
   "closed": zod.int().min(listTasksResponseItemsItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listTasksResponseItemsItemChecklistCountsTotalMin),
   "done": zod.int().min(listTasksResponseItemsItemChecklistCountsDoneMin)
@@ -339,15 +339,15 @@ export const ListTasksResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "total": zod.int().min(listTasksResponseTotalMin).describe('Tasks that match the filters, on every page ("12 sur 98 tâches").')
+  "total": zod.int().min(listTasksResponseTotalMin).describe('Tasks that match the filters, on every page ("12 of 98 tasks").')
 })
 
 
 /**
  * Counts the tasks of a list that match the filters of `GET /v1/lists/{listId}/tasks`, by
- * status, by priority or by assignee ("Grouper : statut"); `total` counts each task once.
+ * status, by priority or by assignee ("Group: status"); `total` counts each task once.
  *
  * - `status`: one group per key, in the order of the workflow, those without a task
  *   included; the web application hides the statuses the space no longer uses and the empty
@@ -355,7 +355,7 @@ export const ListTasksResponse = zod.object({
  * - `priority`: one group per priority, from `urgente` to `basse`, those without a task
  *   included.
  * - `assignee`: one group per account assigned to at least one task, the most tasks first,
- *   then `none` for the tasks nobody is assigned ("Non assignées"), always last. A task with
+ *   then `none` for the tasks nobody is assigned ("Unassigned"), always last. A task with
  *   two assignees counts in both groups.
  *
  * `If-Organization-Match` optionally pins the counts to the caller's expected organization.
@@ -389,9 +389,9 @@ export const countTaskGroupsQueryLimitMax = 100;
 
 export const CountTaskGroupsQueryParams = zod.object({
   "milestone": zod.preprocess((value) => value === 'true' ? true : value === 'false' ? false : value, zod.boolean()).optional().describe('Keep only milestones when true, or only ordinary tasks when false; absent leaves both.'),
-  "groupBy": zod.enum(['status', 'priority', 'assignee']).describe('What to group by ("Statut", "Priorité", "Assigné").'),
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(countTaskGroupsQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(countTaskGroupsQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
+  "groupBy": zod.enum(['status', 'priority', 'assignee']).describe('What to group by ("Status", "Priority", "Assignee").'),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(countTaskGroupsQueryStatusMax).optional().describe('Statuses to keep, separated by commas.'),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(countTaskGroupsQueryPriorityMax).optional().describe('Priorities to keep, separated by commas.'),
   "assignee": zod.array(zod.string().regex(countTaskGroupsQueryAssigneeItemRegExp)).min(1).max(countTaskGroupsQueryAssigneeMax).optional().describe('Assignees to keep, separated by commas: account ids, `me` for the caller, `none` for the\ntasks nobody is assigned.\n'),
   "label": zod.array(zod.string().min(1).max(countTaskGroupsQueryLabelItemMax)).min(1).max(countTaskGroupsQueryLabelMax).optional().describe('Labels to keep, separated by commas, without regard to case.'),
   "search": zod.string().min(1).max(countTaskGroupsQuerySearchMax).optional().describe('Text to find, without regard to case or accents.'),
@@ -472,12 +472,12 @@ export const ExecuteBulkTaskActionBody = zod.strictObject({
 }).describe('One explicitly selected task and its optional expected version.')).min(1).max(executeBulkTaskActionBodySelectionMax).describe('Distinct explicit task keys; duplicate keys answer `400 request.invalid`.'),
   "action": zod.union([zod.strictObject({
   "type": zod.enum(['status']),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required with the status `cancelled`, refused with any other; `null` for none.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required with the status `cancelled`, refused with any other; `null` for none.'),
   "cancelNote": zod.string().max(executeBulkTaskActionBodyActionOneCancelNoteMax).nullish().describe('Cancellation note, allowed only when the final status is cancelled.')
 }),zod.strictObject({
   "type": zod.enum(['priority']),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }),zod.strictObject({
   "type": zod.enum(['assign']),
   "userId": zod.uuid()
@@ -521,8 +521,8 @@ export const ExecuteBulkTaskActionResponse = zod.object({
 /**
  * Returns a task the caller sees, with its description and its checklist; an archived task
  * too, with `archivedAt` and `archivedBy`. A task in the trash answers `404 task.trashed`,
- * with who deleted it and when, to a caller who could change its list (page "Tâche
- * supprimée": "Restaurer la tâche", "Ouvrir la corbeille"), and `404 task.not-found` to
+ * with who deleted it and when, to a caller who could change its list (page "Task
+ * deleted": "Restore the task", "Open the trash"), and `404 task.not-found` to
  * anyone else. Scope `tasks:read` for a personal API token.
  * @summary Read a task
  */
@@ -571,31 +571,31 @@ export const GetTaskResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(getTaskResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(getTaskResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(getTaskResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(getTaskResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(getTaskResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(getTaskResponseChecklistCountsTotalMin),
   "done": zod.int().min(getTaskResponseChecklistCountsDoneMin)
@@ -609,7 +609,7 @@ export const GetTaskResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -632,17 +632,17 @@ export const GetTaskResponse = zod.object({
  *   days and keeps the duration, unless the patch sets `startDate` too; removing the due date
  *   removes the start. `startDate` needs a due date and is on or before it
  *   (`422 task.start-date-invalid`).
- * - `listId` ("Déplacer vers…", "CAD-482 déplacée", "Vers Bugs."): the task moves to the list,
+ * - `listId` ("Move to…", "CAD-482 moved", "To Bugs."): the task moves to the list,
  *   in this space or another, with its subtasks, and keeps its key; a subtask leaves its
  *   parent first. A list the caller does not see answers `422 task.list-invalid`.
- * - `parentKey` ("Devenir sous-tâche de…", "CAD-490 rattachée à CAD-482"): the task becomes a
+ * - `parentKey` ("Become a subtask of…", "CAD-490 attached to CAD-482"): the task becomes a
  *   subtask of a task the caller sees, and moves with its subtasks to the list of the parent.
  *   The parent may be neither the task nor one of its subtasks, nor unknown
  *   (`422 task.parent-invalid`); the task and its subtasks must fit within 3 levels under it
  *   (`422 task.subtask-depth-exceeded`), and the parent must have fewer than 25 subtasks
  *   (`422 task.subtask-limit-reached`). With `listId` in the same patch, it must be the list
- *   of the parent (`422 task.list-invalid`). `null` detaches it ("CAD-490 détachée", "C’est
- *   de nouveau une tâche de premier niveau."); it stays in its list.
+ *   of the parent (`422 task.list-invalid`). `null` detaches it ("CAD-490 detached", "It is
+ *   a top-level task again."); it stays in its list.
  * - The statuses a space no longer uses are those of the space the task is in after the
  *   patch: a move or an attachment keeps the status the task has, even one the new space no
  *   longer uses, while a new `status` in the same patch must be used by the new space.
@@ -727,17 +727,17 @@ export const UpdateTaskBody = zod.object({
 }).describe('A recipient identified by account, not spelling. Offsets count Unicode code points in\nthe unchanged Markdown, zero-based, start inclusive and end exclusive. Spans must be\nnon-overlapping, in range, and cover a nonempty displayed token beginning with `@`.\nRaw text without a span never identifies a recipient. The recipient must be a current\nmember, including a guest, with read access to the task\'s list after the write.\n')).max(updateTaskBodyDescriptionMentionsMax).optional().describe('Structured spans in the description; replacing text clears prior spans unless a\nreplacement array is supplied. A spans-only patch also requires If-Match. Invalid\nspans answer `400 request.invalid`, ineligible recipients `422 mention.recipient-invalid`.\n'),
   "milestone": zod.boolean().optional().describe('A milestone permits only todo, blocked, done and cancelled. Dated milestones have\nequal start and due dates, undated milestones have both null; estimate is null.\nConversion normalizes inherited fields and maps an inherited disallowed status to todo.\nConflicting explicit dates or status answer `422 milestone.dates-invalid` or\n`422 milestone.status-invalid`. Removing the flag keeps normalized fields.\n'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
-  "name": zod.string().min(1).max(updateTaskBodyNameMax).optional().describe('"Nom de la tâche", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(updateTaskBodyNameMax).optional().describe('"Task name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
   "description": zod.string().max(updateTaskBodyDescriptionMax).nullish().describe('"Description", Markdown; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).optional().describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required when the status becomes `cancelled`; changes the reason of a cancelled task;\nrefused on a task that is not cancelled after the patch. Leaving `cancelled` clears it.\n'),
-  "cancelNote": zod.string().max(updateTaskBodyCancelNoteMax).nullish().describe('"Précision" of a cancellation, trimmed; `null` clears it.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).optional().describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).optional().describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required when the status becomes `cancelled`; changes the reason of a cancelled task;\nrefused on a task that is not cancelled after the patch. Leaving `cancelled` clears it.\n'),
+  "cancelNote": zod.string().max(updateTaskBodyCancelNoteMax).nullish().describe('"Details" of a cancellation, trimmed; `null` clears it.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).optional().describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "dueDate": zod.iso.date().nullish().describe('New due date; `null` removes it. Without `startDate` in the same patch, the start\nmoves with it and the duration is kept (see `PATCH /v1/tasks/{taskKey}`).\n'),
   "startDate": zod.iso.date().nullish().describe('New first day of the work; `null` removes it.'),
-  "estimateMinutes": zod.int().min(1).max(updateTaskBodyEstimateMinutesMax).nullish().describe('"Estimation", in whole minutes ("8 h" is `480`); `null` for none.'),
-  "listId": zod.uuid().optional().describe('The list to move the task to ("Déplacer vers…"), in this space or another; its\nsubtasks follow, and a subtask leaves its parent first.\n'),
-  "parentKey": zod.union([zod.string().regex(updateTaskBodyParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).optional().describe('The task to attach this one to ("Devenir sous-tâche de…"), which brings it and its\nsubtasks to the list of the parent; `null` detaches it ("Détacher de CAD-482").\n')
+  "estimateMinutes": zod.int().min(1).max(updateTaskBodyEstimateMinutesMax).nullish().describe('"Estimate", in whole minutes ("8 h" is `480`); `null` for none.'),
+  "listId": zod.uuid().optional().describe('The list to move the task to ("Move to…"), in this space or another; its\nsubtasks follow, and a subtask leaves its parent first.\n'),
+  "parentKey": zod.union([zod.string().regex(updateTaskBodyParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).optional().describe('The task to attach this one to ("Become a subtask of…"), which brings it and its\nsubtasks to the list of the parent; `null` detaches it ("Detach from CAD-482").\n')
 }).describe('JSON Merge Patch of a task; an empty object changes nothing. The assignees, the labels and\nthe checklist are collections: they change through their own routes, and a patch ignores\nthe members it does not declare, `assigneeIds` and `labels` included.\n')
 
 export const updateTaskResponseDescriptionMentionsItemStartMin = 0;
@@ -771,31 +771,31 @@ export const UpdateTaskResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(updateTaskResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(updateTaskResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(updateTaskResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(updateTaskResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(updateTaskResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(updateTaskResponseChecklistCountsTotalMin),
   "done": zod.int().min(updateTaskResponseChecklistCountsDoneMin)
@@ -809,7 +809,7 @@ export const UpdateTaskResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -819,8 +819,9 @@ export const UpdateTaskResponse = zod.object({
 
 
 /**
- * Duplicates one live task in its own list with ` (copie)` appended, truncating the source
- * portion to fit the existing name limit. It allocates a fresh task key and timestamps and
+ * Duplicates one live task in its own list with ` (copy)` appended, truncating the source
+ * portion to fit the existing name limit; the suffix follows the language of the account, as
+ * for duplicating a list. It allocates a fresh task key and timestamps and
  * fresh checklist IDs, preserving checklist ticks, milestone, supported status and valid
  * cancellation reason and note. It keeps a live parent when tree depth and capacity permit;
  * a full parent answers `422 task.subtask-limit-reached`. It copies currently assignable
@@ -885,31 +886,31 @@ export const DuplicateTaskResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(duplicateTaskResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(duplicateTaskResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(duplicateTaskResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(duplicateTaskResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(duplicateTaskResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(duplicateTaskResponseChecklistCountsTotalMin),
   "done": zod.int().min(duplicateTaskResponseChecklistCountsDoneMin)
@@ -923,7 +924,7 @@ export const DuplicateTaskResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -933,9 +934,9 @@ export const DuplicateTaskResponse = zod.object({
 
 
 /**
- * Returns what the task detail shows ("Détails", "Propriétés"): the task, its space with its
- * statuses, its list, its parent ("Sous-tâche de CAD-482 · Refondre l’écran de connexion
- * SSO") and its direct subtasks ("Sous-tâches 3"), those archived or in the trash left out
+ * Returns what the task detail shows ("Details", "Properties"): the task, its space with its
+ * statuses, its list, its parent ("Subtask of CAD-482 · Redesign the SSO sign-in
+ * screen") and its direct subtasks ("Subtasks 3"), those archived or in the trash left out
  * but for an archived task, whose detail shows the subtasks archived with it, and `list`
  * carries the role of the caller (`callerRole`). The gateway composes it; `partial` names
  * the parts it could not read, so that the web application shows the rest. A failure of the
@@ -1117,31 +1118,31 @@ export const GetTaskDetailResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(getTaskDetailResponseTaskNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(getTaskDetailResponseTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(getTaskDetailResponseTaskParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(getTaskDetailResponseTaskSubtaskCountsTotalMin),
   "closed": zod.int().min(getTaskDetailResponseTaskSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(getTaskDetailResponseTaskChecklistCountsTotalMin),
   "done": zod.int().min(getTaskDetailResponseTaskChecklistCountsDoneMin)
@@ -1155,7 +1156,7 @@ export const GetTaskDetailResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -1164,88 +1165,88 @@ export const GetTaskDetailResponse = zod.object({
 }).describe('A task, with its description and its checklist.'),
   "space": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('"Nom de l’espace", 80 characters at most.'),
-  "prefix": zod.string().regex(getTaskDetailResponseSpacePrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
+  "name": zod.string().describe('"Space name", 80 characters at most.'),
+  "prefix": zod.string().regex(getTaskDetailResponseSpacePrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
   "description": zod.string().nullable().describe('"Description", 500 characters at most; `null` when there is none.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
-  "visibility": zod.string().describe('`organization` ("Tout Atelier Nord") or `private` ("Privé", the lock "Espace privé"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
+  "visibility": zod.string().describe('`organization` ("All of Atelier Nord") or `private` ("Private", the lock "Private space"), as a\nspace carries it. Later versions may add values (`x-extensible-enum`): a client treats an\nunknown one as `private`.\n'),
   "owner": zod.object({
   "userId": zod.uuid()
 }).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n'),
   "statuses": zod.object({
   "triage": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "backlog": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "todo": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "progress": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "review": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "testing": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "waiting": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "blocked": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "done": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").'),
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").'),
   "cancelled": zod.object({
-  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Non commencé": `triage`, `backlog`, `todo`), `active`\n("Actif": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Fermé":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
-  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "À faire" for `todo`.\n'),
-  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Ne plus utiliser …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
-}).describe('How a space shows one status ("Statuts de « Produit »").')
+  "category": zod.enum(['open', 'active', 'closed']).describe('Category of a status: `open` ("Not started": `triage`, `backlog`, `todo`), `active`\n("Active": `progress`, `review`, `testing`, `waiting`, `blocked`) or `closed` ("Closed":\n`done`, `cancelled`). `STATUS_CATEGORIES` and `STATUS_CATEGORY_BY_KEY` of\n`@cadenway/contracts`; the category of a key never changes.\n'),
+  "name": zod.string().nullable().describe('The name the space gives the status, 24 characters at most; `null` for its default\nlabel, for example "To do" for `todo`.\n'),
+  "hidden": zod.boolean().describe('Whether the space no longer uses the status ("Stop using …"): it leaves the\nstatus menus and the list groups, but a task that has it keeps it. Always `false` for\n`todo` and `done`.\n')
+}).describe('How a space shows one status ("Statuses of “Product”").')
 }).describe('The ten statuses as the space shows them, by key.'),
   "nextKey": zod.string().regex(getTaskDetailResponseSpaceNextKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the space, also sent as `ETag`; a change of its grants adds one too.\n'),
   "callerRole": zod.union([zod.string().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n'),zod.null()]).optional().describe('The role of the caller on the space itself (see "Access" in\n`openapi/public/spaces.yaml`): the highest of the rule of the organization, the owner\nof the space and a grant of the space. `null` when the caller sees the space only\nthrough the grants of some of its lists, as a guest does: they see those lists only,\nand create no list in the space. Absent, it reads as `edit`, the rule before grants\nexisted.\n'),
   "callerCanManage": zod.boolean().optional().describe('Whether the caller manages the space: changes its visibility, shares it and deletes it;\nits settings and statuses need `edit` only. `true` for the owner of the space, and for\nthe owner and the admins of the organization when the space is `organization`. Absent,\nthe web application offers the actions and handles their `403`.\n')
-}).describe('A space ("Espace"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Les tâches seront numérotées CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n'),
+}).describe('A space ("Space"): the lists and sprints of a team or a domain, the prefix of their task\nkeys, its appearance, who sees it and how it names its statuses. `nextKey` is the key the\nnext task created in the space would take now ("Tasks will be numbered CAD-1,\nCAD-2…"), a preview that reserves nothing: another creation may take it first.\n'),
   "list": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -1256,31 +1257,31 @@ export const GetTaskDetailResponse = zod.object({
   "parent": zod.union([zod.object({
   "key": zod.string().regex(getTaskDetailResponseParentOneKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),zod.null()]).describe('The parent of a subtask, as it is now; `null` for a top-level task.'),
   "subtasks": zod.array(zod.object({
   "milestone": zod.boolean().optional().describe('Whether this task is a milestone; absence means the producer did not report it.'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(getTaskDetailResponseSubtasksItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(getTaskDetailResponseSubtasksItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(getTaskDetailResponseSubtasksItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(getTaskDetailResponseSubtasksItemSubtaskCountsTotalMin),
   "closed": zod.int().min(getTaskDetailResponseSubtasksItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(getTaskDetailResponseSubtasksItemChecklistCountsTotalMin),
   "done": zod.int().min(getTaskDetailResponseSubtasksItemChecklistCountsDoneMin)
@@ -1288,7 +1289,7 @@ export const GetTaskDetailResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')).describe('The direct subtasks, 25 at most, in the order of their creation.'),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')).describe('The direct subtasks, 25 at most, in the order of their creation.'),
   "partial": zod.array(zod.string()).describe('The parts the gateway could not read, the rest of the detail being complete. Always\nempty when all parts are available; `comments` identifies a comments-only upstream\nfailure and `development` a Git links-only upstream failure. Later versions may name\nother parts (`attachments`) (`x-extensible-enum`).\n')
 }).describe('The task detail, composed by the gateway.')
 
@@ -1322,7 +1323,7 @@ export const getTaskApprovalResponseTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[1-9
 export const GetTaskApprovalResponse = zod.object({
   "taskKey": zod.string().regex(getTaskApprovalResponseTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "taskVersion": zod.int().min(1).describe('The version carried by the task ETag.'),
-  "taskStatus": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "taskStatus": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "current": zod.union([zod.object({
   "roundId": zod.uuid().describe('UUID v7 of the round. Each new round receives a different identifier.'),
   "requesterUserId": zod.uuid().describe('Account that opened the round.'),
@@ -1379,7 +1380,7 @@ export const requestTaskApprovalResponseTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-
 export const RequestTaskApprovalResponse = zod.object({
   "taskKey": zod.string().regex(requestTaskApprovalResponseTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "taskVersion": zod.int().min(1).describe('The version carried by the task ETag.'),
-  "taskStatus": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "taskStatus": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "current": zod.union([zod.object({
   "roundId": zod.uuid().describe('UUID v7 of the round. Each new round receives a different identifier.'),
   "requesterUserId": zod.uuid().describe('Account that opened the round.'),
@@ -1442,7 +1443,7 @@ export const voteOnTaskApprovalResponseTaskKeyRegExp = new RegExp('^[A-Z]{2,5}-[
 export const VoteOnTaskApprovalResponse = zod.object({
   "taskKey": zod.string().regex(voteOnTaskApprovalResponseTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "taskVersion": zod.int().min(1).describe('The version carried by the task ETag.'),
-  "taskStatus": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "taskStatus": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
   "current": zod.union([zod.object({
   "roundId": zod.uuid().describe('UUID v7 of the round. Each new round receives a different identifier.'),
   "requesterUserId": zod.uuid().describe('Account that opened the round.'),
@@ -2015,24 +2016,24 @@ export const ListTaskDependenciesResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listTaskDependenciesResponseItemsItemBlockerKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listTaskDependenciesResponseItemsItemBlockerParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listTaskDependenciesResponseItemsItemBlockerParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listTaskDependenciesResponseItemsItemBlockerSubtaskCountsTotalMin),
   "closed": zod.int().min(listTaskDependenciesResponseItemsItemBlockerSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listTaskDependenciesResponseItemsItemBlockerChecklistCountsTotalMin),
   "done": zod.int().min(listTaskDependenciesResponseItemsItemBlockerChecklistCountsDoneMin)
@@ -2040,30 +2041,30 @@ export const ListTaskDependenciesResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n'),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n'),
   "blocked": zod.object({
   "milestone": zod.boolean().optional().describe('Whether this task is a milestone; absence means the producer did not report it.'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listTaskDependenciesResponseItemsItemBlockedKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listTaskDependenciesResponseItemsItemBlockedParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listTaskDependenciesResponseItemsItemBlockedParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listTaskDependenciesResponseItemsItemBlockedSubtaskCountsTotalMin),
   "closed": zod.int().min(listTaskDependenciesResponseItemsItemBlockedSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listTaskDependenciesResponseItemsItemBlockedChecklistCountsTotalMin),
   "done": zod.int().min(listTaskDependenciesResponseItemsItemBlockedChecklistCountsDoneMin)
@@ -2071,7 +2072,7 @@ export const ListTaskDependenciesResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')
 }).describe('A directed edge between visible tasks in the current organization.')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 }).describe('Visible edges ordered by creation time and ID.')
@@ -2148,24 +2149,24 @@ export const CreateTaskDependencyResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(createTaskDependencyResponseBlockerKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(createTaskDependencyResponseBlockerParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(createTaskDependencyResponseBlockerParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(createTaskDependencyResponseBlockerSubtaskCountsTotalMin),
   "closed": zod.int().min(createTaskDependencyResponseBlockerSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(createTaskDependencyResponseBlockerChecklistCountsTotalMin),
   "done": zod.int().min(createTaskDependencyResponseBlockerChecklistCountsDoneMin)
@@ -2173,30 +2174,30 @@ export const CreateTaskDependencyResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n'),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n'),
   "blocked": zod.object({
   "milestone": zod.boolean().optional().describe('Whether this task is a milestone; absence means the producer did not report it.'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(createTaskDependencyResponseBlockedKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(createTaskDependencyResponseBlockedParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(createTaskDependencyResponseBlockedParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(createTaskDependencyResponseBlockedSubtaskCountsTotalMin),
   "closed": zod.int().min(createTaskDependencyResponseBlockedSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(createTaskDependencyResponseBlockedChecklistCountsTotalMin),
   "done": zod.int().min(createTaskDependencyResponseBlockedChecklistCountsDoneMin)
@@ -2204,7 +2205,7 @@ export const CreateTaskDependencyResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')
 }).describe('A directed edge between visible tasks in the current organization.')
 
 
@@ -2262,24 +2263,24 @@ export const GetTaskDependencyResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(getTaskDependencyResponseBlockerKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(getTaskDependencyResponseBlockerParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(getTaskDependencyResponseBlockerParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(getTaskDependencyResponseBlockerSubtaskCountsTotalMin),
   "closed": zod.int().min(getTaskDependencyResponseBlockerSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(getTaskDependencyResponseBlockerChecklistCountsTotalMin),
   "done": zod.int().min(getTaskDependencyResponseBlockerChecklistCountsDoneMin)
@@ -2287,30 +2288,30 @@ export const GetTaskDependencyResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n'),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n'),
   "blocked": zod.object({
   "milestone": zod.boolean().optional().describe('Whether this task is a milestone; absence means the producer did not report it.'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(getTaskDependencyResponseBlockedKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(getTaskDependencyResponseBlockedParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(getTaskDependencyResponseBlockedParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(getTaskDependencyResponseBlockedSubtaskCountsTotalMin),
   "closed": zod.int().min(getTaskDependencyResponseBlockedSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(getTaskDependencyResponseBlockedChecklistCountsTotalMin),
   "done": zod.int().min(getTaskDependencyResponseBlockedChecklistCountsDoneMin)
@@ -2318,7 +2319,7 @@ export const GetTaskDependencyResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')
 }).describe('A directed edge between visible tasks in the current organization.')
 
 
@@ -2406,24 +2407,24 @@ export const ListDependencyCandidatesResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listDependencyCandidatesResponseItemsItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listDependencyCandidatesResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listDependencyCandidatesResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listDependencyCandidatesResponseItemsItemSubtaskCountsTotalMin),
   "closed": zod.int().min(listDependencyCandidatesResponseItemsItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listDependencyCandidatesResponseItemsItemChecklistCountsTotalMin),
   "done": zod.int().min(listDependencyCandidatesResponseItemsItemChecklistCountsDoneMin)
@@ -2431,15 +2432,15 @@ export const ListDependencyCandidatesResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "total": zod.int().min(listDependencyCandidatesResponseTotalMin).describe('Tasks that match the filters, on every page ("12 sur 98 tâches").')
+  "total": zod.int().min(listDependencyCandidatesResponseTotalMin).describe('Tasks that match the filters, on every page ("12 of 98 tasks").')
 })
 
 
 /**
- * Lists the direct subtasks of a task the caller sees, in the order of their creation ("Afficher
- * les 3 sous-tâches de CAD-482"); 25 at most, so one page of the default size holds them all.
+ * Lists the direct subtasks of a task the caller sees, in the order of their creation ("Show
+ * the 3 subtasks of CAD-482"); 25 at most, so one page of the default size holds them all.
  * The archived subtasks and those in the trash are left out, but for an archived task, which
  * lists the subtasks archived with it. Scope `tasks:read` for a personal API token.
  * @summary List the subtasks of a task
@@ -2490,24 +2491,24 @@ export const ListSubtasksResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listSubtasksResponseItemsItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listSubtasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listSubtasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listSubtasksResponseItemsItemSubtaskCountsTotalMin),
   "closed": zod.int().min(listSubtasksResponseItemsItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listSubtasksResponseItemsItemChecklistCountsTotalMin),
   "done": zod.int().min(listSubtasksResponseItemsItemChecklistCountsDoneMin)
@@ -2515,15 +2516,15 @@ export const ListSubtasksResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "total": zod.int().min(listSubtasksResponseTotalMin).describe('Tasks that match the filters, on every page ("12 sur 98 tâches").')
+  "total": zod.int().min(listSubtasksResponseTotalMin).describe('Tasks that match the filters, on every page ("12 of 98 tasks").')
 })
 
 
 /**
- * Creates a subtask of a task the caller sees ("Nouvelle sous-tâche", "Sous-tâche CAD-733
- * créée", "Dans CAD-482 · Refondre l’écran de connexion SSO"), with the next key of the space
+ * Creates a subtask of a task the caller sees ("New subtask", "Subtask CAD-733
+ * created", "In CAD-482 · Redesign the SSO sign-in screen"), with the next key of the space
  * of the list of the parent, in the list of the parent; without `assigneeIds`, it takes the
  * first assignee of the parent. A parent at the third level answers
  * `422 task.subtask-depth-exceeded`, a parent with 25 subtasks
@@ -2572,18 +2573,18 @@ export const createSubtaskBodyLabelsMax = 20;
 
 
 export const CreateSubtaskBody = zod.object({
-  "name": zod.string().min(1).max(createSubtaskBodyNameMax).describe('"Nom de la tâche", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(createSubtaskBodyNameMax).describe('"Task name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
   "description": zod.string().max(createSubtaskBodyDescriptionMax).nullish().describe('"Description", Markdown; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).default(createSubtaskBodyStatusDefault).describe('"Statut", one of `StatusKey`; `todo` ("À faire") by default.'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required with the status `cancelled`, refused with any other; `null` for none.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).default(createSubtaskBodyStatusDefault).describe('"Status", one of `StatusKey`; `todo` ("To do") by default.'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).optional().describe('Required with the status `cancelled`, refused with any other; `null` for none.'),
   "cancelNote": zod.string().max(createSubtaskBodyCancelNoteMax).nullish().describe('Only with the status `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).default(createSubtaskBodyPriorityDefault).describe('"Priorité", one of `PriorityKey`; `moyenne` by default.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).default(createSubtaskBodyPriorityDefault).describe('"Priority", one of `PriorityKey`; `moyenne` by default.'),
   "assigneeIds": zod.array(zod.uuid()).max(createSubtaskBodyAssigneeIdsMax).optional().describe('Accounts to assign; absent, the first assignee of the parent, if any.'),
   "dueDate": zod.iso.date().nullish(),
   "startDate": zod.iso.date().nullish().describe('Needs a due date, on or before it.'),
-  "estimateMinutes": zod.int().min(1).max(createSubtaskBodyEstimateMinutesMax).nullish().describe('"Estimation", in whole minutes ("8 h" is `480`); `null` for none.'),
-  "labels": zod.array(zod.string().min(1).max(createSubtaskBodyLabelsItemMax).describe('A label ("Étiquette"), trimmed; two labels that differ only by case are the same label.\n')).max(createSubtaskBodyLabelsMax).default(createSubtaskBodyLabelsDefault)
-}).describe('A subtask created under a task ("Nouvelle sous-tâche"). It takes the list of its parent;\nwithout `assigneeIds`, it takes the first assignee of its parent.\n')
+  "estimateMinutes": zod.int().min(1).max(createSubtaskBodyEstimateMinutesMax).nullish().describe('"Estimate", in whole minutes ("8 h" is `480`); `null` for none.'),
+  "labels": zod.array(zod.string().min(1).max(createSubtaskBodyLabelsItemMax).describe('A label ("Label"), trimmed; two labels that differ only by case are the same label.\n')).max(createSubtaskBodyLabelsMax).default(createSubtaskBodyLabelsDefault)
+}).describe('A subtask created under a task ("New subtask"). It takes the list of its parent;\nwithout `assigneeIds`, it takes the first assignee of its parent.\n')
 
 export const createSubtaskResponseDescriptionMentionsItemStartMin = 0;
 
@@ -2616,31 +2617,31 @@ export const CreateSubtaskResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(createSubtaskResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(createSubtaskResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(createSubtaskResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(createSubtaskResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(createSubtaskResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(createSubtaskResponseChecklistCountsTotalMin),
   "done": zod.int().min(createSubtaskResponseChecklistCountsDoneMin)
@@ -2654,7 +2655,7 @@ export const CreateSubtaskResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -2664,8 +2665,8 @@ export const CreateSubtaskResponse = zod.object({
 
 
 /**
- * Adds an item, not ticked, at the end of the checklist of a task the caller sees ("Ajouter
- * un élément"). A checklist holds 100 items at most (`422 task.checklist-limit-reached`).
+ * Adds an item, not ticked, at the end of the checklist of a task the caller sees ("Add
+ * an item"). A checklist holds 100 items at most (`422 task.checklist-limit-reached`).
  * Answers the task, with a new version. Not recorded in the activity log. Emits
  * `task.updated.v1` with `changed: [checklist]`. Scope `tasks:write` for a personal API token.
  * @summary Add a checklist item
@@ -2692,7 +2693,7 @@ export const addChecklistItemBodyTextMax = 300;
 
 
 export const AddChecklistItemBody = zod.object({
-  "text": zod.string().min(1).max(addChecklistItemBodyTextMax).describe('"Élément de checklist", trimmed; a text made only of spaces is refused with\n`400 request.invalid`.\n')
+  "text": zod.string().min(1).max(addChecklistItemBodyTextMax).describe('"Checklist item", trimmed; a text made only of spaces is refused with\n`400 request.invalid`.\n')
 })
 
 export const addChecklistItemResponseDescriptionMentionsItemStartMin = 0;
@@ -2726,31 +2727,31 @@ export const AddChecklistItemResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(addChecklistItemResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(addChecklistItemResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(addChecklistItemResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(addChecklistItemResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(addChecklistItemResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(addChecklistItemResponseChecklistCountsTotalMin),
   "done": zod.int().min(addChecklistItemResponseChecklistCountsDoneMin)
@@ -2764,7 +2765,7 @@ export const AddChecklistItemResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -2774,8 +2775,8 @@ export const AddChecklistItemResponse = zod.object({
 
 
 /**
- * Ticks an item of the checklist of a task ("Terminer : Maquette validée") or unticks it
- * ("Rouvrir : Maquette validée"). The same state answers `200` with the same version.
+ * Ticks an item of the checklist of a task ("Complete: Mockup approved") or unticks it
+ * ("Reopen: Mockup approved"). The same state answers `200` with the same version.
  * `If-Match` is optional (`412 request.version-mismatch`), with the version of the task.
  * Answers the task. Not recorded in the activity log. Emits `task.updated.v1` with
  * `changed: [checklist]` when the item changed. Scope `tasks:write` for a personal API token.
@@ -2798,7 +2799,7 @@ export const UpdateChecklistItemHeader = caseInsensitiveHeaders(zod.object({
 }))
 
 export const UpdateChecklistItemBody = zod.object({
-  "done": zod.boolean().describe('`true` ticks the item ("Terminer"), `false` unticks it ("Rouvrir").')
+  "done": zod.boolean().describe('`true` ticks the item ("Complete"), `false` unticks it ("Reopen").')
 }).describe('JSON Merge Patch of a checklist item; ticking or unticking it is the one change of this version.')
 
 export const updateChecklistItemResponseDescriptionMentionsItemStartMin = 0;
@@ -2832,31 +2833,31 @@ export const UpdateChecklistItemResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(updateChecklistItemResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(updateChecklistItemResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(updateChecklistItemResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(updateChecklistItemResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(updateChecklistItemResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(updateChecklistItemResponseChecklistCountsTotalMin),
   "done": zod.int().min(updateChecklistItemResponseChecklistCountsDoneMin)
@@ -2870,7 +2871,7 @@ export const UpdateChecklistItemResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -2911,14 +2912,14 @@ export const DeleteChecklistItemResponse = zod.void()
 
 
 /**
- * Adds a person to the assignees of a task the caller sees, after the others ("Assignés",
- * "Inès Robert assigné"). The person is a current member of the organization, guests
+ * Adds a person to the assignees of a task the caller sees, after the others ("Assignees",
+ * "Inès Robert assigned"). The person is a current member of the organization, guests
  * excepted (`422 task.assignee-invalid`); a task has 20 assignees at most
  * (`422 task.assignee-limit-reached`). A person already assigned answers `200` with the same
  * version, checked first: an assignee who has become a guest since stays. `If-Match` is optional (`412 request.version-mismatch`).
  *
- * Records an entry `assign` in the activity log ("a assigné Inès Robert", "s’est assigné la
- * tâche"). Emits `task.updated.v1` with `changed: [assigneeIds]` and `task.assigned.v1`.
+ * Records an entry `assign` in the activity log ("assigned Inès Robert", "assigned themselves the
+ * task"). Emits `task.updated.v1` with `changed: [assigneeIds]` and `task.assigned.v1`.
  * Scope `tasks:write` for a personal API token.
  * @summary Assign a person
  */
@@ -2973,31 +2974,31 @@ export const AssignTaskResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(assignTaskResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(assignTaskResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(assignTaskResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(assignTaskResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(assignTaskResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(assignTaskResponseChecklistCountsTotalMin),
   "done": zod.int().min(assignTaskResponseChecklistCountsDoneMin)
@@ -3011,7 +3012,7 @@ export const AssignTaskResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -3021,12 +3022,12 @@ export const AssignTaskResponse = zod.object({
 
 
 /**
- * Removes a person from the assignees of a task the caller sees ("Inès Robert retiré"). A
+ * Removes a person from the assignees of a task the caller sees ("Inès Robert removed"). A
  * person who is not assigned answers `204` with the same version. `If-Match` is optional
  * (`412 request.version-mismatch`); `ETag` gives the version after the change.
  *
- * Records an entry `assign` in the activity log ("a retiré Inès Robert", "s’est retiré de la
- * tâche"). Emits `task.updated.v1` with `changed: [assigneeIds]` when the person was
+ * Records an entry `assign` in the activity log ("removed Inès Robert", "left the
+ * task"). Emits `task.updated.v1` with `changed: [assigneeIds]` when the person was
  * assigned. Scope `tasks:write` for a personal API token.
  * @summary Remove an assignee
  */
@@ -3050,7 +3051,7 @@ export const UnassignTaskResponse = zod.void()
 
 
 /**
- * Adds a label to a task the caller sees, after the others ("Étiquettes"). The label is
+ * Adds a label to a task the caller sees, after the others ("Labels"). The label is
  * trimmed; one that repeats a label of the task without regard to case answers `200` with
  * the same version. A task has 20 labels at most (`422 task.label-limit-reached`). A label
  * travels in the body, never in a path, since it is free text. `If-Match` is optional
@@ -3080,7 +3081,7 @@ export const addTaskLabelBodyNameMax = 32;
 
 
 export const AddTaskLabelBody = zod.object({
-  "name": zod.string().min(1).max(addTaskLabelBodyNameMax).describe('A label ("Étiquette"), trimmed; two labels that differ only by case are the same label.\n')
+  "name": zod.string().min(1).max(addTaskLabelBodyNameMax).describe('A label ("Label"), trimmed; two labels that differ only by case are the same label.\n')
 }).describe('A label to add to a task or to remove from it.')
 
 export const addTaskLabelResponseDescriptionMentionsItemStartMin = 0;
@@ -3114,31 +3115,31 @@ export const AddTaskLabelResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(addTaskLabelResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(addTaskLabelResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(addTaskLabelResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(addTaskLabelResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(addTaskLabelResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(addTaskLabelResponseChecklistCountsTotalMin),
   "done": zod.int().min(addTaskLabelResponseChecklistCountsDoneMin)
@@ -3152,7 +3153,7 @@ export const AddTaskLabelResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -3191,7 +3192,7 @@ export const removeTaskLabelBodyNameMax = 32;
 
 
 export const RemoveTaskLabelBody = zod.object({
-  "name": zod.string().min(1).max(removeTaskLabelBodyNameMax).describe('A label ("Étiquette"), trimmed; two labels that differ only by case are the same label.\n')
+  "name": zod.string().min(1).max(removeTaskLabelBodyNameMax).describe('A label ("Label"), trimmed; two labels that differ only by case are the same label.\n')
 }).describe('A label to add to a task or to remove from it.')
 
 export const removeTaskLabelResponseDescriptionMentionsItemStartMin = 0;
@@ -3225,31 +3226,31 @@ export const RemoveTaskLabelResponse = zod.object({
   "nextOccurrenceKey": zod.string().regex(removeTaskLabelResponseNextOccurrenceKeyRegExp).optional().describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(removeTaskLabelResponseKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
   "description": zod.string().nullable().describe('"Description", Markdown, 50,000 characters at most; `null` when there is none.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
-  "cancelNote": zod.string().nullable().describe('"Précision" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled; `null` unless its status is `cancelled`.'),
+  "cancelNote": zod.string().nullable().describe('"Details" of the cancellation, 500 characters at most; `null` when there is none or\nthe task is not cancelled.\n'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned.'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance"; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned.'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date"; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work; `null` when there is none, always `null` without a due date.'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
   "parentKey": zod.union([zod.string().regex(removeTaskLabelResponseParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask; `null` for a top-level task.'),
   "listId": zod.uuid(),
   "spaceId": zod.uuid(),
   "subtaskCounts": zod.object({
   "total": zod.int().min(removeTaskLabelResponseSubtaskCountsTotalMin),
   "closed": zod.int().min(removeTaskLabelResponseSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklist": zod.array(zod.object({
   "id": zod.uuid(),
-  "text": zod.string().describe('"Élément de checklist", 300 characters at most.'),
-  "done": zod.boolean().describe('Ticked ("Terminer") or not ("Rouvrir").')
-}).describe('One item of a checklist ("Une checklist sert aux petites étapes sans statut ni assigné.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
+  "text": zod.string().describe('"Checklist item", 300 characters at most.'),
+  "done": zod.boolean().describe('Ticked ("Complete") or not ("Reopen").')
+}).describe('One item of a checklist ("A checklist is for small steps without a status or an assignee.").')).describe('"Checklist", 100 items at most, in the order they were added.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(removeTaskLabelResponseChecklistCountsTotalMin),
   "done": zod.int().min(removeTaskLabelResponseChecklistCountsDoneMin)
@@ -3263,7 +3264,7 @@ export const RemoveTaskLabelResponse = zod.object({
 }).describe('Who made a change: a person (`user`, `id` is the account), an automation rule\n(`automation`), the Git integration (`git`) or a service (`system`, `id` is its name, for\nexample `task-service` when a removed member leaves the assignees). A client can show an\nunknown type as is. Git activity can identify the verified provider.\n'),
   "updatedAt": zod.iso.datetime({"offset":true}).describe('When the task last changed, its assignees, labels and checklist included.'),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag`; every change adds one, a change of its\nassignees, labels or checklist, an archive and a restoration included.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archivée le 5\nnov."); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the task was archived, with the subtree it heads or belongs to ("archived on\nNov 5"); `null` for a task that is not. An archived task is left out of every\ncollection and count, reads by its key and refuses changes (`409 task.archived`) until\nit is restored. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -3274,7 +3275,7 @@ export const RemoveTaskLabelResponse = zod.object({
 
 /**
  * Lists the entries of the activity log of a task the caller sees, the most recent first (tab
- * "Activité"): its creation, and the changes of its status, priority, due date and
+ * "Activity"): its creation, and the changes of its status, priority, due date and
  * assignees, each with its actor (a person, an automation, the Git integration or a service).
  * `kind` keeps the given kinds; `total` counts what matches.
  *
@@ -3329,16 +3330,16 @@ export const ListTaskActivityResponse = zod.object({
   "task": zod.object({
   "key": zod.string().regex(listTaskActivityResponseItemsItemTaskKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
   "name": zod.string(),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).describe('A task named by another resource, with its name and status as they are now.'),
   "listId": zod.uuid().describe('The list the task was in when the change was made, an id only, which may be a list the\ncaller no longer sees.\n'),
   "status": zod.object({
-  "from": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "to": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
+  "from": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "to": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')
 }).optional().describe('For `status`, the status before and after.'),
   "priority": zod.object({
-  "from": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
-  "to": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
+  "from": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "to": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')
 }).optional().describe('For `priority`, the priority before and after.'),
   "dueDate": zod.object({
   "from": zod.iso.date().nullable(),
@@ -3348,7 +3349,7 @@ export const ListTaskActivityResponse = zod.object({
   "userId": zod.uuid(),
   "added": zod.boolean()
 }).optional().describe('For `assign`, who was assigned (`added: true`) or left the assignees (`added: false`);\nthe person themself when `userId` is the id of the actor.\n')
-}).describe('One entry of the activity log of a task ("Activité"); every entry names a task, and an entry\nabout a list or a space would come on a route of its own. The member that names the change\nis the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has\nnone. Comment creation records its ID and an excerpt of the current body; deleting the comment\nremoves the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind\nas "a modifié la tâche".\n')).describe('The entries, the most recent first.'),
+}).describe('One entry of the activity log of a task ("Activity"); every entry names a task, and an entry\nabout a list or a space would come on a route of its own. The member that names the change\nis the one of its `kind`: `status`, `priority`, `dueDate`, `assignee` or `commentId`; a creation has\nnone. Comment creation records its ID and an excerpt of the current body; deleting the comment\nremoves the entry. Edits and deletions do not create separate entries. Later versions add kinds: a client shows an unknown kind\nas "changed the task".\n')).describe('The entries, the most recent first.'),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "total": zod.int().min(listTaskActivityResponseTotalMin).describe('Entries that match the filters, on every page.')
 })
@@ -3356,7 +3357,7 @@ export const ListTaskActivityResponse = zod.object({
 
 /**
  * Lists the labels of the tasks the caller sees, archived tasks and the trash left out, for
- * the picker ("Étiquettes"), in alphabetical order without regard to case or accents. Two
+ * the picker ("Labels"), in alphabetical order without regard to case or accents. Two
  * spellings of one label that differ only by case are listed once, in the spelling that
  * comes first in that order. `search` keeps the labels that contain the text, without regard
  * to case or accents.
@@ -3393,13 +3394,13 @@ export const ListLabelsResponse = zod.object({
 
 
 /**
- * Lists the tasks assigned to the caller in every space they see, subtasks included ("Mes
- * tâches", "Toutes les tâches qui vous sont assignées, tous espaces confondus."): with
- * `state=open`, the default, those that are not closed ("À faire"); with `state=closed`, those
- * of the keys `done` and `cancelled` ("Terminées", "Terminées et annulées"). They come by due
+ * Lists the tasks assigned to the caller in every space they see, subtasks included ("My
+ * tasks", "All the tasks assigned to you, across every space."): with
+ * `state=open`, the default, those that are not closed ("To do"); with `state=closed`, those
+ * of the keys `done` and `cancelled` ("Done", "Done and cancelled"). They come by due
  * date, the tasks without a due date last, then in the order of their creation; the web
- * application groups the open ones by due date ("En retard", "Aujourd’hui", "Sept prochains
- * jours", "Plus tard", "Sans échéance"). `counts` counts both tabs, on every page. Archived
+ * application groups the open ones by due date ("Late", "Today", "Next seven
+ * days", "Later", "No due date"). `counts` counts both tabs, on every page. Archived
  * tasks and the trash are left out; the tasks of an archived list stay.
  *
  * Scope `tasks:read` for a personal API token.
@@ -3412,7 +3413,7 @@ export const listMyTasksQueryLimitMax = 100;
 
 
 export const ListMyTasksQueryParams = zod.object({
-  "state": zod.enum(['open', 'closed']).default(listMyTasksQueryStateDefault).describe('`open` ("À faire", not closed) or `closed` ("Terminées", `done` and `cancelled`).'),
+  "state": zod.enum(['open', 'closed']).default(listMyTasksQueryStateDefault).describe('`open` ("To do", not closed) or `closed` ("Done", `done` and `cancelled`).'),
   "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
   "limit": zod.coerce.number().int().min(1).max(listMyTasksQueryLimitMax).default(listMyTasksQueryLimitDefault).describe('Page size.')
 })
@@ -3448,24 +3449,24 @@ export const ListMyTasksResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(listMyTasksResponseItemsItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(listMyTasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(listMyTasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(listMyTasksResponseItemsItemSubtaskCountsTotalMin),
   "closed": zod.int().min(listMyTasksResponseItemsItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(listMyTasksResponseItemsItemChecklistCountsTotalMin),
   "done": zod.int().min(listMyTasksResponseItemsItemChecklistCountsDoneMin)
@@ -3473,36 +3474,36 @@ export const ListMyTasksResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
   "counts": zod.object({
-  "open": zod.int().min(listMyTasksResponseCountsOpenMin).describe('Not closed ("À faire 14").'),
-  "closed": zod.int().min(listMyTasksResponseCountsClosedMin).describe('Of the keys `done` and `cancelled` ("Terminées 9").')
-}).describe('The tasks of the two tabs of "Mes tâches", on every page.')
+  "open": zod.int().min(listMyTasksResponseCountsOpenMin).describe('Not closed ("To do 14").'),
+  "closed": zod.int().min(listMyTasksResponseCountsClosedMin).describe('Of the keys `done` and `cancelled` ("Done 9").')
+}).describe('The tasks of the two tabs of "My tasks", on every page.')
 })
 
 
 /**
- * Returns what "Accueil" shows of the tasks of the caller, in the spaces they see:
+ * Returns what "Home" shows of the tasks of the caller, in the spaces they see:
  *
- * - `stats`: the tasks assigned to them that are not closed ("Assignées à moi", "tâches
- *   ouvertes"), those of them that are late ("En retard", "à replanifier") or due `today`
- *   ("Aujourd’hui", "échéances du jour"), and the tasks assigned to them of the key `done`
- *   ("Terminées"), subtasks included;
- * - `priorities` ("Mes priorités"): 7 of their tasks that are not closed, by due date, the
+ * - `stats`: the tasks assigned to them that are not closed ("Assigned to me", "open
+ *   tasks"), those of them that are late ("Late", "to reschedule") or due `today`
+ *   ("Today", "due today"), and the tasks assigned to them of the key `done`
+ *   ("Done"), subtasks included;
+ * - `priorities` ("My priorities"): 7 of their tasks that are not closed, by due date, the
  *   tasks without a due date last, then in the order of their creation;
  * - `sprints`: the sprints current on `today` (first day on or before it, last day on or
  *   after it), by last day then in the order of their creation, 10 at most, with the counts
- *   of their tasks ("Sprint 14", "3 – 17 nov.", "Avancement");
- * - `lists` ("Listes"): the first 6 lists, in the order of the sidebar (spaces then lists in
- *   the order of their creation), with the counts of their tasks ("14 ouvertes").
+ *   of their tasks ("Sprint 14", "Nov 3 – 17", "Progress");
+ * - `lists` ("Lists"): the first 6 lists, in the order of the sidebar (spaces then lists in
+ *   the order of their creation), with the counts of their tasks ("14 open").
  *
  * Archived tasks and the trash are left out of `stats` and `priorities`, the tasks of an
  * archived list stay; archived lists are left out of `sprints` and `lists`. `today` is the
  * date of the caller, in their time zone. A guest, never assigned, gets zeros, no priorities,
  * and the lists shared with them. The mentions and the activity of the inbox come from
  * another route in a later version. Scope `tasks:read` for a personal API token.
- * @summary Read the task part of "Accueil"
+ * @summary Read the task part of "Home"
  */
 export const GetHomeQueryParams = zod.object({
   "today": zod.iso.date().describe('The date of the caller, in their time zone, which task-service does not know: the late\ntasks, the tasks due that day and the current sprints are counted against it.\n')
@@ -3563,34 +3564,34 @@ export const getHomeResponseListsItemCountsLateMin = 0;
 
 export const GetHomeResponse = zod.object({
   "stats": zod.object({
-  "assigned": zod.int().min(getHomeResponseStatsAssignedMin).describe('Not closed ("Assignées à moi").'),
-  "late": zod.int().min(getHomeResponseStatsLateMin).describe('Not closed and due before `today` ("En retard").'),
-  "dueToday": zod.int().min(getHomeResponseStatsDueTodayMin).describe('Not closed and due on `today` ("Aujourd’hui").'),
-  "done": zod.int().min(getHomeResponseStatsDoneMin).describe('Of the key `done` ("Terminées").')
-}).describe('The four counters of "Accueil", over the tasks assigned to the caller, subtasks included.'),
+  "assigned": zod.int().min(getHomeResponseStatsAssignedMin).describe('Not closed ("Assigned to me").'),
+  "late": zod.int().min(getHomeResponseStatsLateMin).describe('Not closed and due before `today` ("Late").'),
+  "dueToday": zod.int().min(getHomeResponseStatsDueTodayMin).describe('Not closed and due on `today` ("Today").'),
+  "done": zod.int().min(getHomeResponseStatsDoneMin).describe('Of the key `done` ("Done").')
+}).describe('The four counters of "Home", over the tasks assigned to the caller, subtasks included.'),
   "priorities": zod.array(zod.object({
   "milestone": zod.boolean().optional().describe('Whether this task is a milestone; absence means the producer did not report it.'),
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(getHomeResponsePrioritiesItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(getHomeResponsePrioritiesItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(getHomeResponsePrioritiesItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(getHomeResponsePrioritiesItemSubtaskCountsTotalMin),
   "closed": zod.int().min(getHomeResponsePrioritiesItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(getHomeResponsePrioritiesItemChecklistCountsTotalMin),
   "done": zod.int().min(getHomeResponsePrioritiesItemChecklistCountsDoneMin)
@@ -3598,23 +3599,23 @@ export const GetHomeResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')).describe('"Mes priorités", 7 tasks at most; empty for "Rien ne vous est assigné."'),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')).describe('"My priorities", 7 tasks at most; empty for "Nothing is assigned to you."'),
   "sprints": zod.array(zod.object({
   "list": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -3623,29 +3624,29 @@ export const GetHomeResponse = zod.object({
   "callerRole": zod.string().optional().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n')
 }).describe('A list of tasks of a space; with `sprint`, a sprint ("Sprint 14"). Lists keep the order of\ntheir creation.\n'),
   "counts": zod.object({
-  "total": zod.int().min(getHomeResponseSprintsItemCountsTotalMin).describe('Every top-level task of the list ("32 tâches").'),
-  "open": zod.int().min(getHomeResponseSprintsItemCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 ouvertes").'),
-  "done": zod.int().min(getHomeResponseSprintsItemCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 terminées").'),
+  "total": zod.int().min(getHomeResponseSprintsItemCountsTotalMin).describe('Every top-level task of the list ("32 tasks").'),
+  "open": zod.int().min(getHomeResponseSprintsItemCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 open").'),
+  "done": zod.int().min(getHomeResponseSprintsItemCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 done").'),
   "cancelled": zod.int().min(getHomeResponseSprintsItemCountsCancelledMin).describe('The tasks of the key `cancelled`, left out of the progress.'),
-  "late": zod.int().min(getHomeResponseSprintsItemCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 en retard").\n')
-}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 terminées", "38 %")\nis `done` out of `total` minus `cancelled`.\n')
+  "late": zod.int().min(getHomeResponseSprintsItemCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 late").\n')
+}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 done", "38%")\nis `done` out of `total` minus `cancelled`.\n')
 }).describe('A list with the counts of its tasks.')).describe('The sprints current on `today`, 10 at most, with the counts of their tasks.'),
   "lists": zod.array(zod.object({
   "list": zod.object({
   "id": zod.uuid(),
   "spaceId": zod.uuid(),
-  "name": zod.string().describe('"Nom", 80 characters at most.'),
-  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initiale"), and for a list its bullets, or the lightning for a sprint ("Par\ndéfaut"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
+  "name": zod.string().describe('"Name", 80 characters at most.'),
+  "icon": zod.string().nullable().describe('An icon of `LookIcon`, as a resource carries it; `null` for none: the initial of its name\nfor a space ("Initial"), and for a list its bullets, or the lightning for a sprint\n("Default"). Later versions add icons (`x-extensible-enum`): a client shows an unknown one as\n`null`.\n'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n'),
   "sprint": zod.union([zod.object({
-  "startDate": zod.iso.date().describe('"Début", the first day of the sprint.'),
-  "endDate": zod.iso.date().describe('"Fin", the last day of the sprint, on or after `startDate`.'),
-  "goal": zod.string().nullable().describe('"Objectif du sprint", 300 characters at most; `null` when there is none.')
-}).describe('What makes a list a sprint ("Une période datée, avec un objectif et un suivi\nd’avancement."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
+  "startDate": zod.iso.date().describe('"Start", the first day of the sprint.'),
+  "endDate": zod.iso.date().describe('"End", the last day of the sprint, on or after `startDate`.'),
+  "goal": zod.string().nullable().describe('"Sprint goal", 300 characters at most; `null` when there is none.')
+}).describe('What makes a list a sprint ("A dated period, with a goal and progress\ntracking."). Its state follows from its dates: there is no start or completion.\n'),zod.null()]).describe('The dates and the goal of a sprint; `null` for a list that is not a sprint.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the list, also sent as `ETag`; a change of its grants, an archive and a\nrestoration add one too.\n'),
-  "organizationAccess": zod.boolean().optional().describe('The switch "Accès de l’organisation" ("Tous les membres de Atelier Nord peuvent voir\ncette liste"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
-  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archivée le 3 nov."); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Accueil", and reads by its id. Absent, it reads as `null`.\n'),
+  "organizationAccess": zod.boolean().optional().describe('The switch "Organization access" ("All members of Atelier Nord can see\nthis list"), on by default. In a space of the whole organization, on, every owner,\nadmin and member of the organization has `edit` on the list; off, only the owner of\nthe space and the people the space or the list is shared with see it. In a private\nspace it changes nothing. Absent, it reads as `true`.\n'),
+  "archivedAt": zod.iso.datetime({"offset":true}).nullish().describe('When the list was archived ("archived on Nov 3"); `null` for a list that is not.\nAn archived list is left out of the lists of its space, of the overview and of\n"Home", and reads by its id. Absent, it reads as `null`.\n'),
   "archivedBy": zod.union([zod.object({
   "type": zod.string(),
   "id": zod.string().min(1),
@@ -3654,18 +3655,18 @@ export const GetHomeResponse = zod.object({
   "callerRole": zod.string().optional().describe('A role of `AccessRole`, as a resource carries it. Later versions may add roles\n(`x-extensible-enum`): a client treats an unknown one as `view`.\n')
 }).describe('A list of tasks of a space; with `sprint`, a sprint ("Sprint 14"). Lists keep the order of\ntheir creation.\n'),
   "counts": zod.object({
-  "total": zod.int().min(getHomeResponseListsItemCountsTotalMin).describe('Every top-level task of the list ("32 tâches").'),
-  "open": zod.int().min(getHomeResponseListsItemCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 ouvertes").'),
-  "done": zod.int().min(getHomeResponseListsItemCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 terminées").'),
+  "total": zod.int().min(getHomeResponseListsItemCountsTotalMin).describe('Every top-level task of the list ("32 tasks").'),
+  "open": zod.int().min(getHomeResponseListsItemCountsOpenMin).describe('The tasks that are not closed, of the categories `open` and `active` ("14 open").'),
+  "done": zod.int().min(getHomeResponseListsItemCountsDoneMin).describe('The tasks of the key `done` ("12 / 32 done").'),
   "cancelled": zod.int().min(getHomeResponseListsItemCountsCancelledMin).describe('The tasks of the key `cancelled`, left out of the progress.'),
-  "late": zod.int().min(getHomeResponseListsItemCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 en retard").\n')
-}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 terminées", "38 %")\nis `done` out of `total` minus `cancelled`.\n')
-}).describe('A list with the counts of its tasks.')).describe('"Listes", the first 6 lists of the sidebar, with the counts of their tasks.')
+  "late": zod.int().min(getHomeResponseListsItemCountsLateMin).describe('The tasks that are not closed and whose due date is before the `today` of the request\n("3 late").\n')
+}).describe('Counts of the top-level tasks of a list, subtasks left out, as the sidebar, the list cards\nand the sprint progress count them. The progress of a list ("12 / 32 done", "38%")\nis `done` out of `total` minus `cancelled`.\n')
+}).describe('A list with the counts of its tasks.')).describe('"Lists", the first 6 lists of the sidebar, with the counts of their tasks.')
 })
 
 
 /**
- * Returns the caller's own wizard and "Bien démarrer" checklist for the current organization,
+ * Returns the caller's own wizard and "Getting started" checklist for the current organization,
  * separately from `GET /v1/me/home`. Before the first write it returns the initial state at
  * version 1. The result is private to this caller and organization and cannot be cached.
  * The ETag is the version for a subsequent write. Conditional reads return the current
@@ -3690,9 +3691,9 @@ export const GetOnboardingResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
-  "name": zod.union([zod.string().min(1).max(getOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
-  "prefix": zod.union([zod.string().regex(getOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns.\n`agency` creates Client projects and Requests. Those presets include the corresponding\nexample tasks.\n`blank` creates only First list, with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default and French for `fr`;\n`POST /v1/me/onboarding/finish` gives the English names, and the French ones live in\ntask-service\'s own catalog.\n'),
+  "name": zod.union([zod.string().min(1).max(getOnboardingResponseWizardNameOneMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
+  "prefix": zod.union([zod.string().regex(getOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
 }),
   "provisioning": zod.union([zod.object({
@@ -3733,10 +3734,10 @@ export const updateOnboardingBodyPrefixOneRegExp = new RegExp('^[A-Z]{2,5}$');
 
 export const UpdateOnboardingBody = zod.strictObject({
   "step": zod.enum(['space', 'preset', 'team', 'import']).optional().describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).optional().describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
-  "name": zod.union([zod.string().min(1).max(updateOnboardingBodyNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).optional().describe('Space name in the draft, or null when unset.'),
-  "prefix": zod.union([zod.string().regex(updateOnboardingBodyPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).optional().describe('Explicit space prefix in the draft, or null when unset.'),
-  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).optional().describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns.\n`agency` creates Client projects and Requests. Those presets include the corresponding\nexample tasks.\n`blank` creates only First list, with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default and French for `fr`;\n`POST /v1/me/onboarding/finish` gives the English names, and the French ones live in\ntask-service\'s own catalog.\n'),
+  "name": zod.union([zod.string().min(1).max(updateOnboardingBodyNameOneMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).optional().describe('Space name in the draft, or null when unset.'),
+  "prefix": zod.union([zod.string().regex(updateOnboardingBodyPrefixOneRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).optional().describe('Explicit space prefix in the draft, or null when unset.'),
+  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Color"): `gris` ("Gray", the default), `violet` ("Amethyst"),\n`indigo` ("Indigo"), `azur` ("Azure"), `lagon` ("Lagoon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Beacon"), `orange` ("Carnelian"), `rouge` ("Garnet"), `rose` ("Pink"), `fuchsia`\n("Fuchsia") or `ardoise` ("Slate"). The keys of `LOOK_COLORS` of the mockup.\n'),
   "dismissed": zod.literal(true).optional().describe('Dismiss the wizard.')
 }).describe('Save wizard progress without provisioning a space. Omitted members keep their values.\nNull clears the draft name or prefix. Dismissal is terminal and requires only current\norganization membership.\n')
 
@@ -3751,9 +3752,9 @@ export const UpdateOnboardingResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
-  "name": zod.union([zod.string().min(1).max(updateOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
-  "prefix": zod.union([zod.string().regex(updateOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns.\n`agency` creates Client projects and Requests. Those presets include the corresponding\nexample tasks.\n`blank` creates only First list, with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default and French for `fr`;\n`POST /v1/me/onboarding/finish` gives the English names, and the French ones live in\ntask-service\'s own catalog.\n'),
+  "name": zod.union([zod.string().min(1).max(updateOnboardingResponseWizardNameOneMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
+  "prefix": zod.union([zod.string().regex(updateOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
 }),
   "provisioning": zod.union([zod.object({
@@ -3770,7 +3771,7 @@ export const UpdateOnboardingResponse = zod.object({
 
 
 /**
- * Updates "Bien démarrer" for the caller. Changing its presentation or recording an attempt
+ * Updates "Getting started" for the caller. Changing its presentation or recording an attempt
  * of the Board view requires a provisioned space. The caller can record an invitation
  * outcome during the wizard or afterwards. To invite anyone, call `POST /v1/invitations`
  * separately under its normal authorization. Record only the marker after a successful
@@ -3806,9 +3807,9 @@ export const UpdateOnboardingChecklistResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
-  "name": zod.union([zod.string().min(1).max(updateOnboardingChecklistResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
-  "prefix": zod.union([zod.string().regex(updateOnboardingChecklistResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns.\n`agency` creates Client projects and Requests. Those presets include the corresponding\nexample tasks.\n`blank` creates only First list, with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default and French for `fr`;\n`POST /v1/me/onboarding/finish` gives the English names, and the French ones live in\ntask-service\'s own catalog.\n'),
+  "name": zod.union([zod.string().min(1).max(updateOnboardingChecklistResponseWizardNameOneMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
+  "prefix": zod.union([zod.string().regex(updateOnboardingChecklistResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
 }),
   "provisioning": zod.union([zod.object({
@@ -3847,17 +3848,13 @@ export const UpdateOnboardingChecklistResponse = zod.object({
  * | `agency` | Client projects, Requests | Kick off the Studio Pixel project; Approve the Lumen quote; Send the meeting notes |
  * | `blank` | First list | None |
  *
- * In French, the mockup's names, word for word:
+ * The table gives the English names, the default. In French, the lists and example tasks take
+ * the French translation of these names, which lives in task-service's own catalog; this
+ * contract carries no French text.
  *
- * | Preset | Lists in creation order | Example task names |
- * | --- | --- | --- |
- * | `dev` | Backlog, Sprint 1, Bugs | Définir le périmètre du premier sprint; Configurer l’intégration continue; Corriger le bug de connexion |
- * | `mkt` | Calendrier éditorial, Campagnes | Planifier les articles de décembre; Préparer la campagne de rentrée; Mettre à jour la page tarifs |
- * | `agency` | Projets clients, Demandes | Lancer le projet Studio Pixel; Valider le devis Lumen; Envoyer le compte rendu de réunion |
- * | `blank` | Première liste | None |
  *
- * The tables give the complete list set. For `blank`, reuse the ordinary first list of
- * `POST /v1/spaces` in the same language ("First list", "Première liste"). `Sprint 1` is a
+ * The table gives the complete list set. For `blank`, reuse the ordinary first list of
+ * `POST /v1/spaces` in the same language ("First list" in English). `Sprint 1` is a
  * standard list name in the `dev` preset. The first two examples go in the first list. The
  * third goes in Bugs for `dev` and in the first list for the other nonblank presets. The
  * first example uses `progress` and the other examples use `todo`. Example tasks leave the
@@ -3888,10 +3885,10 @@ export const finishOnboardingBodyPrefixRegExp = new RegExp('^[A-Z]{2,5}$');
 
 
 export const FinishOnboardingBody = zod.strictObject({
-  "name": zod.string().min(1).max(finishOnboardingBodyNameMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
-  "prefix": zod.string().regex(finishOnboardingBodyPrefixRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
-  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),\n`indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`\n("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.\n'),
+  "name": zod.string().min(1).max(finishOnboardingBodyNameMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),
+  "prefix": zod.string().regex(finishOnboardingBodyPrefixRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns.\n`agency` creates Client projects and Requests. Those presets include the corresponding\nexample tasks.\n`blank` creates only First list, with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default and French for `fr`;\n`POST /v1/me/onboarding/finish` gives the English names, and the French ones live in\ntask-service\'s own catalog.\n'),
+  "color": zod.enum(['gris', 'violet', 'indigo', 'azur', 'lagon', 'vert', 'olive', 'jaune', 'orange', 'rouge', 'rose', 'fuchsia', 'ardoise']).optional().describe('Color of a space or a list ("Color"): `gris` ("Gray", the default), `violet` ("Amethyst"),\n`indigo` ("Indigo"), `azur` ("Azure"), `lagon` ("Lagoon"), `vert` ("Jade"), `olive` ("Olive"),\n`jaune` ("Beacon"), `orange` ("Carnelian"), `rouge` ("Garnet"), `rose` ("Pink"), `fuchsia`\n("Fuchsia") or `ardoise` ("Slate"). The keys of `LOOK_COLORS` of the mockup.\n'),
   "language": zod.string().optional().describe('BCP 47 tag of the language of the content the preset creates: the names of its lists\nand of its example tasks. The web application sends the locale of its build (`en`, or\n`fr` under `/fr/`). The content is in French when the tag, compared without regard to\ncase as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`, `FR-ca`), in\nEnglish otherwise. Optional: without it the content is in English, so a\nclient that predates the field, which sends none, now gets English. Status labels do\nnot depend on it: the statuses of the new space keep their default labels\n(`name: null`), which each client shows in its own language.\n')
 }).describe('Provision the first space from the selected preset. The caller supplies the prefix\nrequired by regular space creation. The command uses violet when color is omitted and\nEnglish when language is omitted.\n')
 
@@ -3906,9 +3903,9 @@ export const FinishOnboardingResponse = zod.object({
   "wizard": zod.object({
   "status": zod.string().describe('Only an in-progress wizard accepts further draft changes.'),
   "step": zod.enum(['space', 'preset', 'team', 'import']).describe('Wizard screen. The import screen can be skipped; saving it starts nothing. An import is\nstarted separately through `POST /v1/imports` (`openapi/public/imports.yaml`) into the\nprovisioned space.\n'),
-  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns\n("Calendrier éditorial", "Campagnes"). `agency` creates Client projects and Requests\n("Projets clients", "Demandes"). Those presets include the corresponding example tasks.\n`blank` creates only First list ("Première liste"), with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default; `POST /v1/me/onboarding/finish`\nlists them in English and in French.\n'),
-  "name": zod.union([zod.string().min(1).max(finishOnboardingResponseWizardNameOneMax).describe('"Nom de l’espace", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
-  "prefix": zod.union([zod.string().regex(finishOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
+  "preset": zod.enum(['dev', 'mkt', 'agency', 'blank']).describe('`dev` creates Backlog, Sprint 1 and Bugs. `mkt` creates Editorial calendar and Campaigns.\n`agency` creates Client projects and Requests. Those presets include the corresponding\nexample tasks.\n`blank` creates only First list, with no example tasks. The names are\nin the `language` of `OnboardingFinish`, English by default and French for `fr`;\n`POST /v1/me/onboarding/finish` gives the English names, and the French ones live in\ntask-service\'s own catalog.\n'),
+  "name": zod.union([zod.string().min(1).max(finishOnboardingResponseWizardNameOneMax).describe('"Space name", as typed; surrounding spaces are removed, and a name made only of spaces\nis refused with `400 request.invalid`.\n'),zod.null()]).describe('Space name in the draft, or null when unset.'),
+  "prefix": zod.union([zod.string().regex(finishOnboardingResponseWizardPrefixOneRegExp).describe('Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5\nuppercase letters A to Z.\n'),zod.null()]).describe('Explicit space prefix in the draft, or null when unset.'),
   "color": zod.string().describe('A color of `LookColor`, as a resource carries it. Later versions add colors\n(`x-extensible-enum`): a client shows an unknown one as `gris`.\n')
 }),
   "provisioning": zod.union([zod.object({
@@ -3961,8 +3958,8 @@ export const queryListTasksBodyLimitMax = 100;
 
 
 export const QueryListTasksBody = zod.strictObject({
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryListTasksBodyStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryListTasksBodyPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryListTasksBodyStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryListTasksBodyPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(queryListTasksBodyAssigneeItemRegExp)).min(1).max(queryListTasksBodyAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(queryListTasksBodyLabelItemMax)).min(1).max(queryListTasksBodyLabelMax).optional(),
   "search": zod.string().min(1).max(queryListTasksBodySearchMax).optional(),
@@ -3997,24 +3994,24 @@ export const QueryListTasksResponse = zod.object({
   "recurrence": zod.enum(['none', 'daily', 'weekly', 'biweekly', 'monthly']).optional().describe('`RECURRENCES` of @cadenway/contracts. Only entering `done` with a due date creates a\nsuccessor. Daily advances to the next weekday, weekly and biweekly by 7 or 14 days;\nmonthly clamps to the last day while retaining the chain\'s original day.\n'),
   "customFieldValues": zod.record(zod.string().regex(new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), zod.union([zod.number(),zod.string()])).optional().describe('Sparse values keyed by lowercase stable custom field ID. Only active definitions of the readable\ntask\'s current space are included. Missing entries have no value. Absence of the member\nmeans the producer has not reported these values. Numeric zero and empty text are values.\n'),
   "key": zod.string().regex(queryListTasksResponseItemsItemKeyRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),
-  "name": zod.string().describe('"Nom de la tâche", 300 characters at most.'),
-  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
-  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Motif d’annulation"): `duplicate` ("Doublon"), `wontdo` ("Ne sera\npas fait"), `scope` ("Hors périmètre") or `obsolete` ("Obsolète"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Annulée : Doublon"); `null` unless its status is `cancelled`.'),
-  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
+  "name": zod.string().describe('"Task name", 300 characters at most.'),
+  "status": zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n'),
+  "cancelReason": zod.union([zod.enum(['duplicate', 'wontdo', 'scope', 'obsolete']).describe('Why a task was cancelled ("Cancel reason"): `duplicate` ("Duplicate"), `wontdo` ("Will not\nbe done"), `scope` ("Out of scope") or `obsolete` ("Obsolete"). `CANCEL_REASONS` of\n`@cadenway/contracts`. A closed set: another reason would be a breaking change.\n'),zod.null()]).describe('Why the task was cancelled ("Cancelled: Duplicate"); `null` unless its status is `cancelled`.'),
+  "priority": zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n'),
   "assignees": zod.array(zod.object({
   "userId": zod.uuid()
-}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignés", 20 at most, in the order they were assigned; empty for "Non assignée".'),
-  "dueDate": zod.iso.date().nullable().describe('"Échéance", a calendar date; `null` when there is none.'),
+}).describe('A person, by account. Only the account id in this version: the web application takes the\nname and the initials from the member list. It may name a former member, for example the\nowner of a space of the whole organization who left it. Later versions may add members.\n')).describe('"Assignees", 20 at most, in the order they were assigned; empty for "Unassigned".'),
+  "dueDate": zod.iso.date().nullable().describe('"Due date", a calendar date; `null` when there is none.'),
   "startDate": zod.iso.date().nullable().describe('First day of the work, for the Gantt view; `null` when there is none, always `null`\nwithout a due date, and never after the due date.\n'),
-  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimation", in whole minutes, 60,000 at most; `null` when there is none.'),
-  "labels": zod.array(zod.string()).describe('"Étiquettes", 20 at most, in the order they were added.'),
-  "parentKey": zod.union([zod.string().regex(queryListTasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Sous-tâche de CAD-482"); `null` for a top-level task.'),
+  "estimateMinutes": zod.int().min(1).nullable().describe('"Estimate", in whole minutes, 60,000 at most; `null` when there is none.'),
+  "labels": zod.array(zod.string()).describe('"Labels", 20 at most, in the order they were added.'),
+  "parentKey": zod.union([zod.string().regex(queryListTasksResponseItemsItemParentKeyOneRegExp).describe('Key of a task, the only way a task is named outside task-service: the prefix of the space\nit was created in, a dash and a number. A key never changes, also when the task moves to\nanother space or its space changes prefix, and is never given to another task.\n'),zod.null()]).describe('The parent of a subtask ("Subtask of CAD-482"); `null` for a top-level task.'),
   "listId": zod.uuid().describe('The list of the task; a subtask is always in the list of its parent.'),
   "spaceId": zod.uuid().describe('The space of that list, which may not be the space of the prefix of the key.'),
   "subtaskCounts": zod.object({
   "total": zod.int().min(queryListTasksResponseItemsItemSubtaskCountsTotalMin),
   "closed": zod.int().min(queryListTasksResponseItemsItemSubtaskCountsClosedMin)
-}).describe('Direct subtasks of a task ("2 / 3 terminées"); `done` and `cancelled` count as closed.'),
+}).describe('Direct subtasks of a task ("2 / 3 done"); `done` and `cancelled` count as closed.'),
   "checklistCounts": zod.object({
   "total": zod.int().min(queryListTasksResponseItemsItemChecklistCountsTotalMin),
   "done": zod.int().min(queryListTasksResponseItemsItemChecklistCountsDoneMin)
@@ -4022,9 +4019,9 @@ export const QueryListTasksResponse = zod.object({
   "completedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the task last entered `done`; `null` while its status is not `done`.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1).describe('Version of the task, also sent as `ETag` by the routes of one task.')
-}).describe('A task as a row of a list, of "Mes tâches" or of "Accueil" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
+}).describe('A task as a row of a list, of "My tasks" or of "Home" shows it: everything but the\ndescription, the note of the cancellation and the items of the checklist.\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "total": zod.int().min(queryListTasksResponseTotalMin).describe('Tasks that match the filters, on every page ("12 sur 98 tâches").')
+  "total": zod.int().min(queryListTasksResponseTotalMin).describe('Tasks that match the filters, on every page ("12 of 98 tasks").')
 })
 
 
@@ -4065,8 +4062,8 @@ export const queryCountTaskGroupsBodyLimitMax = 100;
 
 export const QueryCountTaskGroupsBody = zod.strictObject({
   "groupBy": zod.enum(['status', 'priority', 'assignee']),
-  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("À trier"), `backlog` ("À\nplanifier"), `todo` ("À faire"), `progress` ("En cours"), `review` ("En revue"), `testing`\n("En validation"), `waiting` ("En attente"), `blocked` ("Bloqué"), `done` ("Terminé") and\n`cancelled` ("Annulé"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryCountTaskGroupsBodyStatusMax).optional(),
-  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgente"), `haute`\n("Haute"), `moyenne` ("Moyenne", the default) and `basse` ("Basse"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryCountTaskGroupsBodyPriorityMax).optional(),
+  "status": zod.array(zod.enum(['triage', 'backlog', 'todo', 'progress', 'review', 'testing', 'waiting', 'blocked', 'done', 'cancelled']).describe('Key of a task status, in the order of the workflow: `triage` ("To triage"), `backlog` ("To\nplan"), `todo` ("To do"), `progress` ("In progress"), `review` ("In review"), `testing`\n("In testing"), `waiting` ("Waiting"), `blocked` ("Blocked"), `done` ("Done") and\n`cancelled` ("Cancelled"). `STATUS_KEYS` of `@cadenway/contracts`; a space renames or hides a\nstatus, it never adds or removes a key.\n')).min(1).max(queryCountTaskGroupsBodyStatusMax).optional(),
+  "priority": zod.array(zod.enum(['urgente', 'haute', 'moyenne', 'basse']).describe('Priority of a task, from the most to the least urgent: `urgente` ("Urgent"), `haute`\n("High"), `moyenne` ("Medium", the default) and `basse` ("Low"). `PRIORITY_KEYS` of\n`@cadenway/contracts`. A closed set: another priority would be a breaking change.\n')).min(1).max(queryCountTaskGroupsBodyPriorityMax).optional(),
   "assignee": zod.array(zod.string().regex(queryCountTaskGroupsBodyAssigneeItemRegExp)).min(1).max(queryCountTaskGroupsBodyAssigneeMax).optional(),
   "label": zod.array(zod.string().min(1).max(queryCountTaskGroupsBodyLabelItemMax)).min(1).max(queryCountTaskGroupsBodyLabelMax).optional(),
   "search": zod.string().min(1).max(queryCountTaskGroupsBodySearchMax).optional(),

@@ -5,7 +5,7 @@
 
 /**
  * How many days the link works after its creation or its last regeneration: `1`, `7` (the
- * default, "valable 7 jours") or `30`.
+ * default, "valid for 7 days") or `30`.
  */
 export type InvitationLinkValidityDays = typeof InvitationLinkValidityDays[keyof typeof InvitationLinkValidityDays];
 

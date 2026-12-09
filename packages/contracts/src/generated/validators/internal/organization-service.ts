@@ -133,14 +133,14 @@ export const ListMyOrganizationsInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "memberCount": zod.int().min(1),
   "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "deletion": zod.union([zod.object({
   "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
   "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
-}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
+}).describe('The pending deletion of an organization, shown to its owner only ("Deletion\nscheduled for 9 January").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
@@ -532,7 +532,7 @@ export const GetOwnershipTransferInternalResponse = zod.object({
   "requestedAt": zod.iso.datetime({"offset":true}),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
-}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+}).describe('A request to transfer the ownership of an organization ("Transfer request sent",\n"{name} must accept it within 7 days.").\n')
 
 
 /**
@@ -567,7 +567,7 @@ export const RequestOwnershipTransferInternalHeader = caseInsensitiveHeaders(zod
 }))
 
 export const RequestOwnershipTransferInternalBody = zod.object({
-  "memberId": zod.uuid().describe('The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of\nthe organization, never a guest nor the owner.\n')
+  "memberId": zod.uuid().describe('The membership of the proposed owner ("New owner"), an admin or a member of\nthe organization, never a guest nor the owner.\n')
 })
 
 export const RequestOwnershipTransferInternalResponse = zod.object({
@@ -586,7 +586,7 @@ export const RequestOwnershipTransferInternalResponse = zod.object({
   "requestedAt": zod.iso.datetime({"offset":true}),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
-}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+}).describe('A request to transfer the ownership of an organization ("Transfer request sent",\n"{name} must accept it within 7 days.").\n')
 
 
 /**
@@ -634,7 +634,7 @@ export const ListReceivedOwnershipTransfersInternalResponse = zod.object({
   "name": zod.string().nullable()
 }).describe('The owner who asked.'),
   "expiresAt": zod.iso.datetime({"offset":true})
-}).describe('A pending transfer proposed to the caller ("Camille Martin vous propose de devenir\npropriétaire d’Atelier Nord").\n')),
+}).describe('A pending transfer proposed to the caller ("Camille Martin offers you to become the\nowner of Atelier Nord").\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
@@ -679,7 +679,7 @@ export const AcceptOwnershipTransferInternalResponse = zod.object({
   "requestedAt": zod.iso.datetime({"offset":true}),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('`requestedAt` plus 7 days.'),
   "answeredAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was accepted, declined or cancelled; `null` while pending or expired.')
-}).describe('A request to transfer the ownership of an organization ("Demande de transfert envoyée",\n"{name} doit l’accepter sous 7 jours.").\n')
+}).describe('A request to transfer the ownership of an organization ("Transfer request sent",\n"{name} must accept it within 7 days.").\n')
 
 
 /**
@@ -761,7 +761,7 @@ export const scheduleOrganizationDeletionInternalBodyConfirmationNameMax = 200;
 
 
 export const ScheduleOrganizationDeletionInternalBody = zod.object({
-  "confirmationName": zod.string().min(1).max(scheduleOrganizationDeletionInternalBodyConfirmationNameMax).describe('What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its\nsurrounding white space is removed, it must be exactly the current name of the\norganization, case and accents included; otherwise\n`422 organization.deletion-confirmation-mismatch`.\n')
+  "confirmationName": zod.string().min(1).max(scheduleOrganizationDeletionInternalBodyConfirmationNameMax).describe('What the owner typed under "Type “Atelier Nord” to confirm". Once its\nsurrounding white space is removed, it must be exactly the current name of the\norganization, case and accents included; otherwise\n`422 organization.deletion-confirmation-mismatch`.\n')
 })
 
 export const ScheduleOrganizationDeletionInternalResponse = zod.object({
@@ -798,7 +798,7 @@ export const ListOwnedOrganizationDeletionsInternalResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string().describe('Address of the organization, kept for it until its final deletion.'),
   "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
-}).describe('A pending deletion of an organization the caller owns, which the owner can still cancel\n("Annuler la suppression").\n')),
+}).describe('A pending deletion of an organization the caller owns, which the owner can still cancel\n("Cancel deletion").\n')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
@@ -891,13 +891,13 @@ export const ListAuditLogInternalResponse = zod.object({
   "type": zod.string().describe('`user`, `automation`, `git` or `system`, as the `actor` of the events\n(`components/events.yaml`). Later versions may add types (`x-extensible-enum`).\n'),
   "id": zod.string().min(1).max(listAuditLogInternalResponseItemsItemActorIdMax).describe('Account id for `user`, rule id for `automation`, integration id for `git`, service name\nfor `system` (`organization-service`, `billing-service`).\n'),
   "name": zod.string().max(listAuditLogInternalResponseItemsItemActorNameMax).nullable().describe('Name of the person when the entry was recorded; `null` for any other type (the web\napplication shows "Cadenway" for `system`) and once the account is deleted.\n')
-}).describe('Who did it (column "Auteur"). An action made with a personal API token is recorded as its\nuser.\n'),
+}).describe('Who did it (column "Author"). An action made with a personal API token is recorded as its\nuser.\n'),
   "target": zod.union([zod.object({
   "type": zod.string().describe('`organization`, `member`, `invitation`, `invitation-link` or `quota`. Later versions\nadd types (`x-extensible-enum`).\n'),
   "id": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneIdMax).nullable().describe('Id of the organization, the membership, the invitation or the invitation link (never\nits token), or the metric of a quota (`seats`, `storage`, `api-calls`,\n`automation-runs`); `null` when the target has none.\n'),
   "label": zod.string().max(listAuditLogInternalResponseItemsItemTargetOneLabelMax).nullable().describe('What the web application shows of the target when the entry was recorded: the name of\nthe organization or of the member, the invited address. `null` for a quota or an\ninvitation link, whose label the web application derives from `details`, and once the\naccount of a member is deleted.\n')
 }).describe('What the action was on (the muted text after the action).'),zod.null()]).describe('What the action was on; `null` when it has no target.'),
-  "ipAddress": zod.string().max(listAuditLogInternalResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
+  "ipAddress": zod.string().max(listAuditLogInternalResponseItemsItemIpAddressMax).nullable().describe('IPv4 or IPv6 address of the browser or API client (column "IP address"), as the gateway\nforwarded it to the recording service; `null` ("—") when none was recorded: always for\n`system`, and for the facts of other services, whose events carry no address.\n'),
   "details": zod.object({
   "role": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
   "previousRole": zod.string().optional().describe('A role in the organization, `owner`, `admin`, `member` or `guest` today\n(`components/organization.yaml`). Later versions may add roles (`x-extensible-enum`).\n'),
@@ -915,15 +915,17 @@ export const ListAuditLogInternalResponse = zod.object({
   "previousOwnerUserId": zod.uuid().optional().describe('Account of the previous owner of a transfer of ownership, by which organization-service\nfinds the entry when that account is deleted.\n'),
   "previousOwnerName": zod.string().max(listAuditLogInternalResponseItemsItemDetailsPreviousOwnerNameMax).nullish().describe('Name of the previous owner of a transfer of ownership when it was recorded; `null`\nonce the account of `previousOwnerUserId` is deleted.\n')
 }).describe('The few values an action needs to be read, each present only for the actions that list it\nin `AuditAction`. Never a secret, a token, a password or the content of a task. Later\nversions add members; a client ignores those it does not know.\n')
-}).describe('One line of the "Journal d\'audit". Entries never change once recorded.')),
+}).describe('One line of the "Audit log". Entries never change once recorded.')),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.'),
-  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Actions sensibles\ndes 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2\nans"). Later plans may keep another duration (`x-extensible-enum`).\n')
+  "retentionDays": zod.int().min(1).describe('How many days the log keeps an entry of this organization: `90` ("Sensitive actions\nof the last 90 days"), or `730` on the plan `enterprise` ("Audit log over 2\nyears"). Later plans may keep another duration (`x-extensible-enum`).\n')
 })
 
 
 /**
  * Streams, as `GET /v1/organization/audit-log/export` describes, every entry
- * `GET /internal/v1/audit-log` would list with the same filters, in the same order. Checks the
+ * `GET /internal/v1/audit-log` would list with the same filters, in the same order, with the
+ * headers and labels in the language of the account of the actor: English by default, French
+ * from organization-service's own catalog when that language is `fr` or starts with `fr-`. Checks the
  * 10,000-row limit before the first byte (`422 audit-log.export-row-limit-reached` with
  * `details.maxRows`) and names the file `<slug>-audit-log-<YYYY-MM-DD>.csv` in
  * `Content-Disposition`, which the gateway forwards. Owner and admins only
@@ -968,7 +970,7 @@ export const ListMembersInternalQueryParams = zod.object({
   "cursor": zod.string().optional().describe('Opaque cursor taken from the `nextCursor` of the previous page.'),
   "limit": zod.coerce.number().int().min(1).max(listMembersInternalQueryLimitMax).default(listMembersInternalQueryLimitDefault).describe('Page size.'),
   "search": zod.string().min(1).max(listMembersInternalQuerySearchMax).optional().describe('Text to find in the name or the address, without regard to case or accents.'),
-  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n')).min(1).max(listMembersInternalQueryRoleMax).optional().describe('Roles to keep, separated by commas.')
+  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n')).min(1).max(listMembersInternalQueryRoleMax).optional().describe('Roles to keep, separated by commas.')
 })
 
 export const listMembersInternalResponseItemsItemEmailMax = 254;
@@ -993,7 +995,7 @@ export const ListMembersInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Last observed directory avatar reference or null. It does not grant image access.'),
   "name": zod.string().describe('Full name, from the user directory.'),
   "email": zod.email().max(listMembersInternalResponseItemsItemEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
@@ -1091,7 +1093,7 @@ export const GetMemberInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Last observed directory avatar reference or null. It does not grant image access.'),
   "name": zod.string().describe('Full name, from the user directory.'),
   "email": zod.email().max(getMemberInternalResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
@@ -1131,7 +1133,7 @@ export const ChangeMemberRoleInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Last observed directory avatar reference or null. It does not grant image access.'),
   "name": zod.string().describe('Full name, from the user directory.'),
   "email": zod.email().max(changeMemberRoleInternalResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),
@@ -1522,14 +1524,14 @@ export const AcceptInvitationInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "memberCount": zod.int().min(1),
   "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "deletion": zod.union([zod.object({
   "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
   "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
-}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
+}).describe('The pending deletion of an organization, shown to its owner only ("Deletion\nscheduled for 9 January").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })
 
 
@@ -1571,7 +1573,7 @@ export const GetInvitationLinkInternalResponse = zod.object({
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
-  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",\n"Regenerate" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
   "createdBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
@@ -1610,9 +1612,9 @@ export const createInvitationLinkInternalBodyAllowedEmailDomainOneRegExp = new R
 
 
 export const CreateInvitationLinkInternalBody = zod.object({
-  "role": zod.enum(['member']).optional().describe('Role the link grants ("rôle Membre"): `member` only in this version. A link never grants\n`owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to\nchosen lists that a link cannot name. Later versions may accept more values.\n'),
-  "validityDays": zod.union([zod.literal(1),zod.literal(7),zod.literal(30)]).optional().describe('How many days the link works after its creation or its last regeneration: `1`, `7` (the\ndefault, "valable 7 jours") or `30`.\n'),
-  "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkInternalBodyAllowedEmailDomainOneMin).max(createInvitationLinkInternalBodyAllowedEmailDomainOneMax).regex(createInvitationLinkInternalBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Réservé aux\nadresses @ateliernord.fr"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
+  "role": zod.enum(['member']).optional().describe('Role the link grants ("Member role"): `member` only in this version. A link never grants\n`owner` or `admin`, which anybody holding it would get, nor `guest`, whose access is to\nchosen lists that a link cannot name. Later versions may accept more values.\n'),
+  "validityDays": zod.union([zod.literal(1),zod.literal(7),zod.literal(30)]).optional().describe('How many days the link works after its creation or its last regeneration: `1`, `7` (the\ndefault, "valid for 7 days") or `30`.\n'),
+  "allowedEmailDomain": zod.union([zod.string().min(createInvitationLinkInternalBodyAllowedEmailDomainOneMin).max(createInvitationLinkInternalBodyAllowedEmailDomainOneMax).regex(createInvitationLinkInternalBodyAllowedEmailDomainOneRegExp).describe('An address domain without `@`, in lowercase ASCII (an internationalized domain in its\n`xn--` form), such as `ateliernord.fr`.\n'),zod.null()]).optional().describe('Keeps the link to the people whose verified address is at this domain ("Restricted to\n@ateliernord.fr addresses"), subdomains excluded; `null` or absent, anybody holding the\nlink joins. The web application proposes the domain of the caller\'s address. Any\ndomain is accepted in this version: verified domains do not exist yet.\n')
 }).describe('The settings of a new link. A member left out takes its default: `role` `member`,\n`validityDays` `7`, `allowedEmailDomain` `null`.\n')
 
 export const createInvitationLinkInternalResponseTokenMin = 22;
@@ -1629,7 +1631,7 @@ export const CreateInvitationLinkInternalResponse = zod.object({
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
-  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",\n"Regenerate" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
   "createdBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
@@ -1689,7 +1691,7 @@ export const RegenerateInvitationLinkInternalResponse = zod.object({
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
   "validityDays": zod.int().min(1).describe('`1`, `7` or `30` today (`x-extensible-enum`).'),
   "allowedEmailDomain": zod.string().nullable().describe('The domain the link is kept to, or `null` for anybody holding it.'),
-  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expiré le {date}",\n"Régénérer" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
+  "status": zod.string().describe('`active` while it works, `expired` once `expiresAt` has passed ("Expired on {date}",\n"Regenerate" makes it work again). Later versions may add statuses\n(`x-extensible-enum`).\n'),
   "createdBy": zod.object({
   "userId": zod.uuid(),
   "name": zod.string().nullable().describe('Full name of the account; `null` once the account is deleted.')
@@ -1720,7 +1722,7 @@ export const InspectInvitationLinkInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "description": zod.string().nullable().describe('The description of the organization ("Affichée sur la page d\'invitation."), `null` when there is none.'),
+  "description": zod.string().nullable().describe('The description of the organization ("Shown on the invitation page."), `null` when there is none.'),
   "memberCount": zod.int().min(1).describe('Members that take a seat; guests are not counted.')
 }).describe('The organization of a link, as the person sees it before joining.'),
   "role": zod.string().describe('Role the link grants, `member` today (`x-extensible-enum`).'),
@@ -1766,14 +1768,14 @@ export const AcceptInvitationLinkInternalResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "slug": zod.string(),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "memberCount": zod.int().min(1),
   "plan": zod.string().describe('Latest plan entitlement applied from Billing, or `free` before the first entitlement.'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "deletion": zod.union([zod.object({
   "id": zod.uuid().describe('Id of the scheduled deletion, the `deletionId` of its cancellation.'),
   "deleteAt": zod.iso.datetime({"offset":true}).describe('When the organization will be deleted for good unless the owner cancels it.')
-}).describe('The pending deletion of an organization, shown to its owner only ("Suppression\nprogrammée le 9 janvier").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
+}).describe('The pending deletion of an organization, shown to its owner only ("Deletion\nscheduled for 9 January").\n'),zod.null()]).optional().describe('The pending deletion of the organization on the owner\'s entry; `null` otherwise. A\nrelease from before the deletion leaves it out.\n')
 })
 
 
@@ -1924,7 +1926,7 @@ export const ListBillingMembershipsInternalResponse = zod.object({
   "items": zod.array(zod.union([zod.object({
   "memberId": zod.uuid(),
   "state": zod.enum(['active']),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "version": zod.int().min(1).max(listBillingMembershipsInternalResponseItemsItemOneVersionMax).describe('Version of the membership, independent of the organization version.')
 }),zod.object({
   "memberId": zod.uuid(),
@@ -2063,7 +2065,7 @@ export const getSearchMembershipInternalResponseApiTokenGenerationMax = 90071992
 
 export const GetSearchMembershipInternalResponse = zod.object({
   "memberId": zod.uuid(),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "version": zod.int().min(1).max(getSearchMembershipInternalResponseVersionMax).describe('Version of the active membership.'),
   "apiTokenGeneration": zod.int().min(getSearchMembershipInternalResponseApiTokenGenerationMin).max(getSearchMembershipInternalResponseApiTokenGenerationMax).default(getSearchMembershipInternalResponseApiTokenGenerationDefault).describe('Generation of the personal API tokens of the organization: `0` until a deletion of the\norganization is cancelled, then one more in the transaction of each cancellation.\nidentity-service stores, with each new token, the generation of the proof that\nauthorized its creation, and treats a token whose stored generation is lower than the\ncurrent one as inactive. A release of organization-service from before the deletion\nleaves it out; a caller reads it as `0`. Other callers ignore it.\n')
 })
@@ -2121,7 +2123,7 @@ export const ListIdentityMembershipsInternalResponse = zod.object({
   "items": zod.array(zod.union([zod.object({
   "memberId": zod.uuid(),
   "userId": zod.uuid(),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "version": zod.int().min(1).max(listIdentityMembershipsInternalResponseItemsItemOneVersionMax),
   "removedAt": zod.null()
 }),zod.object({
@@ -2453,7 +2455,7 @@ export const queryListMembersInternalBodyLimitMax = 100;
 
 export const QueryListMembersInternalBody = zod.strictObject({
   "search": zod.string().min(1).max(queryListMembersInternalBodySearchMax).optional().describe('Text to find in the name or address, without regard to case or accents.'),
-  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n')).min(1).max(queryListMembersInternalBodyRoleMax).optional(),
+  "role": zod.array(zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n')).min(1).max(queryListMembersInternalBodyRoleMax).optional(),
   "cursor": zod.string().optional(),
   "limit": zod.int().min(1).max(queryListMembersInternalBodyLimitMax).default(queryListMembersInternalBodyLimitDefault)
 })
@@ -2480,7 +2482,7 @@ export const QueryListMembersInternalResponse = zod.object({
   "avatarId": zod.uuid().nullish().describe('Last observed directory avatar reference or null. It does not grant image access.'),
   "name": zod.string().describe('Full name, from the user directory.'),
   "email": zod.email().max(queryListMembersInternalResponseItemsItemEmailMax).describe('Email address, compared without regard to case.'),
-  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`\n("Membre") or `guest` ("Invité").\n'),
+  "role": zod.enum(['owner', 'admin', 'member', 'guest']).describe('Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`\n("Member") or `guest` ("Guest").\n'),
   "joinedAt": zod.iso.datetime({"offset":true}),
   "version": zod.int().min(1),
   "twoStepVerificationEnabled": zod.boolean().optional().describe('Whether the account has two-step verification, from the user directory\n(`user.two-step-verification-changed.v1`), `false` until an event says otherwise.\nPresent when the actor is the owner or an admin of the organization, absent otherwise;\nthe gateway passes it on as is.\n'),

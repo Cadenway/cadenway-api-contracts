@@ -71,7 +71,7 @@ paths:
                     items:
                       - kind: task
                         taskKey: CAD-482
-                        name: Refondre l’écran de connexion SSO
+                        name: Redesign the SSO sign-in screen
                         status: progress
                     nextCursor: null
                 list:
@@ -81,7 +81,7 @@ paths:
                       - kind: list
                         listId: 019a6f99-3ec0-7c2a-8e4a-2b8d41c98e01
                         name: Sprint 14
-                        spaceName: Produit
+                        spaceName: Product
                     nextCursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -148,7 +148,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Organisation introuvable.
+            title: Organization not found.
             status: 404
             code: organization.not-found
     RateLimited:

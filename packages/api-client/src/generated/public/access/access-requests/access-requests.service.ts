@@ -151,8 +151,8 @@ function filterParams(
 export class AccessRequestsService {
   private readonly http = inject(HttpClient);
 /**
- * Asks for access to a space, a list or a task the caller does not see ("Demander l’accès",
- * "Demande envoyée"), with an optional message ("Message pour Léa (facultatif)", 500
+ * Asks for access to a space, a list or a task the caller does not see ("Request access",
+ * "Request sent"), with an optional message ("Message for Léa (optional)", 500
  * characters at most). The body names exactly one target: `spaceId`, `listId` or `taskKey`
  * (`400 request.invalid` for none or several).
  *

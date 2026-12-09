@@ -10,7 +10,7 @@ info:
     require the `edit` list role and an active task and list. The upload and download capabilities
     have their own expiration. Send them without application credentials.
 
-    The largest attachments of the organization (Organization › Quotas, "Voir les fichiers") are
+    The largest attachments of the organization (Organization › Quotas, "See files") are
     read by its owner and admins, who manage its storage and are authorized to see the size and
     upload date of every attachment of the organization. An attachment of a task the reader
     cannot read now is listed redacted: its size and upload date, nothing that identifies the file
@@ -41,8 +41,8 @@ paths:
       summary: List the organization's largest attachments
       description: |
         Lists the ready task attachments of the current organization from the largest to the
-        smallest, in descending `(sizeBytes,id)` order, for the "Fichiers les plus volumineux"
-        dialog of Organization › Quotas ("Voir les fichiers"). Pending and deleted attachments are
+        smallest, in descending `(sizeBytes,id)` order, for the "Largest files"
+        dialog of Organization › Quotas ("See files"). Pending and deleted attachments are
         excluded. Documents and exports are not attachments and are not listed.
 
         Only a current owner or admin of the organization reads it
@@ -99,7 +99,7 @@ paths:
                   - redacted: false
                     id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f21
                     taskKey: CAD-482
-                    fileName: Visite-chantier-Roubaix.mp4
+                    fileName: Site-visit-Roubaix.mp4
                     contentType: video/mp4
                     sizeBytes: 25165824
                     authorUserId: 019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31
@@ -111,7 +111,7 @@ paths:
                   - redacted: false
                     id: 019a7004-3b2c-7d4e-8f5a-6b7c8d9e0f22
                     taskKey: CAD-490
-                    fileName: Photos-HD-salon-Maison-Objet.zip
+                    fileName: HD-photos-Maison-Objet-fair.zip
                     contentType: application/zip
                     sizeBytes: 19922944
                     authorUserId: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
@@ -610,14 +610,14 @@ components:
               summary: A member who is neither owner nor admin
               value:
                 type: about:blank
-                title: Votre rôle ne permet pas cette action.
+                title: Your role does not allow this action.
                 status: 403
                 code: organization.role-forbidden
             apiTokenNotAccepted:
               summary: Personal API token on a session-only route
               value:
                 type: about:blank
-                title: Cette requête n’accepte pas de jeton d’API.
+                title: This request does not accept an API token.
                 status: 403
                 code: auth.api-token-not-accepted
     OrganizationNotFound:
@@ -628,7 +628,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Organisation introuvable.
+            title: Organization not found.
             status: 404
             code: organization.not-found
     TaskNotFound:
@@ -673,7 +673,7 @@ components:
             storageQuotaExceeded:
               value:
                 type: about:blank
-                title: Cette pièce jointe ne peut pas être reçue.
+                title: This attachment cannot be received.
                 status: 409
                 code: attachment.storage-quota-exceeded
     UploadCompletionConflict:
@@ -688,7 +688,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           example:
             type: about:blank
-            title: Cette pièce jointe ne peut pas être reçue.
+            title: This attachment cannot be received.
             status: 409
             code: attachment.storage-quota-exceeded
     UploadStartRefused:

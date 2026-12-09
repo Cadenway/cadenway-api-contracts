@@ -91,7 +91,7 @@ components:
       summary: The verified organization differs from the expected Atelier Nord context
       value:
         type: about:blank
-        title: L’organisation active a changé.
+        title: The active organization changed.
         status: 412
         code: organization.context-changed
     ApiCallsExceeded:

@@ -5,13 +5,13 @@
 import type { Email } from './email';
 
 export interface PasswordResetLink {
-  /** Address of the account of the link ("Pour le compte <email>."). */
+  /** Address of the account of the link ("For the account <email>."). */
   email: Email;
   /** When the link stops working. */
   expiresAt: string;
   /**
      * Open sessions of the account, every one of which the reset closes unless the person
-     * unticks "Fermer mes autres sessions" ("3 appareils connectés seront déconnectés").
+     * unticks "Close my other sessions" ("3 signed-in devices will be signed out").
      * @minimum 0
      */
   sessionCount: number;

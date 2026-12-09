@@ -59,7 +59,7 @@ describe('Automation rules', () => {
       expect(create.safeParse({ ...base, action: { type: 'assign', userId } }).success).toBe(true);
       expect(create.safeParse({ ...base, action: { type: 'notify', userId } }).success).toBe(true);
       expect(
-        create.safeParse({ ...base, action: { type: 'comment', body: 'À relire' } }).success,
+        create.safeParse({ ...base, action: { type: 'comment', body: 'To review' } }).success,
       ).toBe(true);
       expect(
         create.safeParse({
@@ -129,7 +129,7 @@ describe('Recent automation executions', () => {
     ).toBe(false);
     expect(
       ListRecentAutomationRunsResponse.safeParse({
-        items: [{ ...run, action: { type: 'comment', body: 'À relire' } }],
+        items: [{ ...run, action: { type: 'comment', body: 'To review' } }],
       }).success,
     ).toBe(false);
     expect(

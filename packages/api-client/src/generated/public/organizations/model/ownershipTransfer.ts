@@ -5,8 +5,8 @@
 import type { OwnershipTransferParty } from './ownershipTransferParty';
 
 /**
- * A request to transfer the ownership of an organization ("Demande de transfert envoyée",
- * "{name} doit l’accepter sous 7 jours.").
+ * A request to transfer the ownership of an organization ("Transfer request sent",
+ * "{name} must accept it within 7 days.").
  */
 export interface OwnershipTransfer {
   /** Id of the transfer, a UUID v7, the `transferId` of the routes and events. */

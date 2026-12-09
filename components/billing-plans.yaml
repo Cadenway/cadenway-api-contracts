@@ -62,7 +62,7 @@ components:
       type: object
       additionalProperties: false
       description: |
-        Organisation › Facturation sends the request in one click, with an empty body; the
+        Organization › Billing sends the request in one click, with an empty body; the
         members let a later form add what the sales team needs. Every member is optional.
       properties:
         plan:
@@ -133,8 +133,8 @@ components:
           minimum: 0
           maximum: 9007199254740991
           description: |
-            Amount per seat and per month, in the currency's smallest unit, for display ("par
-            siège et par mois"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
+            Amount per seat and per month, in the currency's smallest unit, for display ("per
+            seat per month"). Equal to `unitAmountMinorUnits` for a monthly price; for a yearly
             price, `unitAmountMinorUnits` divided by twelve and rounded half up to a whole unit.
           example: 500
         currency:
@@ -154,27 +154,27 @@ components:
       type: string
       description: |
         How an organization gets the plan: `included` (the Free plan, without payment),
-        `self-service` (hosted Checkout from Organisation › Facturation) or `contact-sales`
-        ("Contacter l’équipe commerciale", the Enterprise plan, through
+        `self-service` (hosted Checkout from Organization › Billing) or `contact-sales`
+        ("Contact the sales team", the Enterprise plan, through
         `submitBillingSalesRequest`). Consumers must handle later values.
       x-extensible-enum: [included, self-service, contact-sales]
       examples: [self-service]
     BillingPlanFeature:
       type: string
       description: |
-        A capability the plan card lists, the union of Organisation › Facturation and the
-        Tarifs section of the public site. The web application turns each key into its copy:
+        A capability the plan card lists, the union of Organization › Billing and the
+        Pricing section of the public site. The web application turns each key into its copy:
 
-        - Free: `social-sign-in` ("Connexion Google, GitHub, GitLab, e-mail"),
-          `all-views-and-documents` ("Les huit vues et les documents").
-        - Team: `on-demand-seats` ("Sièges à la demande"), `unlimited-members` ("Membres
-          illimités, invités gratuits"), `enforceable-two-step-verification` ("Vérification en
-          deux étapes imposable"), `oidc-sso` ("SSO OpenID Connect et Entra ID"), `space-roles`
-          ("Rôles par espace, invités"), `email-support` ("Support par e-mail sous 48 h").
-        - Enterprise: `saml-sso` and `scim-provisioning` ("SSO SAML et provisionnement SCIM"),
-          `unlimited-audit-log` and `siem-export` ("Audit illimité et export SIEM"),
-          `uptime-sla` ("Engagement de service 99,9 %"), `migration-assistance`
-          ("Accompagnement à la migration"), `priority-support` ("Assistance prioritaire").
+        - Free: `social-sign-in` ("Google, GitHub, GitLab and email sign-in"),
+          `all-views-and-documents` ("All eight views and documents").
+        - Team: `on-demand-seats` ("Seats on demand"), `unlimited-members` ("Unlimited
+          members, free guests"), `enforceable-two-step-verification` ("Enforceable two-step
+          verification"), `oidc-sso` ("OpenID Connect and Entra ID SSO"), `space-roles`
+          ("Roles per space, guests"), `email-support` ("Email support within 48 hours").
+        - Enterprise: `saml-sso` and `scim-provisioning` ("SAML SSO and SCIM provisioning"),
+          `unlimited-audit-log` and `siem-export` ("Unlimited audit log and SIEM export"),
+          `uptime-sla` ("99.9% uptime commitment"), `migration-assistance`
+          ("Migration assistance"), `priority-support` ("Priority support").
 
         A plan includes the features of the smaller plans; each plan lists only its own.
         Consumers must ignore keys they do not know.
@@ -209,7 +209,7 @@ components:
           auditLogRetentionDays,
         ]
       description: |
-        Published allowances of the plan. Where Organisation › Facturation and the Tarifs
+        Published allowances of the plan. Where Organization › Billing and the Pricing
         section of the public site differ, the catalog keeps the value more favorable to the
         organization. `null` means the plan publishes no number: Team seats are bought on demand
         (`unlimited-members`), Enterprise allowances are set by contract, and an unlimited
@@ -224,8 +224,8 @@ components:
           minimum: 1
           maximum: 9007199254740991
           description: |
-            Seats for active owners, administrators and members: ten on Free ("Jusqu’à 10
-            membres").
+            Seats for active owners, administrators and members: ten on Free ("Up to 10
+            members").
           example: 10
         storageByteLimit:
           type: [integer, 'null']
@@ -233,7 +233,7 @@ components:
           maximum: 9007199254740991
           description: |
             Storage allowance in decimal bytes for verified ready attachments: 5,000,000,000 on
-            Free ("5 Go de stockage").
+            Free ("5 GB of storage").
           example: 5000000000
         apiCallsPerMonth:
           type: [integer, 'null']
@@ -281,7 +281,7 @@ components:
           maxItems: 10
           description: |
             Recurring prices per seat Billing accepts for the plan, one per interval. Empty for
-            the Free plan, for a plan sold on quotation ("sur devis"), and while Billing has no
+            the Free plan, for a plan sold on quotation ("on quote"), and while Billing has no
             active Stripe Price configured for the plan.
           items:
             $ref: '#/components/schemas/BillingPrice'
@@ -301,7 +301,7 @@ components:
         plans:
           type: array
           maxItems: 20
-          description: Every plan, from the smallest to the largest, as Organisation › Facturation lists them.
+          description: Every plan, from the smallest to the largest, as Organization › Billing lists them.
           items:
             $ref: '#/components/schemas/BillingPlanOffer'
   examples:

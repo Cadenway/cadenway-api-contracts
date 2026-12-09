@@ -4,10 +4,10 @@
  */
 
 /**
- * Color of a space or a list ("Couleur"): `gris` ("Gris", the default), `violet` ("Améthyste"),
- * `indigo` ("Indigo"), `azur` ("Azur"), `lagon` ("Lagon"), `vert` ("Jade"), `olive` ("Olive"),
- * `jaune` ("Balise"), `orange` ("Cornaline"), `rouge` ("Grenat"), `rose` ("Rose"), `fuchsia`
- * ("Fuchsia") or `ardoise` ("Ardoise"). The keys of `LOOK_COLORS` of the mockup.
+ * Color of a space or a list ("Color"): `gris` ("Gray", the default), `violet` ("Amethyst"),
+ * `indigo` ("Indigo"), `azur` ("Azure"), `lagon` ("Lagoon"), `vert` ("Jade"), `olive` ("Olive"),
+ * `jaune` ("Beacon"), `orange` ("Carnelian"), `rouge` ("Garnet"), `rose` ("Pink"), `fuchsia`
+ * ("Fuchsia") or `ardoise` ("Slate"). The keys of `LOOK_COLORS` of the mockup.
  */
 export type LookColor = typeof LookColor[keyof typeof LookColor];
 

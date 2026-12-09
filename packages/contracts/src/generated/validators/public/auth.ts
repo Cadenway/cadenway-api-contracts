@@ -61,7 +61,7 @@ export const DiscoverSignInMethodsResponse = zod.object({
 /**
  * Returns the social providers whose OAuth client identity-service has configured, in the
  * order the screens show them (Google, GitHub, Microsoft, GitLab). The sign-in screen shows
- * a button for these providers only, and "Fournisseurs de connexion" offers "Associer" for
+ * a button for these providers only, and "Sign-in providers" offers "Link" for
  * these only. The sign-up screen reads `GET /v1/auth/sign-up/providers` separately. A
  * provider left out is not configured: its button is hidden,
  * `POST /v1/auth/sign-in/federated/start` refuses it, and an existing link to it can neither
@@ -172,7 +172,7 @@ export const SignUpBody = zod.object({
   "email": zod.email().max(signUpBodyEmailMax).describe('Email address, compared without regard to case.'),
   "password": zod.string().max(signUpBodyPasswordMax).describe('At least 12 characters, no composition rule, not in the list of compromised passwords. The\nlength is checked by identity-service (`422 auth.password-too-short`), not by the schema.\nNever logged.\n'),
   "acceptTerms": zod.boolean().describe('The person accepts the terms of use and the privacy policy. `false` answers\n`422 auth.terms-not-accepted`.\n'),
-  "language": zod.string().optional().describe('Locale of the web application build the person signs up from (`en`, or `fr` under\n`/fr/`). It becomes the language of the account, of the email that carries the\nsign-up code and of the later emails, until the person changes it ("Langue").\nOptional: without it the account is in `en`, so an older client that sends no\nlanguage gets English.\n')
+  "language": zod.string().optional().describe('Locale of the web application build the person signs up from (`en`, or `fr` under\n`/fr/`). It becomes the language of the account, of the email that carries the\nsign-up code and of the later emails, until the person changes it ("Language").\nOptional: without it the account is in `en`, so an older client that sends no\nlanguage gets English.\n')
 })
 
 export const signUpResponseEmailMax = 254;
@@ -256,7 +256,7 @@ export const verifySignUpBodyPasswordMax = 256;
 export const VerifySignUpBody = zod.object({
   "email": zod.email().max(verifySignUpBodyEmailMax).describe('Email address, compared without regard to case.'),
   "code": zod.string().regex(verifySignUpBodyCodeRegExp).describe('The 6 digits of the email, without the space it is shown with. Never logged.'),
-  "rememberMe": zod.boolean().default(verifySignUpBodyRememberMeDefault).describe('Keep the session for 30 days ("Rester connecté pendant 30 jours").'),
+  "rememberMe": zod.boolean().default(verifySignUpBodyRememberMeDefault).describe('Keep the session for 30 days ("Stay signed in for 30 days").'),
   "password": zod.string().max(verifySignUpBodyPasswordMax).optional().describe('The password typed in the sign-up form; the web application always sends it. Once the\ncode is right, it is compared with the password of the latest sign-up of the address:\na different one answers `422 auth.sign-up-replaced`. Required once the address was\nsigned up more than once before the verification: without it the answer is the same.\nNever logged.\n')
 }).describe('The code of a sign-up and the password that binds the verification to that sign-up. See\n`POST /v1/auth/sign-up/verification` for the order of the checks.\n')
 
@@ -270,26 +270,26 @@ export const verifySignUpResponseUserTimeZoneMax = 64;
 export const VerifySignUpResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(verifySignUpResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(verifySignUpResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(verifySignUpResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
@@ -442,32 +442,32 @@ export const finishFederatedSignInResponseUserTimeZoneMax = 64;
 export const FinishFederatedSignInResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(finishFederatedSignInResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(finishFederatedSignInResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(finishFederatedSignInResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
 /**
  * Checks an address and its password. On success a session is opened and the gateway sets the
- * session cookie; `rememberMe` ("Rester connecté pendant 30 jours") makes the cookie
+ * session cookie; `rememberMe` ("Stay signed in for 30 days") makes the cookie
  * persistent.
  *
  * - A wrong address or password answers `422 auth.invalid-credentials` with
@@ -480,9 +480,9 @@ export const FinishFederatedSignInResponse = zod.object({
  *   deletion: the answer says so with `deletionCancelled: true`, and
  *   `user.deletion-cancelled.v1` is emitted. Signing in is the only way to cancel it.
  * - A sign-in from a device the account did not use in the last 90 days (see
- *   `session.opened-on-new-device.v1`) sends the email "Nouvelle connexion".
+ *   `session.opened-on-new-device.v1`) sends the email "New sign-in".
  * - The right password of an account with two-step verification answers `202` with a
- *   two-step challenge and no cookie ("Vérification en deux étapes"), unless the request
+ *   two-step challenge and no cookie ("Two-step verification"), unless the request
  *   carries the cookie `__Host-cw_trusted_device` of a device this account trusts (see
  *   "Trusted devices"). The web application then shows the challenge and answers it with one
  *   of `/v1/auth/sign-in/challenge/authenticator-app`, `/backup-code` or `/security-key`;
@@ -504,7 +504,7 @@ export const signInWithPasswordBodyRememberMeDefault = false;
 export const SignInWithPasswordBody = zod.object({
   "email": zod.email().max(signInWithPasswordBodyEmailMax).describe('Email address, compared without regard to case.'),
   "password": zod.string().min(1).max(signInWithPasswordBodyPasswordMax).describe('Never logged.'),
-  "rememberMe": zod.boolean().default(signInWithPasswordBodyRememberMeDefault).describe('Keep the session for 30 days ("Rester connecté pendant 30 jours").')
+  "rememberMe": zod.boolean().default(signInWithPasswordBodyRememberMeDefault).describe('Keep the session for 30 days ("Stay signed in for 30 days").')
 })
 
 export const signInWithPasswordResponseUserEmailMax = 254;
@@ -517,26 +517,26 @@ export const signInWithPasswordResponseUserTimeZoneMax = 64;
 export const SignInWithPasswordResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(signInWithPasswordResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(signInWithPasswordResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(signInWithPasswordResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
@@ -575,7 +575,7 @@ export const RequestSignInCodeResponse = zod.object({
  *
  * As with `POST /v1/auth/sign-in`, the sign-in cancels a scheduled deletion of the account
  * (`deletionCancelled: true`, `user.deletion-cancelled.v1`) and, from a device the account did
- * not use in the last 90 days, sends "Nouvelle connexion". The right code of an account with
+ * not use in the last 90 days, sends "New sign-in". The right code of an account with
  * two-step verification answers `202` with a two-step challenge and no cookie, unless the
  * browser is a trusted device of the account, as `POST /v1/auth/sign-in` says: the email code
  * proves the address, not the second step. Only a `200` means signed in. No session needed.
@@ -590,7 +590,7 @@ export const signInWithCodeBodyRememberMeDefault = false;
 export const SignInWithCodeBody = zod.object({
   "email": zod.email().max(signInWithCodeBodyEmailMax).describe('Email address, compared without regard to case.'),
   "code": zod.string().regex(signInWithCodeBodyCodeRegExp).describe('The 6 digits of the email, without the space it is shown with. Never logged.'),
-  "rememberMe": zod.boolean().default(signInWithCodeBodyRememberMeDefault).describe('Keep the session for 30 days ("Rester connecté pendant 30 jours").')
+  "rememberMe": zod.boolean().default(signInWithCodeBodyRememberMeDefault).describe('Keep the session for 30 days ("Stay signed in for 30 days").')
 })
 
 export const signInWithCodeResponseUserEmailMax = 254;
@@ -603,26 +603,26 @@ export const signInWithCodeResponseUserTimeZoneMax = 64;
 export const SignInWithCodeResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(signInWithCodeResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(signInWithCodeResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(signInWithCodeResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
@@ -664,18 +664,18 @@ export const InspectSignInChallengeResponse = zod.object({
   "email": zod.email().max(inspectSignInChallengeResponseEmailMax).describe('Address of the account, shown above the challenge.'),
   "name": zod.string().describe('Full name of the account; the web application derives the initials from it.'),
   "primaryMethod": zod.string().describe('The method whose tab opens first, `authenticator-app` today.'),
-  "methods": zod.array(zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the\napp), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").\nLater versions may add methods; a client ignores one it does not know.\n')).min(1).describe('The methods the account can answer with, in the order of the tabs: `authenticator-app`\nalways, `security-key` when the account has a key, `backup-code` while a backup code is\nleft. Later versions may add methods: a client skips one it does not know, so the list\nhas no upper bound.\n'),
+  "methods": zod.array(zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("App", a code of the\napp), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").\nLater versions may add methods; a client ignores one it does not know.\n')).min(1).describe('The methods the account can answer with, in the order of the tabs: `authenticator-app`\nalways, `security-key` when the account has a key, `backup-code` while a backup code is\nleft. Later versions may add methods: a client skips one it does not know, so the list\nhas no upper bound.\n'),
   "securityKeys": zod.array(zod.object({
   "name": zod.string()
-})).max(inspectSignInChallengeResponseSecurityKeysMax).describe('The keys of the account, by name ("2 clés enregistrées : YubiKey 5C NFC, Touch ID\n(MacBook Air).").\n'),
-  "backupCodesRemaining": zod.int().min(inspectSignInChallengeResponseBackupCodesRemainingMin).max(inspectSignInChallengeResponseBackupCodesRemainingMax).describe('Backup codes not used yet ("Il vous reste 7 codes inutilisés.").'),
+})).max(inspectSignInChallengeResponseSecurityKeysMax).describe('The keys of the account, by name ("2 registered keys: YubiKey 5C NFC, Touch ID\n(MacBook Air).").\n'),
+  "backupCodesRemaining": zod.int().min(inspectSignInChallengeResponseBackupCodesRemainingMin).max(inspectSignInChallengeResponseBackupCodesRemainingMax).describe('Backup codes not used yet ("You have 7 unused codes left.").'),
   "lockedUntil": zod.iso.datetime({"offset":true}).nullable().describe('When the lockout of the two-step answers of the account ends, `null` when they are not\nlocked (see `TwoStepLocked`): until then every answer is refused.\n')
-}).describe('A two-step challenge, the second step of a sign-in ("Vérification en deux étapes"). It\nholds what the screen shows: the account above it, the tabs of `methods` in their order,\nthe one that opens first, the names of the keys and the backup codes left.\n')
+}).describe('A two-step challenge, the second step of a sign-in ("Two-step verification"). It\nholds what the screen shows: the account above it, the tabs of `methods` in their order,\nthe one that opens first, the names of the keys and the backup codes left.\n')
 
 
 /**
- * Checks the 6 digits the authenticator app shows ("Code de l'application", "Le code change
- * toutes les 30 secondes."). On success the session is opened, as a `200` sign-in does, and
+ * Checks the 6 digits the authenticator app shows ("App code", "The code changes
+ * every 30 seconds."). On success the session is opened, as a `200` sign-in does, and
  * the gateway sets the session cookie, and the device cookie with `trustDevice`.
  *
  * - A wrong code, or one the account already used, answers `422 auth.two-step-code-invalid`
@@ -686,7 +686,7 @@ export const InspectSignInChallengeResponse = zod.object({
  *   checked first, so it counts no attempt.
  * - The success uses the challenge up, cancels a scheduled deletion of the account
  *   (`deletionCancelled: true`, `user.deletion-cancelled.v1`), counts the device for
- *   "Nouvelle connexion" (`session.opened-on-new-device.v1`) and ends the count of wrong
+ *   "New sign-in" (`session.opened-on-new-device.v1`) and ends the count of wrong
  *   answers.
  *
  * No session needed. Scopes: none.
@@ -700,7 +700,7 @@ export const answerSignInChallengeWithAuthenticatorAppBodyTrustDeviceDefault = f
 export const AnswerSignInChallengeWithAuthenticatorAppBody = zod.object({
   "token": zod.string().min(1).max(answerSignInChallengeWithAuthenticatorAppBodyTokenMax).describe('The token of a two-step challenge, as its `202` gave it. A secret: sent in bodies only,\nnever in a URL, never logged; identity-service keeps only its SHA-256 hash. A malformed\ntoken answers like an unknown one (`422 auth.challenge-expired`).\n'),
   "code": zod.string().regex(answerSignInChallengeWithAuthenticatorAppBodyCodeRegExp).describe('The 6 digits the authenticator app shows now, without a space. Works once: a code already\naccepted is refused. Never logged.\n'),
-  "trustDevice": zod.boolean().default(answerSignInChallengeWithAuthenticatorAppBodyTrustDeviceDefault).describe('"Faire confiance à cet appareil pendant 30 jours": the gateway sets the device cookie, and\nthe sign-ins of this account from this browser skip the challenge for 30 days.\n')
+  "trustDevice": zod.boolean().default(answerSignInChallengeWithAuthenticatorAppBodyTrustDeviceDefault).describe('"Trust this device for 30 days": the gateway sets the device cookie, and\nthe sign-ins of this account from this browser skip the challenge for 30 days.\n')
 })
 
 export const answerSignInChallengeWithAuthenticatorAppResponseUserEmailMax = 254;
@@ -713,33 +713,33 @@ export const answerSignInChallengeWithAuthenticatorAppResponseUserTimeZoneMax = 
 export const AnswerSignInChallengeWithAuthenticatorAppResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(answerSignInChallengeWithAuthenticatorAppResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(answerSignInChallengeWithAuthenticatorAppResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(answerSignInChallengeWithAuthenticatorAppResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
 /**
- * Checks a backup code ("Code de secours", `XXXX-XXXX`), which works once: the success uses
- * it up, and `backupCodesRemaining` of the next challenges counts one less ("Il vous reste 7
- * codes inutilisés. Pensez à en générer de nouveaux depuis votre profil."). The code is read
+ * Checks a backup code ("Backup code", `XXXX-XXXX`), which works once: the success uses
+ * it up, and `backupCodesRemaining` of the next challenges counts one less ("You have 7 unused
+ * codes left. Remember to generate new ones from your profile."). The code is read
  * without regard to case, with or without its dash. Otherwise as
  * `POST /v1/auth/sign-in/challenge/authenticator-app`: the same refusals
  * (`422 auth.two-step-code-invalid` for a wrong or used code, `422 auth.challenge-expired`,
@@ -755,7 +755,7 @@ export const answerSignInChallengeWithBackupCodeBodyTrustDeviceDefault = false;
 export const AnswerSignInChallengeWithBackupCodeBody = zod.object({
   "token": zod.string().min(1).max(answerSignInChallengeWithBackupCodeBodyTokenMax).describe('The token of a two-step challenge, as its `202` gave it. A secret: sent in bodies only,\nnever in a URL, never logged; identity-service keeps only its SHA-256 hash. A malformed\ntoken answers like an unknown one (`422 auth.challenge-expired`).\n'),
   "code": zod.string().regex(answerSignInChallengeWithBackupCodeBodyCodeRegExp).describe('A backup code, `XXXX-XXXX` (placeholder "XXXX-XXXX"), read without regard to case, with\nor without its dash. Works once. Never logged.\n'),
-  "trustDevice": zod.boolean().default(answerSignInChallengeWithBackupCodeBodyTrustDeviceDefault).describe('"Faire confiance à cet appareil pendant 30 jours": the gateway sets the device cookie, and\nthe sign-ins of this account from this browser skip the challenge for 30 days.\n')
+  "trustDevice": zod.boolean().default(answerSignInChallengeWithBackupCodeBodyTrustDeviceDefault).describe('"Trust this device for 30 days": the gateway sets the device cookie, and\nthe sign-ins of this account from this browser skip the challenge for 30 days.\n')
 })
 
 export const answerSignInChallengeWithBackupCodeResponseUserEmailMax = 254;
@@ -768,32 +768,32 @@ export const answerSignInChallengeWithBackupCodeResponseUserTimeZoneMax = 64;
 export const AnswerSignInChallengeWithBackupCodeResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(answerSignInChallengeWithBackupCodeResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(answerSignInChallengeWithBackupCodeResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(answerSignInChallengeWithBackupCodeResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
 /**
  * Returns the options the browser needs to ask a security key or the biometrics of the device
- * ("Utiliser ma clé de sécurité", "Touchez votre clé ou validez avec la biométrie…"): a new
+ * ("Use my security key", "Touch your key or confirm with biometrics…"): a new
  * WebAuthn challenge, valid 5 minutes, for the keys of the account only. The web application
  * passes `options` to `navigator.credentials.get` (through
  * `PublicKeyCredential.parseRequestOptionsFromJSON` or an equivalent), then sends the answer
@@ -838,7 +838,7 @@ export const GetSignInChallengeSecurityKeyOptionsResponse = zod.object({
 
 /**
  * Checks the answer of a security key to the options of
- * `POST /v1/auth/sign-in/challenge/security-key/options` ("Clé reconnue : YubiKey 5C NFC").
+ * `POST /v1/auth/sign-in/challenge/security-key/options` ("Key recognized: YubiKey 5C NFC").
  * The web application sends `credential` as the browser gave it, serialized as JSON
  * (`PublicKeyCredential.toJSON()` or an equivalent).
  *
@@ -884,7 +884,7 @@ export const AnswerSignInChallengeWithSecurityKeyBody = zod.object({
   "authenticatorAttachment": zod.string().nullish(),
   "clientExtensionResults": zod.record(zod.string(), zod.unknown()).optional()
 }).describe('The answer of the key (`AuthenticationResponseJSON`), as the browser serializes it. Members\nnot listed here are passed on to identity-service, which verifies it.\n'),
-  "trustDevice": zod.boolean().default(answerSignInChallengeWithSecurityKeyBodyTrustDeviceDefault).describe('"Faire confiance à cet appareil pendant 30 jours": the gateway sets the device cookie, and\nthe sign-ins of this account from this browser skip the challenge for 30 days.\n')
+  "trustDevice": zod.boolean().default(answerSignInChallengeWithSecurityKeyBodyTrustDeviceDefault).describe('"Trust this device for 30 days": the gateway sets the device cookie, and\nthe sign-ins of this account from this browser skip the challenge for 30 days.\n')
 })
 
 export const answerSignInChallengeWithSecurityKeyResponseUserEmailMax = 254;
@@ -897,26 +897,26 @@ export const answerSignInChallengeWithSecurityKeyResponseUserTimeZoneMax = 64;
 export const AnswerSignInChallengeWithSecurityKeyResponse = zod.object({
   "user": zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(answerSignInChallengeWithSecurityKeyResponseUserEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(answerSignInChallengeWithSecurityKeyResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(answerSignInChallengeWithSecurityKeyResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
   "session": zod.object({
   "id": zod.uuid().describe('Id of the session; not its token.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
 }),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "La\nsuppression de votre compte est annulée."). Absent or `false` otherwise.\n')
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
@@ -937,17 +937,17 @@ export const SignOutResponse = zod.void()
 
 
 /**
- * Sends a link to choose a new password ("Mot de passe oublié") to the address when a
+ * Sends a link to choose a new password ("Forgot password") to the address when a
  * verified account uses it. Always answers `202` the same way, whether or not an account uses
- * the address ("Si un compte existe pour <email>, un lien de réinitialisation vient de
- * partir.").
+ * the address ("If an account exists for <email>, a reset link has just
+ * been sent.").
  *
  * - The link opens `<web application>/reset#token=<token>`: the token sits in the fragment,
  *   which no server receives or logs. It works once, for 30 minutes (`expiresAt`), from any
  *   browser: it is not bound to the browser that asked for it, so that the email can be
  *   opened on another device.
- * - A new request makes the previous link stop working ("Un nouveau lien vient de partir ;
- *   le précédent ne fonctionne plus."). Asking again is how the link is resent.
+ * - A new request makes the previous link stop working ("A new link has just been sent;
+ *   the previous one no longer works."). Asking again is how the link is resent.
  *   Changing the password while signed in also invalidates any open reset link.
  * - Throttled per address, account or not, apart from the codes: a request is refused less
  *   than 45 seconds after the last accepted one, and once 5 were accepted in the current
@@ -957,7 +957,7 @@ export const SignOutResponse = zod.void()
  *   verifies it (`POST /v1/auth/sign-up/code`).
  *
  * Emits the restricted `password-reset-link.issued.v1`, from which notification-service sends
- * the email "Réinitialisez votre mot de passe Cadenway". No session needed. Scopes: none.
+ * the email "Reset your Cadenway password". No session needed. Scopes: none.
  * @summary Request a password reset link
  */
 export const requestPasswordResetBodyEmailMax = 254;
@@ -974,22 +974,22 @@ export const requestPasswordResetResponseEmailMax = 254;
 
 export const RequestPasswordResetResponse = zod.object({
   "email": zod.email().max(requestPasswordResetResponseEmailMax).describe('Email address, compared without regard to case.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('When a link sent now stops working, 30 minutes later ("Il reste valable 30 minutes.").'),
-  "resendAvailableAt": zod.iso.datetime({"offset":true}).describe('When another link can be asked for ("Renvoyer l\'e-mail dans 0:45"): 45 seconds later,\nor the end of the hour once 5 links were asked for the address in it (see\n`ResetThrottled`).\n')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When a link sent now stops working, 30 minutes later ("It stays valid for 30 minutes.").'),
+  "resendAvailableAt": zod.iso.datetime({"offset":true}).describe('When another link can be asked for ("Resend the email in 0:45"): 45 seconds later,\nor the end of the hour once 5 links were asked for the address in it (see\n`ResetThrottled`).\n')
 }).describe('Answered the same way whether or not a link was actually sent.')
 
 
 /**
- * Tells the reset screen ("Choisir un nouveau mot de passe") which account a link is for
- * ("Pour le compte <email>.") and how many sessions the reset would close ("3 appareils
- * connectés seront déconnectés"). The web application reads the token from the fragment of
+ * Tells the reset screen ("Choose a new password") which account a link is for
+ * ("For the account <email>.") and how many sessions the reset would close ("3 signed-in
+ * devices will be signed out"). The web application reads the token from the fragment of
  * the link and sends it in the body, never in a URL of the API. Reading a link does not use
  * it.
  *
  * `sessionCount` counts every open session of the account: the reset runs without a session,
- * so none of them is "this device" (the mockup's "sauf celui-ci" does not apply). A link that
+ * so none of them is "this device" (the mockup's "except this one" does not apply). A link that
  * expired, was used, was replaced, was invalidated by a password or address change, or is
- * unknown answers `422 auth.reset-link-expired` ("Ce lien a expiré"): the web application offers to ask for a
+ * unknown answers `422 auth.reset-link-expired` ("This link has expired"): the web application offers to ask for a
  * new one. No session needed. Scopes: none.
  * @summary Read the account of a password reset link
  */
@@ -1008,20 +1008,20 @@ export const inspectPasswordResetLinkResponseSessionCountMin = 0;
 
 
 export const InspectPasswordResetLinkResponse = zod.object({
-  "email": zod.email().max(inspectPasswordResetLinkResponseEmailMax).describe('Address of the account of the link ("Pour le compte <email>.").'),
+  "email": zod.email().max(inspectPasswordResetLinkResponseEmailMax).describe('Address of the account of the link ("For the account <email>.").'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the link stops working.'),
-  "sessionCount": zod.int().min(inspectPasswordResetLinkResponseSessionCountMin).describe('Open sessions of the account, every one of which the reset closes unless the person\nunticks "Fermer mes autres sessions" ("3 appareils connectés seront déconnectés").\n')
+  "sessionCount": zod.int().min(inspectPasswordResetLinkResponseSessionCountMin).describe('Open sessions of the account, every one of which the reset closes unless the person\nunticks "Close my other sessions" ("3 signed-in devices will be signed out").\n')
 })
 
 
 /**
  * Sets the new password of the account of the link and uses the link up. Never signs in:
- * the web application then offers "Se connecter".
+ * the web application then offers "Sign in".
  *
- * - `closeOtherSessions` ("Fermer mes autres sessions", ticked by default) closes every open
+ * - `closeOtherSessions` ("Close my other sessions", ticked by default) closes every open
  *   session of the account; unticked, they stay open. `closedSessionCount` says how many
- *   closed ("Vos 3 autres sessions ont été fermées." or "Vos autres sessions restent
- *   ouvertes.").
+ *   closed ("Your 3 other sessions were closed." or "Your other sessions stay
+ *   open.").
  * - The new password follows the rules of the sign-up: 12 characters at least, no
  *   composition rule (the four rules of the mockup's reset screen do not apply), not in the
  *   list of compromised passwords (`422 auth.password-too-short`,
@@ -1037,8 +1037,8 @@ export const InspectPasswordResetLinkResponse = zod.object({
  *   as before the reset.
  *
  * Emits `user.password-changed.v1` (`method: reset`), from which notification-service sends
- * "Votre mot de passe a été modifié" to the address of the account ("Un e-mail de
- * confirmation vient de partir vers <email>."), and `session.revoked.v1` for each closed
+ * "Your password was changed" to the address of the account ("A confirmation email has
+ * just been sent to <email>."), and `session.revoked.v1` for each closed
  * session. No session needed. Scopes: none.
  * @summary Choose a new password with a reset link
  */
@@ -1051,7 +1051,7 @@ export const confirmPasswordResetBodyCloseOtherSessionsDefault = true;
 export const ConfirmPasswordResetBody = zod.object({
   "token": zod.string().min(1).max(confirmPasswordResetBodyTokenMax).describe('The token of the reset link, read from the fragment of `<web application>/reset#token=<token>`.\nA secret: sent in the body only, never logged. A malformed token answers like an unknown one\n(`422 auth.reset-link-expired`).\n'),
   "newPassword": zod.string().max(confirmPasswordResetBodyNewPasswordMax).describe('At least 12 characters, no composition rule, not in the list of compromised passwords. The\nlength is checked by identity-service (`422 auth.password-too-short`), not by the schema.\nNever logged.\n'),
-  "closeOtherSessions": zod.boolean().default(confirmPasswordResetBodyCloseOtherSessionsDefault).describe('"Fermer mes autres sessions", ticked by default: closes every open session of the\naccount. `false` leaves them open.\n')
+  "closeOtherSessions": zod.boolean().default(confirmPasswordResetBodyCloseOtherSessionsDefault).describe('"Close my other sessions", ticked by default: closes every open session of the\naccount. `false` leaves them open.\n')
 })
 
 export const confirmPasswordResetResponseEmailMax = 254;
@@ -1230,8 +1230,8 @@ export const FinishSsoReauthenticationResponse = zod.object({
 
 
 /**
- * Returns the account of the session, its profile ("Profil") and its preferences
- * ("Préférences": date format, week start, list density, reduced motion and single-key
+ * Returns the account of the session, its profile ("Profile") and its preferences
+ * ("Preferences": date format, week start, list density, reduced motion and single-key
  * shortcuts), which follow the account on every device. The theme is not one of them: it
  * stays on each device. The organizations of the account are listed by `GET /v1/organizations` and the current one is read by
  * `GET /v1/organization` (`openapi/public/organizations.yaml`). Session only: a personal API
@@ -1255,30 +1255,30 @@ export const getCurrentUserResponseTimeZoneMax = 64;
 
 export const GetCurrentUserResponse = zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(getCurrentUserResponseEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(getCurrentUserResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(getCurrentUserResponseTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
- * Applies a JSON Merge Patch (RFC 7396) to the profile of the account ("Informations
- * personnelles" and "Langue"): a member left out is unchanged, `null` clears `displayName` or
- * `jobTitle`. Colleagues see the change at once ("Vos collègues verront les changements tout
- * de suite.").
+ * Applies a JSON Merge Patch (RFC 7396) to the profile of the account ("Personal
+ * information" and "Language"): a member left out is unchanged, `null` clears `displayName` or
+ * `jobTitle`. Colleagues see the change at once ("Your colleagues will see the changes right
+ * away.").
  *
- * The same patch changes the preferences of Compte › Préférences, each saved alone as the
+ * The same patch changes the preferences of Account › Preferences, each saved alone as the
  * person picks it: `dateFormat`, `weekStart`, `listDensity`, `reducedMotion` and
  * `singleKeyShortcuts`. Each is optional, none takes `null`, and a value this version does not
  * list answers `400 request.invalid`. A change of a preference makes the version of the
@@ -1319,16 +1319,16 @@ export const updateCurrentUserBodyTimeZoneMax = 64;
 
 
 export const UpdateCurrentUserBody = zod.object({
-  "name": zod.string().min(1).max(updateCurrentUserBodyNameMax).optional().describe('Full name ("Nom complet"), as typed; surrounding spaces are removed, and a name made only\nof spaces is refused with `400 request.invalid`.\n'),
-  "displayName": zod.string().min(1).max(updateCurrentUserBodyDisplayNameMax).nullish().describe('"Nom affiché", as typed and trimmed; `null` clears it.'),
-  "jobTitle": zod.string().min(1).max(updateCurrentUserBodyJobTitleMax).nullish().describe('"Poste (facultatif)", as typed and trimmed; `null` clears it.'),
-  "timeZone": zod.string().min(1).max(updateCurrentUserBodyTimeZoneMax).optional().describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "language": zod.enum(['fr', 'en', 'de', 'es']).optional().describe('Language of the account and of its emails ("Langue"), a BCP 47 tag: `fr` (Français),\n`en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.\n'),
-  "dateFormat": zod.enum(['numeric', 'abbreviated', 'iso']).optional().describe('"Format de date", as `CurrentUser.dateFormat` describes it.'),
-  "weekStart": zod.enum(['monday', 'sunday', 'saturday']).optional().describe('"Début de semaine", as `CurrentUser.weekStart` describes it.'),
-  "listDensity": zod.enum(['compact', 'standard', 'comfortable']).optional().describe('"Densité des listes", as `CurrentUser.listDensity` describes it.'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations".'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche".')
+  "name": zod.string().min(1).max(updateCurrentUserBodyNameMax).optional().describe('Full name ("Full name" field), as typed; surrounding spaces are removed, and a name made only\nof spaces is refused with `400 request.invalid`.\n'),
+  "displayName": zod.string().min(1).max(updateCurrentUserBodyDisplayNameMax).nullish().describe('"Display name", as typed and trimmed; `null` clears it.'),
+  "jobTitle": zod.string().min(1).max(updateCurrentUserBodyJobTitleMax).nullish().describe('"Job title (optional)", as typed and trimmed; `null` clears it.'),
+  "timeZone": zod.string().min(1).max(updateCurrentUserBodyTimeZoneMax).optional().describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "language": zod.enum(['fr', 'en', 'de', 'es']).optional().describe('Language of the account and of its emails ("Language"), a BCP 47 tag: `fr` (Français),\n`en` (English), `de` (Deutsch) or `es` (Español). Later versions may accept more.\n'),
+  "dateFormat": zod.enum(['numeric', 'abbreviated', 'iso']).optional().describe('"Date format", as `CurrentUser.dateFormat` describes it.'),
+  "weekStart": zod.enum(['monday', 'sunday', 'saturday']).optional().describe('"Week start", as `CurrentUser.weekStart` describes it.'),
+  "listDensity": zod.enum(['compact', 'standard', 'comfortable']).optional().describe('"List density", as `CurrentUser.listDensity` describes it.'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion".'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts".')
 }).describe('JSON Merge Patch of the profile; an empty object changes nothing.')
 
 export const updateCurrentUserResponseEmailMax = 254;
@@ -1340,27 +1340,27 @@ export const updateCurrentUserResponseTimeZoneMax = 64;
 
 export const UpdateCurrentUserResponse = zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(updateCurrentUserResponseEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(updateCurrentUserResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(updateCurrentUserResponseTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
- * Returns the personal status message of the account ("Message de statut"), which the user
- * menu shows in its header with a clear button and Compte › Profil in its "Message de
- * statut" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
+ * Returns the personal status message of the account ("Status message"), which the user
+ * menu shows in its header with a clear button and Account › Profile in its "Status
+ * message" field. `statusMessage` is `null` when the person has none or when its `clearsAt`
  * has passed: the expiry is computed when the message is read, not run by a job, so from
  * `clearsAt` on the message no longer exists for any route, and nothing is emitted at that
  * instant. A client that keeps a copy hides it at `clearsAt` itself. `version` is the
@@ -1391,8 +1391,8 @@ export const getStatusMessageResponseVersionMax = 9007199254740991;
 export const GetStatusMessageResponse = zod.object({
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(getStatusMessageResponseStatusMessageOneTextMax).regex(getStatusMessageResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "text": zod.string().min(1).max(getStatusMessageResponseStatusMessageOneTextMax).regex(getStatusMessageResponseStatusMessageOneTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
 }).describe('The status message of an account, as identity-service stored it.'),zod.null()]).describe('The current message, or `null` when the person has none or it expired.'),
   "version": zod.int().min(getStatusMessageResponseVersionMin).max(getStatusMessageResponseVersionMax).describe('Version of the status message of the account: the `version` of its latest\n`user.status-message-changed.v1`, `0` before the first change. It never goes back,\nthrough clears and expiries included, so a consumer that reads the message and then\nreceives an event ignores an event whose `version` is not greater. The routes also send\nit as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.\n')
@@ -1400,9 +1400,9 @@ export const GetStatusMessageResponse = zod.object({
 
 
 /**
- * Replaces the whole status message of the account with the one of the dialog "Message de
- * statut" ("Enregistrer"): its pictogram, its text and when it is cleared ("Effacer
- * après", `clearAfter`). identity-service removes the surrounding white space of the text,
+ * Replaces the whole status message of the account with the one of the dialog "Status
+ * message" ("Save"): its pictogram, its text and when it is cleared ("Clear
+ * after", `clearAfter`). identity-service removes the surrounding white space of the text,
  * computes `clearsAt` from `clearAfter` with its own clock and the time zone of the account,
  * so that a wrong clock in the browser changes nothing, and returns the stored message.
  *
@@ -1421,8 +1421,8 @@ export const GetStatusMessageResponse = zod.object({
  *   again after a lost response means that the first one may have been applied: it reads
  *   the message and compares it with the one it saved before it tells the person anything.
  * - A save whose `icon`, trimmed `text`, `clearAfter` and computed `clearsAt` equal the
- *   current message answers `200` and emits nothing: saving "Aujourd’hui" again the same
- *   day or "Jamais" again changes nothing, while saving "1 h" again restarts the hour. A save
+ *   current message answers `200` and emits nothing: saving "Today" again the same
+ *   day or "Never" again changes nothing, while saving "1 h" again restarts the hour. A save
  *   that changes the current message, or that replaces an expired one, emits
  *   `user.status-message-changed.v1` (`asyncapi/identity-service.yaml`).
  * - A save with an empty text clears the message: the web application sends
@@ -1447,10 +1447,10 @@ export const setStatusMessageBodyTextRegExp = new RegExp('^(?:[^\\S\\u0000-\\u00
 
 
 export const SetStatusMessageBody = zod.strictObject({
-  "icon": zod.enum(['chat', 'users', 'airplane', 'car', 'train', 'house', 'headphones', 'code', 'pencil', 'lightbulb', 'calendar', 'coffee', 'fork-knife', 'barbell', 'book', 'thermometer', 'sun-horizon', 'moon', 'buildings', 'desktop', 'calendar-check', 'clock-countdown', 'bell-slash', 'leaf', 'mountains', 'trophy', 'briefcase', 'lightning', 'shield-check', 'flag']).describe('Pictogram of a status message ("Icône du message"). The mockup choices include `chat`\n("Message"), `users` ("Réunion"), `airplane` ("Voyage"), `car`\n("Trajet"), `train` ("Train"), `house` ("Télétravail"), `headphones` ("Concentration"),\n`code` ("Développement"), `pencil` ("Rédaction"), `lightbulb` ("Idée"), `calendar`\n("Agenda"), `coffee` ("Pause"), `fork-knife` ("Repas"), `barbell` ("Sport"), `book`\n("Formation"), `thermometer` ("Malade"), `sun-horizon` ("Congé") and `moon` ("Repos"). The\ncatalog also includes pictograms for the office, appointments, availability and\ncelebrations. The web application sends `chat` when the person picked none.\n'),
-  "text": zod.string().min(1).max(setStatusMessageBodyTextMax).refine((value) => value.length <= setStatusMessageBodyTextMax, { message: 'At most 80 UTF-16 code units' }).regex(setStatusMessageBodyTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.enum(['30-minutes', '1-hour', '4-hours', 'today', 'never']).describe('When the message is cleared, as the dialog offers it ("Effacer après"): `30-minutes`\n("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Aujourd’hui")\nat the end of the current day in the time zone of the account (`timeZone` of the profile:\nthe start of the next calendar day there), or `never` ("Jamais"). identity-service\ncomputes `clearsAt` from it with its own clock when it handles the save.\n')
-}).describe('The whole status message, as the dialog saves it ("Enregistrer"). Every member is\nrequired: a save replaces the current message.\n')
+  "icon": zod.enum(['chat', 'users', 'airplane', 'car', 'train', 'house', 'headphones', 'code', 'pencil', 'lightbulb', 'calendar', 'coffee', 'fork-knife', 'barbell', 'book', 'thermometer', 'sun-horizon', 'moon', 'buildings', 'desktop', 'calendar-check', 'clock-countdown', 'bell-slash', 'leaf', 'mountains', 'trophy', 'briefcase', 'lightning', 'shield-check', 'flag']).describe('Pictogram of a status message ("Message icon"). The mockup choices include `chat`\n("Message"), `users` ("Meeting"), `airplane` ("Travel"), `car`\n("Commute"), `train` ("Train"), `house` ("Remote work"), `headphones` ("Focus"),\n`code` ("Development"), `pencil` ("Writing"), `lightbulb` ("Idea"), `calendar`\n("Calendar"), `coffee` ("Break"), `fork-knife` ("Meal"), `barbell` ("Sport"), `book`\n("Training"), `thermometer` ("Sick"), `sun-horizon` ("Time off") and `moon` ("Rest"). The\ncatalog also includes pictograms for the office, appointments, availability and\ncelebrations. The web application sends `chat` when the person picked none.\n'),
+  "text": zod.string().min(1).max(setStatusMessageBodyTextMax).refine((value) => value.length <= setStatusMessageBodyTextMax, { message: 'At most 80 UTF-16 code units' }).regex(setStatusMessageBodyTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.enum(['30-minutes', '1-hour', '4-hours', 'today', 'never']).describe('When the message is cleared, as the dialog offers it ("Clear after"): `30-minutes`\n("30 min"), `1-hour` ("1 h") and `4-hours` ("4 h") after the save, `today` ("Today")\nat the end of the current day in the time zone of the account (`timeZone` of the profile:\nthe start of the next calendar day there), or `never` ("Never"). identity-service\ncomputes `clearsAt` from it with its own clock when it handles the save.\n')
+}).describe('The whole status message, as the dialog saves it ("Save"). Every member is\nrequired: a save replaces the current message.\n')
 
 export const setStatusMessageResponseStatusMessageOneTextMax = 80;
 
@@ -1464,8 +1464,8 @@ export const setStatusMessageResponseVersionMax = 9007199254740991;
 export const SetStatusMessageResponse = zod.object({
   "statusMessage": zod.union([zod.object({
   "icon": zod.string().describe('A pictogram of `StatusMessageIcon`, as a status message carries it. Later versions add\npictograms (`x-extensible-enum`): a client shows an unknown one as `chat`.\n'),
-  "text": zod.string().min(1).max(setStatusMessageResponseStatusMessageOneTextMax).regex(setStatusMessageResponseStatusMessageOneTextRegExp).describe('Text of a status message ("Que faites-vous ?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
-  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Compte › Profil shows it ("effacé après 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
+  "text": zod.string().min(1).max(setStatusMessageResponseStatusMessageOneTextMax).regex(setStatusMessageResponseStatusMessageOneTextRegExp).describe('Text of a status message ("What are you doing?"), one line of 80 UTF-16 code units at most\n(the counter "n / 80" of the dialog counts them, as the input of the web application\ndoes). That is the authoritative limit: identity-service and the generated request\nvalidators of `@cadenway/contracts` enforce it. `maxLength: 80` counts code points, as\nJSON Schema does, so for a generic JSON Schema validator, and for the generated response\nand event validators, it is only an upper bound: a text of 80 code points or fewer that\ntakes more than 80 UTF-16 code units (a character outside the Basic Multilingual Plane,\nsuch as an emoji, takes two) is valid for this schema and still answers\n`400 request.invalid`. The pattern refuses a control character (U+0000 to\nU+001F and U+007F to U+009F, line breaks and tabs included), the line and paragraph\nseparators (U+2028, U+2029) and the bidirectional controls (U+202A to U+202E, U+2066 to\nU+2069), and requires one visible character: white space and the invisible characters\nU+200B to U+200D, U+2060, U+3164 and U+2800 alone are refused. Its leading run matches\nonly those, so it runs in linear time on any input. identity-service removes the\nsurrounding white space before it stores the text, and the responses and events return\nthe stored text.\n'),
+  "clearAfter": zod.string().describe('A choice of `StatusMessageClearAfter`, as a status message carries it, so that the dialog\nselects it again and Account › Profile shows it ("cleared after 1 h"). Later versions add\nchoices (`x-extensible-enum`): a client that does not know one shows `clearsAt` instead.\n'),
   "clearsAt": zod.iso.datetime({"offset":true}).nullable().describe('UTC instant, written with `Z`, from which the message no longer exists, computed by\nidentity-service from `clearAfter` when the message was saved; `null` for `never`. A\nresponse carries it only while it is later than the moment identity-service answered;\nan event delivered late may carry an instant already passed, and its consumer then\ntreats the message as cleared. A client that keeps a copy hides it at this instant\nwithout waiting for an event.\n')
 }).describe('The status message of an account, as identity-service stored it.'),zod.null()]).describe('The current message, or `null` when the person has none or it expired.'),
   "version": zod.int().min(setStatusMessageResponseVersionMin).max(setStatusMessageResponseVersionMax).describe('Version of the status message of the account: the `version` of its latest\n`user.status-message-changed.v1`, `0` before the first change. It never goes back,\nthrough clears and expiries included, so a consumer that reads the message and then\nreceives an event ignores an event whose `version` is not greater. The routes also send\nit as `ETag` (`"<version>"`), and `PUT` and `DELETE` take it as an optional `If-Match`.\n')
@@ -1474,7 +1474,7 @@ export const SetStatusMessageResponse = zod.object({
 
 /**
  * Removes the status message of the account: the clear button of the header of the user
- * menu, and "Effacer" of Compte › Profil. Answers `204` also when there is none, or when it
+ * menu, and "Clear" of Account › Profile. Answers `204` also when there is none, or when it
  * has expired. Removing a current message moves the `version` of the status message and
  * emits `user.status-message-changed.v1` with `statusMessage: null`; removing nothing emits
  * nothing. `If-Match: "<version>"` is optional, as for `PUT`: a version that is no longer
@@ -1498,9 +1498,9 @@ export const ClearStatusMessageResponse = zod.void()
 
 
 /**
- * Replaces the password of the account ("Modifier le mot de passe") and invalidates any open
- * password reset link in the same transaction. The other sessions stay open ("Vos autres
- * sessions resteront ouvertes."), and so do the personal API tokens.
+ * Replaces the password of the account ("Change password") and invalidates any open
+ * password reset link in the same transaction. The other sessions stay open ("Your other
+ * sessions will stay open."), and so do the personal API tokens.
  *
  * The checks run in this order:
  *
@@ -1524,11 +1524,11 @@ export const ClearStatusMessageResponse = zod.void()
  * which stay open, drops their pending two-step setups and key registrations and the open
  * challenge of the account, and forgets every trusted device of the account, this browser's
  * included, so that the next sign-in of an account with two-step verification answers its
- * challenge everywhere. Answers the account, with its new `passwordChangedAt` ("Modifié
- * aujourd’hui") and the next `version`.
+ * challenge everywhere. Answers the account, with its new `passwordChangedAt` ("Changed
+ * today") and the next `version`.
  * Emits `user.password-changed.v1` (`method: change`, no session closed), from which
- * notification-service sends "Votre mot de passe a été modifié" to the address of the
- * account ("Un e-mail de confirmation vient de partir vers <email>."). Session only: a
+ * notification-service sends "Your password was changed" to the address of the
+ * account ("A confirmation email has just been sent to <email>."). Session only: a
  * personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Change the password
  */
@@ -1539,7 +1539,7 @@ export const changePasswordBodyNewPasswordMax = 256;
 
 
 export const ChangePasswordBody = zod.object({
-  "currentPassword": zod.string().min(1).max(changePasswordBodyCurrentPasswordMax).describe('"Mot de passe actuel". Never logged.'),
+  "currentPassword": zod.string().min(1).max(changePasswordBodyCurrentPasswordMax).describe('"Current password". Never logged.'),
   "newPassword": zod.string().max(changePasswordBodyNewPasswordMax).describe('At least 12 characters, no composition rule, not in the list of compromised passwords. The\nlength is checked by identity-service (`422 auth.password-too-short`), not by the schema.\nNever logged.\n')
 })
 
@@ -1552,27 +1552,27 @@ export const changePasswordResponseTimeZoneMax = 64;
 
 export const ChangePasswordResponse = zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(changePasswordResponseEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(changePasswordResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(changePasswordResponseTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
- * Sends a 6-digit code to the new address ("Un code à 6 chiffres y sera envoyé."), valid 15
+ * Sends a 6-digit code to the new address ("A 6-digit code will be sent to it."), valid 15
  * minutes. The current address stays the address of the account, for the sign-in and the
- * emails, until the code is confirmed ("L'adresse actuelle reste active jusqu'à la
+ * emails, until the code is confirmed ("The current address stays active until the
  * confirmation."). A new request replaces the pending change and makes its code stop
  * working; asking again for the same address is how the code is resent. The pending change
  * belongs to this session: the end or the revocation of the session, and a change or a reset
@@ -1598,7 +1598,7 @@ export const requestEmailChangeBodyEmailMax = 254;
 
 
 export const RequestEmailChangeBody = zod.object({
-  "email": zod.email().max(requestEmailChangeBodyEmailMax).describe('"Nouvelle adresse e-mail", where the code goes.')
+  "email": zod.email().max(requestEmailChangeBodyEmailMax).describe('"New email address", where the code goes.')
 })
 
 export const requestEmailChangeResponseEmailMax = 254;
@@ -1606,15 +1606,15 @@ export const requestEmailChangeResponseEmailMax = 254;
 
 
 export const RequestEmailChangeResponse = zod.object({
-  "email": zod.email().max(requestEmailChangeResponseEmailMax).describe('The new address the code was sent to ("Code envoyé à <email>").'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 15 minutes later ("Le code est valable 15 minutes.").'),
+  "email": zod.email().max(requestEmailChangeResponseEmailMax).describe('The new address the code was sent to ("Code sent to <email>").'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 15 minutes later ("The code is valid for 15 minutes.").'),
   "resendAvailableAt": zod.iso.datetime({"offset":true}).describe('When another code can be asked for the new address: 30 seconds later, or the end of the\nhour once 5 codes were asked for it (see `CodeThrottled`).\n')
 })
 
 
 /**
  * Checks the code sent to the new address and makes it the address of the account, verified
- * ("<email> est vérifiée et reçoit désormais vos e-mails."). Same rules for the code as the
+ * ("<email> is verified and now receives your emails."). Same rules for the code as the
  * sign-in code, except its 15 minutes: single use, and a few wrong attempts stop it.
  *
  * - The change belongs to the session that asked for it. From another session, without a
@@ -1649,38 +1649,38 @@ export const confirmEmailChangeResponseTimeZoneMax = 64;
 
 export const ConfirmEmailChangeResponse = zod.object({
   "id": zod.uuid(),
-  "name": zod.string().describe('Full name ("Nom complet"); the web application derives the initials from it.'),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
   "email": zod.email().max(confirmEmailChangeResponseEmailMax).describe('Email address, compared without regard to case.'),
   "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
-  "displayName": zod.string().nullable().describe('"Nom affiché", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
-  "jobTitle": zod.string().nullable().describe('"Poste (facultatif)"; `null` when there is none.'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
   "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
-  "timeZone": zod.string().min(1).max(confirmEmailChangeResponseTimeZoneMax).describe('IANA time zone name of the account ("Fuseau horaire"), `Europe/Paris` until the person\nchooses another.\n'),
-  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Mot de passe" row shows it ("Modifié le 12 août 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
-  "dateFormat": zod.string().optional().describe('"Format de date" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 nov. 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
-  "weekStart": zod.string().optional().describe('"Début de semaine": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Lundi", the default), `sunday` ("Dimanche") or `saturday`\n("Samedi"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
-  "listDensity": zod.string().optional().describe('"Densité des listes" ("Hauteur des lignes de la vue Liste et des cartes."): `compact`\n("Compacte"), `standard` ("Standard", the default) or `comfortable` ("Confortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
-  "reducedMotion": zod.boolean().optional().describe('"Réduire les animations": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("quel que soit le réglage du\nsystème"); `false`, the default, follows the setting of the device.\n'),
-  "singleKeyShortcuts": zod.boolean().optional().describe('"Raccourcis à une touche" ("C pour créer une tâche, G puis I pour la boîte de\nréception."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "timeZone": zod.string().min(1).max(confirmEmailChangeResponseTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
   "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
 }).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n')
 
 
 /**
- * Schedules the deletion of the account in 30 days ("Supprimer mon compte"). At once, every
+ * Schedules the deletion of the account in 30 days ("Delete my account"). At once, every
  * session of the account, this one included, and every personal API token are revoked, and
  * every trusted device is forgotten: the gateway clears the session cookie and the web
  * application shows the sign-out screen. The two-step verification stays: the sign-in that
  * cancels the deletion answers its challenge first.
  *
- * - Until `deleteAt`, signing in again cancels the deletion ("une connexion suffit pour
- *   annuler"): `POST /v1/auth/sign-in` or `POST /v1/auth/sign-in/code/verification`, whose
+ * - Until `deleteAt`, signing in again cancels the deletion ("signing in is enough to
+ *   cancel"): `POST /v1/auth/sign-in` or `POST /v1/auth/sign-in/code/verification`, whose
  *   answer then carries `deletionCancelled: true`. There is no other way to cancel it, since
  *   no session or token of the account outlives the scheduling. A password reset does not
  *   cancel it, and the cancellation does not bring back the revoked sessions and tokens.
  * - At `deleteAt`, identity-service deletes the account (`user.deleted.v1`):
  *   organization-service removes its memberships, and the tasks and documents stay in the
- *   organizations, attributed to « Ancien membre ». The address is free again.
+ *   organizations, attributed to "Former member". The address is free again.
  *
  * The checks run in this order:
  *
@@ -1694,8 +1694,8 @@ export const ConfirmEmailChangeResponse = zod.object({
  *    it counts here, and the owner deletes their account once the organization is gone.
  * 2. Recent authentication of this session (`403 auth.reauthentication-required`).
  *
- * Emits `user.deletion-scheduled.v1`, from which notification-service sends "La suppression
- * de votre compte est programmée", and `session.revoked.v1` for each session. The body is an
+ * Emits `user.deletion-scheduled.v1`, from which notification-service sends "The deletion
+ * of your account is scheduled", and `session.revoked.v1` for each session. The body is an
  * empty JSON object. Session only: a personal API token gets
  * `403 auth.api-token-not-accepted`.
  * @summary Schedule the deletion of the account
@@ -1710,12 +1710,12 @@ export const ScheduleAccountDeletionResponse = zod.object({
 
 
 /**
- * Returns the state of the card "Vérification en deux étapes" of the account: whether it is
- * on ("Activée" / "Désactivée"), the authenticator app ("Configurée le 3 mars 2026 · méthode
- * principale"), the security keys ("2 clés : YubiKey 5C NFC, Touch ID (MacBook Air)"), the
- * backup codes left ("7 codes inutilisés sur 10"), and the organizations whose policy
- * requires it of the person ("Exigée par Atelier Nord pour les propriétaires et
- * administrateurs."), which the web application names from `GET /v1/organizations`. Never
+ * Returns the state of the card "Two-step verification" of the account: whether it is
+ * on ("Enabled" / "Disabled"), the authenticator app ("Configured on 3 March 2026 · primary
+ * method"), the security keys ("2 keys: YubiKey 5C NFC, Touch ID (MacBook Air)"), the
+ * backup codes left ("7 unused codes out of 10"), and the organizations whose policy
+ * requires it of the person ("Required by Atelier Nord for owners and
+ * administrators."), which the web application names from `GET /v1/organizations`. Never
  * returns a secret. Session only: a personal API token gets
  * `403 auth.api-token-not-accepted`.
  * @summary Read the two-step verification of the account
@@ -1729,35 +1729,35 @@ export const getTwoStepVerificationResponseBackupCodesRemainingMax = 10;
 
 
 export const GetTwoStepVerificationResponse = zod.object({
-  "enabled": zod.boolean().describe('"Activée" or "Désactivée": on while the account has an authenticator app.'),
-  "primaryMethod": zod.union([zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the\napp), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").\nLater versions may add methods; a client ignores one it does not know.\n'),zod.null()]).describe('The method a challenge opens on ("méthode principale"), `authenticator-app` today;\n`null` while two-step verification is off.\n'),
-  "methods": zod.array(zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the\napp), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").\nLater versions may add methods; a client ignores one it does not know.\n')).describe('The configured methods: `authenticator-app`, and `security-key` when the account has a\nkey; empty while two-step verification is off. Backup codes are in `backupCodes`, never\nhere. Later versions may add methods: a client skips one it does not know.\n'),
+  "enabled": zod.boolean().describe('"Enabled" or "Disabled": on while the account has an authenticator app.'),
+  "primaryMethod": zod.union([zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("App", a code of the\napp), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").\nLater versions may add methods; a client ignores one it does not know.\n'),zod.null()]).describe('The method a challenge opens on ("primary method"), `authenticator-app` today;\n`null` while two-step verification is off.\n'),
+  "methods": zod.array(zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("App", a code of the\napp), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").\nLater versions may add methods; a client ignores one it does not know.\n')).describe('The configured methods: `authenticator-app`, and `security-key` when the account has a\nkey; empty while two-step verification is off. Backup codes are in `backupCodes`, never\nhere. Later versions may add methods: a client skips one it does not know.\n'),
   "authenticatorApp": zod.object({
-  "configuredAt": zod.iso.datetime({"offset":true}).describe('When the current app was confirmed ("Configurée le 3 mars 2026").')
-}).nullable().describe('The authenticator app ("Application d\'authentification"), `null` while off.'),
+  "configuredAt": zod.iso.datetime({"offset":true}).describe('When the current app was confirmed ("Configured on 3 March 2026").')
+}).nullable().describe('The authenticator app ("Authenticator app"), `null` while off.'),
   "securityKeys": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string().describe('The name the person gave it.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last answer of a challenge with the key; `null` before the first.')
-})).max(getTwoStepVerificationResponseSecurityKeysMax).describe('The security keys ("Clés de sécurité et biométrie"), the oldest first.'),
+})).max(getTwoStepVerificationResponseSecurityKeysMax).describe('The security keys ("Security keys and biometrics"), the oldest first.'),
   "backupCodes": zod.object({
-  "remaining": zod.int().min(getTwoStepVerificationResponseBackupCodesRemainingMin).max(getTwoStepVerificationResponseBackupCodesRemainingMax).describe('Codes not used yet ("7 codes inutilisés sur 10").'),
+  "remaining": zod.int().min(getTwoStepVerificationResponseBackupCodesRemainingMin).max(getTwoStepVerificationResponseBackupCodesRemainingMax).describe('Codes not used yet ("7 unused codes out of 10").'),
   "total": zod.int().min(1).describe('Codes generated together, 10.'),
   "generatedAt": zod.iso.datetime({"offset":true}).describe('When they were generated.')
-}).nullable().describe('The backup codes ("Codes de secours"), `null` while off.'),
+}).nullable().describe('The backup codes ("Backup codes"), `null` while off.'),
   "requiredBy": zod.array(zod.object({
   "organizationId": zod.uuid(),
   "requiredFor": zod.string().describe('`admins`: the policy requires it of the owner and the admins; `everyone`: of every\nmember, guests included. Later versions may add values (`x-extensible-enum`).\n')
-})).describe('The organizations whose authentication policy requires two-step verification of the\nperson, for the role they have in each ("Exigée par Atelier Nord pour les propriétaires\net administrateurs."): while one is listed, it cannot be turned off.\n')
+})).describe('The organizations whose authentication policy requires two-step verification of the\nperson, for the role they have in each ("Required by Atelier Nord for owners\nand administrators."): while one is listed, it cannot be turned off.\n')
 }).describe('The two-step verification of the account, without any secret.')
 
 
 /**
- * Turns the two-step verification of the account off ("Désactiver"): the authenticator app,
+ * Turns the two-step verification of the account off ("Turn off"): the authenticator app,
  * the security keys and the backup codes are deleted, and every trusted device is forgotten.
- * The next sign-ins open a session with the password or the email code alone ("Votre compte
- * n'est protégé que par un mot de passe."). Turning it off when it is off answers `204` and
+ * The next sign-ins open a session with the password or the email code alone ("Your account
+ * is protected only by a password."). Turning it off when it is off answers `204` and
  * emits nothing.
  *
  * The checks run in this order:
@@ -1769,7 +1769,7 @@ export const GetTwoStepVerificationResponse = zod.object({
  *
  * Emits `user.two-step-verification-changed.v1` (`change: disabled`), from which
  * notification-service sends a security email and organization-service updates the column
- * "Deux étapes" of its members. Session only: a personal API token gets
+ * "Two-step" of its members. Session only: a personal API token gets
  * `403 auth.api-token-not-accepted`.
  * @summary Turn two-step verification off
  */
@@ -1777,15 +1777,15 @@ export const DisableTwoStepVerificationResponse = zod.void()
 
 
 /**
- * Starts the setup of an authenticator app ("Configurer l'application d'authentification",
- * step "Scanner"): returns a new secret, once, with the `otpauth://` URI the web application
- * draws as a QR code ("Scannez ce code avec votre application, ou saisissez la clé :"), in
+ * Starts the setup of an authenticator app ("Set up the authenticator app",
+ * step "Scan"): returns a new secret, once, with the `otpauth://` URI the web application
+ * draws as a QR code ("Scan this code with your app, or enter the key:"), in
  * the browser, never through a remote service or a URL. The secret is a secret: the web
  * application shows it grouped by 4 and copies it without spaces, and never keeps it. Nothing changes on the account until the confirmation with a
  * code of the app (`POST /v1/me/two-step-verification/authenticator-app/setup/confirmation`).
  *
  * - The same route turns two-step verification on, when it is off, and reconfigures the app
- *   ("Reconfigurer"), when it is on: the current app keeps working until the new one is
+ *   ("Reconfigure"), when it is on: the current app keeps working until the new one is
  *   confirmed.
  * - The pending setup belongs to this session and expires 15 minutes later; a new start
  *   replaces it and its secret.
@@ -1807,24 +1807,24 @@ export const startAuthenticatorAppSetupResponseOtpauthUriMax = 2048;
 
 
 export const StartAuthenticatorAppSetupResponse = zod.object({
-  "secret": zod.string().regex(startAuthenticatorAppSetupResponseSecretRegExp).describe('The TOTP secret of the new app, 160 random bits in base32 without padding, returned\nhere once ("saisissez la clé"). A secret: never logged, never kept by the web\napplication or the gateway; identity-service keeps it encrypted.\n'),
+  "secret": zod.string().regex(startAuthenticatorAppSetupResponseSecretRegExp).describe('The TOTP secret of the new app, 160 random bits in base32 without padding, returned\nhere once ("enter the key"). A secret: never logged, never kept by the web\napplication or the gateway; identity-service keeps it encrypted.\n'),
   "otpauthUri": zod.string().max(startAuthenticatorAppSetupResponseOtpauthUriMax).describe('`otpauth://totp/Cadenway:<address>?secret=<secret>&issuer=Cadenway&algorithm=SHA1&digits=6&period=30`,\ndrawn as a QR code by the web application. Holds the secret: never logged.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the pending setup stops working, 15 minutes later.')
 })
 
 
 /**
- * Checks a code the new app shows ("Vérifier", "Code affiché par l'application") against the
+ * Checks a code the new app shows ("Verify", "Code shown by the app") against the
  * secret of the pending setup of this session, then makes it the authenticator app of the
  * account.
  *
  * - When two-step verification was off, it turns on, with 10 new backup codes returned here
- *   once ("Application configurée", "Conservez ces codes de secours hors ligne : chacun ne
- *   sert qu'une fois."; toast "Vérification en deux étapes activée", "Elle vous sera
- *   demandée à la prochaine connexion."). `change: enabled`.
+ *   once ("App configured", "Keep these backup codes offline: each one works
+ *   only once."; toast "Two-step verification enabled", "You will be asked for it
+ *   at your next sign-in."). `change: enabled`.
  * - When it was on, the new app replaces the previous one, whose codes stop working; the
  *   backup codes stay, and `backupCodes` is `null`: the web application skips the step
- *   "Codes de secours". `change: authenticator-app-replaced`.
+ *   "Backup codes". `change: authenticator-app-replaced`.
  * - A wrong code answers `422 auth.two-step-code-invalid`, without a count of attempts: the
  *   setup stays pending. A setup that expired, was replaced, or belongs to another session,
  *   or no setup: `422 auth.two-step-setup-expired`, and the person starts again.
@@ -1833,7 +1833,7 @@ export const StartAuthenticatorAppSetupResponse = zod.object({
  * as a recent two-step authentication of this session, and turning two-step verification on
  * ends the windows that the other sessions of the account opened with a password. Emits
  * `user.two-step-verification-changed.v1`, from which notification-service sends a security
- * email ("La vérification en deux étapes est activée") and organization-service updates its
+ * email ("Two-step verification is on") and organization-service updates its
  * directory. Session only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Confirm the authenticator app with one of its codes
  */
@@ -1858,27 +1858,27 @@ export const confirmAuthenticatorAppSetupResponseBackupCodesOneCodesMax = 10;
 
 export const ConfirmAuthenticatorAppSetupResponse = zod.object({
   "twoStepVerification": zod.object({
-  "enabled": zod.boolean().describe('"Activée" or "Désactivée": on while the account has an authenticator app.'),
-  "primaryMethod": zod.union([zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the\napp), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").\nLater versions may add methods; a client ignores one it does not know.\n'),zod.null()]).describe('The method a challenge opens on ("méthode principale"), `authenticator-app` today;\n`null` while two-step verification is off.\n'),
-  "methods": zod.array(zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("Application", a code of the\napp), `security-key` ("Clé de sécurité", WebAuthn) or `backup-code` ("Code de secours").\nLater versions may add methods; a client ignores one it does not know.\n')).describe('The configured methods: `authenticator-app`, and `security-key` when the account has a\nkey; empty while two-step verification is off. Backup codes are in `backupCodes`, never\nhere. Later versions may add methods: a client skips one it does not know.\n'),
+  "enabled": zod.boolean().describe('"Enabled" or "Disabled": on while the account has an authenticator app.'),
+  "primaryMethod": zod.union([zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("App", a code of the\napp), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").\nLater versions may add methods; a client ignores one it does not know.\n'),zod.null()]).describe('The method a challenge opens on ("primary method"), `authenticator-app` today;\n`null` while two-step verification is off.\n'),
+  "methods": zod.array(zod.string().describe('A way to answer a two-step challenge: `authenticator-app` ("App", a code of the\napp), `security-key` ("Security key", WebAuthn) or `backup-code` ("Backup code").\nLater versions may add methods; a client ignores one it does not know.\n')).describe('The configured methods: `authenticator-app`, and `security-key` when the account has a\nkey; empty while two-step verification is off. Backup codes are in `backupCodes`, never\nhere. Later versions may add methods: a client skips one it does not know.\n'),
   "authenticatorApp": zod.object({
-  "configuredAt": zod.iso.datetime({"offset":true}).describe('When the current app was confirmed ("Configurée le 3 mars 2026").')
-}).nullable().describe('The authenticator app ("Application d\'authentification"), `null` while off.'),
+  "configuredAt": zod.iso.datetime({"offset":true}).describe('When the current app was confirmed ("Configured on 3 March 2026").')
+}).nullable().describe('The authenticator app ("Authenticator app"), `null` while off.'),
   "securityKeys": zod.array(zod.object({
   "id": zod.uuid(),
   "name": zod.string().describe('The name the person gave it.'),
   "createdAt": zod.iso.datetime({"offset":true}),
   "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last answer of a challenge with the key; `null` before the first.')
-})).max(confirmAuthenticatorAppSetupResponseTwoStepVerificationSecurityKeysMax).describe('The security keys ("Clés de sécurité et biométrie"), the oldest first.'),
+})).max(confirmAuthenticatorAppSetupResponseTwoStepVerificationSecurityKeysMax).describe('The security keys ("Security keys and biometrics"), the oldest first.'),
   "backupCodes": zod.object({
-  "remaining": zod.int().min(confirmAuthenticatorAppSetupResponseTwoStepVerificationBackupCodesRemainingMin).max(confirmAuthenticatorAppSetupResponseTwoStepVerificationBackupCodesRemainingMax).describe('Codes not used yet ("7 codes inutilisés sur 10").'),
+  "remaining": zod.int().min(confirmAuthenticatorAppSetupResponseTwoStepVerificationBackupCodesRemainingMin).max(confirmAuthenticatorAppSetupResponseTwoStepVerificationBackupCodesRemainingMax).describe('Codes not used yet ("7 unused codes out of 10").'),
   "total": zod.int().min(1).describe('Codes generated together, 10.'),
   "generatedAt": zod.iso.datetime({"offset":true}).describe('When they were generated.')
-}).nullable().describe('The backup codes ("Codes de secours"), `null` while off.'),
+}).nullable().describe('The backup codes ("Backup codes"), `null` while off.'),
   "requiredBy": zod.array(zod.object({
   "organizationId": zod.uuid(),
   "requiredFor": zod.string().describe('`admins`: the policy requires it of the owner and the admins; `everyone`: of every\nmember, guests included. Later versions may add values (`x-extensible-enum`).\n')
-})).describe('The organizations whose authentication policy requires two-step verification of the\nperson, for the role they have in each ("Exigée par Atelier Nord pour les propriétaires\net administrateurs."): while one is listed, it cannot be turned off.\n')
+})).describe('The organizations whose authentication policy requires two-step verification of the\nperson, for the role they have in each ("Required by Atelier Nord for owners\nand administrators."): while one is listed, it cannot be turned off.\n')
 }).describe('The two-step verification of the account, without any secret.'),
   "backupCodes": zod.union([zod.object({
   "codes": zod.array(zod.string().regex(confirmAuthenticatorAppSetupResponseBackupCodesOneCodesItemRegExp)).min(confirmAuthenticatorAppSetupResponseBackupCodesOneCodesMin).max(confirmAuthenticatorAppSetupResponseBackupCodesOneCodesMax).describe('10 codes `XXXX-XXXX` of upper-case letters and digits (about 41 bits each), each\nworking once. Secrets: the web application shows them, offers to copy and download\nthem, and never keeps them; identity-service keeps only their HMAC-SHA-256 under a key\nkept outside the database, as for the one-time codes.\n'),
@@ -1888,10 +1888,10 @@ export const ConfirmAuthenticatorAppSetupResponse = zod.object({
 
 
 /**
- * Replaces the backup codes of the account with 10 new ones, returned here once ("Nouveaux
- * codes de secours"); the previous ones stop working at once ("Les 7 codes précédents ne
- * fonctionnent plus."). The web application offers to copy them and to download
- * `cadenway-codes-de-secours.txt`. Two-step verification must be on
+ * Replaces the backup codes of the account with 10 new ones, returned here once ("New
+ * backup codes"); the previous ones stop working at once ("The 7 previous codes no
+ * longer work."). The web application offers to copy them and to download
+ * `cadenway-backup-codes.txt`. Two-step verification must be on
  * (`409 auth.two-step-not-enabled`), and recent authentication of this session is required
  * (`403 auth.reauthentication-required`). Emits `user.two-step-verification-changed.v1`
  * (`change: backup-codes-regenerated`), from which notification-service sends a security
@@ -1916,8 +1916,8 @@ export const RegenerateBackupCodesResponse = zod.object({
 
 
 /**
- * Starts the registration of a security key or of the biometrics of the device ("Ajouter une
- * clé"): returns the options the web application passes to `navigator.credentials.create`
+ * Starts the registration of a security key or of the biometrics of the device ("Add a
+ * key"): returns the options the web application passes to `navigator.credentials.create`
  * (through `PublicKeyCredential.parseCreationOptionsFromJSON` or an equivalent), with a new
  * WebAuthn challenge and the keys the account already has, so that the browser refuses to
  * register one twice. The pending registration belongs to this session and expires 5 minutes
@@ -1971,8 +1971,8 @@ export const StartSecurityKeyRegistrationResponse = zod.object({
 /**
  * Checks the answer of the browser to the options of
  * `POST /v1/me/two-step-verification/security-keys/registration` and adds the key to the
- * account under `name` ("Clé de sécurité ajoutée", "Elle pourra servir dès la prochaine
- * connexion."). The web application sends `credential` as the browser gave it, serialized as
+ * account under `name` ("Security key added", "It can be used from your next
+ * sign-in."). The web application sends `credential` as the browser gave it, serialized as
  * JSON (`PublicKeyCredential.toJSON()` or an equivalent). The key then answers the two-step
  * challenges of the sign-ins.
  *
@@ -2004,7 +2004,7 @@ export const addSecurityKeyBodyCredentialResponseTransportsMax = 10;
 
 
 export const AddSecurityKeyBody = zod.object({
-  "name": zod.string().min(1).max(addSecurityKeyBodyNameMax).describe('Name of the key, as typed and trimmed (new field, new copy: "Nom de la clé", for\nexample "YubiKey 5C NFC" or "Touch ID (MacBook Air)"). A name made only of spaces\nanswers `400 request.invalid`.\n'),
+  "name": zod.string().min(1).max(addSecurityKeyBodyNameMax).describe('Name of the key, as typed and trimmed (new field, new copy: "Key name", for\nexample "YubiKey 5C NFC" or "Touch ID (MacBook Air)"). A name made only of spaces\nanswers `400 request.invalid`.\n'),
   "credential": zod.looseObject({
   "id": zod.string().min(1).max(addSecurityKeyBodyCredentialIdMax),
   "rawId": zod.string().min(1).max(addSecurityKeyBodyCredentialRawIdMax),
@@ -2045,11 +2045,11 @@ export const RemoveSecurityKeyResponse = zod.void()
 
 
 /**
- * Returns the card "Fournisseurs de connexion" of the account: the social provider accounts
- * linked to it ("Associé · camille.martin@ateliernord.fr", "Associé · @cmartin"), at most
- * one per provider, and whether the account has a password ("Gardez au moins une méthode :
- * mot de passe ou fournisseur associé."). The web application shows one row per provider
- * of `GET /v1/auth/sign-in-providers` ("Associer" when it is not linked, "Dissocier" when it
+ * Returns the card "Sign-in providers" of the account: the social provider accounts
+ * linked to it ("Linked · camille.martin@ateliernord.fr", "Linked · @cmartin"), at most
+ * one per provider, and whether the account has a password ("Keep at least one method:
+ * password or linked provider."). The web application shows one row per provider
+ * of `GET /v1/auth/sign-in-providers` ("Link" when it is not linked, "Unlink" when it
  * is), plus a row for each link whose provider is no longer configured.
  *
  * - A link keeps working when the address of the provider account differs from the address
@@ -2073,18 +2073,18 @@ export const listLinkedSignInProvidersResponseItemsMax = 4;
 export const ListLinkedSignInProvidersResponse = zod.object({
   "items": zod.array(zod.object({
   "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']),
-  "accountLabel": zod.string().max(listLinkedSignInProvidersResponseItemsItemAccountLabelMax).nullable().describe('How the row names the provider account ("Associé · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
+  "accountLabel": zod.string().max(listLinkedSignInProvidersResponseItemsItemAccountLabelMax).nullable().describe('How the row names the provider account ("Linked · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
   "enabled": zod.boolean().describe('Whether the provider is configured in this deployment. `false`: the link signs\nnobody in and the provider cannot be linked again until it is configured again;\nthe link can still be removed.\n'),
   "linkedAt": zod.iso.datetime({"offset":true}).describe('When the link was made.'),
   "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last federated sign-in through the link that opened a session or a two-step\nchallenge; `null` before the first.\n')
 }).describe('A provider account linked to the account: its verified provider subject signs in to it.\nThe provider account\'s address may differ from the address of the account.\n')).max(listLinkedSignInProvidersResponseItemsMax).describe('The links of the account, at most one per provider, in the order Google, GitHub,\nMicrosoft, GitLab. Empty when none is linked.\n'),
-  "hasPassword": zod.boolean().describe('Whether the account has a password, the method the card keeps besides the links\n("Gardez au moins une méthode : mot de passe ou fournisseur associé.").\n')
-}).describe('The card "Fournisseurs de connexion" of an account.')
+  "hasPassword": zod.boolean().describe('Whether the account has a password, the method the card keeps besides the links\n("Keep at least one method: password or linked provider.").\n')
+}).describe('The card "Sign-in providers" of an account.')
 
 
 /**
  * Starts the federated flow of `provider` with the intent of linking it to the account of
- * the session ("Associer"), and returns the authorization URL the browser navigates to. The
+ * the session ("Link"), and returns the authorization URL the browser navigates to. The
  * flow is the one of the federated sign-in (state, PKCE, nonce, browser binding, at most 10
  * minutes), bound to this session and its account. The provider returns to the same
  * callback, `GET /v1/auth/sign-in/federated/providers/{provider}/callback`, which redirects
@@ -2127,8 +2127,8 @@ export const StartSignInProviderLinkResponse = zod.object({
  * started the flow: another session, another account, a receipt of a sign-in or
  * re-authentication flow or no receipt answers `422 auth.provider-link-expired`.
  *
- * On success the provider account is linked to the account ("<Fournisseur> associé", "Vous
- * pouvez maintenant vous connecter avec <Fournisseur>."): from then on it signs in through
+ * On success the provider account is linked to the account ("<Provider> linked", "You
+ * can now sign in with <Provider>."): from then on it signs in through
  * `POST /v1/auth/sign-in/federated/start`, with the two-step challenge of the account as
  * any sign-in. Its address may differ from the address of the account: the link is the
  * verified provider subject, never the address. Emits `user.sign-in-provider-linked.v1`,
@@ -2158,7 +2158,7 @@ export const finishSignInProviderLinkResponseAccountLabelMax = 254;
 
 export const FinishSignInProviderLinkResponse = zod.object({
   "provider": zod.enum(['google', 'github', 'microsoft', 'gitlab']),
-  "accountLabel": zod.string().max(finishSignInProviderLinkResponseAccountLabelMax).nullable().describe('How the row names the provider account ("Associé · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
+  "accountLabel": zod.string().max(finishSignInProviderLinkResponseAccountLabelMax).nullable().describe('How the row names the provider account ("Linked · <accountLabel>"): its address for\nGoogle and Microsoft, its username prefixed with `@` for GitHub and GitLab. Taken\nfrom the verified provider response at the link and refreshed by each sign-in\nthrough it; `null` when the provider gave none. Display only: never an identifier,\nnever compared with the address of the account.\n'),
   "enabled": zod.boolean().describe('Whether the provider is configured in this deployment. `false`: the link signs\nnobody in and the provider cannot be linked again until it is configured again;\nthe link can still be removed.\n'),
   "linkedAt": zod.iso.datetime({"offset":true}).describe('When the link was made.'),
   "lastUsedAt": zod.iso.datetime({"offset":true}).nullable().describe('Last federated sign-in through the link that opened a session or a two-step\nchallenge; `null` before the first.\n')
@@ -2166,8 +2166,8 @@ export const FinishSignInProviderLinkResponse = zod.object({
 
 
 /**
- * Removes the link of `provider` ("Dissocier"; "<Fournisseur> dissocié", "Vous ne pourrez
- * plus vous connecter avec ce fournisseur."): the provider account no longer signs in to
+ * Removes the link of `provider` ("Unlink"; "<Provider> unlinked", "You will no longer be
+ * able to sign in with this provider."): the provider account no longer signs in to
  * this account, and a two-step challenge pending for a sign-in through it stops working.
  * The open sessions stay open, including one that this link opened, and so do the trusted
  * devices; `POST /v1/sessions/revoke-others` closes them. The provider account is free
@@ -2177,8 +2177,8 @@ export const FinishSignInProviderLinkResponse = zod.object({
  *
  * 1. The account has a link of `provider`: otherwise `404 sign-in-provider.not-found`.
  * 2. Recent authentication of this session (`403 auth.reauthentication-required`).
- * 3. The account keeps a sign-in method without this link ("Gardez au moins une méthode :
- *    mot de passe ou fournisseur associé."): a password, another link whose provider is
+ * 3. The account keeps a sign-in method without this link ("Keep at least one method:
+ *    password or linked provider."): a password, another link whose provider is
  *    configured, or the company SSO of one of its organizations. Otherwise
  *    `409 auth.last-sign-in-method`. A link whose provider is no longer configured signs
  *    nobody in, so it never counts, and removing it is never refused. The sign-in by email
@@ -2206,11 +2206,11 @@ export const UnlinkSignInProviderResponse = zod.void()
 
 
 /**
- * Lists the open sessions of the account ("Sessions actives"): neither signed out, revoked,
+ * Lists the open sessions of the account ("Active sessions"): neither signed out, revoked,
  * expired nor closed for inactivity. The session of the request is among them, marked
- * `current` ("Cet appareil"). A session closes after the inactivity the policy of its current
- * organization sets, 12 hours by default, which `inactivityTimeoutMinutes` gives ("Une
- * session inactive pendant 12 heures est fermée automatiquement.").
+ * `current` ("This device"). A session closes after the inactivity the policy of its current
+ * organization sets, 12 hours by default, which `inactivityTimeoutMinutes` gives ("A
+ * session inactive for 12 hours is closed automatically.").
  *
  * Sorted by sign-in, the most recent first, then by id: a session keeps its place whatever
  * its activity, so the pages hold still. The web application shows the current session
@@ -2235,7 +2235,7 @@ export const ListSessionsQueryParams = zod.object({
 export const ListSessionsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
-  "current": zod.boolean().describe('`true` for the session of the request ("Cet appareil").'),
+  "current": zod.boolean().describe('`true` for the session of the request ("This device").'),
   "device": zod.object({
   "type": zod.string().describe('`desktop`, `mobile` or `tablet`, or `unknown` when the `User-Agent` does not tell.\nLater versions may add types; a client shows an unknown one as `unknown`.\n'),
   "browser": zod.string().nullable().describe('Name of the browser or client.'),
@@ -2245,17 +2245,17 @@ export const ListSessionsResponse = zod.object({
 }).describe('The device a session runs on, as identity-service reads it from the `User-Agent` of its\nsign-in ("Firefox 132 · Windows"). A member it cannot read is `null`.\n'),
   "ipAddress": zod.string().describe('IPv4 or IPv6 address the session was opened from, as the gateway saw it. No place is\nderived from it.\n'),
   "signedInAt": zod.iso.datetime({"offset":true}).describe('When the sign-in opened the session.'),
-  "lastActiveAt": zod.iso.datetime({"offset":true}).describe('Last request of the session, recorded at most once a minute ("Actif maintenant", "Il y\na 2 h").\n'),
+  "lastActiveAt": zod.iso.datetime({"offset":true}).describe('Last request of the session, recorded at most once a minute ("Active now", "2 h\nago").\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest, whatever its activity.'),
-  "inactivityTimeoutMinutes": zod.int().min(1).optional().describe('Minutes of inactivity after which the session closes: the policy of its current\norganization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("Une\nsession inactive pendant 12 heures est fermée automatiquement."). Always present once\nthe gateway and identity-service run this version of the contracts.\n')
+  "inactivityTimeoutMinutes": zod.int().min(1).optional().describe('Minutes of inactivity after which the session closes: the policy of its current\norganization (`60`, `720`, `10080` or `43200`), `720` (12 hours) without one ("A\nsession inactive for 12 hours is closed automatically."). Always present once\nthe gateway and identity-service run this version of the contracts.\n')
 })),
   "nextCursor": zod.string().nullable().describe('Cursor of the next page; `null` on the last page.')
 })
 
 
 /**
- * Closes a session of the account ("Révoquer"; "Cet appareil devra se reconnecter pour
- * accéder à Cadenway."): its next request answers `401 auth.session-expired`.
+ * Closes a session of the account ("Revoke"; "This device will have to sign in again to
+ * access Cadenway."): its next request answers `401 auth.session-expired`.
  *
  * - Revoking a session that already ended answers `204`.
  * - A session of another account, or an unknown id, answers `404 session.not-found`.
@@ -2274,9 +2274,9 @@ export const RevokeSessionResponse = zod.void()
 
 
 /**
- * Closes every open session of the account except the one of the request ("Déconnecter les
- * autres"; "Tous vos appareils sauf celui-ci seront déconnectés."). `revokedCount` gives the
- * confirmation ("2 sessions fermées", "Seul cet appareil reste connecté."). Every trusted
+ * Closes every open session of the account except the one of the request ("Sign out the
+ * others"; "All your devices except this one will be signed out."). `revokedCount` gives the
+ * confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
  * device of the account is forgotten too, this browser's included: the next sign-in of an
  * account with two-step verification answers its challenge on every device. The personal API
  * tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each
@@ -2293,5 +2293,5 @@ export const revokeOtherSessionsResponseRevokedCountMin = 0;
 
 
 export const RevokeOtherSessionsResponse = zod.object({
-  "revokedCount": zod.int().min(revokeOtherSessionsResponseRevokedCountMin).describe('Sessions closed by the request ("2 sessions fermées").')
+  "revokedCount": zod.int().min(revokeOtherSessionsResponseRevokedCountMin).describe('Sessions closed by the request ("2 sessions closed").')
 })

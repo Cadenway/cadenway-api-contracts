@@ -4,7 +4,7 @@
  */
 
 /**
- * `organization` ("Tout Atelier Nord", the default) or `private` ("Privé").
+ * `organization` ("All of Atelier Nord", the default) or `private` ("Private").
  */
 export type SpaceCreationVisibility = typeof SpaceCreationVisibility[keyof typeof SpaceCreationVisibility];
 

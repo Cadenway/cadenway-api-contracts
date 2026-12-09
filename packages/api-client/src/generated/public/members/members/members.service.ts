@@ -167,13 +167,13 @@ export class MembersService {
 /**
  * Lists the members of the current organization, sorted by name without regard to case or
  * accents, then by id. `search` matches the name and the address the same way
- * ("Rechercher un membre"); `role` keeps the given roles (the tab "Administrateurs" is
- * `role=owner,admin`). `total` counts the members that match, for "{a}–{b} sur {n}
- * personnes"; `counts` counts every member by role, whatever the filters, for the tabs and
+ * ("Search for a member"); `role` keeps the given roles (the tab "Administrators" is
+ * `role=owner,admin`). `total` counts the members that match, for "{a}–{b} of {n}
+ * people"; `counts` counts every member by role, whatever the filters, for the tabs and
  * the summary. Owner, admins and members only: a guest gets
  * `403 organization.role-forbidden`. For the owner and the admins, each member carries
- * `twoStepVerificationEnabled` (column "Deux étapes") and `lastActiveAt` (column
- * "Activité", see "Last activity"); the order stays by name. Each member carries its status
+ * `twoStepVerificationEnabled` (column "Two-step") and `lastActiveAt` (column
+ * "Activity", see "Last activity"); the order stays by name. Each member carries its status
  * message and its version (see "Status messages").
  *
  * Scope `members:read` for a personal API token.
@@ -292,7 +292,7 @@ export class MembersService {
     );
   }
 /**
- * Gives a member another role ("Rôle modifié", "{name} est maintenant {rôle}.").
+ * Gives a member another role ("Role changed", "{name} is now {role}.").
  * Owner and admins only. The role of the owner never changes here and
  * nobody becomes owner here: `422 member.owner-protected` for the owner,
  * `400 request.invalid` for `role: owner`; the transfer of ownership
@@ -344,7 +344,7 @@ export class MembersService {
     );
   }
 /**
- * Removes a member from the current organization ("Retirer le membre"): they lose access to
+ * Removes a member from the current organization ("Remove the member"): they lose access to
  * every space of it, their tasks stay assigned and a seat is freed. Owner and admins only; the
  * owner cannot be removed (`422 member.owner-protected`). Once identity-service has applied
  * `member.removed.v1`, within seconds, their sessions stop acting on this organization and

@@ -10,7 +10,7 @@ export interface ArchivedListPage {
   items: ArchivedList[];
   nextCursor: NextCursor | null;
   /**
-     * Archived lists the caller sees, on every page ("2 listes").
+     * Archived lists the caller sees, on every page ("2 lists").
      * @minimum 0
      */
   total: number;

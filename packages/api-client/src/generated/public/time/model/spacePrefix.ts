@@ -4,7 +4,7 @@
  */
 
 /**
- * Prefix of the keys of a space ("Préfixe", "De 2 à 5 lettres, sans accent."): 2 to 5
+ * Prefix of the keys of a space ("Prefix", "From 2 to 5 letters, without accents."): 2 to 5
  * uppercase letters A to Z.
  * @pattern ^[A-Z]{2,5}$
  */

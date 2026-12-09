@@ -3,7 +3,7 @@ info:
   title: Cadenway shared billing subscription management components
   version: 1.0.0
   description: |
-    The paid subscription of an organization as Organisation › Facturation shows and changes it:
+    The paid subscription of an organization as Organization › Billing shows and changes it:
     plan, price, billing period, seats, scheduled plan change, next invoice, payment method and
     billing contact. Billing keeps a version of the organization's subscription record; a change
     of plan, seat quantity, price, billing period or scheduled plan change adds one to it,
@@ -72,8 +72,8 @@ components:
           yet.
         - `billing.usage-exceeds-plan`: the organization uses more than the target plan allows.
           `details` gives `seatsInUse`, `seatLimit`, `storageBytesUsed` and `storageByteLimit`
-          so that the web application can say what to remove first ("D'abord, retirez 8
-          membres et libérez 5,4 Go").
+          so that the web application can say what to remove first ("First, remove 8
+          members and free up 5.4 GB").
         - `billing.subscription-change-in-progress`: another change of the subscription is still
           being applied; read the details again, then retry with a new key.
         - `idempotency.request-in-progress`: an equivalent request with this key is still running.
@@ -89,7 +89,7 @@ components:
               summary: Atelier Nord has 18 members and 10.4 GB of attachments, above the Free plan
               value:
                 type: about:blank
-                title: L’usage dépasse les limites du plan Gratuit.
+                title: Usage exceeds the limits of the Free plan.
                 status: 409
                 code: billing.usage-exceeds-plan
                 details:
@@ -144,7 +144,7 @@ components:
               summary: Atelier Nord tries to keep 16 seats while 18 are in use
               value:
                 type: about:blank
-                title: Il y a plus de membres que de sièges demandés.
+                title: There are more members than requested seats.
                 status: 409
                 code: billing.seats-below-usage
                 details:
@@ -215,8 +215,8 @@ components:
       additionalProperties: false
       required: [requestedQuantity, quantity, effectiveAt]
       description: |
-        A seat decrease Billing has scheduled for the renewal ("retirés au prochain
-        renouvellement"). Until `effectiveAt` the organization keeps its billed quantity and seat
+        A seat decrease Billing has scheduled for the renewal ("removed at the next
+        renewal"). Until `effectiveAt` the organization keeps its billed quantity and seat
         limit; nothing is refunded or credited.
       properties:
         requestedQuantity:
@@ -258,7 +258,7 @@ components:
       type: object
       additionalProperties: false
       required: [totalMinorUnits, currency, issuesAt, reason]
-      description: The next invoice Stripe will issue for the subscription ("Prochaine facture").
+      description: The next invoice Stripe will issue for the subscription ("Next invoice").
       properties:
         totalMinorUnits:
           type: integer
@@ -280,7 +280,7 @@ components:
           type: string
           description: |
             `renewal` for the invoice of the next billing period, `seat-adjustment` for the
-            prorated seats added during the period ("sièges ajoutés en cours d'année").
+            prorated seats added during the period ("seats added during the year").
             Consumers must handle later values.
           x-extensible-enum: [renewal, seat-adjustment]
           example: seat-adjustment
@@ -354,7 +354,7 @@ components:
         value:
           type: string
           maxLength: 100
-          description: The tax ID as the owner entered it ("N° de TVA").
+          description: The tax ID as the owner entered it ("VAT number").
           example: FR40123456789
     BillingContact:
       type: object
@@ -370,13 +370,13 @@ components:
           type: [string, 'null']
           format: email
           maxLength: 512
-          description: Address invoices are sent to ("Envoi des factures").
+          description: Address invoices are sent to ("Invoice delivery").
           example: compta@ateliernord.fr
         address:
           oneOf:
             - $ref: '#/components/schemas/BillingAddress'
             - type: 'null'
-          description: Billing address ("Adresse de facturation").
+          description: Billing address ("Billing address").
         taxIds:
           type: array
           maxItems: 10
@@ -426,7 +426,7 @@ components:
             - $ref: './billing-plans.yaml#/components/schemas/BillingPrice'
             - type: 'null'
           description: |
-            Price per seat of the paid subscription ("Annuel" when `interval` is `year`);
+            Price per seat of the paid subscription ("Annual" when `interval` is `year`);
             `null` without a paid subscription or when listed in `partial`.
         billingPeriod:
           oneOf:
@@ -477,7 +477,7 @@ components:
           enum: [free]
           description: |
             Plan to move to at the end of the current billing period. The return to Free
-            ("Rétrograder") is the self-service downgrade; an upgrade from Free goes through
+            ("Downgrade") is the self-service downgrade; an upgrade from Free goes through
             `startBillingCheckout` and the Enterprise plan through the sales team.
     BillingPlanChangeResult:
       type: object
@@ -504,8 +504,8 @@ components:
           enum: [overview, payment-method-update]
           default: overview
           description: |
-            `payment-method-update` opens the portal on the change of payment method ("Modifier
-            le moyen de paiement"); `overview` opens its home page.
+            `payment-method-update` opens the portal on the change of payment method ("Change
+            the payment method"); `overview` opens its home page.
         returnPath:
           type: string
           minLength: 1
@@ -513,9 +513,9 @@ components:
           pattern: '^/(?!/)[A-Za-z0-9._~%/?=&-]*$'
           description: |
             Path of the web application the portal returns to, with an optional query, for
-            example the localized Facturation page. Billing appends it to the web application
+            example the localized Billing page. Billing appends it to the web application
             origin of its configuration, so the portal never returns elsewhere. When absent,
-            Billing uses the Facturation page of its configuration.
+            Billing uses the Billing page of its configuration.
           example: /fr/organization/billing
     BillingPortalSession:
       type: object

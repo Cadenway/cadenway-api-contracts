@@ -13,20 +13,20 @@ export interface OrganizationCreation {
   /** Address to use; derived from `name` when absent (see `POST /v1/organizations`). */
   slug?: Slug;
   /**
-     * "Taille de l'équipe": `1-5` ("Petite équipe"), `6-20` ("Équipe"), `21-100` ("Plusieurs
-     * équipes") or `over-100` ("Entreprise"). Kept with the organization; no route returns
+     * "Team size": `1-5` ("Small team"), `6-20` ("Team"), `21-100` ("Several
+     * teams") or `over-100` ("Company"). Kept with the organization; no route returns
      * it in this version.
      */
   teamSize?: OrganizationCreationTeamSize;
   /**
-     * "Usage principal": `product-engineering` ("Produit et ingénierie"),
-     * `agency-client-projects` ("Agence et projets clients"), `marketing-content`
-     * ("Marketing et contenus"), `operations-support` ("Opérations et support") or `other`
-     * ("Autre"). Kept with the organization; no route returns it in this version.
+     * "Main use": `product-engineering` ("Product and engineering"),
+     * `agency-client-projects` ("Agency and client projects"), `marketing-content`
+     * ("Marketing and content"), `operations-support` ("Operations and support") or `other`
+     * ("Other"). Kept with the organization; no route returns it in this version.
      */
   primaryUse?: OrganizationCreationPrimaryUse;
   /**
-     * Addresses to invite as `member` ("Inviter des collègues", "rôle Membre par défaut"). The
+     * Addresses to invite as `member` ("Invite colleagues", "Member role by default"). The
      * same address twice counts once.
      * @maxItems 50
      */

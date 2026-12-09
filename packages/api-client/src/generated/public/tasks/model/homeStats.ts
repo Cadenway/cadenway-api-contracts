@@ -4,26 +4,26 @@
  */
 
 /**
- * The four counters of "Accueil", over the tasks assigned to the caller, subtasks included.
+ * The four counters of "Home", over the tasks assigned to the caller, subtasks included.
  */
 export interface HomeStats {
   /**
-     * Not closed ("Assignées à moi").
+     * Not closed ("Assigned to me").
      * @minimum 0
      */
   assigned: number;
   /**
-     * Not closed and due before `today` ("En retard").
+     * Not closed and due before `today` ("Late").
      * @minimum 0
      */
   late: number;
   /**
-     * Not closed and due on `today` ("Aujourd’hui").
+     * Not closed and due on `today` ("Today").
      * @minimum 0
      */
   dueToday: number;
   /**
-     * Of the key `done` ("Terminées").
+     * Of the key `done` ("Done").
      * @minimum 0
      */
   done: number;

@@ -4,7 +4,7 @@
  */
 
 /**
- * Name of the organization ("Nom"), as typed; surrounding spaces are removed, and a name made
+ * Name of the organization ("Name"), as typed; surrounding spaces are removed, and a name made
  * only of spaces is refused with `400 request.invalid`.
  * @minLength 1
  * @maxLength 120

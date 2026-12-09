@@ -9,8 +9,8 @@
 export type Email = string;
 
 /**
- * Role in an organization: `owner` ("Propriétaire"), `admin` ("Administrateur"), `member`
- * ("Membre") or `guest` ("Invité").
+ * Role in an organization: `owner` ("Owner"), `admin` ("Administrator"), `member`
+ * ("Member") or `guest` ("Guest").
  */
 export type Role = typeof Role[keyof typeof Role];
 
@@ -23,7 +23,7 @@ export const Role = {
 } as const;
 
 /**
- * Name of the organization ("Nom"), as typed; surrounding spaces are removed, and a name made
+ * Name of the organization ("Name"), as typed; surrounding spaces are removed, and a name made
  * only of spaces is refused with `400 request.invalid`.
  * @minLength 1
  * @maxLength 120
@@ -31,7 +31,7 @@ export const Role = {
 export type OrganizationName = string;
 
 /**
- * Address of the organization ("Adresse", `app.cadenway.example/<slug>`): lowercase letters,
+ * Address of the organization ("Address", `app.cadenway.example/<slug>`): lowercase letters,
  * digits and single dashes, unique across organizations.
  *
  * The first path segments of the web application are reserved and answer
@@ -48,7 +48,7 @@ export type OrganizationName = string;
 export type Slug = string;
 
 /**
- * Default language of the organization ("Langue par défaut"), a BCP 47 tag: `fr` (Français),
+ * Default language of the organization ("Default language"), a BCP 47 tag: `fr` (Français),
  * `en` (English) or `de` (Deutsch). Later versions may accept more.
  */
 export type DefaultLanguage = typeof DefaultLanguage[keyof typeof DefaultLanguage];
@@ -61,8 +61,8 @@ export const DefaultLanguage = {
 } as const;
 
 /**
- * "Taille de l'équipe": `1-5` ("Petite équipe"), `6-20` ("Équipe"), `21-100` ("Plusieurs
- * équipes") or `over-100` ("Entreprise"). Kept with the organization; no route returns
+ * "Team size": `1-5` ("Small team"), `6-20` ("Team"), `21-100` ("Several
+ * teams") or `over-100` ("Company"). Kept with the organization; no route returns
  * it in this version.
  */
 export type OrganizationCreationTeamSize = typeof OrganizationCreationTeamSize[keyof typeof OrganizationCreationTeamSize];
@@ -76,10 +76,10 @@ export const OrganizationCreationTeamSize = {
 } as const;
 
 /**
- * "Usage principal": `product-engineering` ("Produit et ingénierie"),
- * `agency-client-projects` ("Agence et projets clients"), `marketing-content`
- * ("Marketing et contenus"), `operations-support` ("Opérations et support") or `other`
- * ("Autre"). Kept with the organization; no route returns it in this version.
+ * "Main use": `product-engineering` ("Product and engineering"),
+ * `agency-client-projects` ("Agency and client projects"), `marketing-content`
+ * ("Marketing and content"), `operations-support` ("Operations and support") or `other`
+ * ("Other"). Kept with the organization; no route returns it in this version.
  */
 export type OrganizationCreationPrimaryUse = typeof OrganizationCreationPrimaryUse[keyof typeof OrganizationCreationPrimaryUse];
 
@@ -97,20 +97,20 @@ export interface OrganizationCreation {
   /** Address to use; derived from `name` when absent (see `POST /v1/organizations`). */
   slug?: Slug;
   /**
-     * "Taille de l'équipe": `1-5` ("Petite équipe"), `6-20` ("Équipe"), `21-100` ("Plusieurs
-     * équipes") or `over-100` ("Entreprise"). Kept with the organization; no route returns
+     * "Team size": `1-5` ("Small team"), `6-20` ("Team"), `21-100` ("Several
+     * teams") or `over-100` ("Company"). Kept with the organization; no route returns
      * it in this version.
      */
   teamSize?: OrganizationCreationTeamSize;
   /**
-     * "Usage principal": `product-engineering` ("Produit et ingénierie"),
-     * `agency-client-projects` ("Agence et projets clients"), `marketing-content`
-     * ("Marketing et contenus"), `operations-support` ("Opérations et support") or `other`
-     * ("Autre"). Kept with the organization; no route returns it in this version.
+     * "Main use": `product-engineering` ("Product and engineering"),
+     * `agency-client-projects` ("Agency and client projects"), `marketing-content`
+     * ("Marketing and content"), `operations-support` ("Operations and support") or `other`
+     * ("Other"). Kept with the organization; no route returns it in this version.
      */
   primaryUse?: OrganizationCreationPrimaryUse;
   /**
-     * Addresses to invite as `member` ("Inviter des collègues", "rôle Membre par défaut"). The
+     * Addresses to invite as `member` ("Invite colleagues", "Member role by default"). The
      * same address twice counts once.
      * @maxItems 50
      */
@@ -124,13 +124,13 @@ export interface OrganizationPatch {
   name?: OrganizationName;
   slug?: Slug;
   /**
-     * "Description (facultatif)", shown on the invitation page; `null` clears it.
+     * "Description (optional)", shown on the invitation page; `null` clears it.
      * @maxLength 280
      * @nullable
      */
   description?: string | null;
   /**
-     * "Site web", an absolute URL; `null` clears it. Only the schemes `https` and `http` are
+     * "Website", an absolute URL; `null` clears it. Only the schemes `https` and `http` are
      * accepted: any other (`javascript:`, `data:`, `mailto:`, `ftp:`) answers
      * `400 request.invalid` with an issue on `website`.
      * @maxLength 2048
@@ -162,8 +162,8 @@ export interface Organization {
   /** BCP 47 tag; `fr`, `en` or `de` today, more later (`x-extensible-enum`). */
   defaultLanguage: string;
   /**
-     * Plan of the organization: `free` ("Gratuit"), `team` ("Équipe") or `enterprise`
-     * ("Entreprise"). Read-only. This is the latest Billing entitlement applied by
+     * Plan of the organization: `free` ("Free"), `team` ("Team") or `enterprise`
+     * ("Enterprise"). Read-only. This is the latest Billing entitlement applied by
      * Organization, or `free` before the first entitlement. A recent change may take
      * time to reach this view.
      */
@@ -210,8 +210,8 @@ export interface OrganizationCreated {
 }
 
 /**
- * The pending deletion of an organization, shown to its owner only ("Suppression
- * programmée le 9 janvier").
+ * The pending deletion of an organization, shown to its owner only ("Deletion
+ * scheduled for 9 January").
  */
 export interface OrganizationDeletionState {
   /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
@@ -221,7 +221,7 @@ export interface OrganizationDeletionState {
 }
 
 /**
- * An organization of the caller, as the picker shows it ("{rôle} · {n} membres · plan {plan}").
+ * An organization of the caller, as the picker shows it ("{role} · {n} members · {plan} plan").
  */
 export interface MyOrganization {
   id: string;
@@ -239,13 +239,13 @@ export interface MyOrganization {
      * entitlement. A recent change may take time to reach this view.
      */
   plan: string;
-  /** When the caller joined it; the web application marks a recent one "Nouveau". */
+  /** When the caller joined it; the web application marks a recent one "New". */
   joinedAt: string;
   /**
      * The pending deletion of the organization, present on the owner's entry only, since
      * nobody else sees an organization whose deletion is scheduled; `null` when none is
      * pending. Choosing such an organization answers `404 organization.not-found`: the
-     * picker offers "Annuler la suppression" instead
+     * picker offers "Cancel deletion" instead
      * (`POST /v1/me/organization-deletions/{deletionId}/cancellation`). A release of
      * organization-service from before the deletion leaves the member out; a client reads
      * it as `null`.
@@ -278,8 +278,8 @@ export interface SessionOrganization {
 
 /**
  * Members whose account has no two-step verification, for the hints of the switches ("7
- * personnes ne l’ont pas configurée : elles devront le faire à leur prochaine
- * connexion.").
+ * people have not set it up: they will have to at their next
+ * sign-in.").
  */
 export type AuthenticationPolicyMembersWithoutTwoStepVerification = {
   /**
@@ -295,29 +295,29 @@ export type AuthenticationPolicyMembersWithoutTwoStepVerification = {
 };
 
 /**
- * "Politique d'authentification" of the organization, kept and applied by identity-service.
+ * "Authentication policy" of the organization, kept and applied by identity-service.
  * A new organization has the default policy: `nobody`, `720`.
  */
 export interface AuthenticationPolicy {
   /**
-     * Who must have two-step verification: `nobody` (both switches off), `admins` ("Exiger
-     * la vérification en deux étapes des administrateurs": the owner and the admins) or
-     * `everyone` ("L’exiger pour tous les membres": every member, guests included, which
+     * Who must have two-step verification: `nobody` (both switches off), `admins` ("Require
+     * two-step verification for administrators": the owner and the admins) or
+     * `everyone` ("Require it for all members": every member, guests included, which
      * implies the admins). Later versions may add values (`x-extensible-enum`).
      */
   twoStepVerificationRequiredFor: string;
   /**
-     * "Expiration des sessions inactives", in minutes: `60` ("1 heure"), `720` ("12 heures",
-     * the default), `10080` ("7 jours") or `43200` ("30 jours"). A session acting on the
-     * organization closes after this much inactivity ("Au-delà, la page « Session expirée »
-     * s'affiche."). Later versions may add values (`x-extensible-enum`).
+     * "Idle session timeout", in minutes: `60` ("1 hour"), `720` ("12 hours",
+     * the default), `10080` ("7 days") or `43200` ("30 days"). A session acting on the
+     * organization closes after this much inactivity ("Beyond that, the “Session expired” page
+     * shows."). Later versions may add values (`x-extensible-enum`).
      * @minimum 1
      */
   sessionInactivityTimeoutMinutes: number;
   /**
      * Members whose account has no two-step verification, for the hints of the switches ("7
-     * personnes ne l’ont pas configurée : elles devront le faire à leur prochaine
-     * connexion.").
+     * people have not set it up: they will have to at their next
+     * sign-in.").
      */
   membersWithoutTwoStepVerification: AuthenticationPolicyMembersWithoutTwoStepVerification;
   /**
@@ -420,7 +420,7 @@ export type AuditCategory = string;
 export type AuditAction = string;
 
 /**
- * Who did it (column "Auteur"). An action made with a personal API token is recorded as its
+ * Who did it (column "Author"). An action made with a personal API token is recorded as its
  * user.
  */
 export interface AuditActor {
@@ -557,7 +557,7 @@ export interface AuditDetails {
 }
 
 /**
- * One line of the "Journal d'audit". Entries never change once recorded.
+ * One line of the "Audit log". Entries never change once recorded.
  */
 export interface AuditEntry {
   /** Id of the entry, a UUID v7. */
@@ -570,7 +570,7 @@ export interface AuditEntry {
   /** What the action was on; `null` when it has no target. */
   target: AuditTarget | null;
   /**
-     * IPv4 or IPv6 address of the browser or API client (column "Adresse IP"), as the gateway
+     * IPv4 or IPv6 address of the browser or API client (column "IP address"), as the gateway
      * forwarded it to the recording service; `null` ("—") when none was recorded: always for
      * `system`, and for the facts of other services, whose events carry no address.
      * @maxLength 45
@@ -584,9 +584,9 @@ export interface AuditEntryPage {
   items: AuditEntry[];
   nextCursor: NextCursor | null;
   /**
-     * How many days the log keeps an entry of this organization: `90` ("Actions sensibles
-     * des 90 derniers jours"), or `730` on the plan `enterprise` ("Journal d’audit sur 2
-     * ans"). Later plans may keep another duration (`x-extensible-enum`).
+     * How many days the log keeps an entry of this organization: `90` ("Sensitive actions
+     * of the last 90 days"), or `730` on the plan `enterprise` ("Audit log over 2
+     * years"). Later plans may keep another duration (`x-extensible-enum`).
      * @minimum 1
      */
   retentionDays: number;
@@ -611,8 +611,8 @@ export interface OwnershipTransferParty {
 }
 
 /**
- * A request to transfer the ownership of an organization ("Demande de transfert envoyée",
- * "{name} doit l’accepter sous 7 jours.").
+ * A request to transfer the ownership of an organization ("Transfer request sent",
+ * "{name} must accept it within 7 days.").
  */
 export interface OwnershipTransfer {
   /** Id of the transfer, a UUID v7, the `transferId` of the routes and events. */
@@ -638,7 +638,7 @@ export interface OwnershipTransfer {
 
 export interface OwnershipTransferRequest {
   /**
-     * The membership of the proposed owner ("Nouveau propriétaire"), an admin or a member of
+     * The membership of the proposed owner ("New owner"), an admin or a member of
      * the organization, never a guest nor the owner.
      */
   memberId: string;
@@ -660,8 +660,8 @@ export type ReceivedOwnershipTransferRequestedBy = {
 };
 
 /**
- * A pending transfer proposed to the caller ("Camille Martin vous propose de devenir
- * propriétaire d’Atelier Nord").
+ * A pending transfer proposed to the caller ("Camille Martin offers you to become the
+ * owner of Atelier Nord").
  */
 export interface ReceivedOwnershipTransfer {
   id: string;
@@ -678,7 +678,7 @@ export interface ReceivedOwnershipTransferPage {
 
 export interface OrganizationDeletionRequest {
   /**
-     * What the owner typed under "Saisissez « Atelier Nord » pour confirmer". Once its
+     * What the owner typed under "Type “Atelier Nord” to confirm". Once its
      * surrounding white space is removed, it must be exactly the current name of the
      * organization, case and accents included; otherwise
      * `422 organization.deletion-confirmation-mismatch`.
@@ -705,10 +705,10 @@ export interface OrganizationDeletionScheduled {
 }
 
 /**
- * What the deletion of the current organization removes, for the row "Supprimer
- * l'organisation" ("6 espaces, 1 284 tâches et 1,2 Go de fichiers supprimés après 30
- * jours.") and the dialog ("16 membres et 2 invités perdront l’accès à 6 espaces et 1 284
- * tâches. Restauration possible pendant 30 jours, puis suppression définitive."). The
+ * What the deletion of the current organization removes, for the row "Delete
+ * organization" ("6 spaces, 1,284 tasks and 1.2 GB of files deleted after 30
+ * days.") and the dialog ("16 members and 2 guests will lose access to 6 spaces and 1,284
+ * tasks. Restoration possible for 30 days, then permanent deletion."). The
  * gateway composes it: `members` and `guests` from organization-service, `spaces` and
  * `tasks` from task-service, `storageBytes` from billing-service. A part it could not read
  * is `null` and named in `partial`.
@@ -755,7 +755,7 @@ export interface OrganizationDeletionImpact {
 
 /**
  * A pending deletion of an organization the caller owns, which the owner can still cancel
- * ("Annuler la suppression").
+ * ("Cancel deletion").
  */
 export interface OwnedOrganizationDeletion {
   /** Id of the scheduled deletion, the `deletionId` of its cancellation. */
