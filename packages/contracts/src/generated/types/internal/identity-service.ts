@@ -1935,17 +1935,19 @@ export type SignInProviderLinkConflictResponse = Problem;
 export type SignInProviderLinkRefusedResponse = Problem;
 
 /**
- * The window is not opened; the gateway forwards the code, its `details` and the French
- * title of `openapi/public/auth.yaml`:
+ * The window is not opened; the gateway forwards the code, its `details` and the title of
+ * `openapi/public/auth.yaml`. The start answers only `auth.sso-reauthentication-failed`:
  *
  * - `auth.sso-reauthentication-expired`: the receipt is unknown, expired, used, not of a
  *   re-authentication flow (a sign-in or link receipt), or bound to another account or
  *   session;
- * - `auth.sso-reauthentication-failed`: the outcome recorded at the callback is not a
- *   verified assertion of the same account with an authentication no earlier than the
- *   request, or, at the finish, the SAML link or connection the assertion came from is no
- *   longer active, configured and enabled, or its originating membership is no longer
- *   active. The reason is not disclosed;
+ * - `auth.sso-reauthentication-failed`: at the start, every locally eligible SAML link of
+ *   an account that still confirms with `sso` or `sso-and-authenticator-app` failed the
+ *   membership check of organization-service, and no flow was created; at the finish, the
+ *   outcome recorded at the callback is not a verified assertion of the same account with
+ *   an authentication no earlier than the request, or the SAML link or connection the
+ *   assertion came from is no longer active, configured and enabled, or its originating
+ *   membership is no longer active. The reason is not disclosed;
  * - `auth.two-step-code-invalid`, with `details.remainingAttempts` (at least 1): the
  *   authenticator app code is wrong or was used already.
  */

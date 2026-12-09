@@ -495,6 +495,7 @@ export type { SignUpVerification } from './generated/public/auth/model/signUpVer
 export type { SignUpVerificationRefusedResponse } from './generated/public/auth/model/signUpVerificationRefusedResponse';
 export type { SsoReauthenticationFinish } from './generated/public/auth/model/ssoReauthenticationFinish';
 export type { SsoReauthenticationRefusedResponse } from './generated/public/auth/model/ssoReauthenticationRefusedResponse';
+export type { SsoReauthenticationStartRefusedResponse } from './generated/public/auth/model/ssoReauthenticationStartRefusedResponse';
 export type { StatusMessage } from './generated/public/auth/model/statusMessage';
 export { StatusMessageClearAfter } from './generated/public/auth/model/statusMessageClearAfter';
 export type { StatusMessageClearAfterValue } from './generated/public/auth/model/statusMessageClearAfterValue';
