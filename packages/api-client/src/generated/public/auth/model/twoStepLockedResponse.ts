@@ -6,7 +6,8 @@ import type { Problem } from './problem';
 
 /**
  * - `auth.two-step-locked`: five wrong answers in a row, across the two-step challenges of
- *   the account and the codes of `POST /v1/auth/reauthentication`, lock the two-step answers
+ *   the account and the codes of `POST /v1/auth/reauthentication` and
+ *   `POST /v1/auth/reauthentication/sso/finish`, lock the two-step answers
  *   of the account until `details.lockedUntil`, 15 minutes after the fifth. Every answer is
  *   refused until then, even a right one; a sign-in still answers its challenge, with
  *   `lockedUntil`. The end of the lockout, or a right answer after it, starts the count again.

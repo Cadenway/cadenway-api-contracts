@@ -95,7 +95,7 @@ export type FederatedReceiptToken = string;
  * linking receives the receipt it always did. The schema declares no default: a
  * validator leaves an absent member absent, and the gateway reads an absent member as
  * `sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the
- * sign-in continuation URL.
+ * sign-in continuation URL, unless `purpose` is present.
  * Only the internal link start creates a flow of intent `link`, and identity-service
  * serves it only after every gateway instance routes by this member (see "Sign-in
  * providers").
@@ -118,12 +118,24 @@ export interface FederatedReceipt {
      * linking receives the receipt it always did. The schema declares no default: a
      * validator leaves an absent member absent, and the gateway reads an absent member as
      * `sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the
-     * sign-in continuation URL.
+     * sign-in continuation URL, unless `purpose` is present.
      * Only the internal link start creates a flow of intent `link`, and identity-service
      * serves it only after every gateway instance routes by this member (see "Sign-in
      * providers").
      */
   intent?: FederatedReceiptIntent;
+  /**
+     * The purpose of a flow that `intent` does not name, fixed at its start.
+     * identity-service sends `reauthentication`, without `intent`, only for the receipt of
+     * a flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,
+     * finished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`
+     * behind the re-authentication continuation URL, and omits it otherwise. The gateway
+     * reads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not
+     * know without redirecting to any continuation. Only the gateway that serves
+     * `POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a
+     * `purpose` reaches a gateway that predates it.
+     */
+  purpose?: string;
   /** At most two minutes after issue. */
   expiresAt: string;
 }
@@ -160,6 +172,19 @@ export interface SignInProviderLinkFinishInternal {
   receipt: FederatedReceiptToken;
   /** The browser of the link, shown in the security email. */
   client: Client;
+}
+
+/**
+ * The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.
+ * @pattern ^[0-9]{6}$
+ */
+export type TwoStepCode = string;
+
+export interface SsoReauthenticationFinishInternal {
+  /** The value of the continuation cookie the gateway received. Never logged. */
+  receipt: FederatedReceiptToken;
+  /** The authenticator app code, required for `sso-and-authenticator-app`. Never logged. */
+  code?: TwoStepCode;
 }
 
 export interface SignInProviderUnlinkInternal {
@@ -944,12 +969,6 @@ export interface PasswordResetCompleted {
   /** @minimum 0 */
   closedSessionCount: number;
 }
-
-/**
- * The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.
- * @pattern ^[0-9]{6}$
- */
-export type TwoStepCode = string;
 
 /**
  * The proof required by the account: `password`, `code`, `emailCode` or both codes together.
@@ -1908,12 +1927,27 @@ export type SignInProviderLinkConflictResponse = Problem;
  * title of `openapi/public/auth.yaml`:
  *
  * - `auth.provider-link-expired`: the receipt is unknown, expired, used, of intent
- *   `sign-in`, or bound to another user or session;
+ *   `sign-in`, of a re-authentication flow, or bound to another user or session;
  * - `auth.provider-link-cancelled`: the provider reported a denial, with `details.provider`;
  * - `auth.provider-link-failed`: the provider response did not verify or the provider was
  *   unavailable at the callback, with `details.provider`.
  */
 export type SignInProviderLinkRefusedResponse = Problem;
+
+/**
+ * The window is not opened; the gateway forwards the code, its `details` and the French
+ * title of `openapi/public/auth.yaml`:
+ *
+ * - `auth.sso-reauthentication-expired`: the receipt is unknown, expired, used, not of a
+ *   re-authentication flow (a sign-in or link receipt), or bound to another account or
+ *   session;
+ * - `auth.sso-reauthentication-failed`: the outcome recorded at the callback is not a
+ *   verified assertion of the same account with an authentication no earlier than the
+ *   request. The reason is not disclosed;
+ * - `auth.two-step-code-invalid`, with `details.remainingAttempts` (at least 1): the
+ *   authenticator app code is wrong or was used already.
+ */
+export type SsoReauthenticationRefusedResponse = Problem;
 
 /**
  * - `user.not-found`: the user id is not the actor, or no account has it;
@@ -2286,8 +2320,9 @@ export type PasswordChangeRefusedResponse = Problem;
 /**
  * - `auth.reauthentication-required`: the session has no authentication in the last 10
  *   minutes that counts for its account, the provided proof does not match the account, or
- *   the account is ineligible for an email code. `details.methods` can contain `password`,
- *   `authenticator-app`, `email-code` or `email-code-and-authenticator-app` as described in
+ *   the account is ineligible for an email code or for the company SSO. `details.methods`
+ *   can contain `password`, `authenticator-app`, `email-code`,
+ *   `email-code-and-authenticator-app`, `sso` or `sso-and-authenticator-app` as described in
  *   "Recent authentication". The gateway forwards the code, details and French title of
  *   `openapi/public/auth.yaml`;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, and `auth.organization-required` on

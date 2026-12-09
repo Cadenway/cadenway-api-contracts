@@ -312,6 +312,7 @@ export {
   type ConfirmPasswordResetClientResult,
   type DiscoverSignInMethodsClientResult,
   type FinishFederatedSignInClientResult,
+  type FinishSsoReauthenticationClientResult,
   type GetCurrentUserClientResult,
   type GetSignInChallengeSecurityKeyOptionsClientResult,
   type GetStatusMessageClientResult,
@@ -330,6 +331,7 @@ export {
   type SignUpClientResult,
   type StartFederatedSignInClientResult,
   type StartFederatedSignUpClientResult,
+  type StartSsoReauthenticationClientResult,
   type UpdateCurrentUserClientResult,
   type VerifySignUpClientResult,
 } from './generated/public/auth/auth/auth.service';
@@ -490,6 +492,8 @@ export type { SignUpRefusedResponse } from './generated/public/auth/model/signUp
 export type { SignUpRequest } from './generated/public/auth/model/signUpRequest';
 export type { SignUpVerification } from './generated/public/auth/model/signUpVerification';
 export type { SignUpVerificationRefusedResponse } from './generated/public/auth/model/signUpVerificationRefusedResponse';
+export type { SsoReauthenticationFinish } from './generated/public/auth/model/ssoReauthenticationFinish';
+export type { SsoReauthenticationRefusedResponse } from './generated/public/auth/model/ssoReauthenticationRefusedResponse';
 export type { StatusMessage } from './generated/public/auth/model/statusMessage';
 export { StatusMessageClearAfter } from './generated/public/auth/model/statusMessageClearAfter';
 export type { StatusMessageClearAfterValue } from './generated/public/auth/model/statusMessageClearAfterValue';

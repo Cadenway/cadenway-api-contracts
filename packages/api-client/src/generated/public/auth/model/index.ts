@@ -141,6 +141,8 @@ export * from './signUpRefusedResponse';
 export * from './signUpRequest';
 export * from './signUpVerification';
 export * from './signUpVerificationRefusedResponse';
+export * from './ssoReauthenticationFinish';
+export * from './ssoReauthenticationRefusedResponse';
 export * from './statusMessage';
 export * from './statusMessageClearAfter';
 export * from './statusMessageClearAfterValue';

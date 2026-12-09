@@ -8,9 +8,11 @@ import type { Problem } from './problem';
  * - `auth.reauthentication-required`: the person of this session has not proved who they are
  *   in the last 10 minutes (see "Recent authentication"), submitted a proof that does not
  *   match the required method, or requested an email code for an ineligible account.
- *   `details.methods` can contain `password`, `authenticator-app`, `email-code` or
- *   `email-code-and-authenticator-app`. The combined method requires both codes in one
- *   request. Clients ignore method values they do not recognize;
+ *   `details.methods` can contain `password`, `authenticator-app`, `email-code`,
+ *   `email-code-and-authenticator-app`, `sso` or `sso-and-authenticator-app`. The combined
+ *   email method requires both codes in one request; the SSO methods confirm through
+ *   `POST /v1/auth/reauthentication/sso`. Clients ignore method values they do not
+ *   recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */

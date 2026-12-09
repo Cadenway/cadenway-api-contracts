@@ -156,9 +156,31 @@ info:
       `authenticator-app` and an eligible federated account without a password uses
       `email-code-and-authenticator-app`, which requires both codes in one request. A person
       without their app can sign in again with a backup code to open the window.
+    - Company SSO only: an account without a password and without a link whose provider is
+      configured, whose only sign-in method is an active SAML link (its connection configured and
+      its originating organization membership still active), confirms at its SAML identity
+      provider, never with an email code. The method is `sso`, or `sso-and-authenticator-app`
+      with two-step verification, which also requires a code of the authenticator app. See
+      "Re-authentication through the company SSO".
 
     The web application requests the email code with `POST /v1/auth/reauthentication/email-code`
     when the method requires one. The code only confirms the session that requested it.
+
+    **Re-authentication through the company SSO.** For `sso` and `sso-and-authenticator-app`, the
+    web application calls `POST /v1/auth/reauthentication/sso`, keeps the pending action in the
+    tab, and navigates to the returned URL: identity-service sends a SAML `AuthnRequest` with
+    `ForceAuthn="true"` to the identity provider of the account's SAML link, so the person signs
+    in there again even with an open provider session. The flow is bound to this session, to
+    this browser (the flow cookie of the federated sign-in) and to the purpose of
+    re-authentication; its RelayState is single-use and expires with the flow, within 10
+    minutes. The identity provider posts back to the one assertion consumer,
+    `POST /v1/auth/sign-in/federated/saml/callback`, which redirects to the fixed
+    re-authentication continuation page of the web application. That page calls
+    `POST /v1/auth/reauthentication/sso/finish`, with the app code for
+    `sso-and-authenticator-app`, which opens the window of this session, then repeats the
+    pending action. The assertion is verified as for a SAML sign-in, and it must also report an
+    authentication at the identity provider no earlier than the request and name the subject of
+    the same Cadenway account: an assertion of another account never opens the window.
 
     The window belongs to one session: confirming in one browser does not open it in another.
     Turning two-step verification on ends the windows that other sessions of the account opened
@@ -215,7 +237,7 @@ info:
     - repository: cadenway-api-gateway
       uses: Serves every route, through openapi/internal/identity-service.yaml. Adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers, only in a release that sends keyed organization creations to POST /internal/v1/organization-creations, and exposes it to the allowed web origins.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page.
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profil", "Préférences" and "Sécurité", the user menu "Définir un message de statut" and the "Message de statut" field of Compte › Profil). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page. Planned, the re-authentication dialog offers "Continue with SSO" for the `sso` methods and uses the re-authentication continuation page.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -688,6 +710,13 @@ paths:
         are bounded before processing. A continuation requires current membership in the
         organization bound to the SAML flow. The callback opens no session. All responses have
         private, no-store caching and no-referrer policy. No session needed. Scopes: none.
+
+        A flow started by `POST /v1/auth/reauthentication/sso` returns here too, since the
+        identity provider knows one assertion consumer URL. Once its RelayState and browser
+        binding match, it always redirects to the fixed re-authentication continuation page, also
+        when the identity provider reports a failure or the assertion does not verify or names
+        another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. It
+        never opens a session and never opens a window of recent authentication by itself.
       tags: [auth]
       security: []
       requestBody:
@@ -1347,7 +1376,9 @@ paths:
         - A proof that does not match the account's required method answers
           `403 auth.reauthentication-required` with the applicable `details.methods` before
           counting any attempt, except that a standalone `code` without an authenticator app answers
-          `409 auth.two-step-not-enabled`.
+          `409 auth.two-step-not-enabled`. This includes every proof of an account whose method is
+          `sso` or `sso-and-authenticator-app`, which confirms through
+          `POST /v1/auth/reauthentication/sso` instead.
 
         - A wrong password answers `422 auth.password-incorrect` with
           `details.remainingAttempts`. It counts with the failed sign-ins of the address of the
@@ -1420,8 +1451,11 @@ paths:
       summary: Email a confirmation code to the signed-in person
       description: |
         Issues a 6-digit, single-use code for recent authentication, valid for 10 minutes. The
-        account must have a linked federated provider, a verified address and no password.
-        Identity chooses the verified address from the session's account. A new accepted request
+        account must have a linked federated provider, a verified address and no password, and
+        must not be an account of the company SSO only, which confirms through
+        `POST /v1/auth/reauthentication/sso` (`403 auth.reauthentication-required` with its
+        `details.methods` otherwise). Identity chooses the verified address from the session's
+        account. A new accepted request
         replaces the account's previous code for recent authentication, even if another session
         requested it. The new code is valid only for the requesting session and the same verified
         address.
@@ -1462,6 +1496,145 @@ paths:
           $ref: '#/components/responses/RecentAuthenticationForbidden'
         '429':
           $ref: '#/components/responses/CodeThrottled'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/auth/reauthentication/sso:
+    post:
+      operationId: startSsoReauthentication
+      x-cadenway-strict-empty: true
+      summary: Start confirming the signed-in person at their company SSO
+      description: |
+        Starts the re-authentication of this session at the SAML identity provider of the
+        account (see "Re-authentication through the company SSO") and returns the URL the browser
+        navigates to. Only an account whose method is `sso` or `sso-and-authenticator-app` can
+        start: any other account answers `403 auth.reauthentication-required` with its own
+        `details.methods`, and so does an account whose SAML link no longer qualifies.
+
+        identity-service uses the SAML link that opened this session when it still qualifies,
+        otherwise the qualifying link used most recently, and verifies its originating
+        organization membership with organization-service: when it cannot, the start fails closed
+        with `503 upstream.unavailable`. The `AuthnRequest` carries `ForceAuthn="true"` and is
+        never passive. The flow lasts at most 10 minutes, belongs to this session and this
+        browser, and replaces the previous re-authentication flow of the session. As the federated
+        sign-in does, a new flow replaces the previous browser binding and clears any previous
+        continuation cookie. Starting neither opens nor extends the window of recent
+        authentication.
+
+        Requires an allowed Origin and `application/json`. Session only: a personal API token
+        gets `403 auth.api-token-not-accepted`.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+            example: {}
+      responses:
+        '200':
+          description: Navigate to the identity provider. All responses on this route are private and uncacheable.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/FederatedBindingCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/FederatedAuthorization'
+              example:
+                authorizationUrl: https://idp.example.test/saml2/sso
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/auth/reauthentication/sso/finish:
+    post:
+      operationId: finishSsoReauthentication
+      x-cadenway-strict-body: true
+      summary: Complete the confirmation at the company SSO in the initiating browser
+      description: |
+        After the redirect to the re-authentication continuation page, submits JSON from an
+        allowed Origin with the session cookie and the HttpOnly continuation cookie. The gateway
+        clears the continuation cookie on every outcome and never copies it into JSON. The
+        receipt is single-use, expires two minutes after the callback, and belongs to the session
+        and the account that started the flow. On success it opens the window of recent
+        authentication of this session for 10 minutes, as `POST /v1/auth/reauthentication` does;
+        the web application then repeats the pending action.
+
+        The checks run in this order, and every outcome consumes the receipt:
+
+        1. A receipt of a re-authentication flow of this session: otherwise
+           `422 auth.sso-reauthentication-expired` (no continuation cookie, or a receipt that is
+           unknown, expired, used, of another session or account, or of a sign-in or link flow).
+        2. The assertion verified at the callback: otherwise
+           `422 auth.sso-reauthentication-failed`, whether the identity provider reported a
+           failure, the assertion did not verify, its authentication was not newer than the
+           request, or it named another account. The reason is not disclosed.
+        3. The account still confirms through `sso` or `sso-and-authenticator-app`: otherwise
+           `403 auth.reauthentication-required` with its current `details.methods`. When the
+           originating organization membership cannot be verified, `503 upstream.unavailable`.
+        4. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`
+           without it) and must be the current code of the authenticator app: a wrong or used
+           code answers `422 auth.two-step-code-invalid` and counts with the wrong answers of the
+           two-step challenges of the account (`429 auth.two-step-locked`). A `code` from an
+           account without an authenticator app answers `409 auth.two-step-not-enabled`.
+
+        A refused finish opens nothing: the person starts again with
+        `POST /v1/auth/reauthentication/sso`. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoReauthenticationFinish'
+            examples:
+              sso:
+                summary: Method `sso`
+                value: {}
+              ssoAndAuthenticatorApp:
+                summary: Method `sso-and-authenticator-app`
+                value:
+                  code: '261845'
+      responses:
+        '200':
+          description: The confirmation is accepted. The guarded routes accept this session until `expiresAt`.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearFederatedReceiptCookie'
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentAuthentication'
+              example:
+                authenticatedAt: '2026-11-09T13:12:00Z'
+                expiresAt: '2026-11-09T13:22:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '409':
+          $ref: '#/components/responses/TwoStepNotEnabled'
+        '422':
+          $ref: '#/components/responses/SsoReauthenticationRefused'
+        '429':
+          $ref: '#/components/responses/TwoStepLocked'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/me:
@@ -2630,8 +2803,8 @@ paths:
         allowed Origin with the session cookie and the HttpOnly continuation cookie. The gateway
         clears the continuation cookie on every outcome and never copies it into JSON. The receipt
         is single-use, expires two minutes after the callback, and belongs to the session that
-        started the flow: another session, another account, a receipt of a sign-in flow or no
-        receipt answers `422 auth.provider-link-expired`.
+        started the flow: another session, another account, a receipt of a sign-in or
+        re-authentication flow or no receipt answers `422 auth.provider-link-expired`.
 
         On success the provider account is linked to the account ("<Fournisseur> associé", "Vous
         pouvez maintenant vous connecter avec <Fournisseur>."): from then on it signs in through
@@ -3030,15 +3203,18 @@ components:
   responses:
     FederatedSignInContinuation:
       description: |
-        Provider response verified, or, for a link flow, state matched. Navigate to the configured
-        web application to finish the sign-in or the link.
+        Provider response verified, or, for a link or re-authentication flow, state matched.
+        Navigate to the configured web application to finish the sign-in, the link or the
+        re-authentication.
       headers:
         Location:
           description: |
             The fixed allowlisted web application continuation URL, with no query or fragment:
-            the sign-in continuation (`/auth/federated/continue`), or, for a flow started by
+            the sign-in continuation (`/auth/federated/continue`), for a flow started by
             `POST /v1/me/sign-in-providers/linking`, the link continuation
-            (`/account/security/sign-in-providers/continue`). The gateway configures both.
+            (`/account/security/sign-in-providers/continue`), or, for a flow started by
+            `POST /v1/auth/reauthentication/sso`, the re-authentication continuation
+            (`/auth/reauthentication/continue`). The gateway configures all three.
           schema:
             type: string
             format: uri
@@ -3741,9 +3917,11 @@ components:
         - `auth.reauthentication-required`: the person of this session has not proved who they are
           in the last 10 minutes (see "Recent authentication"), submitted a proof that does not
           match the required method, or requested an email code for an ineligible account.
-          `details.methods` can contain `password`, `authenticator-app`, `email-code` or
-          `email-code-and-authenticator-app`. The combined method requires both codes in one
-          request. Clients ignore method values they do not recognize;
+          `details.methods` can contain `password`, `authenticator-app`, `email-code`,
+          `email-code-and-authenticator-app`, `sso` or `sso-and-authenticator-app`. The combined
+          email method requires both codes in one request; the SSO methods confirm through
+          `POST /v1/auth/reauthentication/sso`. Clients ignore method values they do not
+          recognize;
         - `auth.csrf-rejected`: see `CrossSiteRefused`;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
@@ -3787,10 +3965,68 @@ components:
                 code: auth.reauthentication-required
                 details:
                   methods: [email-code-and-authenticator-app]
+            reauthenticationRequiredWithSso:
+              summary: Account of the company SSO only, without two-step verification
+              value:
+                type: about:blank
+                title: Confirmez votre identité pour continuer.
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [sso]
+            reauthenticationRequiredWithSsoAndApp:
+              summary: Account of the company SSO only, with two-step verification
+              value:
+                type: about:blank
+                title: Confirmez votre identité pour continuer.
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [sso-and-authenticator-app]
             crossSiteRefused:
               $ref: '#/components/examples/CrossSiteRefused'
             apiTokenNotAccepted:
               $ref: '#/components/examples/ApiTokenNotAccepted'
+    SsoReauthenticationRefused:
+      description: |
+        The window of recent authentication is not opened:
+
+        - `auth.sso-reauthentication-expired`: no continuation cookie, or its receipt expired, was
+          used, belongs to another session or account, or comes from a sign-in or link flow. The
+          person starts again from "Continue with SSO";
+        - `auth.sso-reauthentication-failed`: the identity provider reported a failure, or the
+          assertion did not verify, reported an authentication older than the request, or named
+          another account. The reason is not disclosed;
+        - `auth.two-step-code-invalid`: for `sso-and-authenticator-app`, the code is not the
+          current one of the authenticator app, or was used already. `details.remainingAttempts`
+          is the number of wrong answers left before the lockout of the two-step answers of the
+          account, at least 1.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+        Set-Cookie:
+          $ref: '#/components/headers/ClearFederatedReceiptCookie'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ssoReauthenticationExpired:
+              summary: No usable receipt
+              value:
+                type: about:blank
+                title: 'La confirmation a expiré : recommencez.'
+                status: 422
+                code: auth.sso-reauthentication-expired
+            ssoReauthenticationFailed:
+              summary: Identity provider response not accepted
+              value:
+                type: about:blank
+                title: 'La confirmation avec votre SSO a échoué : réessayez.'
+                status: 422
+                code: auth.sso-reauthentication-failed
+            twoStepCodeInvalid:
+              $ref: '#/components/examples/TwoStepCodeInvalid'
     EmailUnchanged:
       description: '`auth.email-unchanged`: the new address is the current address of the account.'
       content:
@@ -3905,7 +4141,8 @@ components:
     TwoStepLocked:
       description: |
         - `auth.two-step-locked`: five wrong answers in a row, across the two-step challenges of
-          the account and the codes of `POST /v1/auth/reauthentication`, lock the two-step answers
+          the account and the codes of `POST /v1/auth/reauthentication` and
+          `POST /v1/auth/reauthentication/sso/finish`, lock the two-step answers
           of the account until `details.lockedUntil`, 15 minutes after the fifth. Every answer is
           refused until then, even a right one; a sign-in still answers its challenge, with
           `lockedUntil`. The end of the lockout, or a right answer after it, starts the count again.
@@ -4084,8 +4321,8 @@ components:
         flow of this session:
 
         - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
-          belongs to another session or account, or comes from a sign-in flow. The person starts
-          again from "Associer";
+          belongs to another session or account, or comes from a sign-in or re-authentication
+          flow. The person starts again from "Associer";
         - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
         - `auth.provider-link-failed`: the provider response could not be verified, or the
           provider could not be reached during the callback.
@@ -4842,6 +5079,18 @@ components:
           pattern: '^[0-9]{6}$'
           description: The single-use verification code emailed for this session. Never logged.
           examples: ['482913']
+    SsoReauthenticationFinish:
+      type: object
+      additionalProperties: false
+      description: |
+        Completes the confirmation at the company SSO. Empty for `sso`; `code` is required for
+        `sso-and-authenticator-app`. The receipt travels only in the continuation cookie.
+      properties:
+        code:
+          $ref: '#/components/schemas/TwoStepCode'
+          description: |
+            The 6 digits the authenticator app shows now, for `sso-and-authenticator-app`. Works
+            once. Never logged.
     ReauthenticationEmailCodeSent:
       type: object
       required: [email, expiresAt, resendAvailableAt]
