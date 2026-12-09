@@ -54,6 +54,8 @@ info:
     | `POST /v1/auth/password-reset/confirmation` | `POST /internal/v1/auth/password-reset/confirmation` |
     | `POST /v1/auth/reauthentication` | `POST /internal/v1/sessions/{sessionId}/reauthentication` with the session the introspection returned |
     | `POST /v1/auth/reauthentication/email-code` | `POST /internal/v1/sessions/{sessionId}/reauthentication/email-code` with the session the introspection returned |
+    | `POST /v1/auth/reauthentication/sso` | `POST /internal/v1/sessions/{sessionId}/reauthentication/sso` with the session the introspection returned |
+    | `POST /v1/auth/reauthentication/sso/finish` | `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish` with the session the introspection returned |
     | `POST /v1/organization/ownership-transfer` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` with the session the introspection returned, before organization-service |
     | `POST /v1/organization/deletion` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` with the session the introspection returned, before organization-service |
     | `GET /v1/me` | `GET /internal/v1/users/{userId}` with the user the introspection returned |
@@ -120,7 +122,9 @@ info:
     a sign-in flow carries none. A link flow whose state
     and binding match always issues a receipt, recording a provider denial or a failed
     verification as its outcome, so that the link finish reports it. Each finish refuses the
-    receipt of the other intent. The link stores the verified provider issuer and subject, never
+    receipt of the other intent. The SAML callback also serves re-authentication flows (see
+    "Re-authentication through the company SSO"), whose receipt carries
+    `purpose: reauthentication` and only their own finish accepts. The link stores the verified provider issuer and subject, never
     the address, and a display label (address or username) captured from the verified response.
     A provider identity belongs to one account at most; one account has at most one active link
     per provider. Unlinking frees the identity for a later link. A link whose provider is no
@@ -249,8 +253,35 @@ info:
     `403 auth.reauthentication-required` with `details.methods`. For an account with a password,
     the method is `password` without two-step verification or `authenticator-app` with it. For
     an account with a linked federated provider, a verified address and no password, the method is
-    `email-code` without two-step verification or `email-code-and-authenticator-app` with it.
+    `email-code` without two-step verification or `email-code-and-authenticator-app` with it,
+    unless the account is of the company SSO only (below), whose method is `sso` without
+    two-step verification or `sso-and-authenticator-app` with it.
     Identity answers this error itself and the gateway forwards it with its French title.
+
+    **Re-authentication through the company SSO.** An account is of the company SSO only when it
+    has no password, no active link whose OAuth provider is configured, and at least one active
+    SAML link whose connection is configured and whose originating organization membership is
+    active in the copy of the memberships. Such an account confirms only through
+    `POST /internal/v1/sessions/{sessionId}/reauthentication/sso` and its finish: the other
+    proofs and the email code are refused with `403 auth.reauthentication-required` and its
+    `details.methods`. The start sends a SAML `AuthnRequest` with `ForceAuthn="true"` (never
+    `IsPassive`) to the connection of the selected link, in a re-authentication flow bound to
+    the account, `sessionId`, the browser, the id of that link and the id of its connection,
+    with a single-use RelayState and at most 10 minutes of life. The callback validates the
+    assertion exactly as a SAML sign-in does, against the connection bound to the flow, and
+    additionally requires its `AuthnInstant` to be no earlier than the issue of the
+    `AuthnRequest` (within the clock skew the sign-in allows) and its issuer and subject to
+    resolve to that same SAML link of the same account; its receipt keeps both ids. The finish,
+    called with the session of the public request, consumes the receipt and rechecks that very
+    link and connection: the link still active, the connection still configured and enabled and
+    the originating membership still active (verified with organization-service), otherwise
+    `422 auth.sso-reauthentication-failed`, even when another qualifying link of the account
+    remains: another link never stands in for the one the assertion came from. Only then does
+    it open the window of that session, recording the method `sso`; it never opens a session.
+    Until identity-service enables these methods by
+    its own deployment setting, which stays off until the gateway and the web application that
+    serve them run everywhere, such an account keeps `email-code` and
+    `email-code-and-authenticator-app`, and the SSO start refuses it with those methods.
 
     **Lockout.** The failed passwords of the re-authentication and of the password change count
     with the failed sign-ins of the address of the account: 5 in a row lock its password sign-in
@@ -355,7 +386,9 @@ info:
         of an organization needs, and realtime ticket issuance. Planned, the enabled and linked
         sign-in providers, their link flow and their removal, with the link continuation URL
         selected from the intent of the callback receipt; ships on every instance before
-        identity-service serves the link start (see "Sign-in providers"). Must set
+        identity-service serves the link start (see "Sign-in providers"). Planned, the
+        re-authentication through the company SSO, with the re-authentication continuation URL
+        selected from the `purpose` of the SAML callback receipt. Must set
         `recordActivity: true`
         on the session introspection of every member activity request and of no other request
         (see "Member activity": never for the routes without an organization, `/v1/me…`, the
@@ -540,6 +573,17 @@ paths:
         subject from this verified issuer and assertion and verify its current membership with
         Organization. No assertion attribute links accounts by email. Success returns only a
         receipt; no Cadenway session is created.
+
+        For a re-authentication flow, the same checks apply against the connection bound to the
+        flow, plus an `AuthnInstant` no earlier than the issue of its `AuthnRequest` and an issuer
+        and subject that resolve to the very SAML link bound to the flow, still active, of the
+        account bound to the flow. The receipt keeps the ids of that link and its connection for
+        the finish. Once the RelayState and browser binding
+        match, it always answers `200` with a receipt of `purpose: reauthentication`: an identity
+        provider failure, an assertion that does not verify, a stale authentication or another
+        account is recorded as the outcome of the receipt, without a reason, and the finish
+        reports it. The finish, not the callback, verifies the originating membership. Neither
+        the callback nor the receipt opens a window of recent authentication.
         Internal token: actor `anonymous`, no organization.
       tags: [auth]
       requestBody:
@@ -569,7 +613,7 @@ paths:
       description: |
         Consumes the unexpired receipt once and proves the account through the existing link for
         the verified provider, issuer and subject, including the link created by a federated
-        sign-up. A receipt of intent `link` is refused
+        sign-up. A receipt of intent `link` or of `purpose: reauthentication` is refused
         (`422 auth.federated-sign-in-refused`). A sign-in that opens a session or a challenge
         through a social link records its `lastUsedAt` and refreshes its display label from the verified response. SAML additionally requires an active
         membership in the organization bound to the flow, verified with Organization before
@@ -2190,6 +2234,124 @@ paths:
           $ref: '#/components/responses/SessionNotFound'
         '429':
           $ref: '#/components/responses/CodeThrottled'
+  /internal/v1/sessions/{sessionId}/reauthentication/sso:
+    post:
+      operationId: startSsoReauthenticationInternal
+      summary: Start the re-authentication of a session at the company SSO
+      description: |
+        Starts a SAML re-authentication flow for the account of `sessionId` (see
+        "Re-authentication through the company SSO"): an `AuthnRequest` with `ForceAuthn="true"`,
+        never passive, to the connection of the SAML link that opened the session when it still
+        qualifies, otherwise of the qualifying link used most recently. The flow is bound to the
+        account, `sessionId`, the id of the selected link, the id of its connection and a new
+        browser binding, has a single-use RelayState, expires
+        within 10 minutes and replaces the previous re-authentication flow of the session. Only
+        digests of the RelayState and browser binding are kept, with the `AuthnRequest` ID and
+        issue instant the callback checks.
+
+        An account whose method is not `sso` or `sso-and-authenticator-app`, including while the
+        deployment setting keeps these methods off, answers `403 auth.reauthentication-required`
+        with its `details.methods`. The originating organization membership of the selected link
+        is verified with organization-service; when it cannot be, the start fails closed with
+        `503 organization.unavailable`. Starting neither opens nor extends the window. A session
+        of another user, an unknown or an ended one, answers `404 session.not-found`.
+        Internal token: actor `user`, no organization.
+      tags: [sessions]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: The identity provider URL and the opaque browser binding that the gateway sets in its flow cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FederatedFlowStarted'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '503':
+          $ref: '#/components/responses/SamlAuthorityUnavailable'
+  /internal/v1/sessions/{sessionId}/reauthentication/sso/finish:
+    post:
+      operationId: finishSsoReauthenticationInternal
+      x-cadenway-strict-body: true
+      summary: Redeem a re-authentication receipt and open the window of a session
+      description: |
+        Consumes the unexpired receipt once, on every outcome, then checks in this order:
+
+        1. The receipt is of `purpose: reauthentication` and bound to the account and `sessionId`:
+           otherwise `422 auth.sso-reauthentication-expired`, which also answers an unknown,
+           expired or used receipt.
+        2. The outcome recorded at the callback is a verified assertion of the same account, with
+           an authentication no earlier than the request: otherwise
+           `422 auth.sso-reauthentication-failed`, without a reason.
+        3. The SAML link and the connection the receipt is bound to, those of the assertion, are
+           still in force: the link is active, its connection is configured and enabled, and its
+           originating organization membership is active, verified with organization-service.
+           Otherwise `422 auth.sso-reauthentication-failed`, even when another qualifying SAML
+           link of the account remains, or `503 organization.unavailable` when the membership
+           cannot be verified.
+        4. The account's method is still `sso` or `sso-and-authenticator-app`: otherwise
+           `403 auth.reauthentication-required` with the current `details.methods`.
+        5. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`)
+           and is checked as the authenticator app code of
+           `POST /internal/v1/sessions/{sessionId}/reauthentication`:
+           `422 auth.two-step-code-invalid`, counted with the two-step challenge failures of the
+           account (`429 auth.two-step-locked` once locked). A `code` for an account without an
+           authenticator app answers `409 auth.two-step-not-enabled`.
+
+        Then it opens the 10-minute window of recent authentication of `sessionId`, as a
+        two-step proof when the code was checked. A session of another user, an unknown or an
+        ended one, answers `404 session.not-found`. Internal token: actor `user`, no
+        organization.
+      tags: [sessions]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoReauthenticationFinishInternal'
+            examples:
+              sso:
+                summary: Method `sso`
+                value:
+                  receipt: ExampleOnlyFederatedReceiptToken000000000000
+              ssoAndAuthenticatorApp:
+                summary: Method `sso-and-authenticator-app`
+                value:
+                  receipt: ExampleOnlyFederatedReceiptToken000000000000
+                  code: '261845'
+      responses:
+        '200':
+          description: The confirmation is accepted. Returns the window of recent authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentAuthentication'
+              example:
+                authenticatedAt: '2026-11-09T13:12:00Z'
+                expiresAt: '2026-11-09T13:22:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '409':
+          $ref: '#/components/responses/TwoStepNotEnabled'
+        '422':
+          $ref: '#/components/responses/SsoReauthenticationRefused'
+        '429':
+          $ref: '#/components/responses/TwoStepLocked'
+        '503':
+          $ref: '#/components/responses/MembershipAuthorityUnavailable'
   /internal/v1/sessions/{sessionId}/recent-authentication:
     get:
       operationId: getRecentAuthenticationInternal
@@ -4039,7 +4201,7 @@ components:
         title of `openapi/public/auth.yaml`:
 
         - `auth.provider-link-expired`: the receipt is unknown, expired, used, of intent
-          `sign-in`, or bound to another user or session;
+          `sign-in`, of a re-authentication flow, or bound to another user or session;
         - `auth.provider-link-cancelled`: the provider reported a denial, with `details.provider`;
         - `auth.provider-link-failed`: the provider response did not verify or the provider was
           unavailable at the callback, with `details.provider`.
@@ -4054,6 +4216,40 @@ components:
             code: auth.provider-link-cancelled
             details:
               provider: github
+    SsoReauthenticationRefused:
+      description: |
+        The window is not opened; the gateway forwards the code, its `details` and the French
+        title of `openapi/public/auth.yaml`:
+
+        - `auth.sso-reauthentication-expired`: the receipt is unknown, expired, used, not of a
+          re-authentication flow (a sign-in or link receipt), or bound to another account or
+          session;
+        - `auth.sso-reauthentication-failed`: the outcome recorded at the callback is not a
+          verified assertion of the same account with an authentication no earlier than the
+          request, or, at the finish, the SAML link or connection the assertion came from is no
+          longer active, configured and enabled, or its originating membership is no longer
+          active. The reason is not disclosed;
+        - `auth.two-step-code-invalid`, with `details.remainingAttempts` (at least 1): the
+          authenticator app code is wrong or was used already.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ssoReauthenticationExpired:
+              summary: No usable receipt
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: auth.sso-reauthentication-expired
+            ssoReauthenticationFailed:
+              summary: Assertion not accepted
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                code: auth.sso-reauthentication-failed
     UserSessionOrSignInProviderNotFound:
       description: |
         - `user.not-found`: the user id is not the actor, or no account has it;
@@ -4945,8 +5141,9 @@ components:
       description: |
         - `auth.reauthentication-required`: the session has no authentication in the last 10
           minutes that counts for its account, the provided proof does not match the account, or
-          the account is ineligible for an email code. `details.methods` can contain `password`,
-          `authenticator-app`, `email-code` or `email-code-and-authenticator-app` as described in
+          the account is ineligible for an email code or for the company SSO. `details.methods`
+          can contain `password`, `authenticator-app`, `email-code`,
+          `email-code-and-authenticator-app`, `sso` or `sso-and-authenticator-app` as described in
           "Recent authentication". The gateway forwards the code, details and French title of
           `openapi/public/auth.yaml`;
         - `auth.issuer-not-allowed`, `auth.actor-not-allowed`, and `auth.organization-required` on
@@ -4992,6 +5189,24 @@ components:
                 code: auth.reauthentication-required
                 details:
                   methods: [email-code-and-authenticator-app]
+            reauthenticationRequiredWithSso:
+              summary: Account of the company SSO only, without two-step verification
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [sso]
+            reauthenticationRequiredWithSsoAndApp:
+              summary: Account of the company SSO only, with two-step verification
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [sso-and-authenticator-app]
             actorNotAllowed:
               summary: Actor not accepted
               value:
@@ -5148,10 +5363,23 @@ components:
             linking receives the receipt it always did. The schema declares no default: a
             validator leaves an absent member absent, and the gateway reads an absent member as
             `sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the
-            sign-in continuation URL.
+            sign-in continuation URL, unless `purpose` is present.
             Only the internal link start creates a flow of intent `link`, and identity-service
             serves it only after every gateway instance routes by this member (see "Sign-in
             providers").
+        purpose:
+          type: string
+          x-extensible-enum: [reauthentication]
+          description: |
+            The purpose of a flow that `intent` does not name, fixed at its start.
+            identity-service sends `reauthentication`, without `intent`, only for the receipt of
+            a flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,
+            finished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`
+            behind the re-authentication continuation URL, and omits it otherwise. The gateway
+            reads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not
+            know without redirecting to any continuation. Only the gateway that serves
+            `POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a
+            `purpose` reaches a gateway that predates it.
         expiresAt:
           type: string
           format: date-time
@@ -5181,6 +5409,17 @@ components:
         client:
           $ref: '#/components/schemas/Client'
           description: The browser of the link, shown in the security email.
+    SsoReauthenticationFinishInternal:
+      type: object
+      additionalProperties: false
+      required: [receipt]
+      properties:
+        receipt:
+          $ref: '#/components/schemas/FederatedReceiptToken'
+          description: The value of the continuation cookie the gateway received. Never logged.
+        code:
+          $ref: '#/components/schemas/TwoStepCode'
+          description: The authenticator app code, required for `sso-and-authenticator-app`. Never logged.
     SignInProviderUnlinkInternal:
       type: object
       additionalProperties: false

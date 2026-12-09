@@ -58,6 +58,7 @@ import type {
   SignUpRequest,
   SignUpVerification,
   SignedInResponse,
+  SsoReauthenticationFinish,
   StatusMessageInput
 } from '../model';
 
@@ -588,6 +589,13 @@ export class AuthService {
  * are bounded before processing. A continuation requires current membership in the
  * organization bound to the SAML flow. The callback opens no session. All responses have
  * private, no-store caching and no-referrer policy. No session needed. Scopes: none.
+ *
+ * A flow started by `POST /v1/auth/reauthentication/sso` returns here too, since the
+ * identity provider knows one assertion consumer URL. Once its RelayState and browser
+ * binding match, it always redirects to the fixed re-authentication continuation page, also
+ * when the identity provider reports a failure or the assertion does not verify or names
+ * another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. It
+ * never opens a session and never opens a window of recent authentication by itself.
  * @summary Receive a SAML identity provider's browser callback
  */
  completeSamlSignIn<TData = unknown>(samlSignInCallback: SamlSignInCallback, options?: HttpClientBodyOptions): Observable<TData>;
@@ -1284,7 +1292,9 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * - A proof that does not match the account's required method answers
  *   `403 auth.reauthentication-required` with the applicable `details.methods` before
  *   counting any attempt, except that a standalone `code` without an authenticator app answers
- *   `409 auth.two-step-not-enabled`.
+ *   `409 auth.two-step-not-enabled`. This includes every proof of an account whose method is
+ *   `sso` or `sso-and-authenticator-app`, which confirms through
+ *   `POST /v1/auth/reauthentication/sso` instead.
  *
  * - A wrong password answers `422 auth.password-incorrect` with
  *   `details.remainingAttempts`. It counts with the failed sign-ins of the address of the
@@ -1337,8 +1347,11 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
   }
 /**
  * Issues a 6-digit, single-use code for recent authentication, valid for 10 minutes. The
- * account must have a linked federated provider, a verified address and no password.
- * Identity chooses the verified address from the session's account. A new accepted request
+ * account must have a linked federated provider, a verified address and no password, and
+ * must not be an account of the company SSO only, which confirms through
+ * `POST /v1/auth/reauthentication/sso` (`403 auth.reauthentication-required` with its
+ * `details.methods` otherwise). Identity chooses the verified address from the session's
+ * account. A new accepted request
  * replaces the account's previous code for recent authentication, even if another session
  * requested it. The new code is valid only for the requesting session and the same verified
  * address.
@@ -1380,6 +1393,129 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     return this.http.post<TData>(
       `/v1/auth/reauthentication/email-code`,
       undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Starts the re-authentication of this session at the SAML identity provider of the
+ * account (see "Re-authentication through the company SSO") and returns the URL the browser
+ * navigates to. Only an account whose method is `sso` or `sso-and-authenticator-app` can
+ * start: any other account answers `403 auth.reauthentication-required` with its own
+ * `details.methods`, and so does an account whose SAML link no longer qualifies.
+ *
+ * identity-service uses the SAML link that opened this session when it still qualifies,
+ * otherwise the qualifying link used most recently, and verifies its originating
+ * organization membership with organization-service: when it cannot, the start fails closed
+ * with `503 upstream.unavailable`. The `AuthnRequest` carries `ForceAuthn="true"` and is
+ * never passive. The flow lasts at most 10 minutes, belongs to this session and this
+ * browser, and replaces the previous re-authentication flow of the session. As the federated
+ * sign-in does, a new flow replaces the previous browser binding and clears any previous
+ * continuation cookie. Starting neither opens nor extends the window of recent
+ * authentication.
+ *
+ * Requires an allowed Origin and `application/json`. Session only: a personal API token
+ * gets `403 auth.api-token-not-accepted`.
+ * @summary Start confirming the signed-in person at their company SSO
+ */
+ startSsoReauthentication<TData = FederatedAuthorization>(emptyRequest: EmptyRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ startSsoReauthentication<TData = FederatedAuthorization>(emptyRequest: EmptyRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ startSsoReauthentication<TData = FederatedAuthorization>(emptyRequest: EmptyRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  startSsoReauthentication<TData = FederatedAuthorization>(
+    emptyRequest: EmptyRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/reauthentication/sso`,
+      emptyRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/reauthentication/sso`,
+      emptyRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/reauthentication/sso`,
+      emptyRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * After the redirect to the re-authentication continuation page, submits JSON from an
+ * allowed Origin with the session cookie and the HttpOnly continuation cookie. The gateway
+ * clears the continuation cookie on every outcome and never copies it into JSON. The
+ * receipt is single-use, expires two minutes after the callback, and belongs to the session
+ * and the account that started the flow. On success it opens the window of recent
+ * authentication of this session for 10 minutes, as `POST /v1/auth/reauthentication` does;
+ * the web application then repeats the pending action.
+ *
+ * The checks run in this order, and every outcome consumes the receipt:
+ *
+ * 1. A receipt of a re-authentication flow of this session: otherwise
+ *    `422 auth.sso-reauthentication-expired` (no continuation cookie, or a receipt that is
+ *    unknown, expired, used, of another session or account, or of a sign-in or link flow).
+ * 2. The assertion verified at the callback: otherwise
+ *    `422 auth.sso-reauthentication-failed`, whether the identity provider reported a
+ *    failure, the assertion did not verify, its authentication was not newer than the
+ *    request, or it named another account. The reason is not disclosed.
+ * 3. The SAML link and connection the assertion came from are still in force: the link
+ *    active, its connection configured and enabled, and its originating organization
+ *    membership active. Otherwise `422 auth.sso-reauthentication-failed`, even when
+ *    another SAML link of the account would qualify. When the membership cannot be
+ *    verified, `503 upstream.unavailable`.
+ * 4. The account still confirms through `sso` or `sso-and-authenticator-app`: otherwise
+ *    `403 auth.reauthentication-required` with its current `details.methods`.
+ * 5. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`
+ *    without it) and must be the current code of the authenticator app: a wrong or used
+ *    code answers `422 auth.two-step-code-invalid` and counts with the wrong answers of the
+ *    two-step challenges of the account (`429 auth.two-step-locked`). A `code` from an
+ *    account without an authenticator app answers `409 auth.two-step-not-enabled`.
+ *
+ * A refused finish opens nothing: the person starts again with
+ * `POST /v1/auth/reauthentication/sso`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`.
+ * @summary Complete the confirmation at the company SSO in the initiating browser
+ */
+ finishSsoReauthentication<TData = RecentAuthentication>(ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientBodyOptions): Observable<TData>;
+ finishSsoReauthentication<TData = RecentAuthentication>(ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ finishSsoReauthentication<TData = RecentAuthentication>(ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  finishSsoReauthentication<TData = RecentAuthentication>(
+    ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/reauthentication/sso/finish`,
+      ssoReauthenticationFinish,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/reauthentication/sso/finish`,
+      ssoReauthenticationFinish,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/reauthentication/sso/finish`,
+      ssoReauthenticationFinish,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1687,6 +1823,8 @@ export type InspectPasswordResetLinkClientResult = NonNullable<PasswordResetLink
 export type ConfirmPasswordResetClientResult = NonNullable<PasswordResetCompleted>
 export type ReauthenticateClientResult = NonNullable<RecentAuthentication>
 export type RequestReauthenticationEmailCodeClientResult = NonNullable<ReauthenticationEmailCodeSent>
+export type StartSsoReauthenticationClientResult = NonNullable<FederatedAuthorization>
+export type FinishSsoReauthenticationClientResult = NonNullable<RecentAuthentication>
 export type GetCurrentUserClientResult = NonNullable<CurrentUser>
 export type UpdateCurrentUserClientResult = NonNullable<CurrentUser>
 export type GetStatusMessageClientResult = NonNullable<CurrentStatusMessage>

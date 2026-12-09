@@ -4,7 +4,8 @@
  */
 
 /**
- * Provider response verified, or, for a link flow, state matched. Navigate to the configured
- * web application to finish the sign-in or the link.
+ * Provider response verified, or, for a link or re-authentication flow, state matched.
+ * Navigate to the configured web application to finish the sign-in, the link or the
+ * re-authentication.
  */
 export type FederatedSignInContinuationResponse = void;
