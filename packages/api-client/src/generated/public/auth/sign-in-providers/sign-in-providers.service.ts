@@ -234,8 +234,8 @@ export class SignInProvidersService {
  * allowed Origin with the session cookie and the HttpOnly continuation cookie. The gateway
  * clears the continuation cookie on every outcome and never copies it into JSON. The receipt
  * is single-use, expires two minutes after the callback, and belongs to the session that
- * started the flow: another session, another account, a receipt of a sign-in flow or no
- * receipt answers `422 auth.provider-link-expired`.
+ * started the flow: another session, another account, a receipt of a sign-in or
+ * re-authentication flow or no receipt answers `422 auth.provider-link-expired`.
  *
  * On success the provider account is linked to the account ("<Provider> linked", "You
  * can now sign in with <Provider>."): from then on it signs in through

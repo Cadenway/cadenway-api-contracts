@@ -445,6 +445,18 @@ export interface ReauthenticationRequest {
   emailCode?: string;
 }
 
+/**
+ * Completes the confirmation at the company SSO. Empty for `sso`; `code` is required for
+ * `sso-and-authenticator-app`. The receipt travels only in the continuation cookie.
+ */
+export interface SsoReauthenticationFinish {
+  /**
+     * The 6 digits the authenticator app shows now, for `sso-and-authenticator-app`. Works
+     * once. Never logged.
+     */
+  code?: TwoStepCode;
+}
+
 export interface ReauthenticationEmailCodeSent {
   /** The current verified address of this session's account. */
   email: Email;
@@ -1324,8 +1336,9 @@ export interface CurrentStatusMessage {
 }
 
 /**
- * Provider response verified, or, for a link flow, state matched. Navigate to the configured
- * web application to finish the sign-in or the link.
+ * Provider response verified, or, for a link or re-authentication flow, state matched.
+ * Navigate to the configured web application to finish the sign-in, the link or the
+ * re-authentication.
  */
 export type FederatedSignInContinuationResponse = void;
 
@@ -1604,13 +1617,32 @@ export type SessionWriteForbiddenResponse = Problem;
  * - `auth.reauthentication-required`: the person of this session has not proved who they are
  *   in the last 10 minutes (see "Recent authentication"), submitted a proof that does not
  *   match the required method, or requested an email code for an ineligible account.
- *   `details.methods` can contain `password`, `authenticator-app`, `email-code` or
- *   `email-code-and-authenticator-app`. The combined method requires both codes in one
- *   request. Clients ignore method values they do not recognize;
+ *   `details.methods` can contain `password`, `authenticator-app`, `email-code`,
+ *   `email-code-and-authenticator-app`, `sso` or `sso-and-authenticator-app`. The combined
+ *   email method requires both codes in one request; the SSO methods confirm through
+ *   `POST /v1/auth/reauthentication/sso`. Clients ignore method values they do not
+ *   recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type RecentAuthenticationForbiddenResponse = Problem;
+
+/**
+ * The window of recent authentication is not opened:
+ *
+ * - `auth.sso-reauthentication-expired`: no continuation cookie, or its receipt expired, was
+ *   used, belongs to another session or account, or comes from a sign-in or link flow. The
+ *   person starts again from "Continue with SSO";
+ * - `auth.sso-reauthentication-failed`: the identity provider reported a failure, or the
+ *   assertion did not verify, reported an authentication older than the request, or named
+ *   another account, or the SAML link or connection it came from is no longer in force.
+ *   The reason is not disclosed;
+ * - `auth.two-step-code-invalid`: for `sso-and-authenticator-app`, the code is not the
+ *   current one of the authenticator app, or was used already. `details.remainingAttempts`
+ *   is the number of wrong answers left before the lockout of the two-step answers of the
+ *   account, at least 1.
+ */
+export type SsoReauthenticationRefusedResponse = Problem;
 
 /**
  * `auth.email-unchanged`: the new address is the current address of the account.
@@ -1671,7 +1703,8 @@ export type SecurityKeyAnswerRefusedResponse = Problem;
 
 /**
  * - `auth.two-step-locked`: five wrong answers in a row, across the two-step challenges of
- *   the account and the codes of `POST /v1/auth/reauthentication`, lock the two-step answers
+ *   the account and the codes of `POST /v1/auth/reauthentication` and
+ *   `POST /v1/auth/reauthentication/sso/finish`, lock the two-step answers
  *   of the account until `details.lockedUntil`, 15 minutes after the fifth. Every answer is
  *   refused until then, even a right one; a sign-in still answers its challenge, with
  *   `lockedUntil`. The end of the lockout, or a right answer after it, starts the count again.
@@ -1754,8 +1787,8 @@ export type SignInProviderLinkConflictResponse = Problem;
  * flow of this session:
  *
  * - `auth.provider-link-expired`: no continuation cookie, or its receipt expired, was used,
- *   belongs to another session or account, or comes from a sign-in flow. The person starts
- *   again from "Link";
+ *   belongs to another session or account, or comes from a sign-in or re-authentication
+ *   flow. The person starts again from "Link";
  * - `auth.provider-link-cancelled`: the person refused or cancelled at the provider;
  * - `auth.provider-link-failed`: the provider response could not be verified, or the
  *   provider could not be reached during the callback.

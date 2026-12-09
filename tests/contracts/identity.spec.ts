@@ -22,7 +22,10 @@ import {
   AnswerSignInChallengeWithAuthenticatorAppInternalResponse,
   ChangePasswordInternalBody,
   CompleteOAuthSignInInternalResponse,
+  CompleteSamlSignInInternalResponse,
   CreateApiTokenInternalBody,
+  FinishSsoReauthenticationInternalBody,
+  FinishSsoReauthenticationInternalResponse,
   GetUserResponse,
   UpdateUserBody,
   InspectSignInChallengeInternalResponse,
@@ -36,6 +39,7 @@ import {
   SignUpInternalBody,
   StartSecurityKeyRegistrationInternalResponse,
   StartSignInProviderLinkInternalBody,
+  StartSsoReauthenticationInternalResponse,
   VerifySignUpInternalBody,
 } from '../../packages/contracts/src/generated/validators/internal/identity-service';
 import {
@@ -46,6 +50,7 @@ import {
   ConfirmAuthenticatorAppSetupResponse,
   ConfirmPasswordResetBody,
   FinishSignInProviderLinkBody,
+  FinishSsoReauthenticationBody,
   GetCurrentUserResponse,
   ListEnabledSignInProvidersResponse,
   ListLinkedSignInProvidersResponse,
@@ -55,6 +60,7 @@ import {
   SignInWithPasswordResponse,
   SignUpBody,
   StartSignInProviderLinkBody,
+  StartSsoReauthenticationBody,
   UpdateCurrentUserBody,
   VerifySignUpBody,
 } from '../../packages/contracts/src/generated/validators/public/auth';
@@ -855,6 +861,81 @@ describe('routes of sign-in providers', () => {
 
     expect(parsed).toEqual(signInReceipt);
     expect(parsed).not.toHaveProperty('intent');
+  });
+});
+
+describe('routes of re-authentication through the company SSO', () => {
+  it('starts with an empty body only, so the browser never chooses the identity provider', () => {
+    expect(StartSsoReauthenticationBody.safeParse({}).success).toBe(true);
+    expect(StartSsoReauthenticationBody.safeParse({ returnUrl: 'https://evil.test' }).success).toBe(
+      false,
+    );
+    expect(
+      StartSsoReauthenticationBody.safeParse({ email: 'camille.martin@ateliernord.fr' }).success,
+    ).toBe(false);
+  });
+
+  it('finishes with an optional app code and never takes the receipt from JSON', () => {
+    expect(FinishSsoReauthenticationBody.safeParse({}).success).toBe(true);
+    expect(FinishSsoReauthenticationBody.safeParse({ code: '261845' }).success).toBe(true);
+    expect(FinishSsoReauthenticationBody.safeParse({ code: '2618' }).success).toBe(false);
+    expect(
+      FinishSsoReauthenticationBody.safeParse({
+        receipt: 'ExampleOnlyFederatedReceiptToken000000000000',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('sends the receipt to identity-service in the body of the finish of the session', () => {
+    expect(FinishSsoReauthenticationInternalBody.safeParse({}).success).toBe(false);
+    expect(
+      FinishSsoReauthenticationInternalBody.safeParse({
+        receipt: 'ExampleOnlyFederatedReceiptToken000000000000',
+        code: '261845',
+      }).success,
+    ).toBe(true);
+    expect(
+      FinishSsoReauthenticationInternalBody.safeParse({
+        receipt: 'ExampleOnlyFederatedReceiptToken000000000000',
+        sessionId: '019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60',
+      }).success,
+    ).toBe(false);
+    expect(
+      FinishSsoReauthenticationInternalResponse.parse({
+        authenticatedAt: '2026-11-09T13:12:00Z',
+        expiresAt: '2026-11-09T13:22:00Z',
+      }),
+    ).toEqual({ authenticatedAt: '2026-11-09T13:12:00Z', expiresAt: '2026-11-09T13:22:00Z' });
+  });
+
+  it('names the re-authentication purpose of a SAML receipt without a new intent value', () => {
+    const receipt: Record<string, unknown> = {
+      receipt: 'ExampleOnlyFederatedReceiptToken000000000000',
+      expiresAt: '2026-11-09T13:26:00Z',
+      purpose: 'reauthentication',
+    };
+
+    expect(CompleteSamlSignInInternalResponse.parse(receipt)).toEqual(receipt);
+    expect(
+      CompleteSamlSignInInternalResponse.safeParse({ ...receipt, intent: 'reauthentication' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('returns an HTTPS identity provider URL and a browser binding from the internal start', () => {
+    const started: Record<string, string> = {
+      authorizationUrl: 'https://idp.example.test/saml2/sso',
+      browserBinding: 'ExampleOnlyFederatedBrowserBinding0000000000',
+      expiresAt: '2026-11-09T13:22:00Z',
+    };
+
+    expect(StartSsoReauthenticationInternalResponse.parse(started)).toEqual(started);
+    expect(
+      StartSsoReauthenticationInternalResponse.safeParse({
+        ...started,
+        authorizationUrl: 'http://idp.example.test/saml2/sso',
+      }).success,
+    ).toBe(false);
   });
 });
 

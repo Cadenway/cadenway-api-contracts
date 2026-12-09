@@ -162,7 +162,8 @@ export const completeOAuthSignInInternalResponseReceiptRegExp = new RegExp('^[A-
 
 export const CompleteOAuthSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeOAuthSignInInternalResponseReceiptMin).max(completeOAuthSignInInternalResponseReceiptMax).regex(completeOAuthSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
-  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
+  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL, unless `purpose` is present.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
+  "purpose": zod.string().optional().describe('The purpose of a flow that `intent` does not name, fixed at its start.\nidentity-service sends `reauthentication`, without `intent`, only for the receipt of\na flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,\nfinished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`\nbehind the re-authentication continuation URL, and omits it otherwise. The gateway\nreads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not\nknow without redirecting to any continuation. Only the gateway that serves\n`POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a\n`purpose` reaches a gateway that predates it.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -177,6 +178,17 @@ export const CompleteOAuthSignInInternalResponse = zod.object({
  * subject from this verified issuer and assertion and verify its current membership with
  * Organization. No assertion attribute links accounts by email. Success returns only a
  * receipt; no Cadenway session is created.
+ *
+ * For a re-authentication flow, the same checks apply against the connection bound to the
+ * flow, plus an `AuthnInstant` no earlier than the issue of its `AuthnRequest` and an issuer
+ * and subject that resolve to the very SAML link bound to the flow, still active, of the
+ * account bound to the flow. The receipt keeps the ids of that link and its connection for
+ * the finish. Once the RelayState and browser binding
+ * match, it always answers `200` with a receipt of `purpose: reauthentication`: an identity
+ * provider failure, an assertion that does not verify, a stale authentication or another
+ * account is recorded as the outcome of the receipt, without a reason, and the finish
+ * reports it. The finish, not the callback, verifies the originating membership. Neither
+ * the callback nor the receipt opens a window of recent authentication.
  * Internal token: actor `anonymous`, no organization.
  * @summary Validate a SAML assertion and issue a continuation receipt
  */
@@ -210,7 +222,8 @@ export const completeSamlSignInInternalResponseReceiptRegExp = new RegExp('^[A-Z
 
 export const CompleteSamlSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeSamlSignInInternalResponseReceiptMin).max(completeSamlSignInInternalResponseReceiptMax).regex(completeSamlSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
-  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
+  "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL, unless `purpose` is present.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
+  "purpose": zod.string().optional().describe('The purpose of a flow that `intent` does not name, fixed at its start.\nidentity-service sends `reauthentication`, without `intent`, only for the receipt of\na flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,\nfinished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`\nbehind the re-authentication continuation URL, and omits it otherwise. The gateway\nreads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not\nknow without redirecting to any continuation. Only the gateway that serves\n`POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a\n`purpose` reaches a gateway that predates it.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -218,7 +231,7 @@ export const CompleteSamlSignInInternalResponse = zod.object({
 /**
  * Consumes the unexpired receipt once and proves the account through the existing link for
  * the verified provider, issuer and subject, including the link created by a federated
- * sign-up. A receipt of intent `link` is refused
+ * sign-up. A receipt of intent `link` or of `purpose: reauthentication` is refused
  * (`422 auth.federated-sign-in-refused`). A sign-in that opens a session or a challenge
  * through a social link records its `lastUsedAt` and refreshes its display label from the verified response. SAML additionally requires an active
  * membership in the organization bound to the flow, verified with Organization before
@@ -1775,6 +1788,101 @@ export const RequestReauthenticationEmailCodeInternalResponse = zod.object({
   "email": zod.email().max(requestReauthenticationEmailCodeInternalResponseEmailMax).describe('The current verified address of this session\'s account.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code expires, 10 minutes after issuance.'),
   "resendAvailableAt": zod.iso.datetime({"offset":true}).describe('When the address can receive another code under the shared sending limit.')
+})
+
+
+/**
+ * Starts a SAML re-authentication flow for the account of `sessionId` (see
+ * "Re-authentication through the company SSO"): an `AuthnRequest` with `ForceAuthn="true"`,
+ * never passive, to the connection of the SAML link that opened the session when it still
+ * qualifies, otherwise of the qualifying link used most recently. The flow is bound to the
+ * account, `sessionId`, the id of the selected link, the id of its connection and a new
+ * browser binding, has a single-use RelayState, expires
+ * within 10 minutes and replaces the previous re-authentication flow of the session. Only
+ * digests of the RelayState and browser binding are kept, with the `AuthnRequest` ID and
+ * issue instant the callback checks.
+ *
+ * An account whose method is not `sso` or `sso-and-authenticator-app`, including while the
+ * deployment setting keeps these methods off, answers `403 auth.reauthentication-required`
+ * with its `details.methods`. The originating organization membership of the selected link
+ * is verified with organization-service; when it cannot be, the start fails closed with
+ * `503 organization.unavailable`. Starting neither opens nor extends the window. A session
+ * of another user, an unknown or an ended one, answers `404 session.not-found`.
+ * Internal token: actor `user`, no organization.
+ * @summary Start the re-authentication of a session at the company SSO
+ */
+export const StartSsoReauthenticationInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const startSsoReauthenticationInternalResponseAuthorizationUrlMax = 8192;
+
+
+export const startSsoReauthenticationInternalResponseAuthorizationUrlRegExp = new RegExp('^https:[/][/]');
+export const startSsoReauthenticationInternalResponseBrowserBindingMin = 32;
+export const startSsoReauthenticationInternalResponseBrowserBindingMax = 128;
+
+
+export const startSsoReauthenticationInternalResponseBrowserBindingRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const StartSsoReauthenticationInternalResponse = zod.object({
+  "authorizationUrl": zod.url().max(startSsoReauthenticationInternalResponseAuthorizationUrlMax).regex(startSsoReauthenticationInternalResponseAuthorizationUrlRegExp),
+  "browserBinding": zod.string().min(startSsoReauthenticationInternalResponseBrowserBindingMin).max(startSsoReauthenticationInternalResponseBrowserBindingMax).regex(startSsoReauthenticationInternalResponseBrowserBindingRegExp).describe('Opaque, single-flow browser credential generated by Identity.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('Expiration of the flow and browser binding, at most ten minutes after issue.')
+})
+
+
+/**
+ * Consumes the unexpired receipt once, on every outcome, then checks in this order:
+ *
+ * 1. The receipt is of `purpose: reauthentication` and bound to the account and `sessionId`:
+ *    otherwise `422 auth.sso-reauthentication-expired`, which also answers an unknown,
+ *    expired or used receipt.
+ * 2. The outcome recorded at the callback is a verified assertion of the same account, with
+ *    an authentication no earlier than the request: otherwise
+ *    `422 auth.sso-reauthentication-failed`, without a reason.
+ * 3. The SAML link and the connection the receipt is bound to, those of the assertion, are
+ *    still in force: the link is active, its connection is configured and enabled, and its
+ *    originating organization membership is active, verified with organization-service.
+ *    Otherwise `422 auth.sso-reauthentication-failed`, even when another qualifying SAML
+ *    link of the account remains, or `503 organization.unavailable` when the membership
+ *    cannot be verified.
+ * 4. The account's method is still `sso` or `sso-and-authenticator-app`: otherwise
+ *    `403 auth.reauthentication-required` with the current `details.methods`.
+ * 5. For `sso-and-authenticator-app`, `code` is required (`403 auth.reauthentication-required`)
+ *    and is checked as the authenticator app code of
+ *    `POST /internal/v1/sessions/{sessionId}/reauthentication`:
+ *    `422 auth.two-step-code-invalid`, counted with the two-step challenge failures of the
+ *    account (`429 auth.two-step-locked` once locked). A `code` for an account without an
+ *    authenticator app answers `409 auth.two-step-not-enabled`.
+ *
+ * Then it opens the 10-minute window of recent authentication of `sessionId`, as a
+ * two-step proof when the code was checked. A session of another user, an unknown or an
+ * ended one, answers `404 session.not-found`. Internal token: actor `user`, no
+ * organization.
+ * @summary Redeem a re-authentication receipt and open the window of a session
+ */
+export const FinishSsoReauthenticationInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const finishSsoReauthenticationInternalBodyReceiptMin = 32;
+export const finishSsoReauthenticationInternalBodyReceiptMax = 128;
+
+
+export const finishSsoReauthenticationInternalBodyReceiptRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+export const finishSsoReauthenticationInternalBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const FinishSsoReauthenticationInternalBody = zod.strictObject({
+  "receipt": zod.string().min(finishSsoReauthenticationInternalBodyReceiptMin).max(finishSsoReauthenticationInternalBodyReceiptMax).regex(finishSsoReauthenticationInternalBodyReceiptRegExp).describe('The value of the continuation cookie the gateway received. Never logged.'),
+  "code": zod.string().regex(finishSsoReauthenticationInternalBodyCodeRegExp).optional().describe('The authenticator app code, required for `sso-and-authenticator-app`. Never logged.')
+})
+
+export const FinishSsoReauthenticationInternalResponse = zod.object({
+  "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
 })
 
 
