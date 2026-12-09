@@ -4015,14 +4015,14 @@ components:
               summary: No usable receipt
               value:
                 type: about:blank
-                title: 'La confirmation a expiré : recommencez.'
+                title: 'The confirmation expired: start again.'
                 status: 422
                 code: auth.sso-reauthentication-expired
             ssoReauthenticationFailed:
               summary: Identity provider response not accepted
               value:
                 type: about:blank
-                title: 'La confirmation avec votre SSO a échoué : réessayez.'
+                title: 'The confirmation with your SSO failed: try again.'
                 status: 422
                 code: auth.sso-reauthentication-failed
             twoStepCodeInvalid:
