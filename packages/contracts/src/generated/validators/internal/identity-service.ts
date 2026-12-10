@@ -1817,11 +1817,27 @@ export const RequestReauthenticationEmailCodeInternalResponse = zod.object({
  * start answers `403 auth.reauthentication-required` with the current `details.methods`.
  * Starting neither opens nor extends the window. A session of another user, an unknown or an
  * ended one, answers `404 session.not-found`.
+ *
+ * The optional body carries the `attemptSequence` of the public start, which the flow keeps.
+ * After the checks above, under the locks of the account and the session, a start whose
+ * `attemptSequence` is lower than that of a flow of the session that has not expired (its
+ * row not yet past the end of its flow or receipt) answers
+ * `409 auth.sso-reauthentication-superseded`: nothing is replaced. A start without a body or
+ * without `attemptSequence`, or with one at least as high, replaces the previous flow; a
+ * flow started without `attemptSequence` holds no order.
  * Internal token: actor `user`, no organization.
  * @summary Start the re-authentication of a session at the company SSO
  */
 export const StartSsoReauthenticationInternalParams = zod.object({
   "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const startSsoReauthenticationInternalBodyAttemptSequenceMax = 9007199254740991;
+
+
+
+export const StartSsoReauthenticationInternalBody = zod.strictObject({
+  "attemptSequence": zod.int().min(1).max(startSsoReauthenticationInternalBodyAttemptSequenceMax).optional().describe('The `attemptSequence` of the public start, unchanged. Only its order among the flows of\nthe session counts.\n')
 })
 
 export const startSsoReauthenticationInternalResponseAuthorizationUrlMax = 8192;

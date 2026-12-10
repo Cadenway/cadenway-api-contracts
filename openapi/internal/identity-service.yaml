@@ -2266,10 +2266,27 @@ paths:
         start answers `403 auth.reauthentication-required` with the current `details.methods`.
         Starting neither opens nor extends the window. A session of another user, an unknown or an
         ended one, answers `404 session.not-found`.
+
+        The optional body carries the `attemptSequence` of the public start, which the flow keeps.
+        After the checks above, under the locks of the account and the session, a start whose
+        `attemptSequence` is lower than that of a flow of the session that has not expired (its
+        row not yet past the end of its flow or receipt) answers
+        `409 auth.sso-reauthentication-superseded`: nothing is replaced. A start without a body or
+        without `attemptSequence`, or with one at least as high, replaces the previous flow; a
+        flow started without `attemptSequence` holds no order.
         Internal token: actor `user`, no organization.
       tags: [sessions]
+      x-cadenway-strict-body: true
       parameters:
         - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoReauthenticationStartInternal'
+            example:
+              attemptSequence: 1796900000000
       responses:
         '200':
           description: The identity provider URL and the opaque browser binding that the gateway sets in its flow cookie.
@@ -2283,6 +2300,8 @@ paths:
           $ref: '#/components/responses/RecentAuthenticationRequired'
         '404':
           $ref: '#/components/responses/SessionNotFound'
+        '409':
+          $ref: '#/components/responses/SsoReauthenticationSuperseded'
         '422':
           $ref: '#/components/responses/SsoReauthenticationRefused'
         '503':
@@ -4265,6 +4284,20 @@ components:
                 title: Unprocessable Content
                 status: 422
                 code: auth.sso-reauthentication-failed
+    SsoReauthenticationSuperseded:
+      description: |
+        `auth.sso-reauthentication-superseded`: a flow of the session that has not expired was
+        started with a higher `attemptSequence`. Nothing was replaced; the gateway forwards the
+        code with the title of `openapi/public/auth.yaml` and sets or clears no cookie.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: auth.sso-reauthentication-superseded
     UserSessionOrSignInProviderNotFound:
       description: |
         - `user.not-found`: the user id is not the actor, or no account has it;
@@ -5424,6 +5457,18 @@ components:
         client:
           $ref: '#/components/schemas/Client'
           description: The browser of the link, shown in the security email.
+    SsoReauthenticationStartInternal:
+      type: object
+      additionalProperties: false
+      properties:
+        attemptSequence:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+          description: |
+            The `attemptSequence` of the public start, unchanged. Only its order among the flows of
+            the session counts.
     SsoReauthenticationFinishInternal:
       type: object
       additionalProperties: false

@@ -59,6 +59,7 @@ import type {
   SignUpVerification,
   SignedInResponse,
   SsoReauthenticationFinish,
+  SsoReauthenticationStart,
   StatusMessageInput
 } from '../model';
 
@@ -1421,19 +1422,32 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * continuation cookie. Starting neither opens nor extends the window of recent
  * authentication.
  *
+ * **Order of the starts.** The body may carry `attemptSequence`, the place of this start
+ * among the starts of the browser. identity-service keeps it with the flow. While a flow of
+ * this session that has not expired was started with a higher `attemptSequence`, a start
+ * with a lower one answers `409 auth.sso-reauthentication-superseded`: the newer flow and
+ * the federated cookies stay as they are. A start without `attemptSequence`, or with one at
+ * least as high, replaces the previous flow as before. A start the browser gave up on, and
+ * that the gateway applies late, therefore never replaces a newer one. The flow of a start
+ * without `attemptSequence` holds no order, so any start may replace it. A client sends one
+ * start at a time and aborts the request of a start it gives up on before it sends the next
+ * one: the response of an aborted start, and its cookies, never reach the browser, so the
+ * cookies of an older start cannot replace those of a newer one. The gateway does not retry
+ * a start, so an equal `attemptSequence` only comes from a client that reuses one.
+ *
  * Requires an allowed Origin and `application/json`. Session only: a personal API token
  * gets `403 auth.api-token-not-accepted`.
  * @summary Start confirming the signed-in person at their company SSO
  */
- startSsoReauthentication<TData = FederatedAuthorization>(emptyRequest: EmptyRequest, options?: HttpClientBodyOptions): Observable<TData>;
- startSsoReauthentication<TData = FederatedAuthorization>(emptyRequest: EmptyRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- startSsoReauthentication<TData = FederatedAuthorization>(emptyRequest: EmptyRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ startSsoReauthentication<TData = FederatedAuthorization>(ssoReauthenticationStart: SsoReauthenticationStart, options?: HttpClientBodyOptions): Observable<TData>;
+ startSsoReauthentication<TData = FederatedAuthorization>(ssoReauthenticationStart: SsoReauthenticationStart, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ startSsoReauthentication<TData = FederatedAuthorization>(ssoReauthenticationStart: SsoReauthenticationStart, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   startSsoReauthentication<TData = FederatedAuthorization>(
-    emptyRequest: EmptyRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    ssoReauthenticationStart: SsoReauthenticationStart, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
       `/v1/auth/reauthentication/sso`,
-      emptyRequest,{
+      ssoReauthenticationStart,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1443,7 +1457,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     if (options?.observe === 'response') {
       return this.http.post<TData>(
       `/v1/auth/reauthentication/sso`,
-      emptyRequest,{
+      ssoReauthenticationStart,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1452,7 +1466,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
 
     return this.http.post<TData>(
       `/v1/auth/reauthentication/sso`,
-      emptyRequest,{
+      ssoReauthenticationStart,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
