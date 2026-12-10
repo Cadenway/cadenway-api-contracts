@@ -1176,7 +1176,11 @@ export const RequestReauthenticationEmailCodeResponse = zod.object({
  * the federated cookies stay as they are. A start without `attemptSequence`, or with one at
  * least as high, replaces the previous flow as before. A start the browser gave up on, and
  * that the gateway applies late, therefore never replaces a newer one. The flow of a start
- * without `attemptSequence` holds no order, so any start may replace it.
+ * without `attemptSequence` holds no order, so any start may replace it. A client sends one
+ * start at a time and aborts the request of a start it gives up on before it sends the next
+ * one: the response of an aborted start, and its cookies, never reach the browser, so the
+ * cookies of an older start cannot replace those of a newer one. The gateway does not retry
+ * a start, so an equal `attemptSequence` only comes from a client that reuses one.
  *
  * Requires an allowed Origin and `application/json`. Session only: a personal API token
  * gets `403 auth.api-token-not-accepted`.
