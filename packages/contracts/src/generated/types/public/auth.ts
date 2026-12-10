@@ -349,6 +349,24 @@ export interface ProfilePatch {
  */
 export interface EmptyRequest { [key: string]: never }
 
+/**
+ * The place of this start among the starts of the browser: higher than that of every
+ * earlier start. The web application sends the current time in milliseconds since the Unix
+ * epoch, raised above the last value it sent if the clock went back. Only the order counts:
+ * identity-service compares it with the flows of the session that have not expired, never
+ * with its own clock.
+ * @minimum 1
+ * @maximum 9007199254740991
+ */
+export type SsoReauthenticationAttemptSequence = number;
+
+/**
+ * The start of a re-authentication at the company SSO. `{}` starts without order, as before.
+ */
+export interface SsoReauthenticationStart {
+  attemptSequence?: SsoReauthenticationAttemptSequence;
+}
+
 export interface PasswordResetRequest {
   email: Email;
 }
@@ -1650,6 +1668,15 @@ export type SsoReauthenticationRefusedResponse = Problem;
  * started and no cookie was set or cleared. The reason is not disclosed.
  */
 export type SsoReauthenticationStartRefusedResponse = Problem;
+
+/**
+ * `auth.sso-reauthentication-superseded`: a flow of this session that has not expired was
+ * started with a higher `attemptSequence`, so this start is older than it and started
+ * nothing. The newer flow, its browser binding and any continuation cookie stay as they
+ * are; no cookie is set or cleared. The person continues in the window of the newer
+ * attempt.
+ */
+export type SsoReauthenticationSupersededResponse = Problem;
 
 /**
  * `auth.email-unchanged`: the new address is the current address of the account.

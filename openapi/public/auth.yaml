@@ -1502,7 +1502,7 @@ paths:
   /v1/auth/reauthentication/sso:
     post:
       operationId: startSsoReauthentication
-      x-cadenway-strict-empty: true
+      x-cadenway-strict-body: true
       summary: Start confirming the signed-in person at their company SSO
       description: |
         Starts the re-authentication of this session at the SAML identity provider of the
@@ -1527,6 +1527,15 @@ paths:
         continuation cookie. Starting neither opens nor extends the window of recent
         authentication.
 
+        **Order of the starts.** The body may carry `attemptSequence`, the place of this start
+        among the starts of the browser. identity-service keeps it with the flow. While a flow of
+        this session that has not expired was started with a higher `attemptSequence`, a start
+        with a lower one answers `409 auth.sso-reauthentication-superseded`: the newer flow and
+        the federated cookies stay as they are. A start without `attemptSequence`, or with one at
+        least as high, replaces the previous flow as before. A start the browser gave up on, and
+        that the gateway applies late, therefore never replaces a newer one. The flow of a start
+        without `attemptSequence` holds no order, so any start may replace it.
+
         Requires an allowed Origin and `application/json`. Session only: a personal API token
         gets `403 auth.api-token-not-accepted`.
       tags: [auth]
@@ -1537,8 +1546,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmptyRequest'
-            example: {}
+              $ref: '#/components/schemas/SsoReauthenticationStart'
+            examples:
+              ordered:
+                summary: A start of the web application
+                value:
+                  attemptSequence: 1796900000000
+              unordered:
+                summary: A start without order, as before
+                value: {}
       responses:
         '200':
           description: Navigate to the identity provider. All responses on this route are private and uncacheable.
@@ -1559,6 +1575,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '409':
+          $ref: '#/components/responses/SsoReauthenticationSuperseded'
         '422':
           $ref: '#/components/responses/SsoReauthenticationStartRefused'
         '429':
@@ -4061,6 +4079,28 @@ components:
                 title: 'The confirmation with your SSO failed: try again.'
                 status: 422
                 code: auth.sso-reauthentication-failed
+    SsoReauthenticationSuperseded:
+      description: |
+        `auth.sso-reauthentication-superseded`: a flow of this session that has not expired was
+        started with a higher `attemptSequence`, so this start is older than it and started
+        nothing. The newer flow, its browser binding and any continuation cookie stay as they
+        are; no cookie is set or cleared. The person continues in the window of the newer
+        attempt.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            ssoReauthenticationSuperseded:
+              summary: A newer start of this session is in force
+              value:
+                type: about:blank
+                title: A newer confirmation with your SSO was started.
+                status: 409
+                code: auth.sso-reauthentication-superseded
     EmailUnchanged:
       description: '`auth.email-unchanged`: the new address is the current address of the account.'
       content:
@@ -5010,6 +5050,25 @@ components:
       type: object
       additionalProperties: false
       description: 'Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.'
+    SsoReauthenticationStart:
+      type: object
+      additionalProperties: false
+      description: |
+        The start of a re-authentication at the company SSO. `{}` starts without order, as before.
+      properties:
+        attemptSequence:
+          $ref: '#/components/schemas/SsoReauthenticationAttemptSequence'
+    SsoReauthenticationAttemptSequence:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9007199254740991
+      description: |
+        The place of this start among the starts of the browser: higher than that of every
+        earlier start. The web application sends the current time in milliseconds since the Unix
+        epoch, raised above the last value it sent if the clock went back. Only the order counts:
+        identity-service compares it with the flows of the session that have not expired, never
+        with its own clock.
     PasswordResetRequest:
       type: object
       required: [email]

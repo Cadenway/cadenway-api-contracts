@@ -174,6 +174,16 @@ export interface SignInProviderLinkFinishInternal {
   client: Client;
 }
 
+export interface SsoReauthenticationStartInternal {
+  /**
+     * The `attemptSequence` of the public start, unchanged. Only its order among the flows of
+     * the session counts.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  attemptSequence?: number;
+}
+
 /**
  * The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.
  * @pattern ^[0-9]{6}$
@@ -1952,6 +1962,13 @@ export type SignInProviderLinkRefusedResponse = Problem;
  *   authenticator app code is wrong or was used already.
  */
 export type SsoReauthenticationRefusedResponse = Problem;
+
+/**
+ * `auth.sso-reauthentication-superseded`: a flow of the session that has not expired was
+ * started with a higher `attemptSequence`. Nothing was replaced; the gateway forwards the
+ * code with the title of `openapi/public/auth.yaml` and sets or clears no cookie.
+ */
+export type SsoReauthenticationSupersededResponse = Problem;
 
 /**
  * - `user.not-found`: the user id is not the actor, or no account has it;
