@@ -84,6 +84,64 @@ info:
     redirect. The page completes sign-in with JSON and an allowed Origin. A provider assertion,
     code, state, browser binding or receipt is never logged or echoed in an error.
 
+    **Desktop application sign-in.** The desktop application (`cadenway-desktop`) shows the web
+    application in its own window, but a person never signs in in that window: they sign in in
+    their usual browser, which hands a session to the application, in the native-app pattern of
+    RFC 8252 with PKCE (RFC 7636, `S256` only).
+
+    1. The application keeps a random `code_verifier` and a `state` in memory and opens the web
+       application's desktop sign-in page in the browser with the `S256` challenge of the
+       verifier and the `state`.
+    2. In the browser, the person signs in as usual, or is already signed in, and confirms. The
+       page calls `POST /v1/auth/desktop/handoffs` with the session cookie of the browser and the
+       challenge: the answer is a handoff `code`, single-use, valid 120 seconds and bound to the
+       account, the browser session and the challenge. The page never issues a code without that
+       confirmation, even for a browser already signed in (RFC 8252, 8.6): the `cadenway://`
+       scheme does not prove which application will receive the code. So the person can tell
+       that the request comes from their own desktop window, the application shows a
+       confirmation code while it waits and the page shows the same one before the person
+       confirms: the first 6 characters of the base32 encoding (RFC 4648, upper case, no
+       padding) of the SHA-256 of the ASCII `codeChallenge`. The page asks the person to confirm
+       only if the codes match. The person then confirms who they are for this request: the page
+       sends the proof of `details.methods` ("Recent authentication") with the challenge to
+       `POST /v1/auth/desktop/handoffs/approvals`, or starts
+       `POST /v1/auth/desktop/handoffs/approvals/sso` with it for the company SSO. These routes
+       serve the handoff and nothing else, so a gateway or an identity-service that predates them
+       refuses the request instead of reading the proof as a confirmation for other actions. The
+       confirmation records an approval of this browser session for this challenge only, valid 5
+       minutes, and returns its `approvalId`; the issue of one code names it and consumes it. A new
+       approval of the session replaces the ones it has not used. Without that approval, unused,
+       the issue answers `403 auth.reauthentication-required` with `details.methods`. Closing the
+       other sessions, a password reset that closes them, the scheduling of the deletion of the
+       account and turning two-step verification on end every approval and every code not
+       redeemed yet, those of the session that stays open included. No other proof counts, neither the sign-in that opened the browser
+       session nor a confirmation made for another action or another challenge, so a stolen
+       browser cookie alone never opens a desktop session, even within minutes of a sign-in, and
+       the desktop session never skips a second factor the account requires.
+    3. The browser opens `cadenway://auth/callback` with the `code` and the `state`. The
+       application refuses a `state` it did not issue, then shows the web application's desktop
+       completion page in its window and hands it the code and the verifier, never in a URL that
+       reaches a server.
+    4. That page calls `POST /v1/auth/desktop/handoffs/redemption` with the code and the verifier.
+       The gateway sets the session cookie in the application's window, as for any sign-in.
+
+    The browser never sees the verifier, so a program that intercepts the `cadenway://` address
+    holds a code it cannot redeem, and the first redemption consumes the code, right or wrong. A
+    program that starts the flow itself holds its own verifier: only the person's confirmation,
+    with the matching code, keeps a session from going to it. A program that runs as the person on
+    their computer can already read their browser's data, so this flow does not defend against it.
+    The
+    session the redemption opens is a new session of the same account, listed apart in
+    `GET /v1/sessions` (`Device.browser` reads `Cadenway Desktop`); the browser session is
+    untouched, and signing out of either leaves the other open. Both routes follow the
+    "Cross-site requests" rule: the desktop window shows the web application on its own origin.
+
+    In the desktop window, a guarded action ("Recent authentication") is confirmed as in any
+    session, with the methods of `details.methods`, except the company SSO: the window never
+    shows an identity provider. When the methods are `sso` or `sso-and-authenticator-app`, the
+    web application offers to do the action in the browser instead, where the person is signed
+    in; a confirmation in the browser never opens the window of the desktop session.
+
     **Sign-in providers.** `GET /v1/auth/sign-in-providers` lists the social providers this
     deployment configures. The sign-in screen and the account offer only those. A federated
     sign-in requires an existing link to the provider subject. A person can add a link from
@@ -217,6 +275,8 @@ info:
     or sign-up verification opens the session with `200`. Federated start returns the
     provider URL with `200` and the provider callbacks redirect with `303`.
     The finish of the link of a sign-in provider answers `201` with a `Location`.
+    The desktop handoff code is issued with `200`, and its redemption opens the session with
+    `200` and the session cookie.
     The sign-out, the revocation of a session and the removals answer `204`. The
     scheduling of the deletion answers `202` and clears the cookie. Completing a
     password reset opens no session.
@@ -236,9 +296,9 @@ info:
     url: https://github.com/Cadenway/cadenway-api-contracts/blob/main/LICENSE
   x-consumers:
     - repository: cadenway-api-gateway
-      uses: Serves every route, through openapi/internal/identity-service.yaml. Adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers, only in a release that sends keyed organization creations to POST /internal/v1/organization-creations, and exposes it to the allowed web origins.
+      uses: Serves every route, through openapi/internal/identity-service.yaml, the desktop handoff routes once identity-service serves their internal routes (`503 upstream.unavailable` before). Adds Idempotency-Key-Support (organization-creation) to GET /v1/me answers, only in a release that sends keyed organization creations to POST /internal/v1/organization-creations, and exposes it to the allowed web origins.
     - repository: cadenway-webapp
-      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profile", "Preferences" and "Security", the user menu "Set a status message" and the "Status message" field of Account › Profile). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page. Planned, the re-authentication dialog offers "Continue with SSO" for the `sso` methods and uses the re-authentication continuation page.
+      uses: Calls every route through @cadenway/api-client (sign-in, sign-up, code, two-step challenge, password reset and sign-out screens, account "Profile", "Preferences" and "Security", the user menu "Set a status message" and the "Status message" field of Account › Profile). The sign-in and sign-up screens read separate provider lists. The account security screen reads the linked providers and uses their link continuation page. Planned, the re-authentication dialog offers "Continue with SSO" for the `sso` methods and uses the re-authentication continuation page. Planned, the desktop sign-in page confirms the person for one desktop sign-in (approval routes and the desktop approval continuation page) and issues a handoff code in the browser, and the desktop completion page redeems it in the desktop application's window.
 servers:
   - url: https://api.cadenway.com
     description: Production.
@@ -716,7 +776,9 @@ paths:
         identity provider knows one assertion consumer URL. Once its RelayState and browser
         binding match, it always redirects to the fixed re-authentication continuation page, also
         when the identity provider reports a failure or the assertion does not verify or names
-        another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. It
+        another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. A flow
+        started by `POST /v1/auth/desktop/handoffs/approvals/sso` does the same towards the desktop
+        approval continuation page and `POST /v1/auth/desktop/handoffs/approvals/sso/finish`. It
         never opens a session and never opens a window of recent authentication by itself.
       tags: [auth]
       security: []
@@ -1672,6 +1734,342 @@ paths:
           $ref: '#/components/responses/TwoStepLocked'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/auth/desktop/handoffs/approvals:
+    post:
+      operationId: approveDesktopHandoff
+      x-cadenway-strict-body: true
+      summary: Confirm who the signed-in person is for one desktop sign-in
+      description: |
+        Records an approval of this browser session for the desktop application that sent
+        `codeChallenge` (see "Desktop application sign-in") and returns its `approvalId`, which
+        `POST /v1/auth/desktop/handoffs` names to issue one code. The page calls it once the person
+        has checked the confirmation code and confirmed. It checks the proof of `details.methods`
+        exactly as `POST /v1/auth/reauthentication` does, with the same answers, attempts and
+        lockouts, and for an account with two-step verification needs a two-step proof. An account
+        whose method is `sso` or `sso-and-authenticator-app` confirms through
+        `POST /v1/auth/desktop/handoffs/approvals/sso` instead.
+
+        The approval belongs to this session and this challenge only and ends unused 5 minutes
+        later. It opens no window of recent authentication: no other route accepts it, and the
+        window of the session is left as it is. A new approval of the session replaces the ones it
+        has not used. Closing the other sessions, a password reset that closes them, the scheduling
+        of the deletion of the account and turning two-step verification on end it, even when they
+        commit while it is being recorded. While identity-service does not serve the handoff, the
+        route answers `503 upstream.unavailable`. A gateway that predates the route answers `404`.
+
+        Requires an allowed Origin and `application/json`. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`. Scopes: none.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopHandoffApprovalRequest'
+            examples:
+              password:
+                summary: With the password
+                value:
+                  codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+                  codeChallengeMethod: S256
+                  password: atelier-nord-sprint-14
+              authenticatorApp:
+                summary: With a code of the authenticator app
+                value:
+                  codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+                  codeChallengeMethod: S256
+                  code: '261845'
+      responses:
+        '200':
+          description: The approval, which one issue of a handoff code for this challenge consumes.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopHandoffApproval'
+              example:
+                approvalId: 0f5c6a52-8e1d-4c3b-9a7e-2d4b6f1e9c30
+                expiresAt: '2026-12-11T14:35:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '409':
+          $ref: '#/components/responses/TwoStepNotEnabled'
+        '422':
+          $ref: '#/components/responses/PasswordRefused'
+        '429':
+          $ref: '#/components/responses/AccountLocked'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/auth/desktop/handoffs/approvals/sso:
+    post:
+      operationId: startDesktopHandoffSsoApproval
+      x-cadenway-strict-body: true
+      summary: Start confirming the signed-in person at their company SSO for one desktop sign-in
+      description: |
+        Starts, for the desktop application that sent `codeChallenge`, the same confirmation at the
+        company SSO as `POST /v1/auth/reauthentication/sso`, with the same checks, answers and
+        order of the starts (`attemptSequence`), and returns the URL the browser navigates to. The
+        flow keeps the challenge and is stored apart from the re-authentication flows, which it
+        neither replaces nor orders: a start replaces the previous desktop approval flow of the
+        session, `attemptSequence` orders it among those flows only, and no route of
+        re-authentication finishes it. The identity provider posts back to
+        `POST /v1/auth/sign-in/federated/saml/callback`, which redirects to the desktop approval
+        continuation page of the web application; that page calls
+        `POST /v1/auth/desktop/handoffs/approvals/sso/finish`. Starting records no approval and
+        opens no window. While identity-service does not serve the handoff, the route answers
+        `503 upstream.unavailable`.
+
+        Requires an allowed Origin and `application/json`. Session only: a personal API token gets
+        `403 auth.api-token-not-accepted`. Scopes: none.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopHandoffSsoApprovalStart'
+            example:
+              codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+              codeChallengeMethod: S256
+              attemptSequence: 1796900000000
+      responses:
+        '200':
+          description: Navigate to the identity provider. All responses on this route are private and uncacheable.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+            Set-Cookie:
+              $ref: '#/components/headers/FederatedBindingCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../../components/federated-sign-in.yaml#/components/schemas/FederatedAuthorization'
+              example:
+                authorizationUrl: https://idp.example.test/saml2/sso
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '409':
+          $ref: '#/components/responses/SsoReauthenticationSuperseded'
+        '422':
+          $ref: '#/components/responses/SsoReauthenticationStartRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/auth/desktop/handoffs/approvals/sso/finish:
+    post:
+      operationId: finishDesktopHandoffSsoApproval
+      x-cadenway-strict-body: true
+      summary: Complete the confirmation at the company SSO for one desktop sign-in
+      description: |
+        After the redirect to the desktop approval continuation page, submits JSON from an allowed
+        Origin with the session cookie and the HttpOnly continuation cookie, as
+        `POST /v1/auth/reauthentication/sso/finish` does, with the same checks in the same order
+        and the same answers: the gateway clears the continuation cookie on every outcome, and
+        every outcome consumes the receipt. Only the receipt of a flow started by
+        `POST /v1/auth/desktop/handoffs/approvals/sso` for this session is accepted
+        (`422 auth.sso-reauthentication-expired` otherwise). On success it records the approval of
+        the challenge of the flow, as `POST /v1/auth/desktop/handoffs/approvals` does, and returns
+        its `approvalId`; it opens no window of recent authentication. While identity-service does
+        not serve the handoff, the route answers `503 upstream.unavailable`. Session only: a
+        personal API token gets `403 auth.api-token-not-accepted`.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SsoReauthenticationFinish'
+            examples:
+              sso:
+                summary: Method `sso`
+                value: {}
+              ssoAndAuthenticatorApp:
+                summary: Method `sso-and-authenticator-app`
+                value:
+                  code: '261845'
+      responses:
+        '200':
+          description: The approval, which one issue of a handoff code for this challenge consumes.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearFederatedReceiptCookie'
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopHandoffApproval'
+              example:
+                approvalId: 0f5c6a52-8e1d-4c3b-9a7e-2d4b6f1e9c30
+                expiresAt: '2026-12-11T14:35:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/RecentAuthenticationForbidden'
+        '409':
+          $ref: '#/components/responses/TwoStepNotEnabled'
+        '422':
+          $ref: '#/components/responses/SsoReauthenticationRefused'
+        '429':
+          $ref: '#/components/responses/TwoStepLocked'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/auth/desktop/handoffs:
+    post:
+      operationId: issueDesktopHandoff
+      x-cadenway-strict-body: true
+      summary: Hand the browser session's account to the desktop application
+      description: |
+        Issues a handoff code for the desktop application that sent `codeChallenge` (see "Desktop
+        application sign-in"). The web application calls it from its desktop sign-in page, in the
+        browser, once the person has confirmed that the desktop application may open a session
+        of this account; it then opens `cadenway://auth/callback` with the code and the `state`
+        the application gave it. Each call issues a new code: single-use, valid 120 seconds,
+        bound to this account, this session and the challenge. Issuing a code opens no session
+        and requires the approval that `approvalId` names: an approval of this browser session for
+        this challenge (`POST /v1/auth/desktop/handoffs/approvals` or its company SSO flow; for an
+        account with two-step verification, with a two-step proof), less than 5 minutes old, not
+        replaced by a newer approval of the session, and that no code used. Without `approvalId`,
+        or when it names no such approval, the route answers `403 auth.reauthentication-required`,
+        and the page confirms the person's identity for this challenge before it asks again. The
+        issue consumes the approval, so each code needs a confirmation of its own; the
+        recent-authentication window of the session, which no handoff uses, is left as it is.
+        Closing the other sessions, a password reset that closes them, the scheduling of the
+        deletion of the account and turning two-step verification on refuse every code issued
+        before and end the approvals not used yet. While identity-service does not serve the
+        handoff, the route answers `503 upstream.unavailable`. The gateway never retries the issue:
+        an issue whose outcome it does not know may have used the approval.
+
+        This credential action returns `200`; the code has no retrievable resource URL. The code
+        is a secret: the web application puts it in the `cadenway://` address only, never in an
+        address of Cadenway, and the gateway never logs it. Session only: a personal API token
+        gets `403 auth.api-token-not-accepted`. Scopes: none.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopHandoffRequest'
+            example:
+              codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+              codeChallengeMethod: S256
+              approvalId: 0f5c6a52-8e1d-4c3b-9a7e-2d4b6f1e9c30
+      responses:
+        '200':
+          description: A fresh handoff code, returned once.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/FederatedNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopHandoff'
+              example:
+                code: SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw
+                expiresAt: '2026-12-11T14:32:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/DesktopHandoffIssuanceForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/DesktopHandoffIssuanceUnavailable'
+  /v1/auth/desktop/handoffs/redemption:
+    post:
+      operationId: redeemDesktopHandoff
+      x-cadenway-strict-body: true
+      summary: Open a desktop application session with a handoff code
+      description: |
+        Redeems a handoff code with the `codeVerifier` whose `S256` challenge it was issued for,
+        and opens a session in the desktop application's window (see "Desktop application
+        sign-in"). The web application calls it from its desktop completion page, in the desktop
+        window, with the code and the verifier the desktop application handed it.
+
+        The code is consumed when identity-service receives the redemption, whatever its
+        outcome. A code that is unknown, expired, already redeemed or redeemed with a verifier of
+        another challenge, a browser session that ended since the issue, a company SSO membership
+        that bound that session and has ended since, an account whose deletion is now scheduled
+        and an account that turned two-step verification on since the issue all answer the same `422 auth.desktop-handoff-refused`, and the desktop
+        application asks the person to sign in again from the start. A `503` spends it too:
+        `organization.unavailable` when the company SSO membership that bound the browser
+        session cannot be verified, and an `upstream.unavailable` may come after identity-service
+        received the code. A sign-out of every other session (even from the browser session that
+        issued the code), a password reset that closes them or a scheduled deletion that commits
+        before the redemption refuses it, and one that commits after it also ends the new
+        session. A sign-out of the browser session alone refuses a redemption that has not
+        happened yet, and leaves an open desktop session open.
+
+        Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
+        the code reaches identity-service: the page may send the same code and verifier again,
+        after `Retry-After` for a `429`, while the code is valid. The gateway's CORS policy exposes
+        `Retry-After` (`Access-Control-Expose-Headers`) to the allowed web origins, so the page
+        can read it. After any other answer, or
+        none (a timeout, a network error), the page never sends the code again, even when it
+        may not have been received: it asks the desktop application to start the sign-in again.
+
+        The new session belongs to the account of the code. It starts in the current organization
+        of the browser session when it had one, keeps the organization membership a company SSO
+        sign-in bound that session to, and is persistent, as a sign-in with `rememberMe`: the
+        cookie lasts until `session.expiresAt`, 30 days after the redemption, and the session
+        also ends after the inactivity the policy of its current organization sets. It skips the
+        two-step challenge, which the browser session passed under the account's current policy
+        before it issued the code, and has no recent authentication: a guarded action asks the person to confirm,
+        as in a new session, in the desktop window except for the company SSO (see "Desktop
+        application sign-in"). A redemption from a device the account did not use in the last 90
+        days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
+
+        The gateway accepts at most 10 redemptions per minute from one client address
+        (`429 rate-limit.exceeded` with `Retry-After`) and never logs the code or the verifier.
+        Only a `200` means signed in. No session needed. Scopes: none.
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopHandoffRedemption'
+            example:
+              code: SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw
+              codeVerifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+      responses:
+        '200':
+          $ref: '#/components/responses/DesktopSignedIn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/CrossSiteRefused'
+        '422':
+          $ref: '#/components/responses/DesktopHandoffRefused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/DesktopHandoffUnavailable'
   /v1/me:
     get:
       operationId: getCurrentUser
@@ -3101,9 +3499,10 @@ paths:
         confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
         device of the account is forgotten too, this browser's included: the next sign-in of an
         account with two-step verification answers its challenge on every device. The personal API
-        tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each
-        closed session. The body is an empty JSON object. Session only: a personal API token gets
-        `403 auth.api-token-not-accepted`.
+        tokens stay. A desktop application sign-in this browser started and that has not ended yet
+        can no longer open a session. Recent authentication is not required. Emits
+        `session.revoked.v1` for each closed session. The body is an empty JSON object. Session
+        only: a personal API token gets `403 auth.api-token-not-accepted`.
       tags: [sessions]
       security:
         - sessionCookie: []
@@ -3249,7 +3648,9 @@ components:
             `POST /v1/me/sign-in-providers/linking`, the link continuation
             (`/account/security/sign-in-providers/continue`), or, for a flow started by
             `POST /v1/auth/reauthentication/sso`, the re-authentication continuation
-            (`/auth/reauthentication/continue`). The gateway configures all three.
+            (`/auth/reauthentication/continue`), or, for a flow started by
+            `POST /v1/auth/desktop/handoffs/approvals/sso`, the desktop approval continuation
+            (`/auth/desktop/approve/continue`). The gateway configures all four.
           schema:
             type: string
             format: uri
@@ -3450,6 +3851,154 @@ components:
             session:
               id: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a60
               expiresAt: '2026-12-08T13:07:00Z'
+    DesktopSignedIn:
+      description: |
+        Signed in in the desktop application's window, as a `200` sign-in with `rememberMe`. The
+        body describes the session; the token itself is only in the cookie, which carries
+        `Max-Age`.
+      headers:
+        Set-Cookie:
+          $ref: '#/components/headers/SetSessionCookie'
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SignedIn'
+          example:
+            user:
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+              name: Camille Martin
+              email: camille.martin@ateliernord.fr
+              language: fr
+              displayName: null
+              jobTitle: null
+              timeZone: Europe/Paris
+              dateFormat: numeric
+              weekStart: monday
+              listDensity: standard
+              reducedMotion: false
+              singleKeyShortcuts: true
+              version: 2
+            session:
+              id: 019b0c6e-3f2a-7d18-9c4b-6a1e2f3d4c50
+              expiresAt: '2027-01-10T14:31:00Z'
+    DesktopHandoffRefused:
+      description: |
+        `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
+        expired, already redeemed, or redeemed with a verifier of another challenge; or the
+        browser session that issued it ended, the company SSO membership that bound that session
+        ended, the deletion of its account is scheduled, or its account turned two-step
+        verification on since the issue. The reason is not disclosed. The
+        desktop application starts the sign-in again.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: 'This sign-in link no longer works: sign in again from the desktop application.'
+            status: 422
+            code: auth.desktop-handoff-refused
+    DesktopHandoffIssuanceForbidden:
+      description: |
+        - `auth.reauthentication-required`: `approvalId` is absent or names no approval of this
+          session for this challenge from the last 5 minutes that is still unused: the person has
+          not confirmed who they are for it (`POST /v1/auth/desktop/handoffs/approvals`), a newer
+          approval of the session replaced it, an earlier code used it, or closing the other
+          sessions, a password reset, the scheduling of the deletion or turning two-step
+          verification on ended it (for an account with two-step verification, the confirmation
+          needs a two-step proof). `details.methods` lists
+          the methods of "Recent authentication"; once the person confirms for this challenge, the
+          page asks for a code again. Clients ignore method values they do not recognize;
+        - `auth.csrf-rejected`: see `CrossSiteRefused`;
+        - `auth.api-token-not-accepted`: a personal API token cannot call this route.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            reauthenticationRequiredWithApp:
+              summary: The browser session holds no approval for this challenge
+              value:
+                type: about:blank
+                title: Confirm your identity to continue.
+                status: 403
+                code: auth.reauthentication-required
+                details:
+                  methods: [authenticator-app]
+            crossSiteRefused:
+              $ref: '#/components/examples/CrossSiteRefused'
+            apiTokenNotAccepted:
+              $ref: '#/components/examples/ApiTokenNotAccepted'
+    DesktopHandoffIssuanceUnavailable:
+      description: |
+        The issue did not answer. Two cases, by `code`:
+
+        - No code was issued: `organization.unavailable` when the session has a current
+          organization whose membership identity-service cannot verify while it reads the session,
+          and, with `details.service`, `upstream.unavailable` (identity-service refused the call or
+          does not serve the handoff yet), `upstream.unreachable`, `upstream.circuit-open` and
+          `upstream.unauthorized`, which all fail before identity-service runs the issue. The
+          approval is unused: the page may ask again.
+        - The outcome is unknown: `upstream.timeout`, `upstream.deadline-exceeded` and
+          `upstream.failed`, with `details.service`. identity-service may have stored a code and
+          used the approval before the answer was lost; that code reaches no one and expires in
+          120 seconds. The gateway never retries the issue. The page asks the person to confirm
+          again for the same challenge, which replaces the approval the lost issue named, then
+          asks for a new code with the new `approvalId`. The lost issue, should it still reach
+          identity-service, finds its approval replaced and issues nothing, so it never uses the
+          new approval; asking without a new confirmation can answer
+          `403 auth.reauthentication-required`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            membershipUnverifiable:
+              summary: The membership of the current organization cannot be verified
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: organization.unavailable
+            upstreamUnavailable:
+              summary: identity-service cannot answer
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: upstream.unavailable
+                details:
+                  service: identity-service
+    DesktopHandoffUnavailable:
+      description: |
+        The redemption could not complete, and the code may have been spent: the desktop
+        application starts the sign-in again. `organization.unavailable` when identity-service
+        cannot verify the company SSO membership that bound the browser session (no session is
+        opened without it), or identity-service cannot answer: `upstream.unavailable`,
+        `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+        `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            membershipUnverifiable:
+              summary: The company SSO membership cannot be verified
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: organization.unavailable
+            upstreamUnavailable:
+              $ref: '#/components/examples/FederatedUnavailable'
     ChallengeIssued:
       description: |
         The address and its password, or its email code, are right, and the account has two-step
@@ -5054,6 +5603,124 @@ components:
       type: object
       additionalProperties: false
       description: 'Empty object `{}`; it exists so that the request carries `Content-Type: application/json`.'
+    DesktopHandoffRequest:
+      type: object
+      additionalProperties: false
+      required: [codeChallenge, codeChallengeMethod]
+      properties:
+        codeChallenge:
+          $ref: '#/components/schemas/DesktopHandoffCodeChallenge'
+        codeChallengeMethod:
+          type: string
+          const: S256
+          description: The only method accepted; `plain` is refused.
+        approvalId:
+          $ref: '#/components/schemas/DesktopHandoffApprovalId'
+          description: |
+            The approval this issue consumes, as `POST /v1/auth/desktop/handoffs/approvals` or the
+            finish of its company SSO flow returned it. Absent, the issue answers
+            `403 auth.reauthentication-required` with the methods the confirmation needs.
+    DesktopHandoffCodeChallenge:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
+      description: |
+        The `S256` challenge of the desktop application's verifier: the base64url encoding,
+        without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only the
+        canonical encoding of 32 bytes, whose last character carries 4 bits.
+      examples: [E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM]
+    DesktopHandoffApprovalId:
+      type: string
+      format: uuid
+      description: |
+        Identifier of one handoff approval. It names the approval for the issue that consumes it,
+        so an issue whose answer was lost can never use a later approval.
+      examples: [0f5c6a52-8e1d-4c3b-9a7e-2d4b6f1e9c30]
+    DesktopHandoffApprovalRequest:
+      type: object
+      additionalProperties: false
+      required: [codeChallenge, codeChallengeMethod]
+      description: |
+        The challenge of the desktop application and the proof named by `details.methods`:
+        `password`, `code`, `emailCode` or both codes together, as for
+        `POST /v1/auth/reauthentication`. A password cannot be combined with either code.
+      properties:
+        codeChallenge:
+          $ref: '#/components/schemas/DesktopHandoffCodeChallenge'
+        codeChallengeMethod:
+          type: string
+          const: S256
+          description: The only method accepted; `plain` is refused.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The current password of an account without two-step verification. Never logged.
+        code:
+          $ref: '#/components/schemas/TwoStepCode'
+          description: |
+            The 6 digits the authenticator app of an account with two-step verification shows now.
+            Works once. Never logged.
+        emailCode:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: The single-use verification code emailed for this session. Never logged.
+          examples: ['482913']
+    DesktopHandoffSsoApprovalStart:
+      type: object
+      additionalProperties: false
+      required: [codeChallenge, codeChallengeMethod]
+      description: The challenge of the desktop application, and the order of this start.
+      properties:
+        codeChallenge:
+          $ref: '#/components/schemas/DesktopHandoffCodeChallenge'
+        codeChallengeMethod:
+          type: string
+          const: S256
+          description: The only method accepted; `plain` is refused.
+        attemptSequence:
+          $ref: '#/components/schemas/SsoReauthenticationAttemptSequence'
+    DesktopHandoffApproval:
+      type: object
+      required: [approvalId, expiresAt]
+      properties:
+        approvalId:
+          $ref: '#/components/schemas/DesktopHandoffApprovalId'
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the approval ends unused, 5 minutes after the confirmation.
+    DesktopHandoff:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code:
+          $ref: '#/components/schemas/DesktopHandoffCode'
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the code stops working, 120 seconds after the issue.
+    DesktopHandoffCode:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
+      description: |
+        Opaque handoff code, 256 random bits in base64url without padding, in its canonical
+        encoding. A secret, single-use: never logged, never in an address of Cadenway.
+      examples: [SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw]
+    DesktopHandoffRedemption:
+      type: object
+      additionalProperties: false
+      required: [code, codeVerifier]
+      properties:
+        code:
+          $ref: '#/components/schemas/DesktopHandoffCode'
+        codeVerifier:
+          type: string
+          pattern: '^[A-Za-z0-9._~-]{43,128}$'
+          writeOnly: true
+          description: |
+            The verifier the desktop application kept since the start (RFC 7636: 43 to 128
+            unreserved characters). A secret: never logged.
+          examples: [dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk]
     SsoReauthenticationStart:
       type: object
       additionalProperties: false
@@ -5284,7 +5951,9 @@ components:
           x-extensible-enum: [desktop, mobile, tablet, unknown]
         browser:
           type: [string, 'null']
-          description: Name of the browser or client.
+          description: |
+            Name of the browser or client. A session of the desktop application reads
+            `Cadenway Desktop`, with the version of the application in `browserVersion`.
           examples: [Firefox]
         browserVersion:
           type: [string, 'null']

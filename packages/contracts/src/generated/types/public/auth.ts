@@ -350,6 +350,66 @@ export interface ProfilePatch {
 export interface EmptyRequest { [key: string]: never }
 
 /**
+ * The `S256` challenge of the desktop application's verifier: the base64url encoding,
+ * without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only the
+ * canonical encoding of 32 bytes, whose last character carries 4 bits.
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+ */
+export type DesktopHandoffCodeChallenge = string;
+
+/**
+ * Identifier of one handoff approval. It names the approval for the issue that consumes it,
+ * so an issue whose answer was lost can never use a later approval.
+ */
+export type DesktopHandoffApprovalId = string;
+
+export interface DesktopHandoffRequest {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  /** The only method accepted; `plain` is refused. */
+  codeChallengeMethod: 'S256';
+  /**
+     * The approval this issue consumes, as `POST /v1/auth/desktop/handoffs/approvals` or the
+     * finish of its company SSO flow returned it. Absent, the issue answers
+     * `403 auth.reauthentication-required` with the methods the confirmation needs.
+     */
+  approvalId?: DesktopHandoffApprovalId;
+}
+
+/**
+ * The 6 digits the authenticator app shows now, without a space. Works once: a code already
+ * accepted is refused. Never logged.
+ * @pattern ^[0-9]{6}$
+ */
+export type TwoStepCode = string;
+
+/**
+ * The challenge of the desktop application and the proof named by `details.methods`:
+ * `password`, `code`, `emailCode` or both codes together, as for
+ * `POST /v1/auth/reauthentication`. A password cannot be combined with either code.
+ */
+export interface DesktopHandoffApprovalRequest {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  /** The only method accepted; `plain` is refused. */
+  codeChallengeMethod: 'S256';
+  /**
+     * The current password of an account without two-step verification. Never logged.
+     * @minLength 1
+     * @maxLength 256
+     */
+  password?: string;
+  /**
+     * The 6 digits the authenticator app of an account with two-step verification shows now.
+     * Works once. Never logged.
+     */
+  code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
+}
+
+/**
  * The place of this start among the starts of the browser: higher than that of every
  * earlier start. The web application sends the current time in milliseconds since the Unix
  * epoch, raised above the last value it sent if the clock went back. Only the order counts:
@@ -359,6 +419,45 @@ export interface EmptyRequest { [key: string]: never }
  * @maximum 9007199254740991
  */
 export type SsoReauthenticationAttemptSequence = number;
+
+/**
+ * The challenge of the desktop application, and the order of this start.
+ */
+export interface DesktopHandoffSsoApprovalStart {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  /** The only method accepted; `plain` is refused. */
+  codeChallengeMethod: 'S256';
+  attemptSequence?: SsoReauthenticationAttemptSequence;
+}
+
+export interface DesktopHandoffApproval {
+  approvalId: DesktopHandoffApprovalId;
+  /** When the approval ends unused, 5 minutes after the confirmation. */
+  expiresAt: string;
+}
+
+/**
+ * Opaque handoff code, 256 random bits in base64url without padding, in its canonical
+ * encoding. A secret, single-use: never logged, never in an address of Cadenway.
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+ */
+export type DesktopHandoffCode = string;
+
+export interface DesktopHandoff {
+  code: DesktopHandoffCode;
+  /** When the code stops working, 120 seconds after the issue. */
+  expiresAt: string;
+}
+
+export interface DesktopHandoffRedemption {
+  code: DesktopHandoffCode;
+  /**
+     * The verifier the desktop application kept since the start (RFC 7636: 43 to 128
+     * unreserved characters). A secret: never logged.
+     * @pattern ^[A-Za-z0-9._~-]{43,128}$
+     */
+  codeVerifier: string;
+}
 
 /**
  * The start of a re-authentication at the company SSO. `{}` starts without order, as before.
@@ -431,13 +530,6 @@ export interface PasswordResetCompleted {
      */
   closedSessionCount: number;
 }
-
-/**
- * The 6 digits the authenticator app shows now, without a space. Works once: a code already
- * accepted is refused. Never logged.
- * @pattern ^[0-9]{6}$
- */
-export type TwoStepCode = string;
 
 /**
  * Submit the proof named by `details.methods`: `password`, `code`, `emailCode` or both
@@ -545,7 +637,8 @@ export interface Device {
      */
   type: string;
   /**
-     * Name of the browser or client.
+     * Name of the browser or client. A session of the desktop application reads
+     * `Cadenway Desktop`, with the version of the application in `browserVersion`.
      * @nullable
      */
   browser: string | null;
@@ -1429,6 +1522,69 @@ export type FederatedCallbackUnavailableResponse = Problem;
  * Signed in. The body describes the session; the token itself is only in the cookie.
  */
 export type SignedInResponse = SignedIn;
+
+/**
+ * Signed in in the desktop application's window, as a `200` sign-in with `rememberMe`. The
+ * body describes the session; the token itself is only in the cookie, which carries
+ * `Max-Age`.
+ */
+export type DesktopSignedInResponse = SignedIn;
+
+/**
+ * `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
+ * expired, already redeemed, or redeemed with a verifier of another challenge; or the
+ * browser session that issued it ended, the company SSO membership that bound that session
+ * ended, the deletion of its account is scheduled, or its account turned two-step
+ * verification on since the issue. The reason is not disclosed. The
+ * desktop application starts the sign-in again.
+ */
+export type DesktopHandoffRefusedResponse = Problem;
+
+/**
+ * - `auth.reauthentication-required`: `approvalId` is absent or names no approval of this
+ *   session for this challenge from the last 5 minutes that is still unused: the person has
+ *   not confirmed who they are for it (`POST /v1/auth/desktop/handoffs/approvals`), a newer
+ *   approval of the session replaced it, an earlier code used it, or closing the other
+ *   sessions, a password reset, the scheduling of the deletion or turning two-step
+ *   verification on ended it (for an account with two-step verification, the confirmation
+ *   needs a two-step proof). `details.methods` lists
+ *   the methods of "Recent authentication"; once the person confirms for this challenge, the
+ *   page asks for a code again. Clients ignore method values they do not recognize;
+ * - `auth.csrf-rejected`: see `CrossSiteRefused`;
+ * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
+ */
+export type DesktopHandoffIssuanceForbiddenResponse = Problem;
+
+/**
+ * The issue did not answer. Two cases, by `code`:
+ *
+ * - No code was issued: `organization.unavailable` when the session has a current
+ *   organization whose membership identity-service cannot verify while it reads the session,
+ *   and, with `details.service`, `upstream.unavailable` (identity-service refused the call or
+ *   does not serve the handoff yet), `upstream.unreachable`, `upstream.circuit-open` and
+ *   `upstream.unauthorized`, which all fail before identity-service runs the issue. The
+ *   approval is unused: the page may ask again.
+ * - The outcome is unknown: `upstream.timeout`, `upstream.deadline-exceeded` and
+ *   `upstream.failed`, with `details.service`. identity-service may have stored a code and
+ *   used the approval before the answer was lost; that code reaches no one and expires in
+ *   120 seconds. The gateway never retries the issue. The page asks the person to confirm
+ *   again for the same challenge, which replaces the approval the lost issue named, then
+ *   asks for a new code with the new `approvalId`. The lost issue, should it still reach
+ *   identity-service, finds its approval replaced and issues nothing, so it never uses the
+ *   new approval; asking without a new confirmation can answer
+ *   `403 auth.reauthentication-required`.
+ */
+export type DesktopHandoffIssuanceUnavailableResponse = Problem;
+
+/**
+ * The redemption could not complete, and the code may have been spent: the desktop
+ * application starts the sign-in again. `organization.unavailable` when identity-service
+ * cannot verify the company SSO membership that bound the browser session (no session is
+ * opened without it), or identity-service cannot answer: `upstream.unavailable`,
+ * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+ * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.
+ */
+export type DesktopHandoffUnavailableResponse = Problem;
 
 /**
  * The address and its password, or its email code, are right, and the account has two-step

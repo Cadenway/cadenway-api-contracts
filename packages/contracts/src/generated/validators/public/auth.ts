@@ -392,7 +392,9 @@ export const CompleteOAuthSignInResponse = zod.void()
  * identity provider knows one assertion consumer URL. Once its RelayState and browser
  * binding match, it always redirects to the fixed re-authentication continuation page, also
  * when the identity provider reports a failure or the assertion does not verify or names
- * another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. It
+ * another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. A flow
+ * started by `POST /v1/auth/desktop/handoffs/approvals/sso` does the same towards the desktop
+ * approval continuation page and `POST /v1/auth/desktop/handoffs/approvals/sso/finish`. It
  * never opens a session and never opens a window of recent authentication by itself.
  * @summary Receive a SAML identity provider's browser callback
  */
@@ -1251,6 +1253,247 @@ export const FinishSsoReauthenticationBody = zod.strictObject({
 export const FinishSsoReauthenticationResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('When the person last proved who they are in this session.'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the window ends, 10 minutes later; the guarded routes then answer\n`403 auth.reauthentication-required` again.\n')
+})
+
+
+/**
+ * Records an approval of this browser session for the desktop application that sent
+ * `codeChallenge` (see "Desktop application sign-in") and returns its `approvalId`, which
+ * `POST /v1/auth/desktop/handoffs` names to issue one code. The page calls it once the person
+ * has checked the confirmation code and confirmed. It checks the proof of `details.methods`
+ * exactly as `POST /v1/auth/reauthentication` does, with the same answers, attempts and
+ * lockouts, and for an account with two-step verification needs a two-step proof. An account
+ * whose method is `sso` or `sso-and-authenticator-app` confirms through
+ * `POST /v1/auth/desktop/handoffs/approvals/sso` instead.
+ *
+ * The approval belongs to this session and this challenge only and ends unused 5 minutes
+ * later. It opens no window of recent authentication: no other route accepts it, and the
+ * window of the session is left as it is. A new approval of the session replaces the ones it
+ * has not used. Closing the other sessions, a password reset that closes them, the scheduling
+ * of the deletion of the account and turning two-step verification on end it, even when they
+ * commit while it is being recorded. While identity-service does not serve the handoff, the
+ * route answers `503 upstream.unavailable`. A gateway that predates the route answers `404`.
+ *
+ * Requires an allowed Origin and `application/json`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Confirm who the signed-in person is for one desktop sign-in
+ */
+export const approveDesktopHandoffBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+export const approveDesktopHandoffBodyPasswordMax = 256;
+
+export const approveDesktopHandoffBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+export const approveDesktopHandoffBodyEmailCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const ApproveDesktopHandoffBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(approveDesktopHandoffBodyCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only the\ncanonical encoding of 32 bytes, whose last character carries 4 bits.\n'),
+  "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.'),
+  "password": zod.string().min(1).max(approveDesktopHandoffBodyPasswordMax).optional().describe('The current password of an account without two-step verification. Never logged.'),
+  "code": zod.string().regex(approveDesktopHandoffBodyCodeRegExp).optional().describe('The 6 digits the authenticator app of an account with two-step verification shows now.\nWorks once. Never logged.\n'),
+  "emailCode": zod.string().regex(approveDesktopHandoffBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.')
+}).describe('The challenge of the desktop application and the proof named by `details.methods`:\n`password`, `code`, `emailCode` or both codes together, as for\n`POST /v1/auth/reauthentication`. A password cannot be combined with either code.\n')
+
+export const ApproveDesktopHandoffResponse = zod.object({
+  "approvalId": zod.uuid().describe('Identifier of one handoff approval. It names the approval for the issue that consumes it,\nso an issue whose answer was lost can never use a later approval.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the approval ends unused, 5 minutes after the confirmation.')
+})
+
+
+/**
+ * Starts, for the desktop application that sent `codeChallenge`, the same confirmation at the
+ * company SSO as `POST /v1/auth/reauthentication/sso`, with the same checks, answers and
+ * order of the starts (`attemptSequence`), and returns the URL the browser navigates to. The
+ * flow keeps the challenge and is stored apart from the re-authentication flows, which it
+ * neither replaces nor orders: a start replaces the previous desktop approval flow of the
+ * session, `attemptSequence` orders it among those flows only, and no route of
+ * re-authentication finishes it. The identity provider posts back to
+ * `POST /v1/auth/sign-in/federated/saml/callback`, which redirects to the desktop approval
+ * continuation page of the web application; that page calls
+ * `POST /v1/auth/desktop/handoffs/approvals/sso/finish`. Starting records no approval and
+ * opens no window. While identity-service does not serve the handoff, the route answers
+ * `503 upstream.unavailable`.
+ *
+ * Requires an allowed Origin and `application/json`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Start confirming the signed-in person at their company SSO for one desktop sign-in
+ */
+export const startDesktopHandoffSsoApprovalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+export const startDesktopHandoffSsoApprovalBodyAttemptSequenceMax = 9007199254740991;
+
+
+
+export const StartDesktopHandoffSsoApprovalBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(startDesktopHandoffSsoApprovalBodyCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only the\ncanonical encoding of 32 bytes, whose last character carries 4 bits.\n'),
+  "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.'),
+  "attemptSequence": zod.int().min(1).max(startDesktopHandoffSsoApprovalBodyAttemptSequenceMax).optional().describe('The place of this start among the starts of the browser: higher than that of every\nearlier start. The web application sends the current time in milliseconds since the Unix\nepoch, raised above the last value it sent if the clock went back. Only the order counts:\nidentity-service compares it with the flows of the session that have not expired, never\nwith its own clock.\n')
+}).describe('The challenge of the desktop application, and the order of this start.')
+
+export const startDesktopHandoffSsoApprovalResponseAuthorizationUrlMax = 8192;
+
+
+export const startDesktopHandoffSsoApprovalResponseAuthorizationUrlRegExp = new RegExp('^https:[/][/]');
+
+
+export const StartDesktopHandoffSsoApprovalResponse = zod.object({
+  "authorizationUrl": zod.url().max(startDesktopHandoffSsoApprovalResponseAuthorizationUrlMax).regex(startDesktopHandoffSsoApprovalResponseAuthorizationUrlRegExp)
+})
+
+
+/**
+ * After the redirect to the desktop approval continuation page, submits JSON from an allowed
+ * Origin with the session cookie and the HttpOnly continuation cookie, as
+ * `POST /v1/auth/reauthentication/sso/finish` does, with the same checks in the same order
+ * and the same answers: the gateway clears the continuation cookie on every outcome, and
+ * every outcome consumes the receipt. Only the receipt of a flow started by
+ * `POST /v1/auth/desktop/handoffs/approvals/sso` for this session is accepted
+ * (`422 auth.sso-reauthentication-expired` otherwise). On success it records the approval of
+ * the challenge of the flow, as `POST /v1/auth/desktop/handoffs/approvals` does, and returns
+ * its `approvalId`; it opens no window of recent authentication. While identity-service does
+ * not serve the handoff, the route answers `503 upstream.unavailable`. Session only: a
+ * personal API token gets `403 auth.api-token-not-accepted`.
+ * @summary Complete the confirmation at the company SSO for one desktop sign-in
+ */
+export const finishDesktopHandoffSsoApprovalBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const FinishDesktopHandoffSsoApprovalBody = zod.strictObject({
+  "code": zod.string().regex(finishDesktopHandoffSsoApprovalBodyCodeRegExp).optional().describe('The 6 digits the authenticator app shows now, for `sso-and-authenticator-app`. Works\nonce. Never logged.\n')
+}).describe('Completes the confirmation at the company SSO. Empty for `sso`; `code` is required for\n`sso-and-authenticator-app`. The receipt travels only in the continuation cookie.\n')
+
+export const FinishDesktopHandoffSsoApprovalResponse = zod.object({
+  "approvalId": zod.uuid().describe('Identifier of one handoff approval. It names the approval for the issue that consumes it,\nso an issue whose answer was lost can never use a later approval.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the approval ends unused, 5 minutes after the confirmation.')
+})
+
+
+/**
+ * Issues a handoff code for the desktop application that sent `codeChallenge` (see "Desktop
+ * application sign-in"). The web application calls it from its desktop sign-in page, in the
+ * browser, once the person has confirmed that the desktop application may open a session
+ * of this account; it then opens `cadenway://auth/callback` with the code and the `state`
+ * the application gave it. Each call issues a new code: single-use, valid 120 seconds,
+ * bound to this account, this session and the challenge. Issuing a code opens no session
+ * and requires the approval that `approvalId` names: an approval of this browser session for
+ * this challenge (`POST /v1/auth/desktop/handoffs/approvals` or its company SSO flow; for an
+ * account with two-step verification, with a two-step proof), less than 5 minutes old, not
+ * replaced by a newer approval of the session, and that no code used. Without `approvalId`,
+ * or when it names no such approval, the route answers `403 auth.reauthentication-required`,
+ * and the page confirms the person's identity for this challenge before it asks again. The
+ * issue consumes the approval, so each code needs a confirmation of its own; the
+ * recent-authentication window of the session, which no handoff uses, is left as it is.
+ * Closing the other sessions, a password reset that closes them, the scheduling of the
+ * deletion of the account and turning two-step verification on refuse every code issued
+ * before and end the approvals not used yet. While identity-service does not serve the
+ * handoff, the route answers `503 upstream.unavailable`. The gateway never retries the issue:
+ * an issue whose outcome it does not know may have used the approval.
+ *
+ * This credential action returns `200`; the code has no retrievable resource URL. The code
+ * is a secret: the web application puts it in the `cadenway://` address only, never in an
+ * address of Cadenway, and the gateway never logs it. Session only: a personal API token
+ * gets `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Hand the browser session's account to the desktop application
+ */
+export const issueDesktopHandoffBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+
+
+export const IssueDesktopHandoffBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(issueDesktopHandoffBodyCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only the\ncanonical encoding of 32 bytes, whose last character carries 4 bits.\n'),
+  "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.'),
+  "approvalId": zod.uuid().optional().describe('The approval this issue consumes, as `POST /v1/auth/desktop/handoffs/approvals` or the\nfinish of its company SSO flow returned it. Absent, the issue answers\n`403 auth.reauthentication-required` with the methods the confirmation needs.\n')
+})
+
+export const issueDesktopHandoffResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+
+
+export const IssueDesktopHandoffResponse = zod.object({
+  "code": zod.string().regex(issueDesktopHandoffResponseCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, in its canonical\nencoding. A secret, single-use: never logged, never in an address of Cadenway.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 120 seconds after the issue.')
+})
+
+
+/**
+ * Redeems a handoff code with the `codeVerifier` whose `S256` challenge it was issued for,
+ * and opens a session in the desktop application's window (see "Desktop application
+ * sign-in"). The web application calls it from its desktop completion page, in the desktop
+ * window, with the code and the verifier the desktop application handed it.
+ *
+ * The code is consumed when identity-service receives the redemption, whatever its
+ * outcome. A code that is unknown, expired, already redeemed or redeemed with a verifier of
+ * another challenge, a browser session that ended since the issue, a company SSO membership
+ * that bound that session and has ended since, an account whose deletion is now scheduled
+ * and an account that turned two-step verification on since the issue all answer the same `422 auth.desktop-handoff-refused`, and the desktop
+ * application asks the person to sign in again from the start. A `503` spends it too:
+ * `organization.unavailable` when the company SSO membership that bound the browser
+ * session cannot be verified, and an `upstream.unavailable` may come after identity-service
+ * received the code. A sign-out of every other session (even from the browser session that
+ * issued the code), a password reset that closes them or a scheduled deletion that commits
+ * before the redemption refuses it, and one that commits after it also ends the new
+ * session. A sign-out of the browser session alone refuses a redemption that has not
+ * happened yet, and leaves an open desktop session open.
+ *
+ * Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
+ * the code reaches identity-service: the page may send the same code and verifier again,
+ * after `Retry-After` for a `429`, while the code is valid. The gateway's CORS policy exposes
+ * `Retry-After` (`Access-Control-Expose-Headers`) to the allowed web origins, so the page
+ * can read it. After any other answer, or
+ * none (a timeout, a network error), the page never sends the code again, even when it
+ * may not have been received: it asks the desktop application to start the sign-in again.
+ *
+ * The new session belongs to the account of the code. It starts in the current organization
+ * of the browser session when it had one, keeps the organization membership a company SSO
+ * sign-in bound that session to, and is persistent, as a sign-in with `rememberMe`: the
+ * cookie lasts until `session.expiresAt`, 30 days after the redemption, and the session
+ * also ends after the inactivity the policy of its current organization sets. It skips the
+ * two-step challenge, which the browser session passed under the account's current policy
+ * before it issued the code, and has no recent authentication: a guarded action asks the person to confirm,
+ * as in a new session, in the desktop window except for the company SSO (see "Desktop
+ * application sign-in"). A redemption from a device the account did not use in the last 90
+ * days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
+ *
+ * The gateway accepts at most 10 redemptions per minute from one client address
+ * (`429 rate-limit.exceeded` with `Retry-After`) and never logs the code or the verifier.
+ * Only a `200` means signed in. No session needed. Scopes: none.
+ * @summary Open a desktop application session with a handoff code
+ */
+export const redeemDesktopHandoffBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+export const redeemDesktopHandoffBodyCodeVerifierRegExp = new RegExp('^[A-Za-z0-9._~-]{43,128}$');
+
+
+export const RedeemDesktopHandoffBody = zod.strictObject({
+  "code": zod.string().regex(redeemDesktopHandoffBodyCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, in its canonical\nencoding. A secret, single-use: never logged, never in an address of Cadenway.\n'),
+  "codeVerifier": zod.string().regex(redeemDesktopHandoffBodyCodeVerifierRegExp).describe('The verifier the desktop application kept since the start (RFC 7636: 43 to 128\nunreserved characters). A secret: never logged.\n')
+})
+
+export const redeemDesktopHandoffResponseUserEmailMax = 254;
+
+export const redeemDesktopHandoffResponseUserTimeZoneMax = 64;
+
+
+
+
+export const RedeemDesktopHandoffResponse = zod.object({
+  "user": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
+  "email": zod.email().max(redeemDesktopHandoffResponseUserEmailMax).describe('Email address, compared without regard to case.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
+  "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
+  "timeZone": zod.string().min(1).max(redeemDesktopHandoffResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
+  "session": zod.object({
+  "id": zod.uuid().describe('Id of the session; not its token.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
+}),
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
 })
 
 
@@ -2263,7 +2506,7 @@ export const ListSessionsResponse = zod.object({
   "current": zod.boolean().describe('`true` for the session of the request ("This device").'),
   "device": zod.object({
   "type": zod.string().describe('`desktop`, `mobile` or `tablet`, or `unknown` when the `User-Agent` does not tell.\nLater versions may add types; a client shows an unknown one as `unknown`.\n'),
-  "browser": zod.string().nullable().describe('Name of the browser or client.'),
+  "browser": zod.string().nullable().describe('Name of the browser or client. A session of the desktop application reads\n`Cadenway Desktop`, with the version of the application in `browserVersion`.\n'),
   "browserVersion": zod.string().nullable().describe('Major version of the browser.'),
   "os": zod.string().nullable().describe('Name of the operating system.'),
   "osVersion": zod.string().nullable().describe('Version of the operating system, `null` when the `User-Agent` does not tell it\nreliably: browsers report Windows 10 and 11 alike and freeze the version of macOS.\n')
@@ -2304,9 +2547,10 @@ export const RevokeSessionResponse = zod.void()
  * confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
  * device of the account is forgotten too, this browser's included: the next sign-in of an
  * account with two-step verification answers its challenge on every device. The personal API
- * tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each
- * closed session. The body is an empty JSON object. Session only: a personal API token gets
- * `403 auth.api-token-not-accepted`.
+ * tokens stay. A desktop application sign-in this browser started and that has not ended yet
+ * can no longer open a session. Recent authentication is not required. Emits
+ * `session.revoked.v1` for each closed session. The body is an empty JSON object. Session
+ * only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Close every other session
  */
 export const RevokeOtherSessionsBody = zod.object({

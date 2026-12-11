@@ -129,11 +129,16 @@ export interface FederatedReceipt {
      * identity-service sends `reauthentication`, without `intent`, only for the receipt of
      * a flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,
      * finished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`
-     * behind the re-authentication continuation URL, and omits it otherwise. The gateway
+     * behind the re-authentication continuation URL, `desktop-handoff-approval` only for
+     * the receipt of a flow started by
+     * `POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso`, finished by
+     * `POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso/finish` behind
+     * the desktop approval continuation URL, and omits it otherwise. The gateway
      * reads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not
      * know without redirecting to any continuation. Only the gateway that serves
-     * `POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a
-     * `purpose` reaches a gateway that predates it.
+     * `POST /v1/auth/reauthentication/sso` calls the internal start, and only the gateway
+     * that serves `POST /v1/auth/desktop/handoffs/approvals/sso` calls the start of a
+     * desktop approval, so no receipt with a `purpose` reaches a gateway that predates it.
      */
   purpose?: string;
   /** At most two minutes after issue. */
@@ -525,6 +530,86 @@ export interface PasswordSignIn {
   trustedDeviceToken?: TrustedDeviceToken;
 }
 
+/**
+ * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+ */
+export type DesktopHandoffCodeChallenge = string;
+
+/**
+ * Identifier of one handoff approval, which the issue that consumes it names.
+ */
+export type DesktopHandoffApprovalId = string;
+
+export interface DesktopHandoffIssuance {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  codeChallengeMethod: 'S256';
+  /** The approval the issue consumes, as the public request named it. */
+  approvalId?: DesktopHandoffApprovalId;
+}
+
+/**
+ * The challenge and the proof required by the account: `password`, `code`, `emailCode` or
+ * both codes together. A password cannot be combined with either code.
+ */
+export interface DesktopHandoffApprovalRequest {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  codeChallengeMethod: 'S256';
+  /**
+     * Never logged.
+     * @minLength 1
+     * @maxLength 256
+     */
+  password?: string;
+  code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
+}
+
+export interface DesktopHandoffSsoApprovalStartInternal {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  codeChallengeMethod: 'S256';
+  /**
+     * The `attemptSequence` of the public start, unchanged. Only its order among the desktop
+     * approval flows of the session counts.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  attemptSequence?: number;
+}
+
+export interface DesktopHandoffApproval {
+  approvalId: DesktopHandoffApprovalId;
+  /** When the approval ends unused, 5 minutes after the confirmation. */
+  expiresAt: string;
+}
+
+/**
+ * Opaque handoff code, 256 random bits in base64url without padding, returned once. A
+ * secret: never logged; identity-service keeps only its SHA-256 hash.
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+ */
+export type DesktopHandoffCode = string;
+
+export interface DesktopHandoff {
+  code: DesktopHandoffCode;
+  /** When the code stops working, 120 seconds after the issue. */
+  expiresAt: string;
+}
+
+export interface DesktopHandoffRedemption {
+  code: DesktopHandoffCode;
+  /**
+     * The verifier of the challenge of the code (RFC 7636). A secret, never logged.
+     * @pattern ^[A-Za-z0-9._~-]{43,128}$
+     */
+  codeVerifier: string;
+  client: Client;
+}
+
 export interface Session {
   id: string;
   /** When the session ends at the latest, whatever its activity. */
@@ -626,6 +711,28 @@ export interface SessionIssued {
      */
   deletionCancelled?: boolean;
   trustedDevice?: TrustedDevice;
+}
+
+export type DesktopHandoffSessionIssuedSession = Session & {
+  /** A desktop session lasts until `expiresAt`, whatever the window does. */
+  persistent: true;
+};
+
+/**
+ * The answer of a redemption. Unlike `SessionIssued`, it never cancels a deletion (a
+ * scheduled deletion refuses the redemption) and never trusts a device, and its session is
+ * always persistent.
+ */
+export interface DesktopHandoffSessionIssued {
+  /**
+     * Opaque session token (256 random bits), returned once. A secret: never logged, never
+     * stored by the gateway.
+     * @minLength 1
+     * @maxLength 256
+     */
+  token: string;
+  session: DesktopHandoffSessionIssuedSession;
+  user: User;
 }
 
 export interface IntrospectionRequest {
@@ -1078,7 +1185,10 @@ export interface DeletionScheduled {
 export interface Device {
   /** `desktop`, `mobile`, `tablet` or `unknown` today; more later (`x-extensible-enum`). */
   type: string;
-  /** @nullable */
+  /**
+     * `Cadenway Desktop` for a session of the desktop application (see "Desktop sign-in handoff").
+     * @nullable
+     */
   browser: string | null;
   /**
      * Major version.
@@ -2157,6 +2267,13 @@ export type OrganizationNotFoundResponse = Problem;
 export type SessionIssuedResponse = SessionIssued;
 
 /**
+ * The desktop session is open. As for `SessionIssued`, `token` is returned here only, once;
+ * the session is always persistent, so the gateway sets the cookie with `Max-Age` until
+ * `session.expiresAt`, and the desktop window keeps it when it closes.
+ */
+export type DesktopHandoffSessionIssuedResponse = DesktopHandoffSessionIssued;
+
+/**
  * `request.invalid`: the request does not match the schema; one `details.issues` entry per issue.
  */
 export type BadRequestResponse = Problem;
@@ -2261,6 +2378,39 @@ export type AccountLockedResponse = Problem;
  * seconds after the last accepted request, or the end of the hour.
  */
 export type CodeThrottledResponse = Problem;
+
+/**
+ * `auth.desktop-handoff-refused`: the code is unknown, expired, already redeemed or redeemed
+ * with a verifier of another challenge, the issuing session ended, the SAML source
+ * membership of the issuing session ended, or the deletion of the account is scheduled. The
+ * reason is not disclosed.
+ */
+export type DesktopHandoffRefusedResponse = Problem;
+
+/**
+ * - `auth.reauthentication-required`: `approvalId` is absent or names no unused handoff
+ *   approval of the session for this challenge from the last 5 minutes, recorded under the
+ *   account's current revocation generation and the current epoch (see "Desktop sign-in
+ *   handoff").
+ *   `details.methods` lists the methods of the account, as for "Recent authentication". The
+ *   gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
+ * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+ */
+export type DesktopHandoffForbiddenResponse = Problem;
+
+/**
+ * - `session.not-found`: no open session with this id belongs to the actor. The gateway
+ *   answers `401 auth.session-expired`, since the session ended after its introspection;
+ * - `http.not-found`: the handoff is not enabled yet (see "Rollout of the handoff"). The
+ *   gateway answers `503 upstream.unavailable`.
+ */
+export type DesktopHandoffSessionNotFoundResponse = Problem;
+
+/**
+ * `http.not-found`: the handoff is not enabled yet (see "Rollout of the handoff"). The gateway
+ * answers `503 upstream.unavailable`.
+ */
+export type DesktopHandoffDisabledResponse = Problem;
 
 /**
  * `session.not-found`: no session with this id belongs to the actor.

@@ -14,7 +14,8 @@ export interface Device {
      */
   type: string;
   /**
-     * Name of the browser or client.
+     * Name of the browser or client. A session of the desktop application reads
+     * `Cadenway Desktop`, with the version of the application in `browserVersion`.
      * @nullable
      */
   browser: string | null;

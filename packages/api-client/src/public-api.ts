@@ -307,11 +307,13 @@ export {
   type AnswerSignInChallengeWithAuthenticatorAppClientResult,
   type AnswerSignInChallengeWithBackupCodeClientResult,
   type AnswerSignInChallengeWithSecurityKeyClientResult,
+  type ApproveDesktopHandoffClientResult,
   type ClearStatusMessageClientResult,
   type CompleteOAuthSignInClientResult,
   type CompleteSamlSignInClientResult,
   type ConfirmPasswordResetClientResult,
   type DiscoverSignInMethodsClientResult,
+  type FinishDesktopHandoffSsoApprovalClientResult,
   type FinishFederatedSignInClientResult,
   type FinishSsoReauthenticationClientResult,
   type GetCurrentUserClientResult,
@@ -319,8 +321,10 @@ export {
   type GetStatusMessageClientResult,
   type InspectPasswordResetLinkClientResult,
   type InspectSignInChallengeClientResult,
+  type IssueDesktopHandoffClientResult,
   type ListEnabledSignUpProvidersClientResult,
   type ReauthenticateClientResult,
+  type RedeemDesktopHandoffClientResult,
   type RequestPasswordResetClientResult,
   type RequestReauthenticationEmailCodeClientResult,
   type RequestSignInCodeClientResult,
@@ -330,6 +334,7 @@ export {
   type SignInWithPasswordClientResult,
   type SignOutClientResult,
   type SignUpClientResult,
+  type StartDesktopHandoffSsoApprovalClientResult,
   type StartFederatedSignInClientResult,
   type StartFederatedSignUpClientResult,
   type StartSsoReauthenticationClientResult,
@@ -386,6 +391,20 @@ export type { CurrentStatusMessage } from './generated/public/auth/model/current
 export type { CurrentUser } from './generated/public/auth/model/currentUser';
 export type { DateFormat } from './generated/public/auth/model/dateFormat';
 export type { DeletionScheduled } from './generated/public/auth/model/deletionScheduled';
+export type { DesktopHandoff } from './generated/public/auth/model/desktopHandoff';
+export type { DesktopHandoffApproval } from './generated/public/auth/model/desktopHandoffApproval';
+export type { DesktopHandoffApprovalId } from './generated/public/auth/model/desktopHandoffApprovalId';
+export type { DesktopHandoffApprovalRequest } from './generated/public/auth/model/desktopHandoffApprovalRequest';
+export type { DesktopHandoffCode } from './generated/public/auth/model/desktopHandoffCode';
+export type { DesktopHandoffCodeChallenge } from './generated/public/auth/model/desktopHandoffCodeChallenge';
+export type { DesktopHandoffIssuanceForbiddenResponse } from './generated/public/auth/model/desktopHandoffIssuanceForbiddenResponse';
+export type { DesktopHandoffIssuanceUnavailableResponse } from './generated/public/auth/model/desktopHandoffIssuanceUnavailableResponse';
+export type { DesktopHandoffRedemption } from './generated/public/auth/model/desktopHandoffRedemption';
+export type { DesktopHandoffRefusedResponse } from './generated/public/auth/model/desktopHandoffRefusedResponse';
+export type { DesktopHandoffRequest } from './generated/public/auth/model/desktopHandoffRequest';
+export type { DesktopHandoffSsoApprovalStart } from './generated/public/auth/model/desktopHandoffSsoApprovalStart';
+export type { DesktopHandoffUnavailableResponse } from './generated/public/auth/model/desktopHandoffUnavailableResponse';
+export type { DesktopSignedInResponse } from './generated/public/auth/model/desktopSignedInResponse';
 export type { Device } from './generated/public/auth/model/device';
 export type { Email } from './generated/public/auth/model/email';
 export type { EmailChangeCodeRefusedResponse } from './generated/public/auth/model/emailChangeCodeRefusedResponse';

@@ -163,7 +163,7 @@ export const completeOAuthSignInInternalResponseReceiptRegExp = new RegExp('^[A-
 export const CompleteOAuthSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeOAuthSignInInternalResponseReceiptMin).max(completeOAuthSignInInternalResponseReceiptMax).regex(completeOAuthSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
   "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL, unless `purpose` is present.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
-  "purpose": zod.string().optional().describe('The purpose of a flow that `intent` does not name, fixed at its start.\nidentity-service sends `reauthentication`, without `intent`, only for the receipt of\na flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,\nfinished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`\nbehind the re-authentication continuation URL, and omits it otherwise. The gateway\nreads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not\nknow without redirecting to any continuation. Only the gateway that serves\n`POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a\n`purpose` reaches a gateway that predates it.\n'),
+  "purpose": zod.string().optional().describe('The purpose of a flow that `intent` does not name, fixed at its start.\nidentity-service sends `reauthentication`, without `intent`, only for the receipt of\na flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,\nfinished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`\nbehind the re-authentication continuation URL, `desktop-handoff-approval` only for\nthe receipt of a flow started by\n`POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso`, finished by\n`POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso/finish` behind\nthe desktop approval continuation URL, and omits it otherwise. The gateway\nreads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not\nknow without redirecting to any continuation. Only the gateway that serves\n`POST /v1/auth/reauthentication/sso` calls the internal start, and only the gateway\nthat serves `POST /v1/auth/desktop/handoffs/approvals/sso` calls the start of a\ndesktop approval, so no receipt with a `purpose` reaches a gateway that predates it.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -188,7 +188,10 @@ export const CompleteOAuthSignInInternalResponse = zod.object({
  * provider failure, an assertion that does not verify, a stale authentication or another
  * account is recorded as the outcome of the receipt, without a reason, and the finish
  * reports it. The finish, not the callback, verifies the originating membership. Neither
- * the callback nor the receipt opens a window of recent authentication.
+ * the callback nor the receipt opens a window of recent authentication. A flow of
+ * `POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso` is checked the same
+ * way and answers a receipt of `purpose: desktop-handoff-approval`, which records no
+ * approval by itself.
  * Internal token: actor `anonymous`, no organization.
  * @summary Validate a SAML assertion and issue a continuation receipt
  */
@@ -223,7 +226,7 @@ export const completeSamlSignInInternalResponseReceiptRegExp = new RegExp('^[A-Z
 export const CompleteSamlSignInInternalResponse = zod.object({
   "receipt": zod.string().min(completeSamlSignInInternalResponseReceiptMin).max(completeSamlSignInInternalResponseReceiptMax).regex(completeSamlSignInInternalResponseReceiptRegExp).describe('Opaque, single-use receipt issued after a verified provider response.'),
   "intent": zod.enum(['sign-in', 'link']).optional().describe('The intent of the flow, fixed at its start. identity-service sends it only for a\nflow of intent `link`, finished by\n`POST /internal/v1/users/{userId}/sign-in-providers/linking/finish` behind the link\ncontinuation URL; it omits it for a sign-in flow, so that a gateway that predates\nlinking receives the receipt it always did. The schema declares no default: a\nvalidator leaves an absent member absent, and the gateway reads an absent member as\n`sign-in`, finished by `POST /internal/v1/auth/sign-in/federated/finish` behind the\nsign-in continuation URL, unless `purpose` is present.\nOnly the internal link start creates a flow of intent `link`, and identity-service\nserves it only after every gateway instance routes by this member (see "Sign-in\nproviders").\n'),
-  "purpose": zod.string().optional().describe('The purpose of a flow that `intent` does not name, fixed at its start.\nidentity-service sends `reauthentication`, without `intent`, only for the receipt of\na flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,\nfinished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`\nbehind the re-authentication continuation URL, and omits it otherwise. The gateway\nreads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not\nknow without redirecting to any continuation. Only the gateway that serves\n`POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a\n`purpose` reaches a gateway that predates it.\n'),
+  "purpose": zod.string().optional().describe('The purpose of a flow that `intent` does not name, fixed at its start.\nidentity-service sends `reauthentication`, without `intent`, only for the receipt of\na flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,\nfinished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`\nbehind the re-authentication continuation URL, `desktop-handoff-approval` only for\nthe receipt of a flow started by\n`POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso`, finished by\n`POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso/finish` behind\nthe desktop approval continuation URL, and omits it otherwise. The gateway\nreads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not\nknow without redirecting to any continuation. Only the gateway that serves\n`POST /v1/auth/reauthentication/sso` calls the internal start, and only the gateway\nthat serves `POST /v1/auth/desktop/handoffs/approvals/sso` calls the start of a\ndesktop approval, so no receipt with a `purpose` reaches a gateway that predates it.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('At most two minutes after issue.')
 })
 
@@ -1675,7 +1678,8 @@ export const InspectPasswordResetLinkInternalResponse = zod.object({
  *   `422 auth.password-too-short` or `422 auth.password-compromised`, which leave the link
  *   usable.
  * - `closeOtherSessions` (`true` by default) revokes every open session of the account, each
- *   with `session.revoked.v1`.
+ *   with `session.revoked.v1`, and advances the session revocation generation of the account,
+ *   which refuses every desktop handoff approval and code issued before.
  * - Ends the lockout of the password sign-in of the address, drops a pending change of
  *   address, ends the recent authentication of the sessions it leaves open, voids the open
  *   challenge and every pending two-step setup and key registration of the account, and
@@ -1722,7 +1726,8 @@ export const ConfirmPasswordResetInternalResponse = zod.object({
 
 /**
  * Checks the proof required by the account and opens the 10-minute window of recent
- * authentication for this session. The proof is one of `password`, `code`, `emailCode` or
+ * authentication for this session. It never stores a handoff approval (see "Desktop sign-in
+ * handoff"). The proof is one of `password`, `code`, `emailCode` or
  * both codes together. An empty request or a password combined with either code answers
  * `400 request.invalid`. A proof that does not match the required method answers
  * `403 auth.reauthentication-required` with `details.methods` without counting an attempt,
@@ -1758,7 +1763,7 @@ export const ReauthenticateInternalBody = zod.object({
 
 export const ReauthenticateInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.\n')
 })
 
 
@@ -1907,7 +1912,7 @@ export const FinishSsoReauthenticationInternalBody = zod.strictObject({
 
 export const FinishSsoReauthenticationInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.\n')
 })
 
 
@@ -1930,16 +1935,19 @@ export const GetRecentAuthenticationInternalParams = zod.object({
 
 export const GetRecentAuthenticationInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.\n')
 })
 
 
 /**
- * Revokes every open session of the actor except `sessionId`, each with
- * `session.revoked.v1`, and says how many, and forgets every trusted device of the account,
- * the one of `sessionId` included. The personal API tokens stay. A session of another
- * user, an unknown or an ended one, answers `404 session.not-found` and revokes nothing.
- * Internal token: actor `user`, no organization.
+ * Revokes every open session of the actor except `sessionId`, each with `session.revoked.v1`,
+ * and says how many, forgets every trusted device of the account, the one of `sessionId`
+ * included, and advances the session revocation generation of the account, which refuses every
+ * desktop handoff approval and code issued before, those of `sessionId` and those being
+ * redeemed included
+ * (see "Desktop sign-in handoff"). The personal API tokens stay. A session of another user, an
+ * unknown or an ended one, answers `404 session.not-found` and revokes nothing. Internal
+ * token: actor `user`, no organization.
  * @summary Revoke every other session of the actor
  */
 export const RevokeOtherSessionsInternalParams = zod.object({
@@ -1953,6 +1961,242 @@ export const revokeOtherSessionsInternalResponseRevokedCountMin = 0;
 export const RevokeOtherSessionsInternalResponse = zod.object({
   "revokedCount": zod.int().min(revokeOtherSessionsInternalResponseRevokedCountMin).describe('Sessions revoked by the request.')
 })
+
+
+/**
+ * Checks the proof as `POST /internal/v1/sessions/{sessionId}/reauthentication` does, with
+ * the same answers, attempts and lockouts, then records a handoff approval of `sessionId` for
+ * `codeChallenge`, valid 5 minutes, by the rules of "Desktop sign-in handoff" above, for
+ * `POST /v1/auth/desktop/handoffs/approvals`. Under the lock on the account and in one
+ * transaction, it reads the methods the account requires now, checks the proof against them,
+ * deletes the approvals of the session not used yet and stores the new one with the account's
+ * current revocation generation and the handoff epoch. It opens no window of recent
+ * authentication. An account whose method is `sso` or `sso-and-authenticator-app` answers
+ * `403 auth.reauthentication-required` with its `details.methods`.
+ * A session of another user, an unknown or an ended one, answers `404 session.not-found`,
+ * which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
+ * (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
+ * answers as `503 upstream.unavailable`. Internal token: actor `user`, no organization.
+ * @summary Record a desktop sign-in handoff approval for a session
+ */
+export const ApproveDesktopHandoffInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const approveDesktopHandoffInternalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+export const approveDesktopHandoffInternalBodyPasswordMax = 256;
+
+export const approveDesktopHandoffInternalBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+export const approveDesktopHandoffInternalBodyEmailCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const ApproveDesktopHandoffInternalBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(approveDesktopHandoffInternalBodyCodeChallengeRegExp).describe('The base64url SHA-256 of the desktop application\'s verifier, without padding (RFC 7636 `S256`).'),
+  "codeChallengeMethod": zod.literal("S256"),
+  "password": zod.string().min(1).max(approveDesktopHandoffInternalBodyPasswordMax).optional().describe('Never logged.'),
+  "code": zod.string().regex(approveDesktopHandoffInternalBodyCodeRegExp).optional().describe('The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.'),
+  "emailCode": zod.string().regex(approveDesktopHandoffInternalBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.')
+}).describe('The challenge and the proof required by the account: `password`, `code`, `emailCode` or\nboth codes together. A password cannot be combined with either code.\n')
+
+export const ApproveDesktopHandoffInternalResponse = zod.object({
+  "approvalId": zod.uuid().describe('Identifier of one handoff approval, which the issue that consumes it names.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the approval ends unused, 5 minutes after the confirmation.')
+})
+
+
+/**
+ * Starts a SAML flow with the same selection of the link, checks, answers and order of the
+ * starts as `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`, for
+ * `POST /v1/auth/desktop/handoffs/approvals/sso`. The flow keeps `codeChallenge` and the
+ * handoff epoch, and is stored apart from the re-authentication flows: it replaces the
+ * previous desktop approval flow of the session only, its `attemptSequence` is compared with
+ * those flows only, and its callback receipt carries `purpose: desktop-handoff-approval`,
+ * which no re-authentication finish accepts. A version of identity-service without this route
+ * has no such flow, so its callback finds none for the RelayState. Starting stores no
+ * approval and opens no window. A session of another user, an unknown or an ended one,
+ * answers `404 session.not-found`; while the handoff is not enabled, `404 http.not-found`.
+ * Internal token: actor `user`, no organization.
+ * @summary Start a company SSO flow that approves one desktop sign-in handoff
+ */
+export const StartDesktopHandoffSsoApprovalInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const startDesktopHandoffSsoApprovalInternalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+export const startDesktopHandoffSsoApprovalInternalBodyAttemptSequenceMax = 9007199254740991;
+
+
+
+export const StartDesktopHandoffSsoApprovalInternalBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(startDesktopHandoffSsoApprovalInternalBodyCodeChallengeRegExp).describe('The base64url SHA-256 of the desktop application\'s verifier, without padding (RFC 7636 `S256`).'),
+  "codeChallengeMethod": zod.literal("S256"),
+  "attemptSequence": zod.int().min(1).max(startDesktopHandoffSsoApprovalInternalBodyAttemptSequenceMax).optional().describe('The `attemptSequence` of the public start, unchanged. Only its order among the desktop\napproval flows of the session counts.\n')
+})
+
+export const startDesktopHandoffSsoApprovalInternalResponseAuthorizationUrlMax = 8192;
+
+
+export const startDesktopHandoffSsoApprovalInternalResponseAuthorizationUrlRegExp = new RegExp('^https:[/][/]');
+export const startDesktopHandoffSsoApprovalInternalResponseBrowserBindingMin = 32;
+export const startDesktopHandoffSsoApprovalInternalResponseBrowserBindingMax = 128;
+
+
+export const startDesktopHandoffSsoApprovalInternalResponseBrowserBindingRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const StartDesktopHandoffSsoApprovalInternalResponse = zod.object({
+  "authorizationUrl": zod.url().max(startDesktopHandoffSsoApprovalInternalResponseAuthorizationUrlMax).regex(startDesktopHandoffSsoApprovalInternalResponseAuthorizationUrlRegExp),
+  "browserBinding": zod.string().min(startDesktopHandoffSsoApprovalInternalResponseBrowserBindingMin).max(startDesktopHandoffSsoApprovalInternalResponseBrowserBindingMax).regex(startDesktopHandoffSsoApprovalInternalResponseBrowserBindingRegExp).describe('Opaque, single-flow browser credential generated by Identity.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('Expiration of the flow and browser binding, at most ten minutes after issue.')
+})
+
+
+/**
+ * Consumes the unexpired receipt once, on every outcome, then runs the checks of
+ * `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish` in the same order,
+ * with the same answers, except that the receipt must be of
+ * `purpose: desktop-handoff-approval`, bound to the account and `sessionId` and of the
+ * current handoff epoch (`422 auth.sso-reauthentication-expired` otherwise). Then it records
+ * the approval of the challenge of the flow as
+ * `POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals` does, under the lock on
+ * the account with the methods the account requires now, the current revocation generation
+ * and the epoch, and returns it; it opens no window of recent authentication. A session of
+ * another user, an unknown or an ended one, answers `404 session.not-found`; while the
+ * handoff is not enabled, `404 http.not-found`. Internal token: actor `user`, no
+ * organization.
+ * @summary Redeem a desktop approval receipt and record the approval
+ */
+export const FinishDesktopHandoffSsoApprovalInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const finishDesktopHandoffSsoApprovalInternalBodyReceiptMin = 32;
+export const finishDesktopHandoffSsoApprovalInternalBodyReceiptMax = 128;
+
+
+export const finishDesktopHandoffSsoApprovalInternalBodyReceiptRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+export const finishDesktopHandoffSsoApprovalInternalBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const FinishDesktopHandoffSsoApprovalInternalBody = zod.strictObject({
+  "receipt": zod.string().min(finishDesktopHandoffSsoApprovalInternalBodyReceiptMin).max(finishDesktopHandoffSsoApprovalInternalBodyReceiptMax).regex(finishDesktopHandoffSsoApprovalInternalBodyReceiptRegExp).describe('The value of the continuation cookie the gateway received. Never logged.'),
+  "code": zod.string().regex(finishDesktopHandoffSsoApprovalInternalBodyCodeRegExp).optional().describe('The authenticator app code, required for `sso-and-authenticator-app`. Never logged.')
+})
+
+export const FinishDesktopHandoffSsoApprovalInternalResponse = zod.object({
+  "approvalId": zod.uuid().describe('Identifier of one handoff approval, which the issue that consumes it names.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the approval ends unused, 5 minutes after the confirmation.')
+})
+
+
+/**
+ * Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
+ * "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
+ * new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
+ * neither opens nor extends a session. It requires the handoff approval that `approvalId`
+ * names, of the session, for `codeChallenge`, unused, unexpired and recorded under the
+ * account's current revocation generation and the current epoch, and consumes it, under the
+ * lock on the account, in the transaction that stores the code; without one the route
+ * answers `403 auth.reauthentication-required` (see "Desktop sign-in handoff"). The gateway never retries the call: a lost answer may hide a
+ * code stored and an approval consumed.
+ * A session of another user, an unknown or an ended one, answers `404 session.not-found`,
+ * which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
+ * (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
+ * answers as `503 upstream.unavailable`. Internal token: actor `user`, no organization.
+ * @summary Issue a desktop sign-in handoff code
+ */
+export const IssueDesktopHandoffInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const issueDesktopHandoffInternalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+
+
+export const IssueDesktopHandoffInternalBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(issueDesktopHandoffInternalBodyCodeChallengeRegExp).describe('The base64url SHA-256 of the desktop application\'s verifier, without padding (RFC 7636 `S256`).'),
+  "codeChallengeMethod": zod.literal("S256"),
+  "approvalId": zod.uuid().optional().describe('The approval the issue consumes, as the public request named it.')
+})
+
+export const issueDesktopHandoffInternalResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+
+
+export const IssueDesktopHandoffInternalResponse = zod.object({
+  "code": zod.string().regex(issueDesktopHandoffInternalResponseCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, returned once. A\nsecret: never logged; identity-service keeps only its SHA-256 hash.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 120 seconds after the issue.')
+})
+
+
+/**
+ * Redeems `code` with `codeVerifier` and opens a persistent session for the `client`, by
+ * the rules of "Desktop sign-in handoff" above, for
+ * `POST /v1/auth/desktop/handoffs/redemption`. The first redemption consumes the code,
+ * whatever its outcome, `503` included; concurrent redemptions of one code open at most one
+ * session. A SAML-bound issuing session needs its source membership verified with
+ * Organization first: `422` when it ended, `503 organization.unavailable` when it cannot be
+ * verified. The session opens under the account lock that the account-wide revocations
+ * take, and only while the account's revocation generation is the one of the code's issue,
+ * so none of them can leave a session opened by a code issued before it. A
+ * session opened on a device the account did not use in the last 90 days emits
+ * `session.opened-on-new-device.v1`. While the handoff is not enabled (see "Rollout of the
+ * handoff"), the route answers `404 http.not-found`, which the gateway answers as
+ * `503 upstream.unavailable`. Do not retry after an ambiguous result: the desktop
+ * application starts the sign-in again. Internal token: actor `anonymous`, no
+ * organization.
+ * @summary Open a desktop session with a handoff code
+ */
+export const redeemDesktopHandoffInternalBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
+export const redeemDesktopHandoffInternalBodyCodeVerifierRegExp = new RegExp('^[A-Za-z0-9._~-]{43,128}$');
+export const redeemDesktopHandoffInternalBodyClientIpAddressMin = 2;
+export const redeemDesktopHandoffInternalBodyClientIpAddressMax = 45;
+
+export const redeemDesktopHandoffInternalBodyClientUserAgentMax = 1024;
+
+
+
+export const RedeemDesktopHandoffInternalBody = zod.strictObject({
+  "code": zod.string().regex(redeemDesktopHandoffInternalBodyCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, returned once. A\nsecret: never logged; identity-service keeps only its SHA-256 hash.\n'),
+  "codeVerifier": zod.string().regex(redeemDesktopHandoffInternalBodyCodeVerifierRegExp).describe('The verifier of the challenge of the code (RFC 7636). A secret, never logged.'),
+  "client": zod.object({
+  "ipAddress": zod.string().min(redeemDesktopHandoffInternalBodyClientIpAddressMin).max(redeemDesktopHandoffInternalBodyClientIpAddressMax).describe('IPv4 or IPv6 address of the browser, from the one proxy hop the gateway trusts.'),
+  "userAgent": zod.string().max(redeemDesktopHandoffInternalBodyClientUserAgentMax).nullable().describe('`User-Agent` header of the browser, `null` when it sent none.')
+}).describe('The browser a request came from, as the gateway saw it. Stored with the session it opens,\nto show its device and address; shown in the security email of the request. No place is\nderived from the address. Never logged with a token.\n')
+})
+
+export const redeemDesktopHandoffInternalResponseTokenMax = 256;
+
+export const redeemDesktopHandoffInternalResponseUserEmailMax = 254;
+
+
+
+
+export const RedeemDesktopHandoffInternalResponse = zod.object({
+  "token": zod.string().min(1).max(redeemDesktopHandoffInternalResponseTokenMax).describe('Opaque session token (256 random bits), returned once. A secret: never logged, never\nstored by the gateway.\n'),
+  "session": zod.object({
+  "id": zod.uuid(),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest, whatever its activity.'),
+  "persistent": zod.boolean().describe('`true` when `rememberMe` was: the cookie lasts until `expiresAt`, else until the browser closes.')
+}).and(zod.object({
+  "persistent": zod.literal(true).describe('A desktop session lasts until `expiresAt`, whatever the window does.')
+})),
+  "user": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email().max(redeemDesktopHandoffInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
+  "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
+  "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
+  "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
+  "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format": `numeric` ("08/11/2026"), `abbreviated` ("8 Nov 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"List density": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
+}).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n')
+}).describe('The answer of a redemption. Unlike `SessionIssued`, it never cancels a deletion (a\nscheduled deletion refuses the redemption) and never trusts a device, and its session is\nalways persistent.\n')
 
 
 /**
@@ -2059,7 +2303,7 @@ export const ListUserSessionsInternalResponse = zod.object({
   "current": zod.boolean().describe('`true` for `currentSessionId`.'),
   "device": zod.object({
   "type": zod.string().describe('`desktop`, `mobile`, `tablet` or `unknown` today; more later (`x-extensible-enum`).'),
-  "browser": zod.string().nullable(),
+  "browser": zod.string().nullable().describe('`Cadenway Desktop` for a session of the desktop application (see "Desktop sign-in handoff").'),
   "browserVersion": zod.string().nullable().describe('Major version.'),
   "os": zod.string().nullable(),
   "osVersion": zod.string().nullable().describe('`null` when the `User-Agent` does not tell it reliably (Windows 10 and 11, macOS).')
@@ -2246,10 +2490,12 @@ export const ConfirmEmailChangeInternalResponse = zod.object({
  * memberships (`409 account.organization-owner`, with `details.organizationIds`), then the
  * recent authentication of `sessionId` (`403 auth.reauthentication-required`).
  *
- * On success, in the same transaction: every session of the account, `sessionId` included,
- * is revoked (`session.revoked.v1` each), every personal API token is revoked, every trusted
- * device is forgotten, a pending change of address is dropped, and
- * `user.deletion-scheduled.v1` is emitted. The two-step verification stays. The gateway
+ * On success, in the same transaction: every session of the account, `sessionId` included, is
+ * revoked (`session.revoked.v1` each), the session revocation generation advances (no desktop
+ * handoff approval or code made before opens a session), every personal API token is revoked, every
+ * trusted device is forgotten, a pending change of address is dropped, and
+ * `user.deletion-scheduled.v1` is emitted. The two-step verification
+ * stays. The gateway
  * then clears the session cookie. A sign-in before `deleteAt` cancels the deletion. Once
  * the deadline is reached, Identity durably claims a deletion attempt and asks
  * organization-service to reserve the account for that attempt. An account that still owns
@@ -2392,7 +2638,9 @@ export const StartAuthenticatorAppSetupInternalResponse = zod.object({
  * the new app replaces the previous one and the backup codes stay (`backupCodes: null`,
  * `change: authenticator-app-replaced`). The right code records a recent two-step
  * authentication of `sessionId`, and turning two-step verification on ends the recent
- * authentication other sessions of the actor opened with a password. Emits
+ * authentication other sessions of the actor opened with a password and, under the account
+ * lock, advances its session revocation generation, which refuses every desktop handoff approval
+ * and code made before (see "Desktop sign-in handoff"). Emits
  * `user.two-step-verification-changed.v1` with the device of the `client`. No pending setup
  * of `sessionId`, or an expired one: `422 auth.two-step-setup-expired`; a wrong code:
  * `422 auth.two-step-code-invalid`, without a count. Recent authentication is not required
