@@ -393,6 +393,7 @@ export type { DesktopHandoffCode } from './generated/public/auth/model/desktopHa
 export type { DesktopHandoffRedemption } from './generated/public/auth/model/desktopHandoffRedemption';
 export type { DesktopHandoffRefusedResponse } from './generated/public/auth/model/desktopHandoffRefusedResponse';
 export type { DesktopHandoffRequest } from './generated/public/auth/model/desktopHandoffRequest';
+export type { DesktopHandoffUnavailableResponse } from './generated/public/auth/model/desktopHandoffUnavailableResponse';
 export type { DesktopSignedInResponse } from './generated/public/auth/model/desktopSignedInResponse';
 export type { Device } from './generated/public/auth/model/device';
 export type { Email } from './generated/public/auth/model/email';
