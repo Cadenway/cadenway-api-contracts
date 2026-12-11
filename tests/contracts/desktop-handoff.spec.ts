@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import {
   IssueDesktopHandoffInternalBody,
+  ReauthenticateInternalBody,
   RedeemDesktopHandoffInternalBody,
+  RedeemDesktopHandoffInternalResponse,
+  StartSsoReauthenticationInternalBody,
 } from '../../packages/contracts/src/generated/validators/internal/identity-service';
 import {
   IssueDesktopHandoffBody,
+  ReauthenticateBody,
   RedeemDesktopHandoffBody,
+  StartSsoReauthenticationBody,
 } from '../../packages/contracts/src/generated/validators/public/auth';
 
 /**
@@ -116,5 +121,77 @@ describe('desktop handoff request validators', () => {
       RedeemDesktopHandoffInternalBody.safeParse({ ...redemption, client, rememberMe: true })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('desktop handoff approval', () => {
+  it('carries the approved challenge on the confirmation of identity', () => {
+    expect(
+      ReauthenticateBody.safeParse({ code: '261845', desktopHandoff: challenge }).success,
+    ).toBe(true);
+    expect(
+      ReauthenticateInternalBody.safeParse({ password: 'atelier', desktopHandoff: challenge })
+        .success,
+    ).toBe(true);
+    expect(
+      ReauthenticateBody.safeParse({
+        code: '261845',
+        desktopHandoff: { ...challenge, codeChallengeMethod: 'plain' },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('carries the approved challenge on the start of a company SSO confirmation', () => {
+    expect(StartSsoReauthenticationBody.safeParse({ desktopHandoff: challenge }).success).toBe(
+      true,
+    );
+    expect(
+      StartSsoReauthenticationInternalBody.safeParse({
+        attemptSequence: 3,
+        desktopHandoff: challenge,
+      }).success,
+    ).toBe(true);
+    expect(
+      StartSsoReauthenticationBody.safeParse({
+        desktopHandoff: { ...challenge, codeChallenge: 'too-short' },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('desktop handoff redemption answer', () => {
+  /**
+   * Function answer
+   *
+   * @description
+   * Builds the internal answer of a redemption with the given persistence of its session.
+   *
+   * @param {boolean} persistent - Whether the session outlives the window.
+   * @returns {unknown} The answer identity-service sends to the gateway.
+   */
+  function answer(persistent: boolean): unknown {
+    return {
+      token: 'example-session-token',
+      session: {
+        id: '019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a61',
+        expiresAt: '2026-12-08T13:07:00Z',
+        persistent,
+      },
+      user: {
+        id: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30',
+        name: 'Camille Martin',
+        email: 'camille.martin@ateliernord.fr',
+        language: 'fr',
+        displayName: null,
+        jobTitle: null,
+        timeZone: 'Europe/Paris',
+        version: 2,
+      },
+    };
+  }
+
+  it('accepts only a persistent session', () => {
+    expect(RedeemDesktopHandoffInternalResponse.safeParse(answer(true)).success).toBe(true);
+    expect(RedeemDesktopHandoffInternalResponse.safeParse(answer(false)).success).toBe(false);
   });
 });

@@ -290,18 +290,23 @@ info:
     **Desktop sign-in handoff.** The desktop application never signs in in its own window: the
     person signs in in their browser, whose session issues a handoff code that the desktop window
     redeems for a session of its own (see "Desktop application sign-in" in
-    `openapi/public/auth.yaml`). Only a session whose person proved who they are within the last
-    10 minutes issues a code, with the proofs of "Recent authentication": for an account with
-    two-step verification, a two-step proof, which a session opened before two-step verification
-    was turned on or by a sign-in on a trusted device does not hold. Any other session answers
+    `openapi/public/auth.yaml`). A session issues a code only with a handoff approval: a record
+    of this session for one `S256` challenge, which the confirmation of
+    `POST /internal/v1/sessions/{sessionId}/reauthentication` or the finish of a company SSO flow
+    stores when the gateway forwards `desktopHandoff`. Such a confirmation checks the proofs of
+    "Recent authentication", counts the same attempts and lockouts, and for an account with
+    two-step verification needs a two-step proof; it opens no window, and the approval expires 5
+    minutes after it, unused. Nothing else approves a handoff: neither the sign-in that opened the
+    session nor its window of recent authentication, whatever its age. Without an unused,
+    unexpired approval of this session for this exact challenge, the issue answers
     `403 auth.reauthentication-required` with `details.methods`, so a session cookie alone never
-    issues a code and the new session never skips a second factor the account requires; once
-    re-authenticated, the session issues the code. The issue consumes that proof: it closes the
-    recent-authentication window of the session, so each code needs a proof of its own and the
-    sensitive actions of the browser need a new one after it. The issue takes the lock on the
-    account and, in one transaction, checks the window, closes it and stores the code with the
-    account's current revocation generation (below): an operation that advances the generation
-    either commits first, and its effect on the windows is seen, or after, and the code carries the
+    issues a code and the new session never skips a second factor the account requires. The issue
+    consumes the approval, so each code needs a confirmation of its own; the window of the session
+    is left as it is. Turning two-step verification on deletes the approvals of the account not
+    used yet, and an approval ends with its session. The issue takes the lock on the account and,
+    in one transaction, checks the approval, deletes it and stores the code with the account's
+    current revocation generation (below): an operation that advances the generation either
+    commits first, and its effect on the approvals is seen, or after, and the code carries the
     older generation and is refused. identity-service keeps the SHA-256 hash of each code (256 random
     bits), never the code, with the account, the issuing session, the `S256` challenge and the
     expiry, 120 seconds after the issue. The redemption first consumes the code in a transaction
@@ -334,13 +339,14 @@ info:
     `503 upstream.unavailable`. The setting stays off until every instance that can end sessions
     across an account or turn two-step verification on advances the generation, so that no older
     instance can leave a code valid after such an operation. Before an instance goes back to a
-    version without the generation, the setting is turned off on every instance, the codes
-    already issued are left to expire (120 seconds) and the redemptions are drained: no older
-    instance starts until every instance that runs the generation has stopped or has no redemption
-    request in flight. A redemption that passed its last check before the deadline then commits
-    while only instances that advance the generation run, and any later one fails in its last
-    transaction, which checks the expiry again, so none can open a session once an older version
-    runs.
+    version without the generation, the setting is turned off on every instance, then the issues
+    and the redemptions in flight are drained: every instance that runs the generation has
+    stopped or has no issue or redemption request in flight. Only then does the wait for the codes
+    already issued to expire start (120 seconds), so no issue that passed the setting before it
+    was turned off can store a code after the wait started; no older instance starts before the
+    wait ends. A redemption that passed its last check before the deadline then commits while only
+    instances that advance the generation run, and any later one fails in its last transaction,
+    which checks the expiry again, so none can open a session once an older version runs.
 
     The new session belongs to the account, starts in the current organization of the issuing
     session, keeps the SAML source membership the issuing session was bound to, is persistent and
@@ -2189,7 +2195,9 @@ paths:
       summary: Confirm who the person of a session is
       description: |
         Checks the proof required by the account and opens the 10-minute window of recent
-        authentication for this session. The proof is one of `password`, `code`, `emailCode` or
+        authentication for this session. With `desktopHandoff`, it opens no window and stores
+        instead a handoff approval of this session for that challenge, valid 5 minutes (see
+        "Desktop sign-in handoff"). The proof is one of `password`, `code`, `emailCode` or
         both codes together. An empty request or a password combined with either code answers
         `400 request.invalid`. A proof that does not match the required method answers
         `403 auth.reauthentication-required` with `details.methods` without counting an attempt,
@@ -2314,7 +2322,9 @@ paths:
         qualifies, otherwise of the qualifying link used most recently. The flow is bound to the
         account, `sessionId`, the id of the selected link, the id of its connection and a new
         browser binding, has a single-use RelayState, expires
-        within 10 minutes and replaces the previous re-authentication flow of the session. Only
+        within 10 minutes and replaces the previous re-authentication flow of the session. With
+        `desktopHandoff`, the flow also keeps that challenge, and its finish stores a handoff
+        approval instead of opening the window. Only
         digests of the RelayState and browser binding are kept, with the `AuthnRequest` ID and
         issue instant the callback checks.
 
@@ -2403,7 +2413,9 @@ paths:
            authenticator app answers `409 auth.two-step-not-enabled`.
 
         Then it opens the 10-minute window of recent authentication of `sessionId`, as a
-        two-step proof when the code was checked. A session of another user, an unknown or an
+        two-step proof when the code was checked; for a flow started with `desktopHandoff`, it
+        stores the handoff approval of that challenge instead, valid 5 minutes, and opens no
+        window (see "Desktop sign-in handoff"). A session of another user, an unknown or an
         ended one, answers `404 session.not-found`. Internal token: actor `user`, no
         organization.
       tags: [sessions]
@@ -2534,9 +2546,11 @@ paths:
         Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
         "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
         new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
-        neither opens nor extends a session. It requires a recent authentication of the session
-        and consumes it, under the lock on the account; without one the route answers
-        `403 auth.reauthentication-required` (see "Desktop sign-in handoff").
+        neither opens nor extends a session. It requires a handoff approval of the session for
+        `codeChallenge` and consumes it, under the lock on the account, in the transaction that
+        stores the code; without one the route answers `403 auth.reauthentication-required` (see
+        "Desktop sign-in handoff"). The gateway never retries the call: a lost answer may hide a
+        code stored and an approval consumed.
         A session of another user, an unknown or an ended one, answers `404 session.not-found`,
         which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
         (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
@@ -2610,7 +2624,7 @@ paths:
                 userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0 CadenwayDesktop/1.0.0
       responses:
         '200':
-          $ref: '#/components/responses/SessionIssued'
+          $ref: '#/components/responses/DesktopHandoffSessionIssued'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4902,6 +4916,30 @@ components:
               jobTitle: null
               timeZone: Europe/Paris
               version: 2
+    DesktopHandoffSessionIssued:
+      description: |
+        The desktop session is open. As for `SessionIssued`, `token` is returned here only, once;
+        the session is always persistent, so the gateway sets the cookie with `Max-Age` until
+        `session.expiresAt`, and the desktop window keeps it when it closes.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DesktopHandoffSessionIssued'
+          example:
+            token: example-session-token
+            session:
+              id: 019a6a2e-4b1c-7d3e-8f5a-2c9b7e1d4a61
+              expiresAt: '2026-12-08T13:07:00Z'
+              persistent: true
+            user:
+              id: 019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30
+              name: Camille Martin
+              email: camille.martin@ateliernord.fr
+              language: fr
+              displayName: null
+              jobTitle: null
+              timeZone: Europe/Paris
+              version: 2
     BadRequest:
       description: '`request.invalid`: the request does not match the schema; one `details.issues` entry per issue.'
       content:
@@ -5170,8 +5208,8 @@ components:
             code: auth.desktop-handoff-refused
     DesktopHandoffForbidden:
       description: |
-        - `auth.reauthentication-required`: the session holds no recent authentication, or the
-          issue of an earlier code consumed it (see "Desktop sign-in handoff").
+        - `auth.reauthentication-required`: the session holds no unused handoff approval for this
+          challenge from the last 5 minutes (see "Desktop sign-in handoff").
           `details.methods` lists the methods of the account, as for "Recent authentication". The
           gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
         - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
@@ -5711,6 +5749,11 @@ components:
           description: |
             The `attemptSequence` of the public start, unchanged. Only its order among the flows of
             the session counts.
+        desktopHandoff:
+          $ref: '#/components/schemas/DesktopHandoffIssuance'
+          description: |
+            The challenge the flow approves, as the public start sent it: its finish stores a
+            handoff approval instead of opening the window.
     SsoReauthenticationFinishInternal:
       type: object
       additionalProperties: false
@@ -6113,6 +6156,33 @@ components:
             passes it on in the public answer. Absent or `false` otherwise.
         trustedDevice:
           $ref: '#/components/schemas/TrustedDevice'
+    DesktopHandoffSessionIssued:
+      type: object
+      required: [token, session, user]
+      description: |
+        The answer of a redemption. Unlike `SessionIssued`, it never cancels a deletion (a
+        scheduled deletion refuses the redemption) and never trusts a device, and its session is
+        always persistent.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: |
+            Opaque session token (256 random bits), returned once. A secret: never logged, never
+            stored by the gateway.
+        session:
+          allOf:
+            - $ref: '#/components/schemas/Session'
+            - type: object
+              required: [persistent]
+              properties:
+                persistent:
+                  type: boolean
+                  const: true
+                  description: A desktop session lasts until `expiresAt`, whatever the window does.
+        user:
+          $ref: '#/components/schemas/User'
     Session:
       type: object
       required: [id, expiresAt, persistent]
@@ -6579,6 +6649,11 @@ components:
           pattern: '^[0-9]{6}$'
           description: The single-use verification code emailed for this session. Never logged.
           examples: ['482913']
+        desktopHandoff:
+          $ref: '#/components/schemas/DesktopHandoffIssuance'
+          description: |
+            The challenge this confirmation approves for one handoff code, as the public request
+            sent it. With it, no window opens (see "Desktop sign-in handoff").
     ReauthenticationEmailCodeSent:
       type: object
       required: [email, expiresAt, resendAvailableAt]
@@ -6605,7 +6680,9 @@ components:
         expiresAt:
           type: string
           format: date-time
-          description: 10 minutes later, when the guarded routes require it again.
+          description: |
+            10 minutes later, when the guarded routes require it again. For a handoff approval,
+            5 minutes later, when it ends unused.
     PasswordChange:
       type: object
       required: [sessionId, currentPassword, newPassword, client]

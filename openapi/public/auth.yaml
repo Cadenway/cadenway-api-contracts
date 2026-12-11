@@ -102,13 +102,16 @@ info:
        confirmation code while it waits and the page shows the same one before the person
        confirms: the first 6 characters of the base32 encoding (RFC 4648, upper case, no
        padding) of the SHA-256 of the ASCII `codeChallenge`. The page asks the person to confirm
-       only if the codes match. The browser session must also hold a proof of identity from the
-       last 10 minutes ("Recent authentication": the sign-in that opened it or a confirmation
-       since, with a two-step proof for an account with two-step verification); otherwise it gets
-       `403 auth.reauthentication-required` and the page confirms the person's identity with the
-       methods of `details.methods`, then asks for the code again. The issue consumes that proof,
-       so a stolen browser cookie alone never opens a desktop session and the desktop session
-       never skips a second factor the account requires.
+       only if the codes match. The person then confirms who they are for this request: the page
+       sends the proof of `details.methods` ("Recent authentication") with `desktopHandoff`, the
+       challenge, to `POST /v1/auth/reauthentication`, or starts
+       `POST /v1/auth/reauthentication/sso` with it for the company SSO. The confirmation records an approval of this browser session
+       for this challenge only, valid 5 minutes, which the issue of one code consumes. Without an
+       unused approval for the challenge, the issue answers `403 auth.reauthentication-required`
+       with `details.methods`. No other proof counts, neither the sign-in that opened the browser
+       session nor a confirmation made for another action or another challenge, so a stolen
+       browser cookie alone never opens a desktop session, even within minutes of a sign-in, and
+       the desktop session never skips a second factor the account requires.
     3. The browser opens `cadenway://auth/callback` with the `code` and the `state`. The
        application refuses a `state` it did not issue, then shows the web application's desktop
        completion page in its window and hands it the code and the verifier, never in a URL that
@@ -1424,6 +1427,11 @@ paths:
         corresponding to `details.methods`: `password`, `code` for `authenticator-app`,
         `emailCode` for `email-code`, or both codes for `email-code-and-authenticator-app`.
 
+        With `desktopHandoff`, the confirmation is for the desktop application that sent that
+        challenge (see "Desktop application sign-in"): it opens no window, and records instead an
+        approval of this session for that challenge, valid 5 minutes, that the issue of one handoff
+        code consumes. The same proofs, checks and lockouts apply.
+
         - An empty request or a password combined with either code answers `400 request.invalid`.
         - A proof that does not match the account's required method answers
           `403 auth.reauthentication-required` with the applicable `details.methods` before
@@ -1475,7 +1483,9 @@ paths:
                   code: '261845'
       responses:
         '200':
-          description: The proof is accepted. The guarded routes accept this session until `expiresAt`.
+          description: |
+            The proof is accepted. The guarded routes accept this session until `expiresAt`; with
+            `desktopHandoff`, only the issue of one handoff code for that challenge does.
           content:
             application/json:
               schema:
@@ -1576,7 +1586,9 @@ paths:
         browser, and replaces the previous re-authentication flow of the session. As the federated
         sign-in does, a new flow replaces the previous browser binding and clears any previous
         continuation cookie. Starting neither opens nor extends the window of recent
-        authentication.
+        authentication. With `desktopHandoff`, the flow confirms the person for that desktop
+        challenge: its finish records an approval instead of opening the window (see
+        `POST /v1/auth/reauthentication`).
 
         **Order of the starts.** The body may carry `attemptSequence`, the place of this start
         among the starts of the browser. identity-service keeps it with the flow. While a flow of
@@ -1650,7 +1662,9 @@ paths:
         receipt is single-use, expires two minutes after the callback, and belongs to the session
         and the account that started the flow. On success it opens the window of recent
         authentication of this session for 10 minutes, as `POST /v1/auth/reauthentication` does;
-        the web application then repeats the pending action.
+        the web application then repeats the pending action. A flow started with `desktopHandoff`
+        records the approval of that challenge instead, valid 5 minutes, and opens no window; the
+        web application then asks for the handoff code.
 
         The checks run in this order, and every outcome consumes the receipt:
 
@@ -1735,14 +1749,17 @@ paths:
         of this account; it then opens `cadenway://auth/callback` with the code and the `state`
         the application gave it. Each call issues a new code: single-use, valid 120 seconds,
         bound to this account, this session and the challenge. Issuing a code opens no session
-        and requires a recent authentication of the browser session ("Recent authentication",
-        within the last 10 minutes; for an account with two-step verification, a two-step proof,
-        which a session opened on a trusted device or before two-step verification was turned on
-        does not hold): otherwise the route answers `403 auth.reauthentication-required`, and the
-        page confirms the person's identity before it asks again. The issue consumes that proof:
-        the next code, or another guarded action of the browser, asks for a new one. Turning
-        two-step verification on refuses every code issued before. While identity-service does not serve the handoff yet, the
-        route answers `503 upstream.unavailable`.
+        and requires an approval of this browser session for this challenge: the person confirmed
+        who they are with `desktopHandoff` set to this challenge (`POST /v1/auth/reauthentication`
+        or its company SSO flow; for an account with two-step verification, with a two-step
+        proof) less than 5 minutes ago, and no code used that approval. Otherwise the route
+        answers `403 auth.reauthentication-required`, and the page confirms the person's identity
+        for this challenge before it asks again. The issue consumes the approval, so each code
+        needs a confirmation of its own; the recent-authentication window of the session, which no
+        handoff uses, is left as it is. Turning two-step verification on refuses every code issued
+        before and ends the approvals not used yet. While identity-service does not serve the
+        handoff yet, the route answers `503 upstream.unavailable`. The gateway never retries the
+        issue: an issue whose outcome it does not know may have used the approval.
 
         This credential action returns `200`; the code has no retrievable resource URL. The code
         is a secret: the web application puts it in the `cadenway://` address only, never in an
@@ -3687,11 +3704,12 @@ components:
             code: auth.desktop-handoff-refused
     DesktopHandoffIssuanceForbidden:
       description: |
-        - `auth.reauthentication-required`: this session holds no proof of identity from the last
-          10 minutes, or the issue of an earlier code consumed it (for an account with two-step
-          verification, a two-step proof). `details.methods` lists the methods of "Recent
-          authentication"; once the person confirms, the page asks for a code again. Clients
-          ignore method values they do not recognize;
+        - `auth.reauthentication-required`: this session holds no unused approval for this
+          challenge from the last 5 minutes: the person has not confirmed who they are with
+          `desktopHandoff` set to it, or an earlier code used the approval (for an account with
+          two-step verification, the confirmation needs a two-step proof). `details.methods` lists
+          the methods of "Recent authentication"; once the person confirms for this challenge, the
+          page asks for a code again. Clients ignore method values they do not recognize;
         - `auth.csrf-rejected`: see `CrossSiteRefused`;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
@@ -3700,7 +3718,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           examples:
             reauthenticationRequiredWithApp:
-              summary: The browser session holds no recent proof of identity
+              summary: The browser session holds no approval for this challenge
               value:
                 type: about:blank
                 title: Confirm your identity to continue.
@@ -3714,12 +3732,20 @@ components:
               $ref: '#/components/examples/ApiTokenNotAccepted'
     DesktopHandoffIssuanceUnavailable:
       description: |
-        No code was issued. `organization.unavailable` when the session has a current organization
-        whose membership identity-service cannot verify while it reads the session, or
-        identity-service cannot answer, or does not serve the handoff yet:
-        `upstream.unavailable`, `upstream.unreachable`, `upstream.timeout`,
-        `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
-        `upstream.deadline-exceeded`, with `details.service`. The page may ask again.
+        The issue did not answer. Two cases, by `code`:
+
+        - No code was issued: `organization.unavailable` when the session has a current
+          organization whose membership identity-service cannot verify while it reads the session,
+          and, with `details.service`, `upstream.unavailable` (identity-service refused the call or
+          does not serve the handoff yet), `upstream.unreachable`, `upstream.circuit-open` and
+          `upstream.unauthorized`, which all fail before identity-service runs the issue. The
+          approval is unused: the page may ask again.
+        - The outcome is unknown: `upstream.timeout`, `upstream.deadline-exceeded` and
+          `upstream.failed`, with `details.service`. identity-service may have stored a code and
+          used the approval before the answer was lost; that code reaches no one and expires in
+          120 seconds. The gateway never retries the issue. The page asks the person to confirm
+          again for the same challenge, then asks for a new code; asking without a new
+          confirmation can answer `403 auth.reauthentication-required`.
       content:
         application/problem+json:
           schema:
@@ -5427,6 +5453,11 @@ components:
       properties:
         attemptSequence:
           $ref: '#/components/schemas/SsoReauthenticationAttemptSequence'
+        desktopHandoff:
+          $ref: '#/components/schemas/DesktopHandoffRequest'
+          description: |
+            The challenge of the desktop application this confirmation approves; its finish records
+            the approval instead of opening the window.
     SsoReauthenticationAttemptSequence:
       type: integer
       format: int64
@@ -5541,6 +5572,11 @@ components:
           pattern: '^[0-9]{6}$'
           description: The single-use verification code emailed for this session. Never logged.
           examples: ['482913']
+        desktopHandoff:
+          $ref: '#/components/schemas/DesktopHandoffRequest'
+          description: |
+            The challenge of the desktop application this confirmation approves (see "Desktop
+            application sign-in"). Absent for any other guarded action.
     SsoReauthenticationFinish:
       type: object
       additionalProperties: false
@@ -5581,7 +5617,8 @@ components:
           format: date-time
           description: |
             When the window ends, 10 minutes later; the guarded routes then answer
-            `403 auth.reauthentication-required` again.
+            `403 auth.reauthentication-required` again. For a desktop handoff approval, when it
+            ends unused, 5 minutes later.
     PasswordChange:
       type: object
       required: [currentPassword, newPassword]
