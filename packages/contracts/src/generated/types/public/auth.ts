@@ -349,16 +349,91 @@ export interface ProfilePatch {
  */
 export interface EmptyRequest { [key: string]: never }
 
+/**
+ * The `S256` challenge of the desktop application's verifier: the base64url encoding,
+ * without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only the
+ * canonical encoding of 32 bytes, whose last character carries 4 bits.
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+ */
+export type DesktopHandoffCodeChallenge = string;
+
+/**
+ * Identifier of one handoff approval. It names the approval for the issue that consumes it,
+ * so an issue whose answer was lost can never use a later approval.
+ */
+export type DesktopHandoffApprovalId = string;
+
 export interface DesktopHandoffRequest {
-  /**
-     * The `S256` challenge of the desktop application's verifier: the base64url encoding,
-     * without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only
-     * the canonical encoding of 32 bytes, whose last character carries 4 bits.
-     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
-     */
-  codeChallenge: string;
+  codeChallenge: DesktopHandoffCodeChallenge;
   /** The only method accepted; `plain` is refused. */
   codeChallengeMethod: 'S256';
+  /**
+     * The approval this issue consumes, as `POST /v1/auth/desktop/handoffs/approvals` or the
+     * finish of its company SSO flow returned it. Absent, the issue answers
+     * `403 auth.reauthentication-required` with the methods the confirmation needs.
+     */
+  approvalId?: DesktopHandoffApprovalId;
+}
+
+/**
+ * The 6 digits the authenticator app shows now, without a space. Works once: a code already
+ * accepted is refused. Never logged.
+ * @pattern ^[0-9]{6}$
+ */
+export type TwoStepCode = string;
+
+/**
+ * The challenge of the desktop application and the proof named by `details.methods`:
+ * `password`, `code`, `emailCode` or both codes together, as for
+ * `POST /v1/auth/reauthentication`. A password cannot be combined with either code.
+ */
+export interface DesktopHandoffApprovalRequest {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  /** The only method accepted; `plain` is refused. */
+  codeChallengeMethod: 'S256';
+  /**
+     * The current password of an account without two-step verification. Never logged.
+     * @minLength 1
+     * @maxLength 256
+     */
+  password?: string;
+  /**
+     * The 6 digits the authenticator app of an account with two-step verification shows now.
+     * Works once. Never logged.
+     */
+  code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
+}
+
+/**
+ * The place of this start among the starts of the browser: higher than that of every
+ * earlier start. The web application sends the current time in milliseconds since the Unix
+ * epoch, raised above the last value it sent if the clock went back. Only the order counts:
+ * identity-service compares it with the flows of the session that have not expired, never
+ * with its own clock.
+ * @minimum 1
+ * @maximum 9007199254740991
+ */
+export type SsoReauthenticationAttemptSequence = number;
+
+/**
+ * The challenge of the desktop application, and the order of this start.
+ */
+export interface DesktopHandoffSsoApprovalStart {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  /** The only method accepted; `plain` is refused. */
+  codeChallengeMethod: 'S256';
+  attemptSequence?: SsoReauthenticationAttemptSequence;
+}
+
+export interface DesktopHandoffApproval {
+  approvalId: DesktopHandoffApprovalId;
+  /** When the approval ends unused, 5 minutes after the confirmation. */
+  expiresAt: string;
 }
 
 /**
@@ -385,26 +460,10 @@ export interface DesktopHandoffRedemption {
 }
 
 /**
- * The place of this start among the starts of the browser: higher than that of every
- * earlier start. The web application sends the current time in milliseconds since the Unix
- * epoch, raised above the last value it sent if the clock went back. Only the order counts:
- * identity-service compares it with the flows of the session that have not expired, never
- * with its own clock.
- * @minimum 1
- * @maximum 9007199254740991
- */
-export type SsoReauthenticationAttemptSequence = number;
-
-/**
  * The start of a re-authentication at the company SSO. `{}` starts without order, as before.
  */
 export interface SsoReauthenticationStart {
   attemptSequence?: SsoReauthenticationAttemptSequence;
-  /**
-     * The challenge of the desktop application this confirmation approves; its finish records
-     * the approval instead of opening the window.
-     */
-  desktopHandoff?: DesktopHandoffRequest;
 }
 
 export interface PasswordResetRequest {
@@ -473,13 +532,6 @@ export interface PasswordResetCompleted {
 }
 
 /**
- * The 6 digits the authenticator app shows now, without a space. Works once: a code already
- * accepted is refused. Never logged.
- * @pattern ^[0-9]{6}$
- */
-export type TwoStepCode = string;
-
-/**
  * Submit the proof named by `details.methods`: `password`, `code`, `emailCode` or both
  * codes together. A password cannot be combined with either code. Identity checks which
  * proof is required for the account.
@@ -501,11 +553,6 @@ export interface ReauthenticationRequest {
      * @pattern ^[0-9]{6}$
      */
   emailCode?: string;
-  /**
-     * The challenge of the desktop application this confirmation approves (see "Desktop
-     * application sign-in"). Absent for any other guarded action.
-     */
-  desktopHandoff?: DesktopHandoffRequest;
 }
 
 /**
@@ -534,8 +581,7 @@ export interface RecentAuthentication {
   authenticatedAt: string;
   /**
      * When the window ends, 10 minutes later; the guarded routes then answer
-     * `403 auth.reauthentication-required` again. For a desktop handoff approval, when it
-     * ends unused, 5 minutes later.
+     * `403 auth.reauthentication-required` again.
      */
   expiresAt: string;
 }
@@ -1495,10 +1541,13 @@ export type DesktopSignedInResponse = SignedIn;
 export type DesktopHandoffRefusedResponse = Problem;
 
 /**
- * - `auth.reauthentication-required`: this session holds no unused approval for this
- *   challenge from the last 5 minutes: the person has not confirmed who they are with
- *   `desktopHandoff` set to it, or an earlier code used the approval (for an account with
- *   two-step verification, the confirmation needs a two-step proof). `details.methods` lists
+ * - `auth.reauthentication-required`: `approvalId` is absent or names no approval of this
+ *   session for this challenge from the last 5 minutes that is still unused: the person has
+ *   not confirmed who they are for it (`POST /v1/auth/desktop/handoffs/approvals`), a newer
+ *   approval of the session replaced it, an earlier code used it, or closing the other
+ *   sessions, a password reset, the scheduling of the deletion or turning two-step
+ *   verification on ended it (for an account with two-step verification, the confirmation
+ *   needs a two-step proof). `details.methods` lists
  *   the methods of "Recent authentication"; once the person confirms for this challenge, the
  *   page asks for a code again. Clients ignore method values they do not recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;
@@ -1519,8 +1568,11 @@ export type DesktopHandoffIssuanceForbiddenResponse = Problem;
  *   `upstream.failed`, with `details.service`. identity-service may have stored a code and
  *   used the approval before the answer was lost; that code reaches no one and expires in
  *   120 seconds. The gateway never retries the issue. The page asks the person to confirm
- *   again for the same challenge, then asks for a new code; asking without a new
- *   confirmation can answer `403 auth.reauthentication-required`.
+ *   again for the same challenge, which replaces the approval the lost issue named, then
+ *   asks for a new code with the new `approvalId`. The lost issue, should it still reach
+ *   identity-service, finds its approval replaced and issues nothing, so it never uses the
+ *   new approval; asking without a new confirmation can answer
+ *   `403 auth.reauthentication-required`.
  */
 export type DesktopHandoffIssuanceUnavailableResponse = Problem;
 

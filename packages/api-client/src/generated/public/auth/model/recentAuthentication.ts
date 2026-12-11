@@ -8,8 +8,7 @@ export interface RecentAuthentication {
   authenticatedAt: string;
   /**
      * When the window ends, 10 minutes later; the guarded routes then answer
-     * `403 auth.reauthentication-required` again. For a desktop handoff approval, when it
-     * ends unused, 5 minutes later.
+     * `403 auth.reauthentication-required` again.
      */
   expiresAt: string;
 }

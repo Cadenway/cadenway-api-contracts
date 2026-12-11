@@ -30,8 +30,11 @@ import type {
   CurrentStatusMessage,
   CurrentUser,
   DesktopHandoff,
+  DesktopHandoffApproval,
+  DesktopHandoffApprovalRequest,
   DesktopHandoffRedemption,
   DesktopHandoffRequest,
+  DesktopHandoffSsoApprovalStart,
   DesktopSignedInResponse,
   EmptyRequest,
   EnabledSignInProviders,
@@ -599,7 +602,9 @@ export class AuthService {
  * identity provider knows one assertion consumer URL. Once its RelayState and browser
  * binding match, it always redirects to the fixed re-authentication continuation page, also
  * when the identity provider reports a failure or the assertion does not verify or names
- * another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. It
+ * another account: `POST /v1/auth/reauthentication/sso/finish` then gives the outcome. A flow
+ * started by `POST /v1/auth/desktop/handoffs/approvals/sso` does the same towards the desktop
+ * approval continuation page and `POST /v1/auth/desktop/handoffs/approvals/sso/finish`. It
  * never opens a session and never opens a window of recent authentication by itself.
  * @summary Receive a SAML identity provider's browser callback
  */
@@ -1293,11 +1298,6 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * corresponding to `details.methods`: `password`, `code` for `authenticator-app`,
  * `emailCode` for `email-code`, or both codes for `email-code-and-authenticator-app`.
  *
- * With `desktopHandoff`, the confirmation is for the desktop application that sent that
- * challenge (see "Desktop application sign-in"): it opens no window, and records instead an
- * approval of this session for that challenge, valid 5 minutes, that the issue of one handoff
- * code consumes. The same proofs, checks and lockouts apply.
- *
  * - An empty request or a password combined with either code answers `400 request.invalid`.
  * - A proof that does not match the account's required method answers
  *   `403 auth.reauthentication-required` with the applicable `details.methods` before
@@ -1429,9 +1429,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * browser, and replaces the previous re-authentication flow of the session. As the federated
  * sign-in does, a new flow replaces the previous browser binding and clears any previous
  * continuation cookie. Starting neither opens nor extends the window of recent
- * authentication. With `desktopHandoff`, the flow confirms the person for that desktop
- * challenge: its finish records an approval instead of opening the window (see
- * `POST /v1/auth/reauthentication`).
+ * authentication.
  *
  * **Order of the starts.** The body may carry `attemptSequence`, the place of this start
  * among the starts of the browser. identity-service keeps it with the flow. While a flow of
@@ -1490,9 +1488,7 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * receipt is single-use, expires two minutes after the callback, and belongs to the session
  * and the account that started the flow. On success it opens the window of recent
  * authentication of this session for 10 minutes, as `POST /v1/auth/reauthentication` does;
- * the web application then repeats the pending action. A flow started with `desktopHandoff`
- * records the approval of that challenge instead, valid 5 minutes, and opens no window; the
- * web application then asks for the handoff code.
+ * the web application then repeats the pending action.
  *
  * The checks run in this order, and every outcome consumes the receipt:
  *
@@ -1555,23 +1551,178 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
+ * Records an approval of this browser session for the desktop application that sent
+ * `codeChallenge` (see "Desktop application sign-in") and returns its `approvalId`, which
+ * `POST /v1/auth/desktop/handoffs` names to issue one code. The page calls it once the person
+ * has checked the confirmation code and confirmed. It checks the proof of `details.methods`
+ * exactly as `POST /v1/auth/reauthentication` does, with the same answers, attempts and
+ * lockouts, and for an account with two-step verification needs a two-step proof. An account
+ * whose method is `sso` or `sso-and-authenticator-app` confirms through
+ * `POST /v1/auth/desktop/handoffs/approvals/sso` instead.
+ *
+ * The approval belongs to this session and this challenge only and ends unused 5 minutes
+ * later. It opens no window of recent authentication: no other route accepts it, and the
+ * window of the session is left as it is. A new approval of the session replaces the ones it
+ * has not used. Closing the other sessions, a password reset that closes them, the scheduling
+ * of the deletion of the account and turning two-step verification on end it, even when they
+ * commit while it is being recorded. While identity-service does not serve the handoff, the
+ * route answers `503 upstream.unavailable`. A gateway that predates the route answers `404`.
+ *
+ * Requires an allowed Origin and `application/json`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Confirm who the signed-in person is for one desktop sign-in
+ */
+ approveDesktopHandoff<TData = DesktopHandoffApproval>(desktopHandoffApprovalRequest: DesktopHandoffApprovalRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ approveDesktopHandoff<TData = DesktopHandoffApproval>(desktopHandoffApprovalRequest: DesktopHandoffApprovalRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ approveDesktopHandoff<TData = DesktopHandoffApproval>(desktopHandoffApprovalRequest: DesktopHandoffApprovalRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  approveDesktopHandoff<TData = DesktopHandoffApproval>(
+    desktopHandoffApprovalRequest: DesktopHandoffApprovalRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals`,
+      desktopHandoffApprovalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals`,
+      desktopHandoffApprovalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals`,
+      desktopHandoffApprovalRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Starts, for the desktop application that sent `codeChallenge`, the same confirmation at the
+ * company SSO as `POST /v1/auth/reauthentication/sso`, with the same checks, answers and
+ * order of the starts (`attemptSequence`), and returns the URL the browser navigates to. The
+ * flow keeps the challenge and is stored apart from the re-authentication flows, which it
+ * neither replaces nor orders: a start replaces the previous desktop approval flow of the
+ * session, `attemptSequence` orders it among those flows only, and no route of
+ * re-authentication finishes it. The identity provider posts back to
+ * `POST /v1/auth/sign-in/federated/saml/callback`, which redirects to the desktop approval
+ * continuation page of the web application; that page calls
+ * `POST /v1/auth/desktop/handoffs/approvals/sso/finish`. Starting records no approval and
+ * opens no window. While identity-service does not serve the handoff, the route answers
+ * `503 upstream.unavailable`.
+ *
+ * Requires an allowed Origin and `application/json`. Session only: a personal API token gets
+ * `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Start confirming the signed-in person at their company SSO for one desktop sign-in
+ */
+ startDesktopHandoffSsoApproval<TData = FederatedAuthorization>(desktopHandoffSsoApprovalStart: DesktopHandoffSsoApprovalStart, options?: HttpClientBodyOptions): Observable<TData>;
+ startDesktopHandoffSsoApproval<TData = FederatedAuthorization>(desktopHandoffSsoApprovalStart: DesktopHandoffSsoApprovalStart, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ startDesktopHandoffSsoApproval<TData = FederatedAuthorization>(desktopHandoffSsoApprovalStart: DesktopHandoffSsoApprovalStart, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  startDesktopHandoffSsoApproval<TData = FederatedAuthorization>(
+    desktopHandoffSsoApprovalStart: DesktopHandoffSsoApprovalStart, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals/sso`,
+      desktopHandoffSsoApprovalStart,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals/sso`,
+      desktopHandoffSsoApprovalStart,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals/sso`,
+      desktopHandoffSsoApprovalStart,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * After the redirect to the desktop approval continuation page, submits JSON from an allowed
+ * Origin with the session cookie and the HttpOnly continuation cookie, as
+ * `POST /v1/auth/reauthentication/sso/finish` does, with the same checks in the same order
+ * and the same answers: the gateway clears the continuation cookie on every outcome, and
+ * every outcome consumes the receipt. Only the receipt of a flow started by
+ * `POST /v1/auth/desktop/handoffs/approvals/sso` for this session is accepted
+ * (`422 auth.sso-reauthentication-expired` otherwise). On success it records the approval of
+ * the challenge of the flow, as `POST /v1/auth/desktop/handoffs/approvals` does, and returns
+ * its `approvalId`; it opens no window of recent authentication. While identity-service does
+ * not serve the handoff, the route answers `503 upstream.unavailable`. Session only: a
+ * personal API token gets `403 auth.api-token-not-accepted`.
+ * @summary Complete the confirmation at the company SSO for one desktop sign-in
+ */
+ finishDesktopHandoffSsoApproval<TData = DesktopHandoffApproval>(ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientBodyOptions): Observable<TData>;
+ finishDesktopHandoffSsoApproval<TData = DesktopHandoffApproval>(ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ finishDesktopHandoffSsoApproval<TData = DesktopHandoffApproval>(ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  finishDesktopHandoffSsoApproval<TData = DesktopHandoffApproval>(
+    ssoReauthenticationFinish: SsoReauthenticationFinish, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals/sso/finish`,
+      ssoReauthenticationFinish,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals/sso/finish`,
+      ssoReauthenticationFinish,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/approvals/sso/finish`,
+      ssoReauthenticationFinish,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * Issues a handoff code for the desktop application that sent `codeChallenge` (see "Desktop
  * application sign-in"). The web application calls it from its desktop sign-in page, in the
  * browser, once the person has confirmed that the desktop application may open a session
  * of this account; it then opens `cadenway://auth/callback` with the code and the `state`
  * the application gave it. Each call issues a new code: single-use, valid 120 seconds,
  * bound to this account, this session and the challenge. Issuing a code opens no session
- * and requires an approval of this browser session for this challenge: the person confirmed
- * who they are with `desktopHandoff` set to this challenge (`POST /v1/auth/reauthentication`
- * or its company SSO flow; for an account with two-step verification, with a two-step
- * proof) less than 5 minutes ago, and no code used that approval. Otherwise the route
- * answers `403 auth.reauthentication-required`, and the page confirms the person's identity
- * for this challenge before it asks again. The issue consumes the approval, so each code
- * needs a confirmation of its own; the recent-authentication window of the session, which no
- * handoff uses, is left as it is. Turning two-step verification on refuses every code issued
- * before and ends the approvals not used yet. While identity-service does not serve the
- * handoff yet, the route answers `503 upstream.unavailable`. The gateway never retries the
- * issue: an issue whose outcome it does not know may have used the approval.
+ * and requires the approval that `approvalId` names: an approval of this browser session for
+ * this challenge (`POST /v1/auth/desktop/handoffs/approvals` or its company SSO flow; for an
+ * account with two-step verification, with a two-step proof), less than 5 minutes old, not
+ * replaced by a newer approval of the session, and that no code used. Without `approvalId`,
+ * or when it names no such approval, the route answers `403 auth.reauthentication-required`,
+ * and the page confirms the person's identity for this challenge before it asks again. The
+ * issue consumes the approval, so each code needs a confirmation of its own; the
+ * recent-authentication window of the session, which no handoff uses, is left as it is.
+ * Closing the other sessions, a password reset that closes them, the scheduling of the
+ * deletion of the account and turning two-step verification on refuse every code issued
+ * before and end the approvals not used yet. While identity-service does not serve the
+ * handoff, the route answers `503 upstream.unavailable`. The gateway never retries the issue:
+ * an issue whose outcome it does not know may have used the approval.
  *
  * This credential action returns `200`; the code has no retrievable resource URL. The code
  * is a secret: the web application puts it in the `cadenway://` address only, never in an
@@ -1993,6 +2144,9 @@ export type ReauthenticateClientResult = NonNullable<RecentAuthentication>
 export type RequestReauthenticationEmailCodeClientResult = NonNullable<ReauthenticationEmailCodeSent>
 export type StartSsoReauthenticationClientResult = NonNullable<FederatedAuthorization>
 export type FinishSsoReauthenticationClientResult = NonNullable<RecentAuthentication>
+export type ApproveDesktopHandoffClientResult = NonNullable<DesktopHandoffApproval>
+export type StartDesktopHandoffSsoApprovalClientResult = NonNullable<FederatedAuthorization>
+export type FinishDesktopHandoffSsoApprovalClientResult = NonNullable<DesktopHandoffApproval>
 export type IssueDesktopHandoffClientResult = NonNullable<DesktopHandoff>
 export type RedeemDesktopHandoffClientResult = NonNullable<DesktopSignedInResponse>
 export type GetCurrentUserClientResult = NonNullable<CurrentUser>

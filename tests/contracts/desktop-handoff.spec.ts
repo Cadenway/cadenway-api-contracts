@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ApproveDesktopHandoffInternalBody,
+  FinishDesktopHandoffSsoApprovalInternalResponse,
   IssueDesktopHandoffInternalBody,
-  ReauthenticateInternalBody,
   RedeemDesktopHandoffInternalBody,
   RedeemDesktopHandoffInternalResponse,
+  StartDesktopHandoffSsoApprovalInternalBody,
   StartSsoReauthenticationInternalBody,
 } from '../../packages/contracts/src/generated/validators/internal/identity-service';
 import {
+  ApproveDesktopHandoffBody,
+  ApproveDesktopHandoffResponse,
+  FinishDesktopHandoffSsoApprovalBody,
   IssueDesktopHandoffBody,
-  ReauthenticateBody,
   RedeemDesktopHandoffBody,
+  StartDesktopHandoffSsoApprovalBody,
   StartSsoReauthenticationBody,
 } from '../../packages/contracts/src/generated/validators/public/auth';
 
@@ -125,36 +130,65 @@ describe('desktop handoff request validators', () => {
 });
 
 describe('desktop handoff approval', () => {
-  it('carries the approved challenge on the confirmation of identity', () => {
+  it('confirms the identity for one challenge on the dedicated approval routes', () => {
+    expect(ApproveDesktopHandoffBody.safeParse({ ...challenge, code: '261845' }).success).toBe(
+      true,
+    );
     expect(
-      ReauthenticateBody.safeParse({ code: '261845', desktopHandoff: challenge }).success,
+      ApproveDesktopHandoffInternalBody.safeParse({ ...challenge, password: 'atelier' }).success,
     ).toBe(true);
+    expect(ApproveDesktopHandoffBody.safeParse({ code: '261845' }).success).toBe(false);
     expect(
-      ReauthenticateInternalBody.safeParse({ password: 'atelier', desktopHandoff: challenge })
-        .success,
-    ).toBe(true);
-    expect(
-      ReauthenticateBody.safeParse({
+      ApproveDesktopHandoffBody.safeParse({
+        ...challenge,
+        codeChallengeMethod: 'plain',
         code: '261845',
-        desktopHandoff: { ...challenge, codeChallengeMethod: 'plain' },
       }).success,
     ).toBe(false);
   });
 
-  it('carries the approved challenge on the start of a company SSO confirmation', () => {
+  it('starts a company SSO approval for one challenge, apart from the re-authentication', () => {
+    expect(StartDesktopHandoffSsoApprovalBody.safeParse(challenge).success).toBe(true);
+    expect(
+      StartDesktopHandoffSsoApprovalInternalBody.safeParse({ ...challenge, attemptSequence: 3 })
+        .success,
+    ).toBe(true);
+    expect(
+      StartDesktopHandoffSsoApprovalBody.safeParse({ ...challenge, codeChallenge: 'too-short' })
+        .success,
+    ).toBe(false);
+    expect(FinishDesktopHandoffSsoApprovalBody.safeParse({}).success).toBe(true);
+  });
+
+  it('refuses a handoff challenge on the routes of re-authentication', () => {
     expect(StartSsoReauthenticationBody.safeParse({ desktopHandoff: challenge }).success).toBe(
-      true,
+      false,
     );
     expect(
       StartSsoReauthenticationInternalBody.safeParse({
         attemptSequence: 3,
         desktopHandoff: challenge,
       }).success,
+    ).toBe(false);
+  });
+
+  it('returns the approval the issue names, and the issue carries it', () => {
+    const approval: { approvalId: string; expiresAt: string } = {
+      approvalId: '0f5c6a52-8e1d-4c3b-9a7e-2d4b6f1e9c30',
+      expiresAt: '2026-12-08T13:12:00Z',
+    };
+
+    expect(ApproveDesktopHandoffResponse.safeParse(approval).success).toBe(true);
+    expect(FinishDesktopHandoffSsoApprovalInternalResponse.safeParse(approval).success).toBe(true);
+    expect(
+      IssueDesktopHandoffBody.safeParse({ ...challenge, approvalId: approval.approvalId }).success,
     ).toBe(true);
     expect(
-      StartSsoReauthenticationBody.safeParse({
-        desktopHandoff: { ...challenge, codeChallenge: 'too-short' },
-      }).success,
+      IssueDesktopHandoffInternalBody.safeParse({ ...challenge, approvalId: approval.approvalId })
+        .success,
+    ).toBe(true);
+    expect(
+      IssueDesktopHandoffBody.safeParse({ ...challenge, approvalId: 'approval' }).success,
     ).toBe(false);
   });
 });

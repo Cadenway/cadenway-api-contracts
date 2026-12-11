@@ -5,10 +5,13 @@
 import type { Problem } from './problem';
 
 /**
- * - `auth.reauthentication-required`: this session holds no unused approval for this
- *   challenge from the last 5 minutes: the person has not confirmed who they are with
- *   `desktopHandoff` set to it, or an earlier code used the approval (for an account with
- *   two-step verification, the confirmation needs a two-step proof). `details.methods` lists
+ * - `auth.reauthentication-required`: `approvalId` is absent or names no approval of this
+ *   session for this challenge from the last 5 minutes that is still unused: the person has
+ *   not confirmed who they are for it (`POST /v1/auth/desktop/handoffs/approvals`), a newer
+ *   approval of the session replaced it, an earlier code used it, or closing the other
+ *   sessions, a password reset, the scheduling of the deletion or turning two-step
+ *   verification on ended it (for an account with two-step verification, the confirmation
+ *   needs a two-step proof). `details.methods` lists
  *   the methods of "Recent authentication"; once the person confirms for this challenge, the
  *   page asks for a code again. Clients ignore method values they do not recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;

@@ -17,7 +17,10 @@ import type { Problem } from './problem';
  *   `upstream.failed`, with `details.service`. identity-service may have stored a code and
  *   used the approval before the answer was lost; that code reaches no one and expires in
  *   120 seconds. The gateway never retries the issue. The page asks the person to confirm
- *   again for the same challenge, then asks for a new code; asking without a new
- *   confirmation can answer `403 auth.reauthentication-required`.
+ *   again for the same challenge, which replaces the approval the lost issue named, then
+ *   asks for a new code with the new `approvalId`. The lost issue, should it still reach
+ *   identity-service, finds its approval replaced and issues nothing, so it never uses the
+ *   new approval; asking without a new confirmation can answer
+ *   `403 auth.reauthentication-required`.
  */
 export type DesktopHandoffIssuanceUnavailableResponse = Problem;

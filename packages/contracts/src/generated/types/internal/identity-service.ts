@@ -129,11 +129,16 @@ export interface FederatedReceipt {
      * identity-service sends `reauthentication`, without `intent`, only for the receipt of
      * a flow started by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso`,
      * finished by `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish`
-     * behind the re-authentication continuation URL, and omits it otherwise. The gateway
+     * behind the re-authentication continuation URL, `desktop-handoff-approval` only for
+     * the receipt of a flow started by
+     * `POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso`, finished by
+     * `POST /internal/v1/sessions/{sessionId}/desktop-handoff-approvals/sso/finish` behind
+     * the desktop approval continuation URL, and omits it otherwise. The gateway
      * reads `purpose` before `intent`, and refuses a receipt whose `purpose` it does not
      * know without redirecting to any continuation. Only the gateway that serves
-     * `POST /v1/auth/reauthentication/sso` calls the internal start, so no receipt with a
-     * `purpose` reaches a gateway that predates it.
+     * `POST /v1/auth/reauthentication/sso` calls the internal start, and only the gateway
+     * that serves `POST /v1/auth/desktop/handoffs/approvals/sso` calls the start of a
+     * desktop approval, so no receipt with a `purpose` reaches a gateway that predates it.
      */
   purpose?: string;
   /** At most two minutes after issue. */
@@ -174,15 +179,6 @@ export interface SignInProviderLinkFinishInternal {
   client: Client;
 }
 
-export interface DesktopHandoffIssuance {
-  /**
-     * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
-     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
-     */
-  codeChallenge: string;
-  codeChallengeMethod: 'S256';
-}
-
 export interface SsoReauthenticationStartInternal {
   /**
      * The `attemptSequence` of the public start, unchanged. Only its order among the flows of
@@ -191,11 +187,6 @@ export interface SsoReauthenticationStartInternal {
      * @maximum 9007199254740991
      */
   attemptSequence?: number;
-  /**
-     * The challenge the flow approves, as the public start sent it: its finish stores a
-     * handoff approval instead of opening the window.
-     */
-  desktopHandoff?: DesktopHandoffIssuance;
 }
 
 /**
@@ -537,6 +528,63 @@ export interface PasswordSignIn {
   rememberMe?: boolean;
   client: Client;
   trustedDeviceToken?: TrustedDeviceToken;
+}
+
+/**
+ * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+ */
+export type DesktopHandoffCodeChallenge = string;
+
+/**
+ * Identifier of one handoff approval, which the issue that consumes it names.
+ */
+export type DesktopHandoffApprovalId = string;
+
+export interface DesktopHandoffIssuance {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  codeChallengeMethod: 'S256';
+  /** The approval the issue consumes, as the public request named it. */
+  approvalId?: DesktopHandoffApprovalId;
+}
+
+/**
+ * The challenge and the proof required by the account: `password`, `code`, `emailCode` or
+ * both codes together. A password cannot be combined with either code.
+ */
+export interface DesktopHandoffApprovalRequest {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  codeChallengeMethod: 'S256';
+  /**
+     * Never logged.
+     * @minLength 1
+     * @maxLength 256
+     */
+  password?: string;
+  code?: TwoStepCode;
+  /**
+     * The single-use verification code emailed for this session. Never logged.
+     * @pattern ^[0-9]{6}$
+     */
+  emailCode?: string;
+}
+
+export interface DesktopHandoffSsoApprovalStartInternal {
+  codeChallenge: DesktopHandoffCodeChallenge;
+  codeChallengeMethod: 'S256';
+  /**
+     * The `attemptSequence` of the public start, unchanged. Only its order among the desktop
+     * approval flows of the session counts.
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  attemptSequence?: number;
+}
+
+export interface DesktopHandoffApproval {
+  approvalId: DesktopHandoffApprovalId;
+  /** When the approval ends unused, 5 minutes after the confirmation. */
+  expiresAt: string;
 }
 
 /**
@@ -1056,11 +1104,6 @@ export interface ReauthenticationRequest {
      * @pattern ^[0-9]{6}$
      */
   emailCode?: string;
-  /**
-     * The challenge this confirmation approves for one handoff code, as the public request
-     * sent it. With it, no window opens (see "Desktop sign-in handoff").
-     */
-  desktopHandoff?: DesktopHandoffIssuance;
 }
 
 export interface ReauthenticationEmailCodeSent {
@@ -1075,10 +1118,7 @@ export interface ReauthenticationEmailCodeSent {
 export interface RecentAuthentication {
   /** The recent authentication recorded for the session. */
   authenticatedAt: string;
-  /**
-     * 10 minutes later, when the guarded routes require it again. For a handoff approval,
-     * 5 minutes later, when it ends unused.
-     */
+  /** 10 minutes later, when the guarded routes require it again. */
   expiresAt: string;
 }
 
@@ -2348,8 +2388,10 @@ export type CodeThrottledResponse = Problem;
 export type DesktopHandoffRefusedResponse = Problem;
 
 /**
- * - `auth.reauthentication-required`: the session holds no unused handoff approval for this
- *   challenge from the last 5 minutes (see "Desktop sign-in handoff").
+ * - `auth.reauthentication-required`: `approvalId` is absent or names no unused handoff
+ *   approval of the session for this challenge from the last 5 minutes, recorded under the
+ *   account's current revocation generation and the current epoch (see "Desktop sign-in
+ *   handoff").
  *   `details.methods` lists the methods of the account, as for "Recent authentication". The
  *   gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
