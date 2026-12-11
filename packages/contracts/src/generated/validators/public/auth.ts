@@ -1301,9 +1301,11 @@ export const IssueDesktopHandoffResponse = zod.object({
  * application asks the person to sign in again from the start. A `503` spends it too:
  * `organization.unavailable` when the company SSO membership that bound the browser
  * session cannot be verified, and an `upstream.unavailable` may come after identity-service
- * received the code. A sign-out of every other session, a password reset that closes them
- * or a scheduled deletion that commits before the redemption refuses it, and one that
- * commits after it also ends the new session.
+ * received the code. A sign-out of every other session (even from the browser session that
+ * issued the code), a password reset that closes them or a scheduled deletion that commits
+ * before the redemption refuses it, and one that commits after it also ends the new
+ * session. A sign-out of the browser session alone refuses a redemption that has not
+ * happened yet, and leaves an open desktop session open.
  *
  * Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
  * the code reaches identity-service: the page may send the same code and verifier again,
@@ -2419,9 +2421,10 @@ export const RevokeSessionResponse = zod.void()
  * confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
  * device of the account is forgotten too, this browser's included: the next sign-in of an
  * account with two-step verification answers its challenge on every device. The personal API
- * tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each
- * closed session. The body is an empty JSON object. Session only: a personal API token gets
- * `403 auth.api-token-not-accepted`.
+ * tokens stay. A desktop application sign-in this browser started and that has not ended yet
+ * can no longer open a session. Recent authentication is not required. Emits
+ * `session.revoked.v1` for each closed session. The body is an empty JSON object. Session
+ * only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Close every other session
  */
 export const RevokeOtherSessionsBody = zod.object({

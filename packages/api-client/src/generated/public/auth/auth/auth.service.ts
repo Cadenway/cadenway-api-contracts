@@ -1608,9 +1608,11 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * application asks the person to sign in again from the start. A `503` spends it too:
  * `organization.unavailable` when the company SSO membership that bound the browser
  * session cannot be verified, and an `upstream.unavailable` may come after identity-service
- * received the code. A sign-out of every other session, a password reset that closes them
- * or a scheduled deletion that commits before the redemption refuses it, and one that
- * commits after it also ends the new session.
+ * received the code. A sign-out of every other session (even from the browser session that
+ * issued the code), a password reset that closes them or a scheduled deletion that commits
+ * before the redemption refuses it, and one that commits after it also ends the new
+ * session. A sign-out of the browser session alone refuses a redemption that has not
+ * happened yet, and leaves an open desktop session open.
  *
  * Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
  * the code reaches identity-service: the page may send the same code and verifier again,

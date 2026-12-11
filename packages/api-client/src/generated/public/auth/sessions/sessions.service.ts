@@ -243,9 +243,10 @@ export class SessionsService {
  * confirmation ("2 sessions closed", "Only this device stays signed in."). Every trusted
  * device of the account is forgotten too, this browser's included: the next sign-in of an
  * account with two-step verification answers its challenge on every device. The personal API
- * tokens stay. Recent authentication is not required. Emits `session.revoked.v1` for each
- * closed session. The body is an empty JSON object. Session only: a personal API token gets
- * `403 auth.api-token-not-accepted`.
+ * tokens stay. A desktop application sign-in this browser started and that has not ended yet
+ * can no longer open a session. Recent authentication is not required. Emits
+ * `session.revoked.v1` for each closed session. The body is an empty JSON object. Session
+ * only: a personal API token gets `403 auth.api-token-not-accepted`.
  * @summary Close every other session
  */
  revokeOtherSessions<TData = RevokedSessions>(emptyRequest: EmptyRequest, options?: HttpClientBodyOptions): Observable<TData>;

@@ -304,11 +304,15 @@ info:
     `422 auth.desktop-handoff-refused`.
 
     The session is opened in a transaction that locks the account and checks again that the
-    issuing session is open and that no deletion is scheduled. Every operation that ends all the
-    sessions of an account (a password reset with `closeOtherSessions`, the revocation of the
-    other sessions, the scheduling of a deletion) takes the same lock, and so does the revocation
-    of the issuing session. An operation that commits first therefore refuses
-    the redemption, and one that commits after it also ends the new desktop session.
+    issuing session is open, that the code was not voided and that no deletion is scheduled. Every
+    operation that ends sessions across the account (a password reset with `closeOtherSessions`,
+    the revocation of the other sessions, the scheduling of a deletion) takes the same lock and, in
+    its transaction, voids every pending handoff code of the account, those issued by the session
+    it keeps open included. Such an operation that commits first therefore refuses the redemption,
+    and one that commits after it ends the new desktop session with the others. The revocation of
+    the issuing session alone takes the lock too: committed first, it refuses the redemption;
+    committed after, it leaves the desktop session open, as signing out of one of the two
+    sessions never ends the other.
 
     The new session belongs to the account, starts in the current organization of the issuing
     session, keeps the SAML source membership the issuing session was bound to, is persistent and
@@ -2108,7 +2112,7 @@ paths:
           `422 auth.password-too-short` or `422 auth.password-compromised`, which leave the link
           usable.
         - `closeOtherSessions` (`true` by default) revokes every open session of the account, each
-          with `session.revoked.v1`.
+          with `session.revoked.v1`, and voids every pending desktop handoff code of the account.
         - Ends the lockout of the password sign-in of the address, drops a pending change of
           address, ends the recent authentication of the sessions it leaves open, voids the open
           challenge and every pending two-step setup and key registration of the account, and
@@ -2464,11 +2468,12 @@ paths:
       operationId: revokeOtherSessionsInternal
       summary: Revoke every other session of the actor
       description: |
-        Revokes every open session of the actor except `sessionId`, each with
-        `session.revoked.v1`, and says how many, and forgets every trusted device of the account,
-        the one of `sessionId` included. The personal API tokens stay. A session of another
-        user, an unknown or an ended one, answers `404 session.not-found` and revokes nothing.
-        Internal token: actor `user`, no organization.
+        Revokes every open session of the actor except `sessionId`, each with `session.revoked.v1`,
+        and says how many, forgets every trusted device of the account, the one of `sessionId`
+        included, and voids every pending desktop handoff code of the account, those `sessionId`
+        issued included (see "Desktop sign-in handoff"). The personal API tokens stay. A session of
+        another user, an unknown or an ended one, answers `404 session.not-found` and revokes
+        nothing. Internal token: actor `user`, no organization.
       tags: [sessions]
       parameters:
         - $ref: '#/components/parameters/SessionId'
@@ -2547,7 +2552,8 @@ paths:
         session. A SAML-bound issuing session needs its source membership verified with
         Organization first: `422` when it ended, `503 organization.unavailable` when it cannot be
         verified. The session opens under the account lock that the account-wide revocations
-        take, so none of them can leave the new session open. A
+        take, and those void the pending codes of the account, so none of them can leave a
+        session opened by a code issued before it. A
         session opened on a device the account did not use in the last 90 days emits
         `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
         application starts the sign-in again. Internal token: actor `anonymous`, no
@@ -3049,10 +3055,11 @@ paths:
         memberships (`409 account.organization-owner`, with `details.organizationIds`), then the
         recent authentication of `sessionId` (`403 auth.reauthentication-required`).
 
-        On success, in the same transaction: every session of the account, `sessionId` included,
-        is revoked (`session.revoked.v1` each), every personal API token is revoked, every trusted
-        device is forgotten, a pending change of address is dropped, and
-        `user.deletion-scheduled.v1` is emitted. The two-step verification stays. The gateway
+        On success, in the same transaction: every session of the account, `sessionId` included, is
+        revoked (`session.revoked.v1` each), every pending desktop handoff code is voided, every
+        personal API token is revoked, every trusted device is forgotten, a pending change of
+        address is dropped, and `user.deletion-scheduled.v1` is emitted. The two-step verification
+        stays. The gateway
         then clears the session cookie. A sign-in before `deleteAt` cancels the deletion. Once
         the deadline is reached, Identity durably claims a deletion attempt and asks
         organization-service to reserve the account for that attempt. An account that still owns

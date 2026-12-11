@@ -1675,7 +1675,7 @@ export const InspectPasswordResetLinkInternalResponse = zod.object({
  *   `422 auth.password-too-short` or `422 auth.password-compromised`, which leave the link
  *   usable.
  * - `closeOtherSessions` (`true` by default) revokes every open session of the account, each
- *   with `session.revoked.v1`.
+ *   with `session.revoked.v1`, and voids every pending desktop handoff code of the account.
  * - Ends the lockout of the password sign-in of the address, drops a pending change of
  *   address, ends the recent authentication of the sessions it leaves open, voids the open
  *   challenge and every pending two-step setup and key registration of the account, and
@@ -1935,11 +1935,12 @@ export const GetRecentAuthenticationInternalResponse = zod.object({
 
 
 /**
- * Revokes every open session of the actor except `sessionId`, each with
- * `session.revoked.v1`, and says how many, and forgets every trusted device of the account,
- * the one of `sessionId` included. The personal API tokens stay. A session of another
- * user, an unknown or an ended one, answers `404 session.not-found` and revokes nothing.
- * Internal token: actor `user`, no organization.
+ * Revokes every open session of the actor except `sessionId`, each with `session.revoked.v1`,
+ * and says how many, forgets every trusted device of the account, the one of `sessionId`
+ * included, and voids every pending desktop handoff code of the account, those `sessionId`
+ * issued included (see "Desktop sign-in handoff"). The personal API tokens stay. A session of
+ * another user, an unknown or an ended one, answers `404 session.not-found` and revokes
+ * nothing. Internal token: actor `user`, no organization.
  * @summary Revoke every other session of the actor
  */
 export const RevokeOtherSessionsInternalParams = zod.object({
@@ -1993,7 +1994,8 @@ export const IssueDesktopHandoffInternalResponse = zod.object({
  * session. A SAML-bound issuing session needs its source membership verified with
  * Organization first: `422` when it ended, `503 organization.unavailable` when it cannot be
  * verified. The session opens under the account lock that the account-wide revocations
- * take, so none of them can leave the new session open. A
+ * take, and those void the pending codes of the account, so none of them can leave a
+ * session opened by a code issued before it. A
  * session opened on a device the account did not use in the last 90 days emits
  * `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
  * application starts the sign-in again. Internal token: actor `anonymous`, no
@@ -2351,10 +2353,11 @@ export const ConfirmEmailChangeInternalResponse = zod.object({
  * memberships (`409 account.organization-owner`, with `details.organizationIds`), then the
  * recent authentication of `sessionId` (`403 auth.reauthentication-required`).
  *
- * On success, in the same transaction: every session of the account, `sessionId` included,
- * is revoked (`session.revoked.v1` each), every personal API token is revoked, every trusted
- * device is forgotten, a pending change of address is dropped, and
- * `user.deletion-scheduled.v1` is emitted. The two-step verification stays. The gateway
+ * On success, in the same transaction: every session of the account, `sessionId` included, is
+ * revoked (`session.revoked.v1` each), every pending desktop handoff code is voided, every
+ * personal API token is revoked, every trusted device is forgotten, a pending change of
+ * address is dropped, and `user.deletion-scheduled.v1` is emitted. The two-step verification
+ * stays. The gateway
  * then clears the session cookie. A sign-in before `deleteAt` cancels the deletion. Once
  * the deadline is reached, Identity durably claims a deletion attempt and asks
  * organization-service to reserve the account for that attempt. An account that still owns
