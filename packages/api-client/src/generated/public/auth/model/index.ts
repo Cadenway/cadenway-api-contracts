@@ -31,6 +31,8 @@ export * from './dateFormat';
 export * from './deletionScheduled';
 export * from './desktopHandoff';
 export * from './desktopHandoffCode';
+export * from './desktopHandoffIssuanceForbiddenResponse';
+export * from './desktopHandoffIssuanceUnavailableResponse';
 export * from './desktopHandoffRedemption';
 export * from './desktopHandoffRefusedResponse';
 export * from './desktopHandoffRequest';

@@ -1261,8 +1261,14 @@ export const FinishSsoReauthenticationResponse = zod.object({
  * of this account; it then opens `cadenway://auth/callback` with the code and the `state`
  * the application gave it. Each call issues a new code: single-use, valid 120 seconds,
  * bound to this account, this session and the challenge. Issuing a code opens no session
- * and needs no recent authentication: the session the code hands over is the one the
- * browser already holds.
+ * and requires a recent authentication of the browser session ("Recent authentication",
+ * within the last 10 minutes; for an account with two-step verification, a two-step proof,
+ * which a session opened on a trusted device or before two-step verification was turned on
+ * does not hold): otherwise the route answers `403 auth.reauthentication-required`, and the
+ * page confirms the person's identity before it asks again. The issue consumes that proof:
+ * the next code, or another guarded action of the browser, asks for a new one. Turning
+ * two-step verification on refuses every code issued before. While identity-service does not serve the handoff yet, the
+ * route answers `503 upstream.unavailable`.
  *
  * This credential action returns `200`; the code has no retrievable resource URL. The code
  * is a secret: the web application puts it in the `cadenway://` address only, never in an
@@ -1296,8 +1302,8 @@ export const IssueDesktopHandoffResponse = zod.object({
  * The code is consumed when identity-service receives the redemption, whatever its
  * outcome. A code that is unknown, expired, already redeemed or redeemed with a verifier of
  * another challenge, a browser session that ended since the issue, a company SSO membership
- * that bound that session and has ended since, and an account whose deletion is now
- * scheduled all answer the same `422 auth.desktop-handoff-refused`, and the desktop
+ * that bound that session and has ended since, an account whose deletion is now scheduled
+ * and an account that turned two-step verification on since the issue all answer the same `422 auth.desktop-handoff-refused`, and the desktop
  * application asks the person to sign in again from the start. A `503` spends it too:
  * `organization.unavailable` when the company SSO membership that bound the browser
  * session cannot be verified, and an `upstream.unavailable` may come after identity-service
@@ -1320,8 +1326,8 @@ export const IssueDesktopHandoffResponse = zod.object({
  * sign-in bound that session to, and is persistent, as a sign-in with `rememberMe`: the
  * cookie lasts until `session.expiresAt`, 30 days after the redemption, and the session
  * also ends after the inactivity the policy of its current organization sets. It skips the
- * two-step challenge, which the browser session already passed or skipped on a trusted
- * device, and has no recent authentication: a guarded action asks the person to confirm,
+ * two-step challenge, which the browser session passed under the account's current policy
+ * before it issued the code, and has no recent authentication: a guarded action asks the person to confirm,
  * as in a new session, in the desktop window except for the company SSO (see "Desktop
  * application sign-in"). A redemption from a device the account did not use in the last 90
  * days sends the email "New sign-in" (`session.opened-on-new-device.v1`).

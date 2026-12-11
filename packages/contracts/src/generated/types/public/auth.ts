@@ -1477,10 +1477,32 @@ export type DesktopSignedInResponse = SignedIn;
  * `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
  * expired, already redeemed, or redeemed with a verifier of another challenge; or the
  * browser session that issued it ended, the company SSO membership that bound that session
- * ended, or the deletion of its account is scheduled. The reason is not disclosed. The
+ * ended, the deletion of its account is scheduled, or its account turned two-step
+ * verification on since the issue. The reason is not disclosed. The
  * desktop application starts the sign-in again.
  */
 export type DesktopHandoffRefusedResponse = Problem;
+
+/**
+ * - `auth.reauthentication-required`: this session holds no proof of identity from the last
+ *   10 minutes, or the issue of an earlier code consumed it (for an account with two-step
+ *   verification, a two-step proof). `details.methods` lists the methods of "Recent
+ *   authentication"; once the person confirms, the page asks for a code again. Clients
+ *   ignore method values they do not recognize;
+ * - `auth.csrf-rejected`: see `CrossSiteRefused`;
+ * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
+ */
+export type DesktopHandoffIssuanceForbiddenResponse = Problem;
+
+/**
+ * No code was issued. `organization.unavailable` when the session has a current organization
+ * whose membership identity-service cannot verify while it reads the session, or
+ * identity-service cannot answer, or does not serve the handoff yet:
+ * `upstream.unavailable`, `upstream.unreachable`, `upstream.timeout`,
+ * `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
+ * `upstream.deadline-exceeded`, with `details.service`. The page may ask again.
+ */
+export type DesktopHandoffIssuanceUnavailableResponse = Problem;
 
 /**
  * The redemption could not complete, and the code may have been spent: the desktop

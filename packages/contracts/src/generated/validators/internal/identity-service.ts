@@ -1962,9 +1962,13 @@ export const RevokeOtherSessionsInternalResponse = zod.object({
  * Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
  * "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
  * new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
- * neither opens nor extends a session and needs no recent authentication. A session of
- * another user, an unknown or an ended one, answers `404 session.not-found`. Internal
- * token: actor `user`, no organization.
+ * neither opens nor extends a session. It requires a recent authentication of the session
+ * and consumes it, under the lock on the account; without one the route answers
+ * `403 auth.reauthentication-required` (see "Desktop sign-in handoff").
+ * A session of another user, an unknown or an ended one, answers `404 session.not-found`,
+ * which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
+ * (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
+ * answers as `503 upstream.unavailable`. Internal token: actor `user`, no organization.
  * @summary Issue a desktop sign-in handoff code
  */
 export const IssueDesktopHandoffInternalParams = zod.object({
@@ -1999,7 +2003,9 @@ export const IssueDesktopHandoffInternalResponse = zod.object({
  * take, and only while the account's revocation generation is the one of the code's issue,
  * so none of them can leave a session opened by a code issued before it. A
  * session opened on a device the account did not use in the last 90 days emits
- * `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
+ * `session.opened-on-new-device.v1`. While the handoff is not enabled (see "Rollout of the
+ * handoff"), the route answers `404 http.not-found`, which the gateway answers as
+ * `503 upstream.unavailable`. Do not retry after an ambiguous result: the desktop
  * application starts the sign-in again. Internal token: actor `anonymous`, no
  * organization.
  * @summary Open a desktop session with a handoff code
@@ -2503,7 +2509,9 @@ export const StartAuthenticatorAppSetupInternalResponse = zod.object({
  * the new app replaces the previous one and the backup codes stay (`backupCodes: null`,
  * `change: authenticator-app-replaced`). The right code records a recent two-step
  * authentication of `sessionId`, and turning two-step verification on ends the recent
- * authentication other sessions of the actor opened with a password. Emits
+ * authentication other sessions of the actor opened with a password and, under the account
+ * lock, advances its session revocation generation, which refuses every desktop handoff code
+ * issued before (see "Desktop sign-in handoff"). Emits
  * `user.two-step-verification-changed.v1` with the device of the `client`. No pending setup
  * of `sessionId`, or an expired one: `422 auth.two-step-setup-expired`; a wrong code:
  * `422 auth.two-step-code-invalid`, without a count. Recent authentication is not required

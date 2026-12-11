@@ -390,6 +390,8 @@ export type { DateFormat } from './generated/public/auth/model/dateFormat';
 export type { DeletionScheduled } from './generated/public/auth/model/deletionScheduled';
 export type { DesktopHandoff } from './generated/public/auth/model/desktopHandoff';
 export type { DesktopHandoffCode } from './generated/public/auth/model/desktopHandoffCode';
+export type { DesktopHandoffIssuanceForbiddenResponse } from './generated/public/auth/model/desktopHandoffIssuanceForbiddenResponse';
+export type { DesktopHandoffIssuanceUnavailableResponse } from './generated/public/auth/model/desktopHandoffIssuanceUnavailableResponse';
 export type { DesktopHandoffRedemption } from './generated/public/auth/model/desktopHandoffRedemption';
 export type { DesktopHandoffRefusedResponse } from './generated/public/auth/model/desktopHandoffRefusedResponse';
 export type { DesktopHandoffRequest } from './generated/public/auth/model/desktopHandoffRequest';

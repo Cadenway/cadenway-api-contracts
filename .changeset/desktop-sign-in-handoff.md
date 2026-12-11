@@ -9,7 +9,7 @@ code from a browser session for an `S256` PKCE challenge, and
 session in the desktop window (`422 auth.desktop-handoff-refused` otherwise). identity-service
 gains `POST /internal/v1/sessions/{sessionId}/desktop-handoffs` and
 `POST /internal/v1/auth/desktop-handoffs/redemption`; a desktop session's device reads
-`Cadenway Desktop`. For an account with two-step
-verification, only a browser session that passed it since it was last turned on issues a code
-(`403 auth.reauthentication-required` otherwise), and turning it on refuses the codes issued
-before. A redemption from a new device emits `session.opened-on-new-device.v1`.
+`Cadenway Desktop`. Issuing a code requires and consumes a recent authentication of the browser
+session, with a two-step proof for an account with two-step verification
+(`403 auth.reauthentication-required` otherwise), and turning two-step verification on refuses the
+codes issued before. A redemption from a new device emits `session.opened-on-new-device.v1`.

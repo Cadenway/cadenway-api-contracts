@@ -8,7 +8,8 @@ import type { Problem } from './problem';
  * `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
  * expired, already redeemed, or redeemed with a verifier of another challenge; or the
  * browser session that issued it ended, the company SSO membership that bound that session
- * ended, or the deletion of its account is scheduled. The reason is not disclosed. The
+ * ended, the deletion of its account is scheduled, or its account turned two-step
+ * verification on since the issue. The reason is not disclosed. The
  * desktop application starts the sign-in again.
  */
 export type DesktopHandoffRefusedResponse = Problem;

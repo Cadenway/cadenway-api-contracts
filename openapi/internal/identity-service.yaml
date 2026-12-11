@@ -290,14 +290,19 @@ info:
     **Desktop sign-in handoff.** The desktop application never signs in in its own window: the
     person signs in in their browser, whose session issues a handoff code that the desktop window
     redeems for a session of its own (see "Desktop application sign-in" in
-    `openapi/public/auth.yaml`). For an account with two-step verification, only a session that
-    passed it since it was last turned on issues a code: one opened by the answer of a two-step
-    challenge or by a sign-in on a device the account trusts, or one holding a two-step proof of
-    the re-authentication or of the confirmation of the app ("Recent authentication"). Any other
-    session, such as one opened before two-step verification was turned on, answers
-    `403 auth.reauthentication-required` with the methods of the account, so the new session never
-    skips a second factor the account requires; once re-authenticated, the session issues the code.
-    identity-service keeps the SHA-256 hash of each code (256 random
+    `openapi/public/auth.yaml`). Only a session whose person proved who they are within the last
+    10 minutes issues a code, with the proofs of "Recent authentication": for an account with
+    two-step verification, a two-step proof, which a session opened before two-step verification
+    was turned on or by a sign-in on a trusted device does not hold. Any other session answers
+    `403 auth.reauthentication-required` with `details.methods`, so a session cookie alone never
+    issues a code and the new session never skips a second factor the account requires; once
+    re-authenticated, the session issues the code. The issue consumes that proof: it closes the
+    recent-authentication window of the session, so each code needs a proof of its own and the
+    sensitive actions of the browser need a new one after it. The issue takes the lock on the
+    account and, in one transaction, checks the window, closes it and stores the code with the
+    account's current revocation generation (below): an operation that advances the generation
+    either commits first, and its effect on the windows is seen, or after, and the code carries the
+    older generation and is refused. identity-service keeps the SHA-256 hash of each code (256 random
     bits), never the code, with the account, the issuing session, the `S256` challenge and the
     expiry, 120 seconds after the issue. The redemption first consumes the code in a transaction
     of its own, committed whatever the outcome, so at most one redemption of a code is ever
@@ -329,10 +334,13 @@ info:
     `503 upstream.unavailable`. The setting stays off until every instance that can end sessions
     across an account or turn two-step verification on advances the generation, so that no older
     instance can leave a code valid after such an operation. Before an instance goes back to a
-    version without the generation, the setting is turned off on every instance and the codes
-    already issued are left to expire (120 seconds): a redemption still in flight then fails in its
-    last transaction, which checks the expiry again, so none can open a session once an older
-    version runs.
+    version without the generation, the setting is turned off on every instance, the codes
+    already issued are left to expire (120 seconds) and the redemptions are drained: no older
+    instance starts until every instance that runs the generation has stopped or has no redemption
+    request in flight. A redemption that passed its last check before the deadline then commits
+    while only instances that advance the generation run, and any later one fails in its last
+    transaction, which checks the expiry again, so none can open a session once an older version
+    runs.
 
     The new session belongs to the account, starts in the current organization of the issuing
     session, keeps the SAML source membership the issuing session was bound to, is persistent and
@@ -2526,9 +2534,9 @@ paths:
         Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
         "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
         new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
-        neither opens nor extends a session and needs no recent authentication, except that, for
-        an account with two-step verification, a session that has not passed it since it was last
-        turned on answers `403 auth.reauthentication-required` (see "Desktop sign-in handoff").
+        neither opens nor extends a session. It requires a recent authentication of the session
+        and consumes it, under the lock on the account; without one the route answers
+        `403 auth.reauthentication-required` (see "Desktop sign-in handoff").
         A session of another user, an unknown or an ended one, answers `404 session.not-found`,
         which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
         (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
@@ -5162,8 +5170,8 @@ components:
             code: auth.desktop-handoff-refused
     DesktopHandoffForbidden:
       description: |
-        - `auth.reauthentication-required`: the account has two-step verification and the session
-          has not passed it since it was last turned on (see "Desktop sign-in handoff").
+        - `auth.reauthentication-required`: the session holds no recent authentication, or the
+          issue of an earlier code consumed it (see "Desktop sign-in handoff").
           `details.methods` lists the methods of the account, as for "Recent authentication". The
           gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
         - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.

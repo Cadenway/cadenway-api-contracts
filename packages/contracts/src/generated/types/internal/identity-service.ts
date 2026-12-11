@@ -2306,6 +2306,29 @@ export type CodeThrottledResponse = Problem;
 export type DesktopHandoffRefusedResponse = Problem;
 
 /**
+ * - `auth.reauthentication-required`: the session holds no recent authentication, or the
+ *   issue of an earlier code consumed it (see "Desktop sign-in handoff").
+ *   `details.methods` lists the methods of the account, as for "Recent authentication". The
+ *   gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
+ * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+ */
+export type DesktopHandoffForbiddenResponse = Problem;
+
+/**
+ * - `session.not-found`: no open session with this id belongs to the actor. The gateway
+ *   answers `401 auth.session-expired`, since the session ended after its introspection;
+ * - `http.not-found`: the handoff is not enabled yet (see "Rollout of the handoff"). The
+ *   gateway answers `503 upstream.unavailable`.
+ */
+export type DesktopHandoffSessionNotFoundResponse = Problem;
+
+/**
+ * `http.not-found`: the handoff is not enabled yet (see "Rollout of the handoff"). The gateway
+ * answers `503 upstream.unavailable`.
+ */
+export type DesktopHandoffDisabledResponse = Problem;
+
+/**
  * `session.not-found`: no session with this id belongs to the actor.
  */
 export type SessionNotFoundResponse = Problem;

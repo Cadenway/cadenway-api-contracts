@@ -102,10 +102,12 @@ info:
        confirmation code while it waits and the page shows the same one before the person
        confirms: the first 6 characters of the base32 encoding (RFC 4648, upper case, no
        padding) of the SHA-256 of the ASCII `codeChallenge`. The page asks the person to confirm
-       only if the codes match. For an account with two-step verification, a browser session
-       that has not passed it since it was last turned on (one opened before it was turned on)
-       gets `403 auth.reauthentication-required`: the page confirms the person's identity with
-       the methods of `details.methods`, then asks for the code again, so the desktop session
+       only if the codes match. The browser session must also hold a proof of identity from the
+       last 10 minutes ("Recent authentication": the sign-in that opened it or a confirmation
+       since, with a two-step proof for an account with two-step verification); otherwise it gets
+       `403 auth.reauthentication-required` and the page confirms the person's identity with the
+       methods of `details.methods`, then asks for the code again. The issue consumes that proof,
+       so a stolen browser cookie alone never opens a desktop session and the desktop session
        never skips a second factor the account requires.
     3. The browser opens `cadenway://auth/callback` with the `code` and the `state`. The
        application refuses a `state` it did not issue, then shows the web application's desktop
@@ -1733,13 +1735,13 @@ paths:
         of this account; it then opens `cadenway://auth/callback` with the code and the `state`
         the application gave it. Each call issues a new code: single-use, valid 120 seconds,
         bound to this account, this session and the challenge. Issuing a code opens no session
-        and needs no recent authentication: the session the code hands over is the one the
-        browser already holds. For an account with two-step verification, that session must have
-        passed it since it was last turned on (opened by the answer of a two-step challenge or on
-        a trusted device, or confirmed since with the app): otherwise the route answers
-        `403 auth.reauthentication-required`, and the page confirms the person's identity
-        ("Recent authentication") before it asks again. Turning two-step verification on refuses
-        every code issued before. While identity-service does not serve the handoff yet, the
+        and requires a recent authentication of the browser session ("Recent authentication",
+        within the last 10 minutes; for an account with two-step verification, a two-step proof,
+        which a session opened on a trusted device or before two-step verification was turned on
+        does not hold): otherwise the route answers `403 auth.reauthentication-required`, and the
+        page confirms the person's identity before it asks again. The issue consumes that proof:
+        the next code, or another guarded action of the browser, asks for a new one. Turning
+        two-step verification on refuses every code issued before. While identity-service does not serve the handoff yet, the
         route answers `503 upstream.unavailable`.
 
         This credential action returns `200`; the code has no retrievable resource URL. The code
@@ -3685,11 +3687,11 @@ components:
             code: auth.desktop-handoff-refused
     DesktopHandoffIssuanceForbidden:
       description: |
-        - `auth.reauthentication-required`: the account has two-step verification and this session
-          has not passed it since it was last turned on. `details.methods` lists the methods of
-          "Recent authentication" (`authenticator-app`, `email-code-and-authenticator-app` or
-          `sso-and-authenticator-app`); once the person confirms, the page asks for a code again.
-          Clients ignore method values they do not recognize;
+        - `auth.reauthentication-required`: this session holds no proof of identity from the last
+          10 minutes, or the issue of an earlier code consumed it (for an account with two-step
+          verification, a two-step proof). `details.methods` lists the methods of "Recent
+          authentication"; once the person confirms, the page asks for a code again. Clients
+          ignore method values they do not recognize;
         - `auth.csrf-rejected`: see `CrossSiteRefused`;
         - `auth.api-token-not-accepted`: a personal API token cannot call this route.
       content:
@@ -3698,7 +3700,7 @@ components:
             $ref: '../../components/http.yaml#/components/schemas/Problem'
           examples:
             reauthenticationRequiredWithApp:
-              summary: The browser session predates two-step verification
+              summary: The browser session holds no recent proof of identity
               value:
                 type: about:blank
                 title: Confirm your identity to continue.
