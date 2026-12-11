@@ -319,8 +319,10 @@ export {
   type GetStatusMessageClientResult,
   type InspectPasswordResetLinkClientResult,
   type InspectSignInChallengeClientResult,
+  type IssueDesktopHandoffClientResult,
   type ListEnabledSignUpProvidersClientResult,
   type ReauthenticateClientResult,
+  type RedeemDesktopHandoffClientResult,
   type RequestPasswordResetClientResult,
   type RequestReauthenticationEmailCodeClientResult,
   type RequestSignInCodeClientResult,
@@ -386,6 +388,12 @@ export type { CurrentStatusMessage } from './generated/public/auth/model/current
 export type { CurrentUser } from './generated/public/auth/model/currentUser';
 export type { DateFormat } from './generated/public/auth/model/dateFormat';
 export type { DeletionScheduled } from './generated/public/auth/model/deletionScheduled';
+export type { DesktopHandoff } from './generated/public/auth/model/desktopHandoff';
+export type { DesktopHandoffCode } from './generated/public/auth/model/desktopHandoffCode';
+export type { DesktopHandoffRedemption } from './generated/public/auth/model/desktopHandoffRedemption';
+export type { DesktopHandoffRefusedResponse } from './generated/public/auth/model/desktopHandoffRefusedResponse';
+export type { DesktopHandoffRequest } from './generated/public/auth/model/desktopHandoffRequest';
+export type { DesktopSignedInResponse } from './generated/public/auth/model/desktopSignedInResponse';
 export type { Device } from './generated/public/auth/model/device';
 export type { Email } from './generated/public/auth/model/email';
 export type { EmailChangeCodeRefusedResponse } from './generated/public/auth/model/emailChangeCodeRefusedResponse';

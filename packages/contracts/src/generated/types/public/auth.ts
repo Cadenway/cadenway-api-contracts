@@ -349,6 +349,40 @@ export interface ProfilePatch {
  */
 export interface EmptyRequest { [key: string]: never }
 
+export interface DesktopHandoffRequest {
+  /**
+     * The `S256` challenge of the desktop application's verifier: the base64url encoding,
+     * without padding, of the SHA-256 of `codeVerifier` (RFC 7636).
+     * @pattern ^[A-Za-z0-9_-]{43}$
+     */
+  codeChallenge: string;
+  /** The only method accepted; `plain` is refused. */
+  codeChallengeMethod: 'S256';
+}
+
+/**
+ * Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:
+ * never logged, never in an address of Cadenway.
+ * @pattern ^[A-Za-z0-9_-]{43}$
+ */
+export type DesktopHandoffCode = string;
+
+export interface DesktopHandoff {
+  code: DesktopHandoffCode;
+  /** When the code stops working, 120 seconds after the issue. */
+  expiresAt: string;
+}
+
+export interface DesktopHandoffRedemption {
+  code: DesktopHandoffCode;
+  /**
+     * The verifier the desktop application kept since the start (RFC 7636: 43 to 128
+     * unreserved characters). A secret: never logged.
+     * @pattern ^[A-Za-z0-9._~-]{43,128}$
+     */
+  codeVerifier: string;
+}
+
 /**
  * The place of this start among the starts of the browser: higher than that of every
  * earlier start. The web application sends the current time in milliseconds since the Unix
@@ -545,7 +579,8 @@ export interface Device {
      */
   type: string;
   /**
-     * Name of the browser or client.
+     * Name of the browser or client. A session of the desktop application reads
+     * `Cadenway Desktop`, with the version of the application in `browserVersion`.
      * @nullable
      */
   browser: string | null;
@@ -1429,6 +1464,21 @@ export type FederatedCallbackUnavailableResponse = Problem;
  * Signed in. The body describes the session; the token itself is only in the cookie.
  */
 export type SignedInResponse = SignedIn;
+
+/**
+ * Signed in in the desktop application's window, as a `200` sign-in with `rememberMe`. The
+ * body describes the session; the token itself is only in the cookie, which carries
+ * `Max-Age`.
+ */
+export type DesktopSignedInResponse = SignedIn;
+
+/**
+ * `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
+ * expired, already redeemed, or redeemed with a verifier of another challenge; or the
+ * browser session that issued it ended, or the deletion of its account is scheduled. The
+ * reason is not disclosed. The desktop application starts the sign-in again.
+ */
+export type DesktopHandoffRefusedResponse = Problem;
 
 /**
  * The address and its password, or its email code, are right, and the account has two-step

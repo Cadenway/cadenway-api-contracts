@@ -29,6 +29,10 @@ import type {
   CompleteOAuthSignInParams,
   CurrentStatusMessage,
   CurrentUser,
+  DesktopHandoff,
+  DesktopHandoffRedemption,
+  DesktopHandoffRequest,
+  DesktopSignedInResponse,
   EmptyRequest,
   EnabledSignInProviders,
   FederatedAuthorization,
@@ -1542,6 +1546,115 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
     );
   }
 /**
+ * Issues a handoff code for the desktop application that sent `codeChallenge` (see "Desktop
+ * application sign-in"). The web application calls it from its desktop sign-in page, in the
+ * browser, once the person has confirmed that the desktop application may open a session
+ * of this account; it then opens `cadenway://auth/callback` with the code and the `state`
+ * the application gave it. Each call issues a new code: single-use, valid 120 seconds,
+ * bound to this account, this session and the challenge. Issuing a code opens no session
+ * and needs no recent authentication: the session the code hands over is the one the
+ * browser already holds.
+ *
+ * This credential action returns `200`; the code has no retrievable resource URL. The code
+ * is a secret: the web application puts it in the `cadenway://` address only, never in an
+ * address of Cadenway, and the gateway never logs it. Session only: a personal API token
+ * gets `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Hand the browser session's account to the desktop application
+ */
+ issueDesktopHandoff<TData = DesktopHandoff>(desktopHandoffRequest: DesktopHandoffRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ issueDesktopHandoff<TData = DesktopHandoff>(desktopHandoffRequest: DesktopHandoffRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ issueDesktopHandoff<TData = DesktopHandoff>(desktopHandoffRequest: DesktopHandoffRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  issueDesktopHandoff<TData = DesktopHandoff>(
+    desktopHandoffRequest: DesktopHandoffRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs`,
+      desktopHandoffRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs`,
+      desktopHandoffRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs`,
+      desktopHandoffRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Redeems a handoff code with the `codeVerifier` whose `S256` challenge it was issued for,
+ * and opens a session in the desktop application's window (see "Desktop application
+ * sign-in"). The web application calls it from its desktop completion page, in the desktop
+ * window, with the code and the verifier the desktop application handed it.
+ *
+ * The first redemption consumes the code, whatever its outcome. A code that is unknown,
+ * expired, already redeemed or redeemed with a verifier of another challenge, a browser
+ * session that ended since the issue, and an account whose deletion is now scheduled all
+ * answer the same `422 auth.desktop-handoff-refused`, and the desktop application asks the
+ * person to sign in again from the start.
+ *
+ * The new session belongs to the account of the code. It starts in the current organization
+ * of the browser session when it had one, keeps the organization membership a company SSO
+ * sign-in bound that session to, and is persistent, as a sign-in with `rememberMe`: the
+ * cookie lasts until `session.expiresAt`, 30 days after the redemption, and the session
+ * also ends after the inactivity the policy of its current organization sets. It skips the
+ * two-step challenge, which the browser session already passed or skipped on a trusted
+ * device, and has no recent authentication: a guarded action asks the person to confirm,
+ * as in a new session. A redemption from a device the account did not use in the last 90
+ * days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
+ *
+ * The gateway accepts at most 10 redemptions per minute from one client address
+ * (`429 rate-limit.exceeded` with `Retry-After`) and never logs the code or the verifier.
+ * Only a `200` means signed in. No session needed. Scopes: none.
+ * @summary Open a desktop application session with a handoff code
+ */
+ redeemDesktopHandoff<TData = DesktopSignedInResponse>(desktopHandoffRedemption: DesktopHandoffRedemption, options?: HttpClientBodyOptions): Observable<TData>;
+ redeemDesktopHandoff<TData = DesktopSignedInResponse>(desktopHandoffRedemption: DesktopHandoffRedemption, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ redeemDesktopHandoff<TData = DesktopSignedInResponse>(desktopHandoffRedemption: DesktopHandoffRedemption, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  redeemDesktopHandoff<TData = DesktopSignedInResponse>(
+    desktopHandoffRedemption: DesktopHandoffRedemption, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/redemption`,
+      desktopHandoffRedemption,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/redemption`,
+      desktopHandoffRedemption,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/desktop/handoffs/redemption`,
+      desktopHandoffRedemption,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * Returns the account of the session, its profile ("Profile") and its preferences
  * ("Preferences": date format, week start, list density, reduced motion and single-key
  * shortcuts), which follow the account on every device. The theme is not one of them: it
@@ -1845,6 +1958,8 @@ export type ReauthenticateClientResult = NonNullable<RecentAuthentication>
 export type RequestReauthenticationEmailCodeClientResult = NonNullable<ReauthenticationEmailCodeSent>
 export type StartSsoReauthenticationClientResult = NonNullable<FederatedAuthorization>
 export type FinishSsoReauthenticationClientResult = NonNullable<RecentAuthentication>
+export type IssueDesktopHandoffClientResult = NonNullable<DesktopHandoff>
+export type RedeemDesktopHandoffClientResult = NonNullable<DesktopSignedInResponse>
 export type GetCurrentUserClientResult = NonNullable<CurrentUser>
 export type UpdateCurrentUserClientResult = NonNullable<CurrentUser>
 export type GetStatusMessageClientResult = NonNullable<CurrentStatusMessage>

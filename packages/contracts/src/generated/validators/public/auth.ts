@@ -1255,6 +1255,108 @@ export const FinishSsoReauthenticationResponse = zod.object({
 
 
 /**
+ * Issues a handoff code for the desktop application that sent `codeChallenge` (see "Desktop
+ * application sign-in"). The web application calls it from its desktop sign-in page, in the
+ * browser, once the person has confirmed that the desktop application may open a session
+ * of this account; it then opens `cadenway://auth/callback` with the code and the `state`
+ * the application gave it. Each call issues a new code: single-use, valid 120 seconds,
+ * bound to this account, this session and the challenge. Issuing a code opens no session
+ * and needs no recent authentication: the session the code hands over is the one the
+ * browser already holds.
+ *
+ * This credential action returns `200`; the code has no retrievable resource URL. The code
+ * is a secret: the web application puts it in the `cadenway://` address only, never in an
+ * address of Cadenway, and the gateway never logs it. Session only: a personal API token
+ * gets `403 auth.api-token-not-accepted`. Scopes: none.
+ * @summary Hand the browser session's account to the desktop application
+ */
+export const issueDesktopHandoffBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const IssueDesktopHandoffBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(issueDesktopHandoffBodyCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636).\n'),
+  "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.')
+})
+
+export const issueDesktopHandoffResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const IssueDesktopHandoffResponse = zod.object({
+  "code": zod.string().regex(issueDesktopHandoffResponseCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:\nnever logged, never in an address of Cadenway.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 120 seconds after the issue.')
+})
+
+
+/**
+ * Redeems a handoff code with the `codeVerifier` whose `S256` challenge it was issued for,
+ * and opens a session in the desktop application's window (see "Desktop application
+ * sign-in"). The web application calls it from its desktop completion page, in the desktop
+ * window, with the code and the verifier the desktop application handed it.
+ *
+ * The first redemption consumes the code, whatever its outcome. A code that is unknown,
+ * expired, already redeemed or redeemed with a verifier of another challenge, a browser
+ * session that ended since the issue, and an account whose deletion is now scheduled all
+ * answer the same `422 auth.desktop-handoff-refused`, and the desktop application asks the
+ * person to sign in again from the start.
+ *
+ * The new session belongs to the account of the code. It starts in the current organization
+ * of the browser session when it had one, keeps the organization membership a company SSO
+ * sign-in bound that session to, and is persistent, as a sign-in with `rememberMe`: the
+ * cookie lasts until `session.expiresAt`, 30 days after the redemption, and the session
+ * also ends after the inactivity the policy of its current organization sets. It skips the
+ * two-step challenge, which the browser session already passed or skipped on a trusted
+ * device, and has no recent authentication: a guarded action asks the person to confirm,
+ * as in a new session. A redemption from a device the account did not use in the last 90
+ * days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
+ *
+ * The gateway accepts at most 10 redemptions per minute from one client address
+ * (`429 rate-limit.exceeded` with `Retry-After`) and never logs the code or the verifier.
+ * Only a `200` means signed in. No session needed. Scopes: none.
+ * @summary Open a desktop application session with a handoff code
+ */
+export const redeemDesktopHandoffBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const redeemDesktopHandoffBodyCodeVerifierRegExp = new RegExp('^[A-Za-z0-9._~-]{43,128}$');
+
+
+export const RedeemDesktopHandoffBody = zod.strictObject({
+  "code": zod.string().regex(redeemDesktopHandoffBodyCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:\nnever logged, never in an address of Cadenway.\n'),
+  "codeVerifier": zod.string().regex(redeemDesktopHandoffBodyCodeVerifierRegExp).describe('The verifier the desktop application kept since the start (RFC 7636: 43 to 128\nunreserved characters). A secret: never logged.\n')
+})
+
+export const redeemDesktopHandoffResponseUserEmailMax = 254;
+
+export const redeemDesktopHandoffResponseUserTimeZoneMax = 64;
+
+
+
+
+export const RedeemDesktopHandoffResponse = zod.object({
+  "user": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string().describe('Full name ("Full name" field); the web application derives the initials from it.'),
+  "email": zod.email().max(redeemDesktopHandoffResponseUserEmailMax).describe('Email address, compared without regard to case.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
+  "displayName": zod.string().nullable().describe('"Display name", used for the mentions (`@camille`); `null` until the person chooses one.\n'),
+  "jobTitle": zod.string().nullable().describe('"Job title (optional)"; `null` when there is none.'),
+  "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. Read the image with GET /v1/me/avatar.'),
+  "timeZone": zod.string().min(1).max(redeemDesktopHandoffResponseUserTimeZoneMax).describe('IANA time zone name of the account ("Time zone"), `Europe/Paris` until the person\nchooses another.\n'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by `PUT /v1/me/password` or by a reset.\nThe "Password" row shows it ("Changed on 12 August 2026."). Always present once the\ngateway and identity-service run this version of the contracts.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format" of the account, as the mockup shows the 8 November 2026: `numeric`\n("08/11/2026", the default: two-digit day, two-digit month and year, separated by\nslashes), `abbreviated` ("8 Nov 2026": the day, the abbreviated month in the language of\nthe interface and the year) or `iso` ("2026-11-08", ISO 8601). Later versions may add\nformats; a client shows a format it does not know as `numeric`.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": the first day of the weeks of calendars, date pickers and week\ngroupings, `monday` ("Monday", the default), `sunday` ("Sunday") or `saturday`\n("Saturday"). Later versions may add days; a client takes a day it does not know as\n`monday`.\n'),
+  "listDensity": zod.string().optional().describe('"List density" ("Row height of the List view and of the cards."): `compact`\n("Compact"), `standard` ("Standard", the default) or `comfortable` ("Comfortable").\nLater versions may add densities; a client shows one it does not know as `standard`.\n'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion": `true` turns off the ripples, fades and slides in every\nclient of the account, whatever the setting of the system ("whatever the setting of the\nsystem"); `false`, the default, follows the setting of the device.\n'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts" ("C to create a task, G then I for the\ninbox."): `true`, the default, turns them on; `false` leaves only the shortcuts\nwith a modifier key.\n'),
+  "version": zod.int().min(1).describe('Version of the account, also sent as `ETag`. A change of the profile, preferences,\navatar, password, address, two-step verification or scheduled deletion makes it the\nnext one.\n')
+}).describe('The account of the session. The five preferences (`dateFormat`, `weekStart`,\n`listDensity`, `reducedMotion`, `singleKeyShortcuts`) are always present once the gateway\nand identity-service run this version of the contracts; until then a client reads a\nmissing one as its default: `numeric`, `monday`, `standard`, `false` and `true`. Their\nabsence also tells the client that the server cannot save them yet (see the patch of\n`/v1/me`).\n'),
+  "session": zod.object({
+  "id": zod.uuid().describe('Id of the session; not its token.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest: 30 days after the sign-in with `rememberMe`. It\nalso ends after the inactivity the policy of its current organization sets, 12 hours\nby default.\n')
+}),
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account\n(`POST /v1/me/deletion`): the web application tells the person (new copy: "The\ndeletion of your account is cancelled."). Absent or `false` otherwise.\n')
+})
+
+
+/**
  * Returns the account of the session, its profile ("Profile") and its preferences
  * ("Preferences": date format, week start, list density, reduced motion and single-key
  * shortcuts), which follow the account on every device. The theme is not one of them: it
@@ -2263,7 +2365,7 @@ export const ListSessionsResponse = zod.object({
   "current": zod.boolean().describe('`true` for the session of the request ("This device").'),
   "device": zod.object({
   "type": zod.string().describe('`desktop`, `mobile` or `tablet`, or `unknown` when the `User-Agent` does not tell.\nLater versions may add types; a client shows an unknown one as `unknown`.\n'),
-  "browser": zod.string().nullable().describe('Name of the browser or client.'),
+  "browser": zod.string().nullable().describe('Name of the browser or client. A session of the desktop application reads\n`Cadenway Desktop`, with the version of the application in `browserVersion`.\n'),
   "browserVersion": zod.string().nullable().describe('Major version of the browser.'),
   "os": zod.string().nullable().describe('Name of the operating system.'),
   "osVersion": zod.string().nullable().describe('Version of the operating system, `null` when the `User-Agent` does not tell it\nreliably: browsers report Windows 10 and 11 alike and freeze the version of macOS.\n')

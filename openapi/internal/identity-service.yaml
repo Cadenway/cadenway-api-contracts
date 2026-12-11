@@ -5,7 +5,7 @@
 # status message, the password, the address, the two-step verification, the linked sign-in
 # providers and the deletion of a user, the status messages of the members an organization shows, the authentication policy of
 # an organization, the personal API tokens of openapi/public/api-tokens.yaml, the account avatar
-# and realtime ticket issuance.
+# and realtime ticket issuance, and the desktop sign-in handoff.
 # cadenway-realtime-gateway redeems tickets.
 # cadenway-notification-service reads the recipient profile for notification emails.
 openapi: 3.1.0
@@ -56,6 +56,8 @@ info:
     | `POST /v1/auth/reauthentication/email-code` | `POST /internal/v1/sessions/{sessionId}/reauthentication/email-code` with the session the introspection returned |
     | `POST /v1/auth/reauthentication/sso` | `POST /internal/v1/sessions/{sessionId}/reauthentication/sso` with the session the introspection returned |
     | `POST /v1/auth/reauthentication/sso/finish` | `POST /internal/v1/sessions/{sessionId}/reauthentication/sso/finish` with the session the introspection returned |
+    | `POST /v1/auth/desktop/handoffs` | `POST /internal/v1/sessions/{sessionId}/desktop-handoffs` with the session the introspection returned |
+    | `POST /v1/auth/desktop/handoffs/redemption` | `POST /internal/v1/auth/desktop-handoffs/redemption` |
     | `POST /v1/organization/ownership-transfer` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` with the session the introspection returned, before organization-service |
     | `POST /v1/organization/deletion` | `GET /internal/v1/sessions/{sessionId}/recent-authentication` with the session the introspection returned, before organization-service |
     | `GET /v1/me` | `GET /internal/v1/users/{userId}` with the user the introspection returned |
@@ -285,6 +287,22 @@ info:
     serve them run everywhere, such an account keeps `email-code` and
     `email-code-and-authenticator-app`, and the SSO start refuses it with those methods.
 
+    **Desktop sign-in handoff.** The desktop application never signs in in its own window: the
+    person signs in in their browser, whose session issues a handoff code that the desktop window
+    redeems for a session of its own (see "Desktop application sign-in" in
+    `openapi/public/auth.yaml`). identity-service keeps the SHA-256 hash of each code (256 random
+    bits), never the code, with the account, the issuing session, the `S256` challenge and the
+    expiry, 120 seconds after the issue. The redemption, in one transaction, consumes the code
+    whatever its outcome, so at most one redemption of a code is ever attempted to the end, and
+    checks the challenge, the expiry, that the issuing session is still open and that the deletion
+    of the account is not scheduled. Any refusal is the same `422 auth.desktop-handoff-refused`.
+    The new session belongs to the account, starts in the current organization of the issuing
+    session, keeps the SAML source membership the issuing session was bound to, is persistent and
+    records no recent authentication; it answers no two-step challenge and cancels no deletion.
+    Its device reads `Cadenway Desktop` and the major version of the `CadenwayDesktop/<version>`
+    product token of the `User-Agent` of `client`. Neither a code nor a verifier is logged, traced
+    or put in an event.
+
     **Lockout.** The failed passwords of the re-authentication and of the password change count
     with the failed sign-ins of the address of the account: 5 in a row lock its password sign-in
     for 15 minutes (`429 auth.account-locked`), and these two routes answer the same code during the
@@ -385,7 +403,8 @@ info:
         introspection, account, avatar and status message management, the status messages of
         the members it lists, personal API tokens, the current organization and its
         authentication policy, federated sign-up, the recent authentication a transfer of ownership or the deletion
-        of an organization needs, and realtime ticket issuance. Planned, the enabled and linked
+        of an organization needs, and realtime ticket issuance. Planned, the desktop sign-in handoff, its issue with the
+        session the introspection returned and its redemption. Planned, the enabled and linked
         sign-in providers, their link flow and their removal, with the link continuation URL
         selected from the intent of the callback receipt; ships on every instance before
         identity-service serves the link start (see "Sign-in providers"). Planned, the
@@ -2456,6 +2475,89 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '404':
           $ref: '#/components/responses/SessionNotFound'
+  /internal/v1/sessions/{sessionId}/desktop-handoffs:
+    post:
+      operationId: issueDesktopHandoffInternal
+      x-cadenway-strict-body: true
+      summary: Issue a desktop sign-in handoff code
+      description: |
+        Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
+        "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
+        new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
+        neither opens nor extends a session and needs no recent authentication. A session of
+        another user, an unknown or an ended one, answers `404 session.not-found`. Internal
+        token: actor `user`, no organization.
+      tags: [sessions]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopHandoffIssuance'
+            example:
+              codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+              codeChallengeMethod: S256
+      responses:
+        '200':
+          description: The new code, returned once.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/RealtimeNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopHandoff'
+              example:
+                code: 7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq
+                expiresAt: '2026-12-11T14:32:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+  /internal/v1/auth/desktop-handoffs/redemption:
+    post:
+      operationId: redeemDesktopHandoffInternal
+      x-cadenway-strict-body: true
+      summary: Open a desktop session with a handoff code
+      description: |
+        Redeems `code` with `codeVerifier` and opens a persistent session for the `client`, by
+        the rules of "Desktop sign-in handoff" above, for
+        `POST /v1/auth/desktop/handoffs/redemption`. The first redemption consumes the code,
+        whatever its outcome; concurrent redemptions of one code open at most one session. A
+        session opened on a device the account did not use in the last 90 days emits
+        `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
+        application starts the sign-in again. Internal token: actor `anonymous`, no
+        organization.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopHandoffRedemption'
+            example:
+              code: 7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq
+              codeVerifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+              client:
+                ipAddress: 86.247.12.30
+                userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0 CadenwayDesktop/1.0.0
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionIssued'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InternalTokenRefused'
+        '403':
+          $ref: '#/components/responses/InternalAccessRefused'
+        '422':
+          $ref: '#/components/responses/DesktopHandoffRefused'
   /internal/v1/users/{userId}/notification-recipient:
     get:
       operationId: getNotificationRecipientInternal
@@ -4982,6 +5084,20 @@ components:
             code: auth.code-throttled
             details:
               resendAvailableAt: '2026-11-08T13:07:30Z'
+    DesktopHandoffRefused:
+      description: |
+        `auth.desktop-handoff-refused`: the code is unknown, expired, already redeemed or redeemed
+        with a verifier of another challenge, the issuing session ended, or the deletion of the
+        account is scheduled. The reason is not disclosed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: 'This sign-in link no longer works: sign in again from the desktop application.'
+            status: 422
+            code: auth.desktop-handoff-refused
     SessionNotFound:
       description: '`session.not-found`: no session with this id belongs to the actor.'
       content:
@@ -5808,6 +5924,47 @@ components:
           $ref: '#/components/schemas/Client'
         trustedDeviceToken:
           $ref: '#/components/schemas/TrustedDeviceToken'
+    DesktopHandoffIssuance:
+      type: object
+      additionalProperties: false
+      required: [codeChallenge, codeChallengeMethod]
+      properties:
+        codeChallenge:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
+        codeChallengeMethod:
+          type: string
+          const: S256
+    DesktopHandoff:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code:
+          $ref: '#/components/schemas/DesktopHandoffCode'
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the code stops working, 120 seconds after the issue.
+    DesktopHandoffCode:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+      description: |
+        Opaque handoff code, 256 random bits in base64url without padding, returned once. A
+        secret: never logged; identity-service keeps only its SHA-256 hash.
+    DesktopHandoffRedemption:
+      type: object
+      additionalProperties: false
+      required: [code, codeVerifier, client]
+      properties:
+        code:
+          $ref: '#/components/schemas/DesktopHandoffCode'
+        codeVerifier:
+          type: string
+          pattern: '^[A-Za-z0-9._~-]{43,128}$'
+          description: The verifier of the challenge of the code (RFC 7636). A secret, never logged.
+        client:
+          $ref: '#/components/schemas/Client'
     SessionIssued:
       type: object
       required: [token, session, user]
@@ -6414,6 +6571,7 @@ components:
           x-extensible-enum: [desktop, mobile, tablet, unknown]
         browser:
           type: [string, 'null']
+          description: '`Cadenway Desktop` for a session of the desktop application (see "Desktop sign-in handoff").'
           examples: [Firefox]
         browserVersion:
           type: [string, 'null']

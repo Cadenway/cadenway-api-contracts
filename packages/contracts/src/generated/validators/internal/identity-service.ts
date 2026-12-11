@@ -1956,6 +1956,107 @@ export const RevokeOtherSessionsInternalResponse = zod.object({
 
 
 /**
+ * Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
+ * "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
+ * new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
+ * neither opens nor extends a session and needs no recent authentication. A session of
+ * another user, an unknown or an ended one, answers `404 session.not-found`. Internal
+ * token: actor `user`, no organization.
+ * @summary Issue a desktop sign-in handoff code
+ */
+export const IssueDesktopHandoffInternalParams = zod.object({
+  "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
+})
+
+export const issueDesktopHandoffInternalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const IssueDesktopHandoffInternalBody = zod.strictObject({
+  "codeChallenge": zod.string().regex(issueDesktopHandoffInternalBodyCodeChallengeRegExp).describe('The base64url SHA-256 of the desktop application\'s verifier, without padding (RFC 7636 `S256`).'),
+  "codeChallengeMethod": zod.literal("S256")
+})
+
+export const issueDesktopHandoffInternalResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+
+
+export const IssueDesktopHandoffInternalResponse = zod.object({
+  "code": zod.string().regex(issueDesktopHandoffInternalResponseCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, returned once. A\nsecret: never logged; identity-service keeps only its SHA-256 hash.\n'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 120 seconds after the issue.')
+})
+
+
+/**
+ * Redeems `code` with `codeVerifier` and opens a persistent session for the `client`, by
+ * the rules of "Desktop sign-in handoff" above, for
+ * `POST /v1/auth/desktop/handoffs/redemption`. The first redemption consumes the code,
+ * whatever its outcome; concurrent redemptions of one code open at most one session. A
+ * session opened on a device the account did not use in the last 90 days emits
+ * `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
+ * application starts the sign-in again. Internal token: actor `anonymous`, no
+ * organization.
+ * @summary Open a desktop session with a handoff code
+ */
+export const redeemDesktopHandoffInternalBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const redeemDesktopHandoffInternalBodyCodeVerifierRegExp = new RegExp('^[A-Za-z0-9._~-]{43,128}$');
+export const redeemDesktopHandoffInternalBodyClientIpAddressMin = 2;
+export const redeemDesktopHandoffInternalBodyClientIpAddressMax = 45;
+
+export const redeemDesktopHandoffInternalBodyClientUserAgentMax = 1024;
+
+
+
+export const RedeemDesktopHandoffInternalBody = zod.strictObject({
+  "code": zod.string().regex(redeemDesktopHandoffInternalBodyCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, returned once. A\nsecret: never logged; identity-service keeps only its SHA-256 hash.\n'),
+  "codeVerifier": zod.string().regex(redeemDesktopHandoffInternalBodyCodeVerifierRegExp).describe('The verifier of the challenge of the code (RFC 7636). A secret, never logged.'),
+  "client": zod.object({
+  "ipAddress": zod.string().min(redeemDesktopHandoffInternalBodyClientIpAddressMin).max(redeemDesktopHandoffInternalBodyClientIpAddressMax).describe('IPv4 or IPv6 address of the browser, from the one proxy hop the gateway trusts.'),
+  "userAgent": zod.string().max(redeemDesktopHandoffInternalBodyClientUserAgentMax).nullable().describe('`User-Agent` header of the browser, `null` when it sent none.')
+}).describe('The browser a request came from, as the gateway saw it. Stored with the session it opens,\nto show its device and address; shown in the security email of the request. No place is\nderived from the address. Never logged with a token.\n')
+})
+
+export const redeemDesktopHandoffInternalResponseTokenMax = 256;
+
+export const redeemDesktopHandoffInternalResponseUserEmailMax = 254;
+
+
+export const redeemDesktopHandoffInternalResponseTrustedDeviceTokenMin = 32;
+export const redeemDesktopHandoffInternalResponseTrustedDeviceTokenMax = 256;
+
+
+
+export const RedeemDesktopHandoffInternalResponse = zod.object({
+  "token": zod.string().min(1).max(redeemDesktopHandoffInternalResponseTokenMax).describe('Opaque session token (256 random bits), returned once. A secret: never logged, never\nstored by the gateway.\n'),
+  "session": zod.object({
+  "id": zod.uuid(),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest, whatever its activity.'),
+  "persistent": zod.boolean().describe('`true` when `rememberMe` was: the cookie lasts until `expiresAt`, else until the browser closes.')
+}),
+  "user": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "email": zod.email().max(redeemDesktopHandoffInternalResponseUserEmailMax).describe('Email address, compared without regard to case.'),
+  "language": zod.string().describe('BCP 47 language tag of the account, used for its emails. `en` by default: an account\ncreated without a language is in `en`. Its emails are in French when the tag, compared\nwithout regard to case as BCP 47 requires, is `fr` or starts with `fr-` (`fr`, `fr-FR`,\n`FR-ca`), in English otherwise.\n'),
+  "displayName": zod.string().nullish().describe('Name used for the mentions; `null` until the person chooses one.'),
+  "jobTitle": zod.string().nullish().describe('Job title; `null` when there is none.'),
+  "avatarId": zod.uuid().nullish().describe('Current opaque avatar reference or null. The account owns it independently of any organization.'),
+  "timeZone": zod.string().optional().describe('IANA time zone name; `Europe/Paris` until the person chooses another.'),
+  "passwordChangedAt": zod.iso.datetime({"offset":true}).optional().describe('When the password was last set: at the sign-up, by a change or by a reset.\nidentity-service always sends it from this version on; it is optional so that the\ngateway can move to this version first, and the gateway leaves it out of the public\nanswer until identity-service sends it.\n'),
+  "dateFormat": zod.string().optional().describe('"Date format": `numeric` ("08/11/2026"), `abbreviated` ("8 Nov 2026") or `iso`\n("2026-11-08"). identity-service always sends the five preferences from this version\non, `numeric`, `monday`, `standard`, `false` and `true` for an account that never set\nthem; they are optional here so that the API gateway can move to this version first,\nand until then the gateway leaves them out of the public answer, which a client reads\nas those defaults.\n'),
+  "weekStart": zod.string().optional().describe('"Week start": `monday`, `sunday` or `saturday`.'),
+  "listDensity": zod.string().optional().describe('"List density": `compact`, `standard` or `comfortable`.'),
+  "reducedMotion": zod.boolean().optional().describe('"Reduce motion"; `false` follows the setting of the device.'),
+  "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts".'),
+  "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
+}).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
+  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
+  "trustedDevice": zod.object({
+  "token": zod.string().min(redeemDesktopHandoffInternalResponseTrustedDeviceTokenMin).max(redeemDesktopHandoffInternalResponseTrustedDeviceTokenMax).describe('Opaque device token (256 random bits, base64url), returned once. A secret, never logged.'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('30 days after the answer.')
+}).optional().describe('The device the answer of a challenge with `trustDevice` made trusted. The gateway writes\n`token` into `__Host-cw_trusted_device` (`Path=/; Secure; HttpOnly; SameSite=Strict;\nMax-Age=2592000`, 30 days, which is `expiresAt`), and passes nothing of it on in the public\nbody.\n')
+})
+
+
+/**
  * Returns one account's current verified email address, language, IANA time zone and version
  * from the same account read. A missing account, an unverified current address or an account
  * scheduled for deletion has the same `404 user.not-found` response as a deleted account.
@@ -2059,7 +2160,7 @@ export const ListUserSessionsInternalResponse = zod.object({
   "current": zod.boolean().describe('`true` for `currentSessionId`.'),
   "device": zod.object({
   "type": zod.string().describe('`desktop`, `mobile`, `tablet` or `unknown` today; more later (`x-extensible-enum`).'),
-  "browser": zod.string().nullable(),
+  "browser": zod.string().nullable().describe('`Cadenway Desktop` for a session of the desktop application (see "Desktop sign-in handoff").'),
   "browserVersion": zod.string().nullable().describe('Major version.'),
   "os": zod.string().nullable(),
   "osVersion": zod.string().nullable().describe('`null` when the `User-Agent` does not tell it reliably (Windows 10 and 11, macOS).')

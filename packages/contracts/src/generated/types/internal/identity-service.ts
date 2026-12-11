@@ -525,6 +525,38 @@ export interface PasswordSignIn {
   trustedDeviceToken?: TrustedDeviceToken;
 }
 
+export interface DesktopHandoffIssuance {
+  /**
+     * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
+     * @pattern ^[A-Za-z0-9_-]{43}$
+     */
+  codeChallenge: string;
+  codeChallengeMethod: 'S256';
+}
+
+/**
+ * Opaque handoff code, 256 random bits in base64url without padding, returned once. A
+ * secret: never logged; identity-service keeps only its SHA-256 hash.
+ * @pattern ^[A-Za-z0-9_-]{43}$
+ */
+export type DesktopHandoffCode = string;
+
+export interface DesktopHandoff {
+  code: DesktopHandoffCode;
+  /** When the code stops working, 120 seconds after the issue. */
+  expiresAt: string;
+}
+
+export interface DesktopHandoffRedemption {
+  code: DesktopHandoffCode;
+  /**
+     * The verifier of the challenge of the code (RFC 7636). A secret, never logged.
+     * @pattern ^[A-Za-z0-9._~-]{43,128}$
+     */
+  codeVerifier: string;
+  client: Client;
+}
+
 export interface Session {
   id: string;
   /** When the session ends at the latest, whatever its activity. */
@@ -1078,7 +1110,10 @@ export interface DeletionScheduled {
 export interface Device {
   /** `desktop`, `mobile`, `tablet` or `unknown` today; more later (`x-extensible-enum`). */
   type: string;
-  /** @nullable */
+  /**
+     * `Cadenway Desktop` for a session of the desktop application (see "Desktop sign-in handoff").
+     * @nullable
+     */
   browser: string | null;
   /**
      * Major version.
@@ -2261,6 +2296,13 @@ export type AccountLockedResponse = Problem;
  * seconds after the last accepted request, or the end of the hour.
  */
 export type CodeThrottledResponse = Problem;
+
+/**
+ * `auth.desktop-handoff-refused`: the code is unknown, expired, already redeemed or redeemed
+ * with a verifier of another challenge, the issuing session ended, or the deletion of the
+ * account is scheduled. The reason is not disclosed.
+ */
+export type DesktopHandoffRefusedResponse = Problem;
 
 /**
  * `session.not-found`: no session with this id belongs to the actor.
