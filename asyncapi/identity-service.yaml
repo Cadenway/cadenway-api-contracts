@@ -2207,8 +2207,10 @@ components:
       title: Session opened on a new device
       summary: A sign-in opened a session on a device the account had not used lately.
       description: |
-        Emitted when a sign-in by password or by code opens a session on a device that no session
-        of the account used in the 90 days before. Two devices are the same when their type, browser
+        Emitted when a sign-in by password or by code, or the redemption of a desktop sign-in
+        handoff code, opens a session on a device that no session of the account used in the 90
+        days before. The session of a redemption reads the browser `Cadenway Desktop`, so the first
+        one on a computer counts as a new device. Two devices are the same when their type, browser
         and operating system are, whatever their versions and addresses. The session that the
         sign-up verification opens, the first of the account, emits nothing. `actor` is the user.
 

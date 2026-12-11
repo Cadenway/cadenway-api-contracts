@@ -290,7 +290,14 @@ info:
     **Desktop sign-in handoff.** The desktop application never signs in in its own window: the
     person signs in in their browser, whose session issues a handoff code that the desktop window
     redeems for a session of its own (see "Desktop application sign-in" in
-    `openapi/public/auth.yaml`). identity-service keeps the SHA-256 hash of each code (256 random
+    `openapi/public/auth.yaml`). For an account with two-step verification, only a session that
+    passed it since it was last turned on issues a code: one opened by the answer of a two-step
+    challenge or by a sign-in on a device the account trusts, or one holding a two-step proof of
+    the re-authentication or of the confirmation of the app ("Recent authentication"). Any other
+    session, such as one opened before two-step verification was turned on, answers
+    `403 auth.reauthentication-required` with the methods of the account, so the new session never
+    skips a second factor the account requires; once re-authenticated, the session issues the code.
+    identity-service keeps the SHA-256 hash of each code (256 random
     bits), never the code, with the account, the issuing session, the `S256` challenge and the
     expiry, 120 seconds after the issue. The redemption first consumes the code in a transaction
     of its own, committed whatever the outcome, so at most one redemption of a code is ever
@@ -306,9 +313,11 @@ info:
     Each account has a session revocation generation, and each code records the generation of its
     issue. Every operation that ends sessions across the account (a password reset with
     `closeOtherSessions`, the revocation of the other sessions, the scheduling of a deletion) takes
-    a lock on the account and advances the generation in its transaction. The session is opened in a
-    last transaction that takes the same lock and checks again that the issuing session is open,
-    that no deletion is scheduled and that the generation of the code is still the account's: a code
+    a lock on the account and advances the generation in its transaction; turning two-step
+    verification on does the same without ending any session, so no code issued under the previous
+    policy opens a session. The session is opened in a last transaction that takes the same lock and
+    checks again, by the database clock, that the code has not expired, that the issuing session is
+    open, that no deletion is scheduled and that the generation of the code is still the account's: a code
     issued before such an operation is refused, even when its redemption had already consumed it,
     and an operation that commits after the session opened ends it with the others. The revocation
     of the issuing session alone takes the lock too: committed first, it refuses the redemption;
@@ -318,13 +327,17 @@ info:
     **Rollout of the handoff.** Until identity-service enables the handoff by its own deployment
     setting, both handoff routes answer `404 http.not-found`, which the gateway turns into
     `503 upstream.unavailable`. The setting stays off until every instance that can end sessions
-    across an account advances the generation, so that no older instance can leave a code valid
-    after such an operation; before an instance goes back to a version without the generation, the
-    setting is turned off and the codes already issued are left to expire (120 seconds).
+    across an account or turn two-step verification on advances the generation, so that no older
+    instance can leave a code valid after such an operation. Before an instance goes back to a
+    version without the generation, the setting is turned off on every instance and the codes
+    already issued are left to expire (120 seconds): a redemption still in flight then fails in its
+    last transaction, which checks the expiry again, so none can open a session once an older
+    version runs.
 
     The new session belongs to the account, starts in the current organization of the issuing
     session, keeps the SAML source membership the issuing session was bound to, is persistent and
-    records no recent authentication; it answers no two-step challenge and cancels no deletion.
+    records no recent authentication; it answers no two-step challenge, which the issuing session
+    passed under the account's current policy, and cancels no deletion.
     Its device reads `Cadenway Desktop` and the major version of the `CadenwayDesktop/<version>`
     product token of the `User-Agent` of `client`. Neither a code nor a verifier is logged, traced
     or put in an event.
@@ -2513,9 +2526,13 @@ paths:
         Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
         "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
         new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
-        neither opens nor extends a session and needs no recent authentication. A session of
-        another user, an unknown or an ended one, answers `404 session.not-found`. Internal
-        token: actor `user`, no organization.
+        neither opens nor extends a session and needs no recent authentication, except that, for
+        an account with two-step verification, a session that has not passed it since it was last
+        turned on answers `403 auth.reauthentication-required` (see "Desktop sign-in handoff").
+        A session of another user, an unknown or an ended one, answers `404 session.not-found`,
+        which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
+        (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
+        answers as `503 upstream.unavailable`. Internal token: actor `user`, no organization.
       tags: [sessions]
       parameters:
         - $ref: '#/components/parameters/SessionId'
@@ -2546,9 +2563,9 @@ paths:
         '401':
           $ref: '#/components/responses/InternalTokenRefused'
         '403':
-          $ref: '#/components/responses/InternalAccessRefused'
+          $ref: '#/components/responses/DesktopHandoffForbidden'
         '404':
-          $ref: '#/components/responses/SessionNotFound'
+          $ref: '#/components/responses/DesktopHandoffSessionNotFound'
   /internal/v1/auth/desktop-handoffs/redemption:
     post:
       operationId: redeemDesktopHandoffInternal
@@ -2565,7 +2582,9 @@ paths:
         take, and only while the account's revocation generation is the one of the code's issue,
         so none of them can leave a session opened by a code issued before it. A
         session opened on a device the account did not use in the last 90 days emits
-        `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
+        `session.opened-on-new-device.v1`. While the handoff is not enabled (see "Rollout of the
+        handoff"), the route answers `404 http.not-found`, which the gateway answers as
+        `503 upstream.unavailable`. Do not retry after an ambiguous result: the desktop
         application starts the sign-in again. Internal token: actor `anonymous`, no
         organization.
       tags: [auth]
@@ -2590,6 +2609,8 @@ paths:
           $ref: '#/components/responses/InternalTokenRefused'
         '403':
           $ref: '#/components/responses/InternalAccessRefused'
+        '404':
+          $ref: '#/components/responses/DesktopHandoffDisabled'
         '422':
           $ref: '#/components/responses/DesktopHandoffRefused'
         '503':
@@ -3237,7 +3258,9 @@ paths:
         the new app replaces the previous one and the backup codes stay (`backupCodes: null`,
         `change: authenticator-app-replaced`). The right code records a recent two-step
         authentication of `sessionId`, and turning two-step verification on ends the recent
-        authentication other sessions of the actor opened with a password. Emits
+        authentication other sessions of the actor opened with a password and, under the account
+        lock, advances its session revocation generation, which refuses every desktop handoff code
+        issued before (see "Desktop sign-in handoff"). Emits
         `user.two-step-verification-changed.v1` with the device of the `client`. No pending setup
         of `sessionId`, or an expired one: `422 auth.two-step-setup-expired`; a wrong code:
         `422 auth.two-step-code-invalid`, without a count. Recent authentication is not required
@@ -5137,6 +5160,62 @@ components:
             title: 'This sign-in link no longer works: sign in again from the desktop application.'
             status: 422
             code: auth.desktop-handoff-refused
+    DesktopHandoffForbidden:
+      description: |
+        - `auth.reauthentication-required`: the account has two-step verification and the session
+          has not passed it since it was last turned on (see "Desktop sign-in handoff").
+          `details.methods` lists the methods of the account, as for "Recent authentication". The
+          gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
+        - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Confirm your identity to continue.
+            status: 403
+            code: auth.reauthentication-required
+            details:
+              methods: [authenticator-app]
+    DesktopHandoffSessionNotFound:
+      description: |
+        - `session.not-found`: no open session with this id belongs to the actor. The gateway
+          answers `401 auth.session-expired`, since the session ended after its introspection;
+        - `http.not-found`: the handoff is not enabled yet (see "Rollout of the handoff"). The
+          gateway answers `503 upstream.unavailable`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            sessionNotFound:
+              summary: The session ended after its introspection
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: session.not-found
+            handoffDisabled:
+              summary: The handoff is not enabled yet
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                code: http.not-found
+    DesktopHandoffDisabled:
+      description: |
+        `http.not-found`: the handoff is not enabled yet (see "Rollout of the handoff"). The gateway
+        answers `503 upstream.unavailable`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: http.not-found
     SessionNotFound:
       description: '`session.not-found`: no session with this id belongs to the actor.'
       content:
