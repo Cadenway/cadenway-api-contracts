@@ -9,16 +9,40 @@ import {
   RedeemDesktopHandoffBody,
 } from '../../packages/contracts/src/generated/validators/public/auth';
 
+/**
+ * Constant challenge
+ *
+ * @description
+ * An `S256` challenge of a 32-byte digest, as the desktop application sends it.
+ *
+ * @type {{ codeChallenge: string; codeChallengeMethod: 'S256' }}
+ */
 const challenge: { codeChallenge: string; codeChallengeMethod: 'S256' } = {
   codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
   codeChallengeMethod: 'S256',
 };
 
+/**
+ * Constant redemption
+ *
+ * @description
+ * A handoff code and an RFC 7636 verifier of the length the desktop application generates.
+ *
+ * @type {{ code: string; codeVerifier: string }}
+ */
 const redemption: { code: string; codeVerifier: string } = {
   code: '7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq',
   codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
 };
 
+/**
+ * Constant client
+ *
+ * @description
+ * The client the gateway saw, with the `CadenwayDesktop` product token of the desktop window.
+ *
+ * @type {{ ipAddress: string; userAgent: string }}
+ */
 const client: { ipAddress: string; userAgent: string } = {
   ipAddress: '86.247.12.30',
   userAgent: 'Mozilla/5.0 CadenwayDesktop/1.0.0',
