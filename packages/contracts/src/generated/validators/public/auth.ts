@@ -1073,6 +1073,11 @@ export const ConfirmPasswordResetResponse = zod.object({
  * corresponding to `details.methods`: `password`, `code` for `authenticator-app`,
  * `emailCode` for `email-code`, or both codes for `email-code-and-authenticator-app`.
  *
+ * With `desktopHandoff`, the confirmation is for the desktop application that sent that
+ * challenge (see "Desktop application sign-in"): it opens no window, and records instead an
+ * approval of this session for that challenge, valid 5 minutes, that the issue of one handoff
+ * code consumes. The same proofs, checks and lockouts apply.
+ *
  * - An empty request or a password combined with either code answers `400 request.invalid`.
  * - A proof that does not match the account's required method answers
  *   `403 auth.reauthentication-required` with the applicable `details.methods` before
@@ -1101,17 +1106,22 @@ export const reauthenticateBodyPasswordMax = 256;
 
 export const reauthenticateBodyCodeRegExp = new RegExp('^[0-9]{6}$');
 export const reauthenticateBodyEmailCodeRegExp = new RegExp('^[0-9]{6}$');
+export const reauthenticateBodyDesktopHandoffCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const ReauthenticateBody = zod.object({
   "password": zod.string().min(1).max(reauthenticateBodyPasswordMax).optional().describe('The current password of an account without two-step verification. Never logged.\n'),
   "code": zod.string().regex(reauthenticateBodyCodeRegExp).optional().describe('The 6 digits the authenticator app of an account with two-step verification shows now.\nWorks once. Never logged.\n'),
-  "emailCode": zod.string().regex(reauthenticateBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.')
+  "emailCode": zod.string().regex(reauthenticateBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.'),
+  "desktopHandoff": zod.object({
+  "codeChallenge": zod.string().regex(reauthenticateBodyDesktopHandoffCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only\nthe canonical encoding of 32 bytes, whose last character carries 4 bits.\n'),
+  "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.')
+}).optional().describe('The challenge of the desktop application this confirmation approves (see "Desktop\napplication sign-in"). Absent for any other guarded action.\n')
 }).describe('Submit the proof named by `details.methods`: `password`, `code`, `emailCode` or both\ncodes together. A password cannot be combined with either code. Identity checks which\nproof is required for the account.\n')
 
 export const ReauthenticateResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('When the person last proved who they are in this session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the window ends, 10 minutes later; the guarded routes then answer\n`403 auth.reauthentication-required` again.\n')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the window ends, 10 minutes later; the guarded routes then answer\n`403 auth.reauthentication-required` again. For a desktop handoff approval, when it\nends unused, 5 minutes later.\n')
 })
 
 
@@ -1167,7 +1177,9 @@ export const RequestReauthenticationEmailCodeResponse = zod.object({
  * browser, and replaces the previous re-authentication flow of the session. As the federated
  * sign-in does, a new flow replaces the previous browser binding and clears any previous
  * continuation cookie. Starting neither opens nor extends the window of recent
- * authentication.
+ * authentication. With `desktopHandoff`, the flow confirms the person for that desktop
+ * challenge: its finish records an approval instead of opening the window (see
+ * `POST /v1/auth/reauthentication`).
  *
  * **Order of the starts.** The body may carry `attemptSequence`, the place of this start
  * among the starts of the browser. identity-service keeps it with the flow. While a flow of
@@ -1188,10 +1200,15 @@ export const RequestReauthenticationEmailCodeResponse = zod.object({
  */
 export const startSsoReauthenticationBodyAttemptSequenceMax = 9007199254740991;
 
+export const startSsoReauthenticationBodyDesktopHandoffCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const StartSsoReauthenticationBody = zod.strictObject({
-  "attemptSequence": zod.int().min(1).max(startSsoReauthenticationBodyAttemptSequenceMax).optional().describe('The place of this start among the starts of the browser: higher than that of every\nearlier start. The web application sends the current time in milliseconds since the Unix\nepoch, raised above the last value it sent if the clock went back. Only the order counts:\nidentity-service compares it with the flows of the session that have not expired, never\nwith its own clock.\n')
+  "attemptSequence": zod.int().min(1).max(startSsoReauthenticationBodyAttemptSequenceMax).optional().describe('The place of this start among the starts of the browser: higher than that of every\nearlier start. The web application sends the current time in milliseconds since the Unix\nepoch, raised above the last value it sent if the clock went back. Only the order counts:\nidentity-service compares it with the flows of the session that have not expired, never\nwith its own clock.\n'),
+  "desktopHandoff": zod.object({
+  "codeChallenge": zod.string().regex(startSsoReauthenticationBodyDesktopHandoffCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only\nthe canonical encoding of 32 bytes, whose last character carries 4 bits.\n'),
+  "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.')
+}).optional().describe('The challenge of the desktop application this confirmation approves; its finish records\nthe approval instead of opening the window.\n')
 }).describe('The start of a re-authentication at the company SSO. `{}` starts without order, as before.\n')
 
 export const startSsoReauthenticationResponseAuthorizationUrlMax = 8192;
@@ -1212,7 +1229,9 @@ export const StartSsoReauthenticationResponse = zod.object({
  * receipt is single-use, expires two minutes after the callback, and belongs to the session
  * and the account that started the flow. On success it opens the window of recent
  * authentication of this session for 10 minutes, as `POST /v1/auth/reauthentication` does;
- * the web application then repeats the pending action.
+ * the web application then repeats the pending action. A flow started with `desktopHandoff`
+ * records the approval of that challenge instead, valid 5 minutes, and opens no window; the
+ * web application then asks for the handoff code.
  *
  * The checks run in this order, and every outcome consumes the receipt:
  *
@@ -1250,7 +1269,7 @@ export const FinishSsoReauthenticationBody = zod.strictObject({
 
 export const FinishSsoReauthenticationResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('When the person last proved who they are in this session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the window ends, 10 minutes later; the guarded routes then answer\n`403 auth.reauthentication-required` again.\n')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When the window ends, 10 minutes later; the guarded routes then answer\n`403 auth.reauthentication-required` again. For a desktop handoff approval, when it\nends unused, 5 minutes later.\n')
 })
 
 
@@ -1261,14 +1280,17 @@ export const FinishSsoReauthenticationResponse = zod.object({
  * of this account; it then opens `cadenway://auth/callback` with the code and the `state`
  * the application gave it. Each call issues a new code: single-use, valid 120 seconds,
  * bound to this account, this session and the challenge. Issuing a code opens no session
- * and requires a recent authentication of the browser session ("Recent authentication",
- * within the last 10 minutes; for an account with two-step verification, a two-step proof,
- * which a session opened on a trusted device or before two-step verification was turned on
- * does not hold): otherwise the route answers `403 auth.reauthentication-required`, and the
- * page confirms the person's identity before it asks again. The issue consumes that proof:
- * the next code, or another guarded action of the browser, asks for a new one. Turning
- * two-step verification on refuses every code issued before. While identity-service does not serve the handoff yet, the
- * route answers `503 upstream.unavailable`.
+ * and requires an approval of this browser session for this challenge: the person confirmed
+ * who they are with `desktopHandoff` set to this challenge (`POST /v1/auth/reauthentication`
+ * or its company SSO flow; for an account with two-step verification, with a two-step
+ * proof) less than 5 minutes ago, and no code used that approval. Otherwise the route
+ * answers `403 auth.reauthentication-required`, and the page confirms the person's identity
+ * for this challenge before it asks again. The issue consumes the approval, so each code
+ * needs a confirmation of its own; the recent-authentication window of the session, which no
+ * handoff uses, is left as it is. Turning two-step verification on refuses every code issued
+ * before and ends the approvals not used yet. While identity-service does not serve the
+ * handoff yet, the route answers `503 upstream.unavailable`. The gateway never retries the
+ * issue: an issue whose outcome it does not know may have used the approval.
  *
  * This credential action returns `200`; the code has no retrievable resource URL. The code
  * is a secret: the web application puts it in the `cadenway://` address only, never in an

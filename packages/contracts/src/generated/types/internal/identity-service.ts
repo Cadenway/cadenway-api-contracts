@@ -174,6 +174,15 @@ export interface SignInProviderLinkFinishInternal {
   client: Client;
 }
 
+export interface DesktopHandoffIssuance {
+  /**
+     * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
+     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+     */
+  codeChallenge: string;
+  codeChallengeMethod: 'S256';
+}
+
 export interface SsoReauthenticationStartInternal {
   /**
      * The `attemptSequence` of the public start, unchanged. Only its order among the flows of
@@ -182,6 +191,11 @@ export interface SsoReauthenticationStartInternal {
      * @maximum 9007199254740991
      */
   attemptSequence?: number;
+  /**
+     * The challenge the flow approves, as the public start sent it: its finish stores a
+     * handoff approval instead of opening the window.
+     */
+  desktopHandoff?: DesktopHandoffIssuance;
 }
 
 /**
@@ -525,15 +539,6 @@ export interface PasswordSignIn {
   trustedDeviceToken?: TrustedDeviceToken;
 }
 
-export interface DesktopHandoffIssuance {
-  /**
-     * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
-     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
-     */
-  codeChallenge: string;
-  codeChallengeMethod: 'S256';
-}
-
 /**
  * Opaque handoff code, 256 random bits in base64url without padding, returned once. A
  * secret: never logged; identity-service keeps only its SHA-256 hash.
@@ -658,6 +663,28 @@ export interface SessionIssued {
      */
   deletionCancelled?: boolean;
   trustedDevice?: TrustedDevice;
+}
+
+export type DesktopHandoffSessionIssuedSession = Session & {
+  /** A desktop session lasts until `expiresAt`, whatever the window does. */
+  persistent: true;
+};
+
+/**
+ * The answer of a redemption. Unlike `SessionIssued`, it never cancels a deletion (a
+ * scheduled deletion refuses the redemption) and never trusts a device, and its session is
+ * always persistent.
+ */
+export interface DesktopHandoffSessionIssued {
+  /**
+     * Opaque session token (256 random bits), returned once. A secret: never logged, never
+     * stored by the gateway.
+     * @minLength 1
+     * @maxLength 256
+     */
+  token: string;
+  session: DesktopHandoffSessionIssuedSession;
+  user: User;
 }
 
 export interface IntrospectionRequest {
@@ -1029,6 +1056,11 @@ export interface ReauthenticationRequest {
      * @pattern ^[0-9]{6}$
      */
   emailCode?: string;
+  /**
+     * The challenge this confirmation approves for one handoff code, as the public request
+     * sent it. With it, no window opens (see "Desktop sign-in handoff").
+     */
+  desktopHandoff?: DesktopHandoffIssuance;
 }
 
 export interface ReauthenticationEmailCodeSent {
@@ -1043,7 +1075,10 @@ export interface ReauthenticationEmailCodeSent {
 export interface RecentAuthentication {
   /** The recent authentication recorded for the session. */
   authenticatedAt: string;
-  /** 10 minutes later, when the guarded routes require it again. */
+  /**
+     * 10 minutes later, when the guarded routes require it again. For a handoff approval,
+     * 5 minutes later, when it ends unused.
+     */
   expiresAt: string;
 }
 
@@ -2192,6 +2227,13 @@ export type OrganizationNotFoundResponse = Problem;
 export type SessionIssuedResponse = SessionIssued;
 
 /**
+ * The desktop session is open. As for `SessionIssued`, `token` is returned here only, once;
+ * the session is always persistent, so the gateway sets the cookie with `Max-Age` until
+ * `session.expiresAt`, and the desktop window keeps it when it closes.
+ */
+export type DesktopHandoffSessionIssuedResponse = DesktopHandoffSessionIssued;
+
+/**
  * `request.invalid`: the request does not match the schema; one `details.issues` entry per issue.
  */
 export type BadRequestResponse = Problem;
@@ -2306,8 +2348,8 @@ export type CodeThrottledResponse = Problem;
 export type DesktopHandoffRefusedResponse = Problem;
 
 /**
- * - `auth.reauthentication-required`: the session holds no recent authentication, or the
- *   issue of an earlier code consumed it (see "Desktop sign-in handoff").
+ * - `auth.reauthentication-required`: the session holds no unused handoff approval for this
+ *   challenge from the last 5 minutes (see "Desktop sign-in handoff").
  *   `details.methods` lists the methods of the account, as for "Recent authentication". The
  *   gateway forwards the code, details and English title of `openapi/public/auth.yaml`;
  * - `auth.issuer-not-allowed`, `auth.actor-not-allowed`: see the internal token.

@@ -1723,7 +1723,9 @@ export const ConfirmPasswordResetInternalResponse = zod.object({
 
 /**
  * Checks the proof required by the account and opens the 10-minute window of recent
- * authentication for this session. The proof is one of `password`, `code`, `emailCode` or
+ * authentication for this session. With `desktopHandoff`, it opens no window and stores
+ * instead a handoff approval of this session for that challenge, valid 5 minutes (see
+ * "Desktop sign-in handoff"). The proof is one of `password`, `code`, `emailCode` or
  * both codes together. An empty request or a password combined with either code answers
  * `400 request.invalid`. A proof that does not match the required method answers
  * `403 auth.reauthentication-required` with `details.methods` without counting an attempt,
@@ -1749,17 +1751,22 @@ export const reauthenticateInternalBodyPasswordMax = 256;
 
 export const reauthenticateInternalBodyCodeRegExp = new RegExp('^[0-9]{6}$');
 export const reauthenticateInternalBodyEmailCodeRegExp = new RegExp('^[0-9]{6}$');
+export const reauthenticateInternalBodyDesktopHandoffCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const ReauthenticateInternalBody = zod.object({
   "password": zod.string().min(1).max(reauthenticateInternalBodyPasswordMax).optional().describe('Never logged.'),
   "code": zod.string().regex(reauthenticateInternalBodyCodeRegExp).optional().describe('The 6 digits of the authenticator app. A time step already accepted is refused. Never logged.'),
-  "emailCode": zod.string().regex(reauthenticateInternalBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.')
+  "emailCode": zod.string().regex(reauthenticateInternalBodyEmailCodeRegExp).optional().describe('The single-use verification code emailed for this session. Never logged.'),
+  "desktopHandoff": zod.object({
+  "codeChallenge": zod.string().regex(reauthenticateInternalBodyDesktopHandoffCodeChallengeRegExp).describe('The base64url SHA-256 of the desktop application\'s verifier, without padding (RFC 7636 `S256`).'),
+  "codeChallengeMethod": zod.literal("S256")
+}).optional().describe('The challenge this confirmation approves for one handoff code, as the public request\nsent it. With it, no window opens (see "Desktop sign-in handoff").\n')
 }).describe('The proof required by the account: `password`, `code`, `emailCode` or both codes together.\nA password cannot be combined with either code.\n')
 
 export const ReauthenticateInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again. For a handoff approval,\n5 minutes later, when it ends unused.\n')
 })
 
 
@@ -1799,7 +1806,9 @@ export const RequestReauthenticationEmailCodeInternalResponse = zod.object({
  * qualifies, otherwise of the qualifying link used most recently. The flow is bound to the
  * account, `sessionId`, the id of the selected link, the id of its connection and a new
  * browser binding, has a single-use RelayState, expires
- * within 10 minutes and replaces the previous re-authentication flow of the session. Only
+ * within 10 minutes and replaces the previous re-authentication flow of the session. With
+ * `desktopHandoff`, the flow also keeps that challenge, and its finish stores a handoff
+ * approval instead of opening the window. Only
  * digests of the RelayState and browser binding are kept, with the `AuthnRequest` ID and
  * issue instant the callback checks.
  *
@@ -1835,10 +1844,15 @@ export const StartSsoReauthenticationInternalParams = zod.object({
 
 export const startSsoReauthenticationInternalBodyAttemptSequenceMax = 9007199254740991;
 
+export const startSsoReauthenticationInternalBodyDesktopHandoffCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const StartSsoReauthenticationInternalBody = zod.strictObject({
-  "attemptSequence": zod.int().min(1).max(startSsoReauthenticationInternalBodyAttemptSequenceMax).optional().describe('The `attemptSequence` of the public start, unchanged. Only its order among the flows of\nthe session counts.\n')
+  "attemptSequence": zod.int().min(1).max(startSsoReauthenticationInternalBodyAttemptSequenceMax).optional().describe('The `attemptSequence` of the public start, unchanged. Only its order among the flows of\nthe session counts.\n'),
+  "desktopHandoff": zod.object({
+  "codeChallenge": zod.string().regex(startSsoReauthenticationInternalBodyDesktopHandoffCodeChallengeRegExp).describe('The base64url SHA-256 of the desktop application\'s verifier, without padding (RFC 7636 `S256`).'),
+  "codeChallengeMethod": zod.literal("S256")
+}).optional().describe('The challenge the flow approves, as the public start sent it: its finish stores a\nhandoff approval instead of opening the window.\n')
 })
 
 export const startSsoReauthenticationInternalResponseAuthorizationUrlMax = 8192;
@@ -1884,7 +1898,9 @@ export const StartSsoReauthenticationInternalResponse = zod.object({
  *    authenticator app answers `409 auth.two-step-not-enabled`.
  *
  * Then it opens the 10-minute window of recent authentication of `sessionId`, as a
- * two-step proof when the code was checked. A session of another user, an unknown or an
+ * two-step proof when the code was checked; for a flow started with `desktopHandoff`, it
+ * stores the handoff approval of that challenge instead, valid 5 minutes, and opens no
+ * window (see "Desktop sign-in handoff"). A session of another user, an unknown or an
  * ended one, answers `404 session.not-found`. Internal token: actor `user`, no
  * organization.
  * @summary Redeem a re-authentication receipt and open the window of a session
@@ -1908,7 +1924,7 @@ export const FinishSsoReauthenticationInternalBody = zod.strictObject({
 
 export const FinishSsoReauthenticationInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again. For a handoff approval,\n5 minutes later, when it ends unused.\n')
 })
 
 
@@ -1931,7 +1947,7 @@ export const GetRecentAuthenticationInternalParams = zod.object({
 
 export const GetRecentAuthenticationInternalResponse = zod.object({
   "authenticatedAt": zod.iso.datetime({"offset":true}).describe('The recent authentication recorded for the session.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again.')
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('10 minutes later, when the guarded routes require it again. For a handoff approval,\n5 minutes later, when it ends unused.\n')
 })
 
 
@@ -1962,9 +1978,11 @@ export const RevokeOtherSessionsInternalResponse = zod.object({
  * Issues a handoff code bound to the actor, `sessionId` and `codeChallenge`, by the rules of
  * "Desktop sign-in handoff" above, for `POST /v1/auth/desktop/handoffs`. Each call issues a
  * new code; the earlier ones stay valid until they expire or are redeemed. Issuing a code
- * neither opens nor extends a session. It requires a recent authentication of the session
- * and consumes it, under the lock on the account; without one the route answers
- * `403 auth.reauthentication-required` (see "Desktop sign-in handoff").
+ * neither opens nor extends a session. It requires a handoff approval of the session for
+ * `codeChallenge` and consumes it, under the lock on the account, in the transaction that
+ * stores the code; without one the route answers `403 auth.reauthentication-required` (see
+ * "Desktop sign-in handoff"). The gateway never retries the call: a lost answer may hide a
+ * code stored and an approval consumed.
  * A session of another user, an unknown or an ended one, answers `404 session.not-found`,
  * which the gateway answers as `401 auth.session-expired`. While the handoff is not enabled
  * (see "Rollout of the handoff"), the route answers `404 http.not-found`, which the gateway
@@ -2033,9 +2051,6 @@ export const redeemDesktopHandoffInternalResponseTokenMax = 256;
 export const redeemDesktopHandoffInternalResponseUserEmailMax = 254;
 
 
-export const redeemDesktopHandoffInternalResponseTrustedDeviceTokenMin = 32;
-export const redeemDesktopHandoffInternalResponseTrustedDeviceTokenMax = 256;
-
 
 
 export const RedeemDesktopHandoffInternalResponse = zod.object({
@@ -2044,7 +2059,9 @@ export const RedeemDesktopHandoffInternalResponse = zod.object({
   "id": zod.uuid(),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the session ends at the latest, whatever its activity.'),
   "persistent": zod.boolean().describe('`true` when `rememberMe` was: the cookie lasts until `expiresAt`, else until the browser closes.')
-}),
+}).and(zod.object({
+  "persistent": zod.literal(true).describe('A desktop session lasts until `expiresAt`, whatever the window does.')
+})),
   "user": zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
@@ -2061,13 +2078,8 @@ export const RedeemDesktopHandoffInternalResponse = zod.object({
   "reducedMotion": zod.boolean().optional().describe('"Reduce motion"; `false` follows the setting of the device.'),
   "singleKeyShortcuts": zod.boolean().optional().describe('"Single-key shortcuts".'),
   "version": zod.int().min(1).describe('Version of the account. A change of the profile, preferences, avatar, password,\naddress, two-step verification or scheduled deletion makes it the next one.\n')
-}).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n'),
-  "deletionCancelled": zod.boolean().optional().describe('`true` when this sign-in cancelled the scheduled deletion of the account; the gateway\npasses it on in the public answer. Absent or `false` otherwise.\n'),
-  "trustedDevice": zod.object({
-  "token": zod.string().min(redeemDesktopHandoffInternalResponseTrustedDeviceTokenMin).max(redeemDesktopHandoffInternalResponseTrustedDeviceTokenMax).describe('Opaque device token (256 random bits, base64url), returned once. A secret, never logged.'),
-  "expiresAt": zod.iso.datetime({"offset":true}).describe('30 days after the answer.')
-}).optional().describe('The device the answer of a challenge with `trustDevice` made trusted. The gateway writes\n`token` into `__Host-cw_trusted_device` (`Path=/; Secure; HttpOnly; SameSite=Strict;\nMax-Age=2592000`, 30 days, which is `expiresAt`), and passes nothing of it on in the public\nbody.\n')
-})
+}).describe('An account. identity-service always sends `displayName`, `jobTitle` and `timeZone` from this\nversion on; they are optional here so that the API gateway can move to this version of the\ncontracts before identity-service does. Until then the gateway answers them as `null`,\n`null` and `Europe/Paris`, their values for an account that never set them.\n')
+}).describe('The answer of a redemption. Unlike `SessionIssued`, it never cancels a deletion (a\nscheduled deletion refuses the redemption) and never trusts a device, and its session is\nalways persistent.\n')
 
 
 /**

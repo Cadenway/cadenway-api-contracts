@@ -5,11 +5,12 @@
 import type { Problem } from './problem';
 
 /**
- * - `auth.reauthentication-required`: this session holds no proof of identity from the last
- *   10 minutes, or the issue of an earlier code consumed it (for an account with two-step
- *   verification, a two-step proof). `details.methods` lists the methods of "Recent
- *   authentication"; once the person confirms, the page asks for a code again. Clients
- *   ignore method values they do not recognize;
+ * - `auth.reauthentication-required`: this session holds no unused approval for this
+ *   challenge from the last 5 minutes: the person has not confirmed who they are with
+ *   `desktopHandoff` set to it, or an earlier code used the approval (for an account with
+ *   two-step verification, the confirmation needs a two-step proof). `details.methods` lists
+ *   the methods of "Recent authentication"; once the person confirms for this challenge, the
+ *   page asks for a code again. Clients ignore method values they do not recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */

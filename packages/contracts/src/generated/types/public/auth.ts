@@ -400,6 +400,11 @@ export type SsoReauthenticationAttemptSequence = number;
  */
 export interface SsoReauthenticationStart {
   attemptSequence?: SsoReauthenticationAttemptSequence;
+  /**
+     * The challenge of the desktop application this confirmation approves; its finish records
+     * the approval instead of opening the window.
+     */
+  desktopHandoff?: DesktopHandoffRequest;
 }
 
 export interface PasswordResetRequest {
@@ -496,6 +501,11 @@ export interface ReauthenticationRequest {
      * @pattern ^[0-9]{6}$
      */
   emailCode?: string;
+  /**
+     * The challenge of the desktop application this confirmation approves (see "Desktop
+     * application sign-in"). Absent for any other guarded action.
+     */
+  desktopHandoff?: DesktopHandoffRequest;
 }
 
 /**
@@ -524,7 +534,8 @@ export interface RecentAuthentication {
   authenticatedAt: string;
   /**
      * When the window ends, 10 minutes later; the guarded routes then answer
-     * `403 auth.reauthentication-required` again.
+     * `403 auth.reauthentication-required` again. For a desktop handoff approval, when it
+     * ends unused, 5 minutes later.
      */
   expiresAt: string;
 }
@@ -1484,23 +1495,32 @@ export type DesktopSignedInResponse = SignedIn;
 export type DesktopHandoffRefusedResponse = Problem;
 
 /**
- * - `auth.reauthentication-required`: this session holds no proof of identity from the last
- *   10 minutes, or the issue of an earlier code consumed it (for an account with two-step
- *   verification, a two-step proof). `details.methods` lists the methods of "Recent
- *   authentication"; once the person confirms, the page asks for a code again. Clients
- *   ignore method values they do not recognize;
+ * - `auth.reauthentication-required`: this session holds no unused approval for this
+ *   challenge from the last 5 minutes: the person has not confirmed who they are with
+ *   `desktopHandoff` set to it, or an earlier code used the approval (for an account with
+ *   two-step verification, the confirmation needs a two-step proof). `details.methods` lists
+ *   the methods of "Recent authentication"; once the person confirms for this challenge, the
+ *   page asks for a code again. Clients ignore method values they do not recognize;
  * - `auth.csrf-rejected`: see `CrossSiteRefused`;
  * - `auth.api-token-not-accepted`: a personal API token cannot call this route.
  */
 export type DesktopHandoffIssuanceForbiddenResponse = Problem;
 
 /**
- * No code was issued. `organization.unavailable` when the session has a current organization
- * whose membership identity-service cannot verify while it reads the session, or
- * identity-service cannot answer, or does not serve the handoff yet:
- * `upstream.unavailable`, `upstream.unreachable`, `upstream.timeout`,
- * `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
- * `upstream.deadline-exceeded`, with `details.service`. The page may ask again.
+ * The issue did not answer. Two cases, by `code`:
+ *
+ * - No code was issued: `organization.unavailable` when the session has a current
+ *   organization whose membership identity-service cannot verify while it reads the session,
+ *   and, with `details.service`, `upstream.unavailable` (identity-service refused the call or
+ *   does not serve the handoff yet), `upstream.unreachable`, `upstream.circuit-open` and
+ *   `upstream.unauthorized`, which all fail before identity-service runs the issue. The
+ *   approval is unused: the page may ask again.
+ * - The outcome is unknown: `upstream.timeout`, `upstream.deadline-exceeded` and
+ *   `upstream.failed`, with `details.service`. identity-service may have stored a code and
+ *   used the approval before the answer was lost; that code reaches no one and expires in
+ *   120 seconds. The gateway never retries the issue. The page asks the person to confirm
+ *   again for the same challenge, then asks for a new code; asking without a new
+ *   confirmation can answer `403 auth.reauthentication-required`.
  */
 export type DesktopHandoffIssuanceUnavailableResponse = Problem;
 

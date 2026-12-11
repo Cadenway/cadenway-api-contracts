@@ -5,11 +5,19 @@
 import type { Problem } from './problem';
 
 /**
- * No code was issued. `organization.unavailable` when the session has a current organization
- * whose membership identity-service cannot verify while it reads the session, or
- * identity-service cannot answer, or does not serve the handoff yet:
- * `upstream.unavailable`, `upstream.unreachable`, `upstream.timeout`,
- * `upstream.circuit-open`, `upstream.failed`, `upstream.unauthorized` or
- * `upstream.deadline-exceeded`, with `details.service`. The page may ask again.
+ * The issue did not answer. Two cases, by `code`:
+ *
+ * - No code was issued: `organization.unavailable` when the session has a current
+ *   organization whose membership identity-service cannot verify while it reads the session,
+ *   and, with `details.service`, `upstream.unavailable` (identity-service refused the call or
+ *   does not serve the handoff yet), `upstream.unreachable`, `upstream.circuit-open` and
+ *   `upstream.unauthorized`, which all fail before identity-service runs the issue. The
+ *   approval is unused: the page may ask again.
+ * - The outcome is unknown: `upstream.timeout`, `upstream.deadline-exceeded` and
+ *   `upstream.failed`, with `details.service`. identity-service may have stored a code and
+ *   used the approval before the answer was lost; that code reaches no one and expires in
+ *   120 seconds. The gateway never retries the issue. The page asks the person to confirm
+ *   again for the same challenge, then asks for a new code; asking without a new
+ *   confirmation can answer `403 auth.reauthentication-required`.
  */
 export type DesktopHandoffIssuanceUnavailableResponse = Problem;
