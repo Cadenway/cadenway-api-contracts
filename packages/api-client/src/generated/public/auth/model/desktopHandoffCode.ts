@@ -4,8 +4,8 @@
  */
 
 /**
- * Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:
- * never logged, never in an address of Cadenway.
- * @pattern ^[A-Za-z0-9_-]{43}$
+ * Opaque handoff code, 256 random bits in base64url without padding, in its canonical
+ * encoding. A secret, single-use: never logged, never in an address of Cadenway.
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
  */
 export type DesktopHandoffCode = string;

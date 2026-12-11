@@ -528,7 +528,7 @@ export interface PasswordSignIn {
 export interface DesktopHandoffIssuance {
   /**
      * The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
-     * @pattern ^[A-Za-z0-9_-]{43}$
+     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
      */
   codeChallenge: string;
   codeChallengeMethod: 'S256';
@@ -537,7 +537,7 @@ export interface DesktopHandoffIssuance {
 /**
  * Opaque handoff code, 256 random bits in base64url without padding, returned once. A
  * secret: never logged; identity-service keeps only its SHA-256 hash.
- * @pattern ^[A-Za-z0-9_-]{43}$
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
  */
 export type DesktopHandoffCode = string;
 
@@ -2299,8 +2299,9 @@ export type CodeThrottledResponse = Problem;
 
 /**
  * `auth.desktop-handoff-refused`: the code is unknown, expired, already redeemed or redeemed
- * with a verifier of another challenge, the issuing session ended, or the deletion of the
- * account is scheduled. The reason is not disclosed.
+ * with a verifier of another challenge, the issuing session ended, the SAML source
+ * membership of the issuing session ended, or the deletion of the account is scheduled. The
+ * reason is not disclosed.
  */
 export type DesktopHandoffRefusedResponse = Problem;
 

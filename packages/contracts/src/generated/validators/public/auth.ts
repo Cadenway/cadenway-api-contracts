@@ -1270,19 +1270,19 @@ export const FinishSsoReauthenticationResponse = zod.object({
  * gets `403 auth.api-token-not-accepted`. Scopes: none.
  * @summary Hand the browser session's account to the desktop application
  */
-export const issueDesktopHandoffBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const issueDesktopHandoffBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const IssueDesktopHandoffBody = zod.strictObject({
-  "codeChallenge": zod.string().regex(issueDesktopHandoffBodyCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636).\n'),
+  "codeChallenge": zod.string().regex(issueDesktopHandoffBodyCodeChallengeRegExp).describe('The `S256` challenge of the desktop application\'s verifier: the base64url encoding,\nwithout padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only\nthe canonical encoding of 32 bytes, whose last character carries 4 bits.\n'),
   "codeChallengeMethod": zod.literal("S256").describe('The only method accepted; `plain` is refused.')
 })
 
-export const issueDesktopHandoffResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const issueDesktopHandoffResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const IssueDesktopHandoffResponse = zod.object({
-  "code": zod.string().regex(issueDesktopHandoffResponseCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:\nnever logged, never in an address of Cadenway.\n'),
+  "code": zod.string().regex(issueDesktopHandoffResponseCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, in its canonical\nencoding. A secret, single-use: never logged, never in an address of Cadenway.\n'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When the code stops working, 120 seconds after the issue.')
 })
 
@@ -1293,11 +1293,23 @@ export const IssueDesktopHandoffResponse = zod.object({
  * sign-in"). The web application calls it from its desktop completion page, in the desktop
  * window, with the code and the verifier the desktop application handed it.
  *
- * The first redemption consumes the code, whatever its outcome. A code that is unknown,
- * expired, already redeemed or redeemed with a verifier of another challenge, a browser
- * session that ended since the issue, and an account whose deletion is now scheduled all
- * answer the same `422 auth.desktop-handoff-refused`, and the desktop application asks the
- * person to sign in again from the start.
+ * The code is consumed when identity-service receives the redemption, whatever its
+ * outcome. A code that is unknown, expired, already redeemed or redeemed with a verifier of
+ * another challenge, a browser session that ended since the issue, a company SSO membership
+ * that bound that session and has ended since, and an account whose deletion is now
+ * scheduled all answer the same `422 auth.desktop-handoff-refused`, and the desktop
+ * application asks the person to sign in again from the start. A `503` spends it too:
+ * `organization.unavailable` when the company SSO membership that bound the browser
+ * session cannot be verified, and an `upstream.unavailable` may come after identity-service
+ * received the code. A sign-out of every other session, a password reset that closes them
+ * or a scheduled deletion that commits before the redemption refuses it, and one that
+ * commits after it also ends the new session.
+ *
+ * Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
+ * the code reaches identity-service: the page may send the same code and verifier again,
+ * after `Retry-After` for a `429`, while the code is valid. After any other answer, or
+ * none (a timeout, a network error), the page never sends the code again, even when it
+ * may not have been received: it asks the desktop application to start the sign-in again.
  *
  * The new session belongs to the account of the code. It starts in the current organization
  * of the browser session when it had one, keeps the organization membership a company SSO
@@ -1306,7 +1318,8 @@ export const IssueDesktopHandoffResponse = zod.object({
  * also ends after the inactivity the policy of its current organization sets. It skips the
  * two-step challenge, which the browser session already passed or skipped on a trusted
  * device, and has no recent authentication: a guarded action asks the person to confirm,
- * as in a new session. A redemption from a device the account did not use in the last 90
+ * as in a new session, in the desktop window except for the company SSO (see "Desktop
+ * application sign-in"). A redemption from a device the account did not use in the last 90
  * days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
  *
  * The gateway accepts at most 10 redemptions per minute from one client address
@@ -1314,12 +1327,12 @@ export const IssueDesktopHandoffResponse = zod.object({
  * Only a `200` means signed in. No session needed. Scopes: none.
  * @summary Open a desktop application session with a handoff code
  */
-export const redeemDesktopHandoffBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const redeemDesktopHandoffBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 export const redeemDesktopHandoffBodyCodeVerifierRegExp = new RegExp('^[A-Za-z0-9._~-]{43,128}$');
 
 
 export const RedeemDesktopHandoffBody = zod.strictObject({
-  "code": zod.string().regex(redeemDesktopHandoffBodyCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:\nnever logged, never in an address of Cadenway.\n'),
+  "code": zod.string().regex(redeemDesktopHandoffBodyCodeRegExp).describe('Opaque handoff code, 256 random bits in base64url without padding, in its canonical\nencoding. A secret, single-use: never logged, never in an address of Cadenway.\n'),
   "codeVerifier": zod.string().regex(redeemDesktopHandoffBodyCodeVerifierRegExp).describe('The verifier the desktop application kept since the start (RFC 7636: 43 to 128\nunreserved characters). A secret: never logged.\n')
 })
 

@@ -6,8 +6,9 @@
 export interface DesktopHandoffRequest {
   /**
      * The `S256` challenge of the desktop application's verifier: the base64url encoding,
-     * without padding, of the SHA-256 of `codeVerifier` (RFC 7636).
-     * @pattern ^[A-Za-z0-9_-]{43}$
+     * without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only
+     * the canonical encoding of 32 bytes, whose last character carries 4 bits.
+     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
      */
   codeChallenge: string;
   /** The only method accepted; `plain` is refused. */

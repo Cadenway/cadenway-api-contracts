@@ -31,7 +31,7 @@ const challenge: { codeChallenge: string; codeChallengeMethod: 'S256' } = {
  * @type {{ code: string; codeVerifier: string }}
  */
 const redemption: { code: string; codeVerifier: string } = {
-  code: '7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq',
+  code: 'SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw',
   codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
 };
 
@@ -67,6 +67,29 @@ describe('desktop handoff request validators', () => {
     expect(IssueDesktopHandoffBody.safeParse({ ...challenge, state: 'unused' }).success).toBe(
       false,
     );
+  });
+
+  it('refuses a challenge or a code that is not the canonical encoding of 32 bytes', () => {
+    const challengeTail: string = challenge.codeChallenge.slice(0, -1);
+    const codeTail: string = redemption.code.slice(0, -1);
+
+    expect(
+      IssueDesktopHandoffBody.safeParse({ ...challenge, codeChallenge: `${challengeTail}N` })
+        .success,
+    ).toBe(false);
+    expect(
+      IssueDesktopHandoffInternalBody.safeParse({
+        ...challenge,
+        codeChallenge: `${challengeTail}N`,
+      }).success,
+    ).toBe(false);
+    expect(
+      RedeemDesktopHandoffBody.safeParse({ ...redemption, code: `${codeTail}x` }).success,
+    ).toBe(false);
+    expect(
+      RedeemDesktopHandoffInternalBody.safeParse({ ...redemption, client, code: `${codeTail}x` })
+        .success,
+    ).toBe(false);
   });
 
   it('accepts the code and an RFC 7636 verifier on the public redemption, and nothing else', () => {

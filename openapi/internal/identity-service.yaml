@@ -292,10 +292,24 @@ info:
     redeems for a session of its own (see "Desktop application sign-in" in
     `openapi/public/auth.yaml`). identity-service keeps the SHA-256 hash of each code (256 random
     bits), never the code, with the account, the issuing session, the `S256` challenge and the
-    expiry, 120 seconds after the issue. The redemption, in one transaction, consumes the code
-    whatever its outcome, so at most one redemption of a code is ever attempted to the end, and
-    checks the challenge, the expiry, that the issuing session is still open and that the deletion
-    of the account is not scheduled. Any refusal is the same `422 auth.desktop-handoff-refused`.
+    expiry, 120 seconds after the issue. The redemption first consumes the code in a transaction
+    of its own, committed whatever the outcome, so at most one redemption of a code is ever
+    attempted to the end; a code is spent once identity-service has received it, even when the
+    answer is a refusal or a `503`. It then checks the challenge, the expiry, that the issuing
+    session is still open and that the deletion of the account is not scheduled. When the issuing
+    session is bound to a SAML source membership, identity-service verifies with Organization that
+    this membership is still active before it opens anything, as the finish of a SAML sign-in
+    does: an ended membership is refused like any other reason, and a membership that cannot be
+    verified answers `503 organization.unavailable` without a session. Any refusal is the same
+    `422 auth.desktop-handoff-refused`.
+
+    The session is opened in a transaction that locks the account and checks again that the
+    issuing session is open and that no deletion is scheduled. Every operation that ends all the
+    sessions of an account (a password reset with `closeOtherSessions`, the revocation of the
+    other sessions, the scheduling of a deletion) takes the same lock, and so does the revocation
+    of the issuing session. An operation that commits first therefore refuses
+    the redemption, and one that commits after it also ends the new desktop session.
+
     The new session belongs to the account, starts in the current organization of the issuing
     session, keeps the SAML source membership the issuing session was bound to, is persistent and
     records no recent authentication; it answers no two-step challenge and cancels no deletion.
@@ -2510,7 +2524,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DesktopHandoff'
               example:
-                code: 7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq
+                code: SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw
                 expiresAt: '2026-12-11T14:32:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -2529,7 +2543,11 @@ paths:
         Redeems `code` with `codeVerifier` and opens a persistent session for the `client`, by
         the rules of "Desktop sign-in handoff" above, for
         `POST /v1/auth/desktop/handoffs/redemption`. The first redemption consumes the code,
-        whatever its outcome; concurrent redemptions of one code open at most one session. A
+        whatever its outcome, `503` included; concurrent redemptions of one code open at most one
+        session. A SAML-bound issuing session needs its source membership verified with
+        Organization first: `422` when it ended, `503 organization.unavailable` when it cannot be
+        verified. The session opens under the account lock that the account-wide revocations
+        take, so none of them can leave the new session open. A
         session opened on a device the account did not use in the last 90 days emits
         `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
         application starts the sign-in again. Internal token: actor `anonymous`, no
@@ -2542,7 +2560,7 @@ paths:
             schema:
               $ref: '#/components/schemas/DesktopHandoffRedemption'
             example:
-              code: 7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq
+              code: SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw
               codeVerifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
               client:
                 ipAddress: 86.247.12.30
@@ -2558,6 +2576,8 @@ paths:
           $ref: '#/components/responses/InternalAccessRefused'
         '422':
           $ref: '#/components/responses/DesktopHandoffRefused'
+        '503':
+          $ref: '#/components/responses/MembershipAuthorityUnavailable'
   /internal/v1/users/{userId}/notification-recipient:
     get:
       operationId: getNotificationRecipientInternal
@@ -5087,8 +5107,9 @@ components:
     DesktopHandoffRefused:
       description: |
         `auth.desktop-handoff-refused`: the code is unknown, expired, already redeemed or redeemed
-        with a verifier of another challenge, the issuing session ended, or the deletion of the
-        account is scheduled. The reason is not disclosed.
+        with a verifier of another challenge, the issuing session ended, the SAML source
+        membership of the issuing session ended, or the deletion of the account is scheduled. The
+        reason is not disclosed.
       content:
         application/problem+json:
           schema:
@@ -5931,7 +5952,7 @@ components:
       properties:
         codeChallenge:
           type: string
-          pattern: '^[A-Za-z0-9_-]{43}$'
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
           description: The base64url SHA-256 of the desktop application's verifier, without padding (RFC 7636 `S256`).
         codeChallengeMethod:
           type: string
@@ -5948,7 +5969,7 @@ components:
           description: When the code stops working, 120 seconds after the issue.
     DesktopHandoffCode:
       type: string
-      pattern: '^[A-Za-z0-9_-]{43}$'
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
       description: |
         Opaque handoff code, 256 random bits in base64url without padding, returned once. A
         secret: never logged; identity-service keeps only its SHA-256 hash.

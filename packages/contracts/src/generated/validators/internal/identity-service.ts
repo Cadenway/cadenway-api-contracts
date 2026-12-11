@@ -1968,7 +1968,7 @@ export const IssueDesktopHandoffInternalParams = zod.object({
   "sessionId": zod.uuid().describe('Id of the session of the public request, as the introspection returned it.')
 })
 
-export const issueDesktopHandoffInternalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const issueDesktopHandoffInternalBodyCodeChallengeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const IssueDesktopHandoffInternalBody = zod.strictObject({
@@ -1976,7 +1976,7 @@ export const IssueDesktopHandoffInternalBody = zod.strictObject({
   "codeChallengeMethod": zod.literal("S256")
 })
 
-export const issueDesktopHandoffInternalResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const issueDesktopHandoffInternalResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 
 export const IssueDesktopHandoffInternalResponse = zod.object({
@@ -1989,14 +1989,18 @@ export const IssueDesktopHandoffInternalResponse = zod.object({
  * Redeems `code` with `codeVerifier` and opens a persistent session for the `client`, by
  * the rules of "Desktop sign-in handoff" above, for
  * `POST /v1/auth/desktop/handoffs/redemption`. The first redemption consumes the code,
- * whatever its outcome; concurrent redemptions of one code open at most one session. A
+ * whatever its outcome, `503` included; concurrent redemptions of one code open at most one
+ * session. A SAML-bound issuing session needs its source membership verified with
+ * Organization first: `422` when it ended, `503 organization.unavailable` when it cannot be
+ * verified. The session opens under the account lock that the account-wide revocations
+ * take, so none of them can leave the new session open. A
  * session opened on a device the account did not use in the last 90 days emits
  * `session.opened-on-new-device.v1`. Do not retry after an ambiguous result: the desktop
  * application starts the sign-in again. Internal token: actor `anonymous`, no
  * organization.
  * @summary Open a desktop session with a handoff code
  */
-export const redeemDesktopHandoffInternalBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{43}$');
+export const redeemDesktopHandoffInternalBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 export const redeemDesktopHandoffInternalBodyCodeVerifierRegExp = new RegExp('^[A-Za-z0-9._~-]{43,128}$');
 export const redeemDesktopHandoffInternalBodyClientIpAddressMin = 2;
 export const redeemDesktopHandoffInternalBodyClientIpAddressMax = 45;

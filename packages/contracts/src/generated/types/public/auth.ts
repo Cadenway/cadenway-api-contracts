@@ -352,8 +352,9 @@ export interface EmptyRequest { [key: string]: never }
 export interface DesktopHandoffRequest {
   /**
      * The `S256` challenge of the desktop application's verifier: the base64url encoding,
-     * without padding, of the SHA-256 of `codeVerifier` (RFC 7636).
-     * @pattern ^[A-Za-z0-9_-]{43}$
+     * without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only
+     * the canonical encoding of 32 bytes, whose last character carries 4 bits.
+     * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
      */
   codeChallenge: string;
   /** The only method accepted; `plain` is refused. */
@@ -361,9 +362,9 @@ export interface DesktopHandoffRequest {
 }
 
 /**
- * Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:
- * never logged, never in an address of Cadenway.
- * @pattern ^[A-Za-z0-9_-]{43}$
+ * Opaque handoff code, 256 random bits in base64url without padding, in its canonical
+ * encoding. A secret, single-use: never logged, never in an address of Cadenway.
+ * @pattern ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
  */
 export type DesktopHandoffCode = string;
 
@@ -1475,10 +1476,21 @@ export type DesktopSignedInResponse = SignedIn;
 /**
  * `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
  * expired, already redeemed, or redeemed with a verifier of another challenge; or the
- * browser session that issued it ended, or the deletion of its account is scheduled. The
- * reason is not disclosed. The desktop application starts the sign-in again.
+ * browser session that issued it ended, the company SSO membership that bound that session
+ * ended, or the deletion of its account is scheduled. The reason is not disclosed. The
+ * desktop application starts the sign-in again.
  */
 export type DesktopHandoffRefusedResponse = Problem;
+
+/**
+ * The redemption could not complete, and the code may have been spent: the desktop
+ * application starts the sign-in again. `organization.unavailable` when identity-service
+ * cannot verify the company SSO membership that bound the browser session (no session is
+ * opened without it), or identity-service cannot answer: `upstream.unavailable`,
+ * `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+ * `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.
+ */
+export type DesktopHandoffUnavailableResponse = Problem;
 
 /**
  * The address and its password, or its email code, are right, and the account has two-step

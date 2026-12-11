@@ -85,9 +85,9 @@ info:
     code, state, browser binding or receipt is never logged or echoed in an error.
 
     **Desktop application sign-in.** The desktop application (`cadenway-desktop`) shows the web
-    application in its own window, but a person never types a password or answers a provider in
-    that window: they sign in in their usual browser, which hands a session to the application,
-    in the native-app pattern of RFC 8252 with PKCE (RFC 7636, `S256` only).
+    application in its own window, but a person never signs in in that window: they sign in in
+    their usual browser, which hands a session to the application, in the native-app pattern of
+    RFC 8252 with PKCE (RFC 7636, `S256` only).
 
     1. The application keeps a random `code_verifier` and a `state` in memory and opens the web
        application's desktop sign-in page in the browser with the `S256` challenge of the
@@ -95,7 +95,14 @@ info:
     2. In the browser, the person signs in as usual, or is already signed in, and confirms. The
        page calls `POST /v1/auth/desktop/handoffs` with the session cookie of the browser and the
        challenge: the answer is a handoff `code`, single-use, valid 120 seconds and bound to the
-       account, the browser session and the challenge.
+       account, the browser session and the challenge. The page never issues a code without that
+       confirmation, even for a browser already signed in (RFC 8252, 8.6): the `cadenway://`
+       scheme does not prove which application will receive the code. So the person can tell
+       that the request comes from their own desktop window, the application shows a
+       confirmation code while it waits and the page shows the same one before the person
+       confirms: the first 6 characters of the base32 encoding (RFC 4648, upper case, no
+       padding) of the SHA-256 of the ASCII `codeChallenge`. The page asks the person to confirm
+       only if the codes match.
     3. The browser opens `cadenway://auth/callback` with the `code` and the `state`. The
        application refuses a `state` it did not issue, then shows the web application's desktop
        completion page in its window and hands it the code and the verifier, never in a URL that
@@ -104,11 +111,21 @@ info:
        The gateway sets the session cookie in the application's window, as for any sign-in.
 
     The browser never sees the verifier, so a program that intercepts the `cadenway://` address
-    holds a code it cannot redeem, and the first redemption consumes the code, right or wrong. The
+    holds a code it cannot redeem, and the first redemption consumes the code, right or wrong. A
+    program that starts the flow itself holds its own verifier: only the person's confirmation,
+    with the matching code, keeps a session from going to it. A program that runs as the person on
+    their computer can already read their browser's data, so this flow does not defend against it.
+    The
     session the redemption opens is a new session of the same account, listed apart in
     `GET /v1/sessions` (`Device.browser` reads `Cadenway Desktop`); the browser session is
     untouched, and signing out of either leaves the other open. Both routes follow the
     "Cross-site requests" rule: the desktop window shows the web application on its own origin.
+
+    In the desktop window, a guarded action ("Recent authentication") is confirmed as in any
+    session, with the methods of `details.methods`, except the company SSO: the window never
+    shows an identity provider. When the methods are `sso` or `sso-and-authenticator-app`, the
+    web application offers to do the action in the browser instead, where the person is signed
+    in; a confirmation in the browser never opens the window of the desktop session.
 
     **Sign-in providers.** `GET /v1/auth/sign-in-providers` lists the social providers this
     deployment configures. The sign-in screen and the account offer only those. A federated
@@ -1742,7 +1759,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DesktopHandoff'
               example:
-                code: 7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq
+                code: SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw
                 expiresAt: '2026-12-11T14:32:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -1765,11 +1782,23 @@ paths:
         sign-in"). The web application calls it from its desktop completion page, in the desktop
         window, with the code and the verifier the desktop application handed it.
 
-        The first redemption consumes the code, whatever its outcome. A code that is unknown,
-        expired, already redeemed or redeemed with a verifier of another challenge, a browser
-        session that ended since the issue, and an account whose deletion is now scheduled all
-        answer the same `422 auth.desktop-handoff-refused`, and the desktop application asks the
-        person to sign in again from the start.
+        The code is consumed when identity-service receives the redemption, whatever its
+        outcome. A code that is unknown, expired, already redeemed or redeemed with a verifier of
+        another challenge, a browser session that ended since the issue, a company SSO membership
+        that bound that session and has ended since, and an account whose deletion is now
+        scheduled all answer the same `422 auth.desktop-handoff-refused`, and the desktop
+        application asks the person to sign in again from the start. A `503` spends it too:
+        `organization.unavailable` when the company SSO membership that bound the browser
+        session cannot be verified, and an `upstream.unavailable` may come after identity-service
+        received the code. A sign-out of every other session, a password reset that closes them
+        or a scheduled deletion that commits before the redemption refuses it, and one that
+        commits after it also ends the new session.
+
+        Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
+        the code reaches identity-service: the page may send the same code and verifier again,
+        after `Retry-After` for a `429`, while the code is valid. After any other answer, or
+        none (a timeout, a network error), the page never sends the code again, even when it
+        may not have been received: it asks the desktop application to start the sign-in again.
 
         The new session belongs to the account of the code. It starts in the current organization
         of the browser session when it had one, keeps the organization membership a company SSO
@@ -1778,7 +1807,8 @@ paths:
         also ends after the inactivity the policy of its current organization sets. It skips the
         two-step challenge, which the browser session already passed or skipped on a trusted
         device, and has no recent authentication: a guarded action asks the person to confirm,
-        as in a new session. A redemption from a device the account did not use in the last 90
+        as in a new session, in the desktop window except for the company SSO (see "Desktop
+        application sign-in"). A redemption from a device the account did not use in the last 90
         days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
 
         The gateway accepts at most 10 redemptions per minute from one client address
@@ -1793,7 +1823,7 @@ paths:
             schema:
               $ref: '#/components/schemas/DesktopHandoffRedemption'
             example:
-              code: 7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq
+              code: SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw
               codeVerifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
       responses:
         '200':
@@ -1807,7 +1837,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503':
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/DesktopHandoffUnavailable'
   /v1/me:
     get:
       operationId: getCurrentUser
@@ -3622,8 +3652,9 @@ components:
       description: |
         `auth.desktop-handoff-refused`: the handoff code cannot open a session. It is unknown,
         expired, already redeemed, or redeemed with a verifier of another challenge; or the
-        browser session that issued it ended, or the deletion of its account is scheduled. The
-        reason is not disclosed. The desktop application starts the sign-in again.
+        browser session that issued it ended, the company SSO membership that bound that session
+        ended, or the deletion of its account is scheduled. The reason is not disclosed. The
+        desktop application starts the sign-in again.
       headers:
         Cache-Control:
           $ref: '#/components/headers/FederatedNoStore'
@@ -3636,6 +3667,31 @@ components:
             title: 'This sign-in link no longer works: sign in again from the desktop application.'
             status: 422
             code: auth.desktop-handoff-refused
+    DesktopHandoffUnavailable:
+      description: |
+        The redemption could not complete, and the code may have been spent: the desktop
+        application starts the sign-in again. `organization.unavailable` when identity-service
+        cannot verify the company SSO membership that bound the browser session (no session is
+        opened without it), or identity-service cannot answer: `upstream.unavailable`,
+        `upstream.unreachable`, `upstream.timeout`, `upstream.circuit-open`, `upstream.failed`,
+        `upstream.unauthorized` or `upstream.deadline-exceeded`, with `details.service`.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/FederatedNoStore'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../../components/http.yaml#/components/schemas/Problem'
+          examples:
+            membershipUnverifiable:
+              summary: The company SSO membership cannot be verified
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                code: organization.unavailable
+            upstreamUnavailable:
+              $ref: '#/components/examples/FederatedUnavailable'
     ChallengeIssued:
       description: |
         The address and its password, or its email code, are right, and the account has two-step
@@ -5247,10 +5303,11 @@ components:
       properties:
         codeChallenge:
           type: string
-          pattern: '^[A-Za-z0-9_-]{43}$'
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
           description: |
             The `S256` challenge of the desktop application's verifier: the base64url encoding,
-            without padding, of the SHA-256 of `codeVerifier` (RFC 7636).
+            without padding, of the SHA-256 of `codeVerifier` (RFC 7636). The pattern admits only
+            the canonical encoding of 32 bytes, whose last character carries 4 bits.
           examples: [E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM]
         codeChallengeMethod:
           type: string
@@ -5268,11 +5325,11 @@ components:
           description: When the code stops working, 120 seconds after the issue.
     DesktopHandoffCode:
       type: string
-      pattern: '^[A-Za-z0-9_-]{43}$'
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
       description: |
-        Opaque handoff code, 256 random bits in base64url without padding. A secret, single-use:
-        never logged, never in an address of Cadenway.
-      examples: [7b2Qe1xKp9VnL4tRz0sWc8mYh3JdF6gUa5NiE2oBvXq]
+        Opaque handoff code, 256 random bits in base64url without padding, in its canonical
+        encoding. A secret, single-use: never logged, never in an address of Cadenway.
+      examples: [SwVximMcG-9I-jL_Bp0SpclsavykF_LwkQg0YIAfiKw]
     DesktopHandoffRedemption:
       type: object
       additionalProperties: false

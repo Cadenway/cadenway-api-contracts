@@ -1600,11 +1600,23 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * sign-in"). The web application calls it from its desktop completion page, in the desktop
  * window, with the code and the verifier the desktop application handed it.
  *
- * The first redemption consumes the code, whatever its outcome. A code that is unknown,
- * expired, already redeemed or redeemed with a verifier of another challenge, a browser
- * session that ended since the issue, and an account whose deletion is now scheduled all
- * answer the same `422 auth.desktop-handoff-refused`, and the desktop application asks the
- * person to sign in again from the start.
+ * The code is consumed when identity-service receives the redemption, whatever its
+ * outcome. A code that is unknown, expired, already redeemed or redeemed with a verifier of
+ * another challenge, a browser session that ended since the issue, a company SSO membership
+ * that bound that session and has ended since, and an account whose deletion is now
+ * scheduled all answer the same `422 auth.desktop-handoff-refused`, and the desktop
+ * application asks the person to sign in again from the start. A `503` spends it too:
+ * `organization.unavailable` when the company SSO membership that bound the browser
+ * session cannot be verified, and an `upstream.unavailable` may come after identity-service
+ * received the code. A sign-out of every other session, a password reset that closes them
+ * or a scheduled deletion that commits before the redemption refuses it, and one that
+ * commits after it also ends the new session.
+ *
+ * Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
+ * the code reaches identity-service: the page may send the same code and verifier again,
+ * after `Retry-After` for a `429`, while the code is valid. After any other answer, or
+ * none (a timeout, a network error), the page never sends the code again, even when it
+ * may not have been received: it asks the desktop application to start the sign-in again.
  *
  * The new session belongs to the account of the code. It starts in the current organization
  * of the browser session when it had one, keeps the organization membership a company SSO
@@ -1613,7 +1625,8 @@ formUrlEncoded.append(`RelayState`, samlSignInCallback.RelayState);
  * also ends after the inactivity the policy of its current organization sets. It skips the
  * two-step challenge, which the browser session already passed or skipped on a trusted
  * device, and has no recent authentication: a guarded action asks the person to confirm,
- * as in a new session. A redemption from a device the account did not use in the last 90
+ * as in a new session, in the desktop window except for the company SSO (see "Desktop
+ * application sign-in"). A redemption from a device the account did not use in the last 90
  * days sends the email "New sign-in" (`session.opened-on-new-device.v1`).
  *
  * The gateway accepts at most 10 redemptions per minute from one client address

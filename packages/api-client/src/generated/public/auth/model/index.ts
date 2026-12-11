@@ -34,6 +34,7 @@ export * from './desktopHandoffCode';
 export * from './desktopHandoffRedemption';
 export * from './desktopHandoffRefusedResponse';
 export * from './desktopHandoffRequest';
+export * from './desktopHandoffUnavailableResponse';
 export * from './desktopSignedInResponse';
 export * from './device';
 export * from './email';
