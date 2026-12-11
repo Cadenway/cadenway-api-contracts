@@ -1798,7 +1798,9 @@ paths:
 
         Only a `403 auth.csrf-rejected` or a `429 rate-limit.exceeded` answers before
         the code reaches identity-service: the page may send the same code and verifier again,
-        after `Retry-After` for a `429`, while the code is valid. After any other answer, or
+        after `Retry-After` for a `429`, while the code is valid. The gateway's CORS policy exposes
+        `Retry-After` (`Access-Control-Expose-Headers`) to the allowed web origins, so the page
+        can read it. After any other answer, or
         none (a timeout, a network error), the page never sends the code again, even when it
         may not have been received: it asks the desktop application to start the sign-in again.
 
